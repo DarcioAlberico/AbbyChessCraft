@@ -12,9 +12,11 @@ from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QProgressDialog, QWidget)
 
+from abbychess import avisos as av
 from abbychess import idioma as idm
 from abbychess import livro
 from abbychess import nativo
+from abbychess.leitor import base_global
 from abbychess import pagina as pg
 from abbychess.controlador import AVISO_LONGO_MS
 from abbychess.projeto import ProjetoDeLivro, ProjetoInvalido
@@ -340,13 +342,31 @@ def avisos_da_abertura(janela, projeto: ProjetoDeLivro) -> None:
 
 def avisos_dos_modelos(janela, estado: dict, padroes: int) -> None:
     """Os modelos globais carregaram (no servidor de leitura, §11, ou aqui): a rede ausente
-    e o resumo na barra."""
+    e a base vazia vão a Avisos, com o lugar onde os pesos são esperados (CA-E1), e o resumo
+    à barra."""
+    for texto in _faltas_dos_pesos(estado):
+        janela.registrar_aviso(av.AVISO, "Modelos", texto)
     if not estado.get("rede"):
         QMessageBox.warning(janela, "Modelo", "A rede de glifos do PyBoxEditor não "
                             "carregou. A leitura usa só os padrões e a base global.")
     janela.statusBar().showMessage(
         f"Modelos prontos. Base global com {estado.get('base', 0)} referências; "
         f"{padroes} padrões deste livro.", AVISO_LONGO_MS)
+
+
+def _faltas_dos_pesos(estado: dict) -> List[str]:
+    """O texto de cada peso que não carregou: a rede (`custom_model.pth`) e a base global
+    (`training_data`), no checkout do core. O wheel do core não leva os pesos (E-5)."""
+    base = base_global()
+    conferir = "ferramentas/pesos.py conferir diz o que falta, contra o manifesto."
+    faltas = []
+    if not estado.get("rede"):
+        faltas.append(f"A rede de glifos não carregou: o {base.parent / 'custom_model.pth'} "
+                      f"falta ou não abre. {conferir}")
+    if not estado.get("base"):
+        faltas.append(f"A base global está vazia: nenhuma referência em {base} (training_data). "
+                      f"O F5 só lê o que os padrões deste livro leem. {conferir}")
+    return faltas
 
 
 def intervalo_do_lote(janela, projeto, total: int) -> Optional[Tuple[List[int], bool]]:

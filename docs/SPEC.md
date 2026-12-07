@@ -18,7 +18,7 @@ por documentação pública) e `docs/pesquisa/auditoria-2026-10.md` (o programa 
   fixado por `pdf_sha256` no gabarito (§15.2).
 - **Tempo** só se mede na camada [desempenho], pelo método de §15.3; as outras camadas só
   verificam correção.
-- **Atalhos**: a fonte única é `docs/atalhos.yaml` (§3.4); as tabelas desta spec são extratos.
+- **Atalhos**: a fonte única é `abbychess/atalhos.yaml` (§3.4); as tabelas desta spec são extratos.
 - O que a spec não decide está em **§18**.
 
 ## 1. Visão e princípios
@@ -185,7 +185,7 @@ Alt+End; com Seguir, o item atual fica a ≥ 120 px da borda da viewport depois 
 
 ### 3.4 Teclado
 
-**Fonte única**: `docs/atalhos.yaml` (ação, sequência por perfil, escopo, descrição). O código
+**Fonte única**: `abbychess/atalhos.yaml` (ação, sequência por perfil, escopo, descrição). O código
 registra os atalhos a partir dele; `docs/ATALHOS.md` é gerado dele. Os perfis são
 **padrão** e **FineReader**; todo atalho é reatribuível em Opções (passo K).
 
@@ -241,7 +241,7 @@ alternar o escopo; Ctrl+1…Ctrl+5 tipo de zona (no padrão, o tipo deriva da fu
 global encobre o Ctrl+Tab das abas da vista direita **de propósito** (Alt+3 cicla as abas):
 é exceção declarada no YAML.
 
-**CA-3.7** Desde o passo 0, um teste lê `docs/atalhos.yaml` e falha se, em qualquer perfil:
+**CA-3.7** Desde o passo 0, um teste lê `abbychess/atalhos.yaml` e falha se, em qualquer perfil:
 duas ações ativas no mesmo contexto efetivo têm a mesma sequência (global × painel
 inclusive); um atalho de painel encobre ligação nativa do widget com foco (Ctrl+Backspace e
 Shift+seta no `QLineEdit` fora da exceção 6; Alt+↓ no `QComboBox`; Ctrl+Tab no

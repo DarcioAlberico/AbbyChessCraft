@@ -27,4 +27,5 @@ def test_a_fonte_da_suite_e_achada_e_tem_letras(app):
     fonte = QApplication.font()
     assert QFontInfo(fonte).family() == estilo.FONTE_DA_INTERFACE
     bruta = QRawFont.fromFont(fonte)
-    assert all(bruta.supportsCharacter(c) for c in "Mmãç0")
+    # Pelo código do caractere: o `str` do PySide troca o "ã" e o "ç" no caminho até o QChar.
+    assert all(bruta.supportsCharacter(ord(c)) for c in "Mmãç0")

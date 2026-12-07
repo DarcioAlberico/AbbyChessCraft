@@ -38,8 +38,9 @@ def dividir(imagem: Image.Image, boxes: List[BoxEntry], indice: int,
 
     Com `x`, a coluna da página onde cortar, o corte é vertical ali: é o ponto
     que o usuário escolheu no recorte ampliado. Sem `x`, quem decide é o
-    `BoxService.split_box` do PyBoxEditor, que corta no vão mais fundo da tinta
-    e escolhe o eixo sozinho.
+    `BoxService.split_box` do PyBoxEditor, que corta no vão mais fundo da tinta,
+    sempre lado a lado, ao longo da leitura (desde o core 97e3d98; no box girado,
+    o eixo y da imagem).
 
     **Cada parte é aparada à própria tinta.** Num "rp" colado, o box vai da
     altura do x ao fim da perna do "p"; sem aparar, o "r" sairia com a altura
@@ -47,10 +48,12 @@ def dividir(imagem: Image.Image, boxes: List[BoxEntry], indice: int,
     do tamanho de um "p".
 
     **O pingo do "i" não é um glifo.** Em "vi", "wi" e "xi" o vão horizontal sob o
-    pingo é mais fundo que o vertical entre as letras, e o core corta ali (ele diz
-    isso na própria `split_box`): saíam o pingo e o par sem pingo, um em cima do
-    outro, e o pingo solto partia a linha. Quando a parte de cima é só um pingo, o
-    corte vai para o vão vertical mais fundo do resto (`_corte_sob_o_pingo`).
+    pingo é mais fundo que o vertical entre as letras, e o core de antes do 97e3d98
+    escolhia o eixo pelo vão e cortava ali: saíam o pingo e o par sem pingo, um em
+    cima do outro, e o pingo solto partia a linha. Quando a parte de cima é só um
+    pingo, o corte vai para o vão vertical mais fundo do resto (`_corte_sob_o_pingo`).
+    O core do `requirements.lock` já não corta em y o box em pé, e esta guarda não
+    age mais.
 
     As partes entram no lugar do box, a da esquerda (ou de cima) primeiro, sem
     leitura e fora do manual. Com `leitor`, são relidas na hora. Devolve os
@@ -105,9 +108,9 @@ def corte_entre_letras(imagem: Image.Image, box: BoxEntry) -> Optional[int]:
     o corte de `dividir` já cai entre elas; quando ele cortaria em pé, a coluna do vale vertical
     mais fundo da tinta, e sem vale, o meio da largura.
 
-    O core escolhe o eixo pela tinta, e sem vão nenhum corta o box alto em y: o certo para o
-    glifo que o usuário manda dividir, o errado para as letras que ele digitou na linha, que
-    sairiam uma em cima da outra."""
+    O core de antes do 97e3d98 escolhia o eixo pela tinta, e sem vão nenhum cortava o box alto
+    em y: as letras que o usuário digitou na linha sairiam uma em cima da outra. O core do
+    `requirements.lock` já corta lado a lado, e aqui sai sempre `None`."""
     matriz = np.asarray(imagem.convert("L"))
     partes = BoxService.split_box(box, matriz)
     tinta = BoxService._tinta_do_box(box, matriz)

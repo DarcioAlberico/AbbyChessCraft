@@ -60,7 +60,7 @@ def _empurrar(repo, linhas, suite_sai_com: int = 0, **env):
         **env)
     return subprocess.run([BASH, str(GANCHO), "origin", "https://exemplo/repo.git"],
                           cwd=repo, input="".join(l + "\n" for l in linhas),
-                          capture_output=True, text=True, env=ambiente)
+                          capture_output=True, text=True, encoding="utf-8", env=ambiente)
 
 
 def _ref(repo, ramo="main"):

@@ -121,19 +121,22 @@ def _par_com_pingo(pingo_largo: bool = False):
 
 
 def test_dividir_nao_separa_o_pingo_do_i():
-    """O core corta sob o pingo (o vão horizontal é o mais fundo); o pingo sozinho
-    partia a linha. O corte vai para a coluna, e o pingo fica com a haste."""
+    """O pingo sozinho partia a linha: o corte vai para a coluna, e o pingo fica com a
+    haste. Desde o core 97e3d98 é o próprio core que corta lado a lado."""
     imagem, boxes = _par_com_pingo()
     eb.dividir(imagem, boxes, 0)
     # A ponte fica com o "i": o vale é a ponte inteira, e o empate vai ao mais central.
     assert [_caixa(b) for b in boxes] == [(10, 22, 28, 50), (28, 10, 37, 50)]
 
 
-def test_dividir_empilhados_de_verdade_continua_no_eixo_do_core():
-    """A parte de cima larga não é pingo: o corte do core fica."""
+def test_dividir_com_a_barra_larga_em_cima_tambem_corta_lado_a_lado():
+    """O Ctrl+D parte o box sempre lado a lado, ao longo da leitura, no vão entre as letras
+    (core 97e3d98, a pedido do usuário: "a divisão horizontal não faz sentido no nosso
+    programa"). Nem a barra da largura do par em cima, que deixava o vão horizontal mais
+    fundo, faz o corte sair em y: ela fica partida entre as duas letras."""
     imagem, boxes = _par_com_pingo(pingo_largo=True)
     eb.dividir(imagem, boxes, 0)
-    assert [_caixa(b) for b in boxes] == [(10, 10, 37, 15), (10, 22, 37, 50)]
+    assert [_caixa(b) for b in boxes] == [(10, 10, 28, 50), (28, 10, 37, 50)]
 
 
 def test_dividir_um_box_girado_continua_no_eixo_do_core():

@@ -185,7 +185,7 @@ Vale o de `plans/abbychesscraft-roadmap.md` (português, UTF-8 sem BOM, LF, nunc
 
 ## Passo PPT — A tela mostra o que importa (M3)
 
-**Feito** em 2026-11-05, ramo pp-1b (docs/revisoes/pp-t.md): só capas tratadas como imagem na varredura. **Falta CA-F2.3 e a captura de CA-U13.**
+**Feito** em 2026-11-05, ramo pp-1b (docs/revisoes/pp-t.md): só capas tratadas como imagem na varredura. **CA-F2.3 e as capturas de CA-U13 e CA-U14 feitas** em 2026-12-07, ramo ppt-capturas: elas acharam o título cortado pelo "Largura" e 37 marcas fortes em lances descritivos lidos certos, e os dois foram consertados. A descritiva na legalidade e na fila Lances fica para o usuário decidir.
 
 **Contexto.** A 1366 px, a linha impressa quebra e a Imagem abre em 22 %. O realce satura. A capa do Seirawan inventa 1.442 linhas. Nada aqui usa 2.ª opinião.
 

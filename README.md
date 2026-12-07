@@ -840,6 +840,25 @@ origem das amostras seguem a página para onde ela for. O `projeto.json` guarda 
 livro desde o formato 3 (§12.4): o projeto antigo passa a ele na primeira abertura com o PDF
 no lugar, e os arquivos de antes ficam em `backup-v2/`.
 
+### Os pesos do core e o backup deles
+
+A rede de glifos (`custom_model.pth`) e a base global (`training_data/`, ~645 mil arquivos em
+323 pastas, ~600 MB) moram no checkout do PyBoxEditor, fora do git dele: perdê-los é o único dano
+que não se desfaz (E-4). `ferramentas/pesos.json` é o manifesto deles: o SHA-256 de cada arquivo
+de pesos e, de cada pasta da base, quantos arquivos e um SHA-256 dos nomes e do conteúdo. Conferir
+lê a base inteira (~12 min):
+
+```text
+.venv\Scripts\python.exe ferramentas\pesos.py conferir
+.venv\Scripts\python.exe ferramentas\pesos.py conferir --raiz D:\backup\PyBoxEditor_Tkinter
+.venv\Scripts\python.exe ferramentas\pesos.py gerar
+```
+
+O primeiro confere o checkout do core; o segundo, uma cópia de backup (a mesma árvore: o
+`custom_model.pth`, `core\dados\*.pth` e `training_data\`); o terceiro grava o manifesto de novo,
+depois de treinar o core de propósito. Com diferença, `conferir` lista o que falta, sobra ou mudou
+e sai com 1.
+
 ### O projeto no disco
 
 Desde o passo 1a, todo arquivo do projeto (as páginas, que desde o 1b trazem as áreas e a

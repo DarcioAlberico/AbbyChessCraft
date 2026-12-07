@@ -861,6 +861,31 @@ origem das amostras seguem a página para onde ela for. O `projeto.json` guarda 
 livro desde o formato 3 (§12.4): o projeto antigo passa a ele na primeira abertura com o PDF
 no lugar, e os arquivos de antes ficam em `backup-v2/`.
 
+### Os pesos do core e o backup deles
+
+A rede de glifos (`custom_model.pth`) e a base global (`training_data/`, ~645 mil arquivos em
+323 pastas, ~600 MB) moram no checkout do PyBoxEditor, fora do git dele: perdê-los é o único dano
+que não se desfaz (E-4). `ferramentas/pesos.json` é o manifesto deles: o SHA-256 de cada arquivo
+de pesos e, de cada pasta da base, quantos arquivos e um SHA-256 dos nomes e do conteúdo. Conferir
+lê a base inteira (~12 min):
+
+```text
+.venv\Scripts\python.exe ferramentas\pesos.py conferir
+.venv\Scripts\python.exe ferramentas\pesos.py gerar
+.venv\Scripts\python.exe ferramentas\pesos.py guardar --destino D:\backup-pesos-pyboxeditor
+.venv\Scripts\python.exe ferramentas\pesos.py conferir --raiz D:\backup-pesos-pyboxeditor\pesos-2026-12-07.zip
+```
+
+O primeiro confere o checkout do core; o segundo grava o manifesto de novo; o terceiro guarda os
+pesos e a base num zip só (`pesos-AAAA-MM-DD.zip`, ~580 MB, sem comprimir: os PNG já vêm
+comprimidos); o quarto confere o zip, lendo as entradas, sem desempacotar. `--raiz` também aceita
+uma cópia em pasta. Com diferença, `conferir` lista o que falta, sobra ou mudou e sai com 1.
+
+O backup fica em `D:\backup-pesos-pyboxeditor\`, num disco diferente do SSD do checkout: o de
+07/12/2026 confere com o manifesto. **Treinar no PyBoxEditor acrescenta amostras à base** (em
+07/12, ~2.000 em cinco minutos): depois de treinar, gere o manifesto, guarde e confira de novo,
+com o PyBoxEditor parado (uma base mudando no meio dá diferença, e o `conferir` a acusa).
+
 ### O projeto no disco
 
 Desde o passo 1a, todo arquivo do projeto (as páginas, que desde o 1b trazem as áreas e a

@@ -7,22 +7,35 @@ contamina outros livros e é revisado numa interface em PySide6.
 
 ## Rodar
 
-O aplicativo usa o Python 3.13 do sistema, onde estão o PyTorch, o PySide6 e o OpenCV. O
-ambiente `.venv` enxerga esses pacotes e tem o PyBoxEditor e este projeto em modo editável.
+O aplicativo roda no Python 3.13, num `.venv` com este projeto e o PyBoxEditor em modo editável.
 
 ```text
 .venv\Scripts\python.exe -m abbychess
 .venv\Scripts\python.exe -m abbychess C:\caminho\do\projeto
 ```
 
-Para recriar o ambiente do zero:
+Para recriar o ambiente do zero, num venv limpo (sem `--system-site-packages`), com as versões
+em que a suíte passa (`requirements.lock`, E-1) e o core preso num commit (E-5):
 
 ```text
-py -3.13 -m venv --system-site-packages .venv
-.venv\Scripts\python.exe -m pip install -e C:\Python-Chess2\PyBoxEditor_Tkinter --no-deps
-.venv\Scripts\python.exe -m pip install -e . --no-deps
-.venv\Scripts\python.exe -m pip install hypothesis regex psutil pytest-timeout pytest-qt PyYAML
+py -3.13 -m venv .venv
+.venv\Scripts\python.exe -m pip install --no-deps -r requirements.lock --extra-index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\python.exe -m pip install --no-deps -e .
 ```
+
+O lock traz o core do GitHub, **sem os pesos** (`custom_model.pth` e `training_data`, fora do
+git do core): sem eles, a janela abre e diz em Avisos o que falta. Para ler com a rede e a base,
+use o checkout do core em modo editável no lugar do que o lock instalou, e confira os dois:
+
+```text
+.venv\Scripts\python.exe -m pip install --no-deps -e C:\Python-Chess2\PyBoxEditor_Tkinter
+.venv\Scripts\python.exe ferramentas\conferir_core.py
+```
+
+`conferir_core.py` diz se o checkout está no commit do lock e se tem mudança não commitada; o
+portão (`ferramentas/portao.py`) avisa do mesmo antes de começar. O `--no-deps` é de propósito: o
+core pede o `opencv-python`, e o lock traz um OpenCV só, o `opencv-python-headless` (o mesmo
+`cv2`); pip avisa desse conflito, e ele é esperado.
 
 Os testes vêm em camadas (SPEC §15.1). A suíte rápida roda sempre e fica abaixo de 60 s em
 paralelo (`-n 4`, do pytest-xdist: ~57 s; em série, ~100 s). Nunca `-n auto`: suítes e medidas

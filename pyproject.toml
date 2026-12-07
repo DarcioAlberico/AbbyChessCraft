@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 # de leitura carrega pelo core. O PyBoxEditor não está no PyPI: ele vem do lock, preso a um
 # commit (requirements.lock, E-5), ou do checkout em modo editável. Um OpenCV só, o headless: o
 # core pede o opencv-python, e por isso ele se instala com --no-deps (o lock já traz tudo).
-dependencies = ["PySide6>=6.6", "numpy", "opencv-python-headless>=4.8,<5", "Pillow",
+dependencies = ["PySide6>=6.6", "numpy", "opencv-python-headless>=4.8,<5", "Pillow>=10,<13",
                 "PyMuPDF>=1.23,<3", "python-docx", "PyYAML>=6.0", "chess>=1.10", "regex",
                 "psutil>=5.9", "torch>=2.0"]
 

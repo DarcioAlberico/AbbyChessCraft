@@ -14,47 +14,47 @@
   }
  },
  "training_data": {
-  "arquivos": 644964,
+  "arquivos": 646984,
   "pastas": {
    "digit_0": {
-    "arquivos": 830,
-    "sha256": "45183fbf1da4198c6aa3052b374ab935da78702969b0d10d037cc099d9dc4063"
+    "arquivos": 835,
+    "sha256": "716f9a5d37052a15dd97fdfb322825fc916276a6f844485e037a4616bf91ff1f"
    },
    "digit_1": {
-    "arquivos": 27055,
-    "sha256": "0835becb8e456325295f961b67bf62a96ff151131782f29d1b581957fb4d83ef"
+    "arquivos": 27108,
+    "sha256": "ccfdf145ba1d7a814d38861056e8c3c2e2691173d2d5ecf2ed4c042ca06031c9"
    },
    "digit_2": {
-    "arquivos": 22211,
-    "sha256": "9917e39d81a81a445f8b1fc7704603ef7814520a56be458a392d47a5506d3e41"
+    "arquivos": 22219,
+    "sha256": "f012977f37ccf3e6e9eb25386ad85a98948e54a37a8e824a2deb5a736cf19536"
    },
    "digit_3": {
-    "arquivos": 4226,
-    "sha256": "cf314c06496466599c725335dc50581434ce1d0b3d2603ad52770137f7a6fd9d"
+    "arquivos": 4237,
+    "sha256": "12f69555e35ee7f63e6e784a1cdd5d2e3a8946bd03dad18c28fd5c7b74238353"
    },
    "digit_4": {
-    "arquivos": 10860,
-    "sha256": "b8d018e1401fbea5c095ea27e2e96b209ee4c04255e9b3504aa83b80ad8d7f4c"
+    "arquivos": 10870,
+    "sha256": "0edb48e68a51d66aff4fb01c5ef145c11d39c8ced6c88c261f02464b4c9c8297"
    },
    "digit_5": {
-    "arquivos": 10566,
-    "sha256": "5202f43b062c6002fccebe9fc1fe693aa9988ed6a7e5a08ccacf96b7ebb076ff"
+    "arquivos": 10578,
+    "sha256": "24a932278067ba6b82a32f509e22737a1f35ebadcd43d723f3a83e09648deedd"
    },
    "digit_6": {
-    "arquivos": 9006,
-    "sha256": "4ef3b0631f40a1213bdd27fd564c8656f5ad9eda5a70fbd886d35d1e9f7cd114"
+    "arquivos": 9031,
+    "sha256": "8c924d93f87f69ffb8e0daae6449028ddc48e5cea335740f867c5bf894f42e60"
    },
    "digit_7": {
-    "arquivos": 6485,
-    "sha256": "652c36e876beb689e927872535ef8395be4d4bcf2b882785756018acc981d1a3"
+    "arquivos": 6499,
+    "sha256": "cb863006d5354c4ef09085f93e6d15ae3e0fcba7f6346690e152edb3f8f21b35"
    },
    "digit_8": {
-    "arquivos": 6523,
-    "sha256": "ad3514fda5480bedac9d382b1f11e47bf3d7dd9d1b4931a48b0ac9c0082c7b2a"
+    "arquivos": 6546,
+    "sha256": "d6ee3e0fa2314928b7a037a09e49fcf80235e60ec3e78b78743ee2eb3a93ea4c"
    },
    "digit_9": {
-    "arquivos": 10825,
-    "sha256": "7a1521f805843c4f4cdee736ef1b2e0ffade2978d7b4cf9bf874cea2e874376f"
+    "arquivos": 10830,
+    "sha256": "6329d0f82be601737c331adb10f15a8c22008ae98822b9fcc1cabbe7549847ec"
    },
    "ligature_+-": {
     "arquivos": 14,
@@ -645,108 +645,108 @@
     "sha256": "bdc6279f66a545d5ccf7a21719a38c9b155462e7a76d7d558b380c9ab5c01e18"
    },
    "lower_a": {
-    "arquivos": 64630,
-    "sha256": "a95870899368f9b5adf2433b5c47b9b618b5a4a71437ada949dea4224b5d6512"
+    "arquivos": 64771,
+    "sha256": "533a630911d002dbf249d5481668d8d05e550a3664fa7098cfc8fb4d2f96005e"
    },
    "lower_b": {
-    "arquivos": 7945,
-    "sha256": "028605cfbc328fa15bd59b7f52d92f1331a78efa0e41adcd4ef91d4dd3f95ef4"
+    "arquivos": 7972,
+    "sha256": "2d4d9b7a078bf03cd63aaac8900e0c1e1d08f0e2085213bbd7acaf09278bbd8b"
    },
    "lower_c": {
-    "arquivos": 13438,
-    "sha256": "4f67638c5def25a33606c2cbd5aed25785785d379a4e75d202994b17625a90cf"
+    "arquivos": 13523,
+    "sha256": "33e7c64bfe7fea9fcfb6278495de940a90c9014b4df2181c10b53a9a3b019ebc"
    },
    "lower_d": {
-    "arquivos": 13929,
-    "sha256": "b97972909ad02fe833a40f234d448a20ddcc6bdff22c8f2ba6ab7b8c85627e18"
+    "arquivos": 13992,
+    "sha256": "fa47148c40048ff26ec411374eda1487ad8aeb80db081f3f2794f6284de870be"
    },
    "lower_e": {
-    "arquivos": 35831,
-    "sha256": "0c526ad42e502f6474b47a740da70301201e59a8a88ddc54b7be66c2c1b21306"
+    "arquivos": 36014,
+    "sha256": "55fa55089f6386db08683283674082e0f056fdf9d46f303aa9f2031544c5f14f"
    },
    "lower_f": {
-    "arquivos": 10377,
-    "sha256": "0995c7154e10b52bfbf2e541ce1b5005df4d55a1cfa1fae9d4329585ed5eea81"
+    "arquivos": 10416,
+    "sha256": "5c262d8de8fc5597bedddb3b6e93b6706b2e845221b729e6de4ea033ce22ba92"
    },
    "lower_g": {
-    "arquivos": 9350,
-    "sha256": "c776b337583f19bd2762ff5ee9c03fb4a5013bad9443db7db4760c169ea70d12"
+    "arquivos": 9377,
+    "sha256": "63f8ba69625f7d2b6ade324e0368c95644f920af5ee5649876f90d2d7b03db5b"
    },
    "lower_h": {
-    "arquivos": 22294,
-    "sha256": "d4fcb3be69b62a12e88f8b91d1c77a8fa9c91deb0e521372cbbd54af4ec8db37"
+    "arquivos": 22386,
+    "sha256": "efb616a1a0189a3d45fccca072e3471341bc9ab72563ac34948e975586c41d14"
    },
    "lower_i": {
-    "arquivos": 19985,
-    "sha256": "bb6c4091c1213d61c9969a907ac87deab6e1ee4b7cd891f455273022b5e955ea"
+    "arquivos": 20110,
+    "sha256": "7fc5ad3ed48269c126449dc1df6a97c1b4463e7e37d2d850e0573c9a102e0214"
    },
    "lower_j": {
-    "arquivos": 234,
-    "sha256": "9e2923246e1f984ac20d518ad3e0e7d2161c83bbaa5392f4ba0c624d421692f1"
+    "arquivos": 236,
+    "sha256": "20fe2282095d0beb0ed4be3753cad5217c090bf999e67a7f65c4b61533f0c5f1"
    },
    "lower_k": {
-    "arquivos": 5204,
-    "sha256": "787c48721397e05791cb516a5a251193ce4f52a9a9af81ee70ce6e16abba5ac0"
+    "arquivos": 5216,
+    "sha256": "d5f4663aa991e2edddfcc56a29853c0eee519c4e57e9ad0fb902036f554a138a"
    },
    "lower_l": {
-    "arquivos": 3300,
-    "sha256": "8798aefd90a2fc819d16750357e568f5563141a5e2c92d3dec3eaee034d1ef07"
+    "arquivos": 3364,
+    "sha256": "ef27dded95ecca59aeb1a763d9dbda5a6982d42935e5d36ee015e355ca9a94c9"
    },
    "lower_m": {
-    "arquivos": 2255,
-    "sha256": "bd6e2b1e2a27c4e13e80c78cf6cbc5a35bc30effe909f85662d6f73bf273ce37"
+    "arquivos": 2295,
+    "sha256": "c599211065c4dc7624ac39c9612bab0c4a6442a0567751b70ead6dbfdb11c302"
    },
    "lower_n": {
-    "arquivos": 6981,
-    "sha256": "163cd8a7e0a44755f9254c2c275bf2f18586002bd7de391d3935c35b84c8acfb"
+    "arquivos": 7084,
+    "sha256": "5fdcc08166ab37ca230077f49f1901c60a318207f8ea2f416c966d2139f3a364"
    },
    "lower_o": {
-    "arquivos": 7007,
-    "sha256": "f37ade1385e37f89b2d9de278285b9b3eb7e2e4d9a7149bf3d51b9a38ec8ee9f"
+    "arquivos": 7115,
+    "sha256": "0d9ded4091bc30af015fb27ed9fe0c385785ef73b7dd0acfc94bb59d4cc9fcb4"
    },
    "lower_p": {
-    "arquivos": 2029,
-    "sha256": "01cb48daa4112e280ff356aed5a03eb8ee514a4c53232aac99073d463295c0b7"
+    "arquivos": 2068,
+    "sha256": "ce54303b143c52db37d31edc5efdc7f659f570aff2270638825002974262b0f2"
    },
    "lower_q": {
-    "arquivos": 285,
-    "sha256": "8c17050248645b44e0635f6d3ebb24b4a3a40214d6b467ffd6e3a858fb685b80"
+    "arquivos": 289,
+    "sha256": "305ef3e1bed1b72050ae7ed4ed863f243f6ea4e11e2f90f508ecfcf0a97a111d"
    },
    "lower_r": {
-    "arquivos": 4938,
-    "sha256": "8dc1c5c162fc97ebe59f613ef3bb9f837e75aab0899ee78375433e8584149557"
+    "arquivos": 5018,
+    "sha256": "8810040da110db046b9c0d7d7c6bfc73f05ef408b94454cb0094f9df0c83d021"
    },
    "lower_s": {
-    "arquivos": 5565,
-    "sha256": "c835d6b431de48e27056e57355b76a73707f42cde84c6afb9734d4899cd1404f"
+    "arquivos": 5679,
+    "sha256": "ec5b08fb62e326740806bfee9cf503e6ea4ef5f8aa0e61e257ea1cad8a68b25d"
    },
    "lower_t": {
-    "arquivos": 7353,
-    "sha256": "7f1d7bc191b175065181bfcdcc02ebbdcf0aab0270cd7a4c5c9d4e52225dde7a"
+    "arquivos": 7501,
+    "sha256": "0cabd25ff8aaf1c398c905c7c4b8eed842e220020b5d21e9b81b270db2406af8"
    },
    "lower_u": {
-    "arquivos": 2709,
-    "sha256": "1e20ce41607e153d95dc40a73e5844d1852a2c5abbf988d69817060ef5dcd145"
+    "arquivos": 2753,
+    "sha256": "c72356ce5fd6f4c73dd6d134c132294c14aaea0b6b83ca31dcc3683802b696a8"
    },
    "lower_v": {
-    "arquivos": 1277,
-    "sha256": "3ab0f01f985f7782a88c552b51a4ca51b043355cbd1dd3fc2869c6e3f2739b92"
+    "arquivos": 1294,
+    "sha256": "9cf6d4337e7863d85b0866e6568607e59dc726c1e90d9b8683117f21fdd13ef3"
    },
    "lower_w": {
-    "arquivos": 1360,
-    "sha256": "b2bb63b131f0f9b7aad70cce204729e11b0d8282e96d03474308e2947dfa7c14"
+    "arquivos": 1397,
+    "sha256": "fd2986e4b8b36ede54e4dc6709042c7c3143ebced0f2a6ba8c8e04ee5fd75282"
    },
    "lower_x": {
-    "arquivos": 4447,
-    "sha256": "059da943d80cfad1d8022f030e2739deb697f0650b68380c11da3ca39b5dd43c"
+    "arquivos": 4454,
+    "sha256": "49ee3ec098bebaa8c9ecff360ff269dc095c24040bb3ceaf9013b6c05acc30e0"
    },
    "lower_y": {
-    "arquivos": 1123,
-    "sha256": "844c9c5f2e9c1eb8ee3912c696e156f13711310df539508fa1a1e9ac3ecde50d"
+    "arquivos": 1142,
+    "sha256": "948edc3ddd396cc1878e9e2432402f0034c792515b72bfe67f7ca9f8432e731c"
    },
    "lower_z": {
-    "arquivos": 111,
-    "sha256": "95e56785d4707bdf60cbd947c0f11253b1fb1c59804fccc64e5ba53700202604"
+    "arquivos": 113,
+    "sha256": "258b1c1bc02343a4dcc6158fab590bf8eff2e014fa447e643d6f975575682779"
    },
    "sym_10005": {
     "arquivos": 31,
@@ -989,8 +989,8 @@
     "sha256": "084c631eca768897422c7b7dd4e1be4cdb67435b500e29f8ef8e8967cef76e1b"
    },
    "sym_33": {
-    "arquivos": 19563,
-    "sha256": "0ccca166465d9dee3b4142f991408cee8de00ab6fe5cda73279581b9e7b5abd1"
+    "arquivos": 19573,
+    "sha256": "c35b8072ecf3be603c5d6619ab8a7aebd5686027ba903cc18e1b93ceb1ccadbb"
    },
    "sym_34": {
     "arquivos": 89,
@@ -1025,56 +1025,56 @@
     "sha256": "c61d5d9a2fb3ccc21ccd15288d985ed2d9187956d68b0cdcf334ca2bf0914403"
    },
    "sym_39": {
-    "arquivos": 141,
-    "sha256": "9cd798722c09e2311625e03a748a7ee73f034abe2dd8a9ed269625807eb03585"
+    "arquivos": 150,
+    "sha256": "fc40e2474608348ea629609bee4b80d7b74c70e9dba49dd156fd18e46731e900"
    },
    "sym_40": {
-    "arquivos": 6284,
-    "sha256": "a503ae12bde3b3abfe86a4730a1624e5e4df40cbd35a879358163331534a5bc1"
+    "arquivos": 6288,
+    "sha256": "d70bf77fc67acc43dddfb08156d21bfeac244af1b51a87947a817decd52c5b13"
    },
    "sym_41": {
-    "arquivos": 6435,
-    "sha256": "2cfce499c8bc0d31448fd8e5afff5432f9f667ba7786f3e104b00801a1baeb11"
+    "arquivos": 6440,
+    "sha256": "5e52dda8382328b63a802029148a6ac7f92b4c9a9881c353ded63ca1bc8b6204"
    },
    "sym_42": {
     "arquivos": 3353,
     "sha256": "a230e4620b820b851e05d765b30da0b73a35716dbde9b964794db3c4a45d12ad"
    },
    "sym_43": {
-    "arquivos": 9871,
-    "sha256": "27e6c84c49b60b7a425cff99c21791e3ea0d2ba999712b1398e627b26232dbb6"
+    "arquivos": 9872,
+    "sha256": "618057f94ebcbb41b40483748746437515d2ebe44948903fe14b2ec24bbb1896"
    },
    "sym_44": {
-    "arquivos": 747,
-    "sha256": "a1ec9532a85d2bb9879b2ec8110259146e5d04b3a2c5327fef149ec65536cf59"
+    "arquivos": 767,
+    "sha256": "6199041ef6562f950210d17f2040c049ad6dd721c279083845c0d3785bb6a4ca"
    },
    "sym_45": {
-    "arquivos": 651,
-    "sha256": "a99f12d4613db070a1f8627a81f73b9d76838cbd9e4e153b2e613c425d9672e8"
+    "arquivos": 661,
+    "sha256": "891a3cbc6b71d65f3c3081907ab05b763e1a838fc4edb1d12cade3fa4506be9b"
    },
    "sym_46": {
-    "arquivos": 23134,
-    "sha256": "4fab312cbbd99372b18ae769aa5b9c2df5561562f1dc31fb162dea8fe1af6620"
+    "arquivos": 23204,
+    "sha256": "da19b523d0acfd347f3fd67600b7ca5392049018f6a342cd1cc5920e8a632936"
    },
    "sym_47": {
-    "arquivos": 3327,
-    "sha256": "1de7860600bdad700b61360fd08c15f5dcebc7c9e9b3a89c913fb1c8ea3f7257"
+    "arquivos": 3328,
+    "sha256": "18d7af216dc901fab894aade7fa7a2b2d1f1d8e33d423f397bee479821a256e4"
    },
    "sym_58": {
-    "arquivos": 1472,
-    "sha256": "08020a1cf2a458e0b7f823ae7eeba7dd0791af020ae0adda223c97098de718b3"
+    "arquivos": 1476,
+    "sha256": "e7243d21ddb100d89ce6db43ffe870f30191817c95bf79105c4c60693f0477f1"
    },
    "sym_59": {
-    "arquivos": 236,
-    "sha256": "afef379ea60f8d4186be74dc1b2dec2a1066da875f3621eab9ae1069d77f714d"
+    "arquivos": 237,
+    "sha256": "8c053ba6327a4751ce674358ae83d4835e2329d61e293889d32a278fff37e8f9"
    },
    "sym_61": {
     "arquivos": 174,
     "sha256": "7eb8b643713ee09178bfa997d59f85756010966c893f2750c30893b63e4a2b34"
    },
    "sym_63": {
-    "arquivos": 9227,
-    "sha256": "e429c7acc9d0630605c2e781bb8aaa2e08795c5579d87331f61d2d8c0f09267a"
+    "arquivos": 9234,
+    "sha256": "4c9c82079799191750d3d055e0a23a85efed7481391597fe4ec63d868b51946a"
    },
    "sym_64": {
     "arquivos": 10,
@@ -1085,8 +1085,8 @@
     "sha256": "a171b32406bd51fda535a8f5509285f3424e852454efba8afc6e3552cbd17763"
    },
    "sym_8212": {
-    "arquivos": 1142,
-    "sha256": "2a30f3544c4be9489b46513df63f58724693c5ab32310875687c599168feef15"
+    "arquivos": 1144,
+    "sha256": "05753a6489e4560558c9ac309e0878521e14bc4e84acc4be15b9477dcd8e6ca4"
    },
    "sym_8226": {
     "arquivos": 90,
@@ -1181,36 +1181,36 @@
     "sha256": "c09736483762efcf858224273521b4e68e76dde1c05282fcb9600fb79270b27e"
    },
    "sym_9812": {
-    "arquivos": 19220,
-    "sha256": "5b7599d2a8ce11d48f20671c4e202d288c81df24b28e2c7f0e291e15f6b1e0fa"
+    "arquivos": 19225,
+    "sha256": "caa7242dfa3698a7a0645d2da2eedbf28e8f2c17a5ae7b20c9a11c41f6f22b2f"
    },
    "sym_9813": {
     "arquivos": 19318,
     "sha256": "31d5c1630e6bc73547a200761e7a2c6ba871cf18d58f40c38e0a52e53a1ed73f"
    },
    "sym_9814": {
-    "arquivos": 25276,
-    "sha256": "d4891ecf40e042e1d25c0b96dfbc57ea5a0cf046b14a6fa44ba6a4c0439bca21"
+    "arquivos": 25305,
+    "sha256": "8bc05dccf90cbebc499501b89284662a3b8e30464e531c0accdbeb5ddb27b11c"
    },
    "sym_9815": {
-    "arquivos": 18050,
-    "sha256": "fb383ed0935f035483bb9543040192cadfc890d785c308a839fb1ac79047f860"
+    "arquivos": 18054,
+    "sha256": "d8dd1dedbc1f51e296aeecbade72169156cb3627526386802f1fa2592019b1a0"
    },
    "sym_9816": {
-    "arquivos": 21461,
-    "sha256": "9943c40f64d1b07b50bf31d06ffe2bb3638a071db93d0bf8450f9aca5307d2e6"
+    "arquivos": 21477,
+    "sha256": "2ae2d0e1bf9e26dd0c358b17b1cfb935fc45d06195d1af564d69d03c60edbbbb"
    },
    "sym_9817": {
     "arquivos": 93,
     "sha256": "2a131ee85822425bd939a4ab289a5165d6f8c9de371c365958bcfa2686ed3e53"
    },
    "upper_A": {
-    "arquivos": 7128,
-    "sha256": "70294ca8845180be8a750e439388ad8489b23b443a1028e0212bd61f6e3445e3"
+    "arquivos": 7133,
+    "sha256": "825c355efcbb83215526687c6ba35c4a3ad27304f594e3a24d832817f6aef973"
    },
    "upper_B": {
-    "arquivos": 7638,
-    "sha256": "19099b52ea2714b135bb5d2d092e22923b030365b197143a4331eee326289abe"
+    "arquivos": 7642,
+    "sha256": "5b2e54ca90d788da92d5ba0f828793d20e9ab656dc8e5104506559d636e65f03"
    },
    "upper_C": {
     "arquivos": 616,
@@ -1233,28 +1233,28 @@
     "sha256": "52c569a94b14210fe5b496a0fc1331c9732859921692b8694ff703c6790dad95"
    },
    "upper_H": {
-    "arquivos": 2315,
-    "sha256": "f2ebc3fab0cf33e0c9293bacbd423ba6414b9d11f63a64348fe48ebb575fb680"
+    "arquivos": 2318,
+    "sha256": "cf520ad14df6adff76ed91f82f85acfa50159ab11ffca96eb30c5fa8158de77b"
    },
    "upper_I": {
-    "arquivos": 843,
-    "sha256": "7aeeeb1d5c09022d896067d98a4f4072d1e0f1af55e0e5b100d533c634bc88e2"
+    "arquivos": 848,
+    "sha256": "146482ec1ae9d27846fffe60b55c0cfd2c4d3b4ff9875b2967f7284ec317f7dc"
    },
    "upper_J": {
     "arquivos": 324,
     "sha256": "df874b84cb1b7584732f26d6b9a7bc54cef276c05828a37b16261b4744c586de"
    },
    "upper_K": {
-    "arquivos": 422,
-    "sha256": "d375ecda74c1b5762f0b3663c47a4e273566d0aa0d85850e5f81e7dc780640db"
+    "arquivos": 425,
+    "sha256": "9ced4902c3dc26f0d866c35bd0cd592a282b264ccb80f46ea7cac865ed3658d3"
    },
    "upper_L": {
     "arquivos": 1332,
     "sha256": "1433d9a2de5755821e2ee1340d238655af410b2d02d2cf940f890b3ab5311ce8"
    },
    "upper_M": {
-    "arquivos": 1743,
-    "sha256": "9c36c7dc895fc418c7cc28f59f55326b1228652ee5a9c59724966476aa731b96"
+    "arquivos": 1745,
+    "sha256": "0f20e2e5b1b8071c2098853a70e07c9b2ac4ffc4efc8588227007248689e9219"
    },
    "upper_N": {
     "arquivos": 1697,
@@ -1281,8 +1281,8 @@
     "sha256": "b41756c755e8b80f5d50caf6c7267d086024aeebe02057c0ec2a830fe2ae14fb"
    },
    "upper_T": {
-    "arquivos": 5914,
-    "sha256": "7bddda21f418871609a4865a5df1c5aeab426165cc2eae41f915f0a040626914"
+    "arquivos": 5923,
+    "sha256": "77e2494049188e190cdd59f724c88c7e8eb44439a3120f157ee6253fdfca5d79"
    },
    "upper_U": {
     "arquivos": 119,
@@ -1293,8 +1293,8 @@
     "sha256": "913b59d61c748316ab7f9d79f7e03001d145fe98485fcc9c04fa373755ffb9a2"
    },
    "upper_W": {
-    "arquivos": 1458,
-    "sha256": "aa86df5c0a9ab50e6f910bcf3783a847b383fed6c5f926e66279fa482f1290d9"
+    "arquivos": 1461,
+    "sha256": "edf7d530035d0d5280ceeb12ce8d212298773045db1bbed5509728d9b70476fb"
    },
    "upper_X": {
     "arquivos": 16,
@@ -1310,5 +1310,5 @@
    }
   }
  },
- "versao": 1
+ "versao": 2
 }

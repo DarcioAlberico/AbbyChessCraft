@@ -850,14 +850,20 @@ lê a base inteira (~12 min):
 
 ```text
 .venv\Scripts\python.exe ferramentas\pesos.py conferir
-.venv\Scripts\python.exe ferramentas\pesos.py conferir --raiz D:\backup\PyBoxEditor_Tkinter
 .venv\Scripts\python.exe ferramentas\pesos.py gerar
+.venv\Scripts\python.exe ferramentas\pesos.py guardar --destino D:\backup-pesos-pyboxeditor
+.venv\Scripts\python.exe ferramentas\pesos.py conferir --raiz D:\backup-pesos-pyboxeditor\pesos-2026-12-07.zip
 ```
 
-O primeiro confere o checkout do core; o segundo, uma cópia de backup (a mesma árvore: o
-`custom_model.pth`, `core\dados\*.pth` e `training_data\`); o terceiro grava o manifesto de novo,
-depois de treinar o core de propósito. Com diferença, `conferir` lista o que falta, sobra ou mudou
-e sai com 1.
+O primeiro confere o checkout do core; o segundo grava o manifesto de novo; o terceiro guarda os
+pesos e a base num zip só (`pesos-AAAA-MM-DD.zip`, ~580 MB, sem comprimir: os PNG já vêm
+comprimidos); o quarto confere o zip, lendo as entradas, sem desempacotar. `--raiz` também aceita
+uma cópia em pasta. Com diferença, `conferir` lista o que falta, sobra ou mudou e sai com 1.
+
+O backup fica em `D:\backup-pesos-pyboxeditor\`, num disco diferente do SSD do checkout: o de
+07/12/2026 confere com o manifesto. **Treinar no PyBoxEditor acrescenta amostras à base** (em
+07/12, ~2.000 em cinco minutos): depois de treinar, gere o manifesto, guarde e confira de novo,
+com o PyBoxEditor parado (uma base mudando no meio dá diferença, e o `conferir` a acusa).
 
 ### O projeto no disco
 

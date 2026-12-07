@@ -92,3 +92,33 @@ def test_o_comando_devolve_falha_com_diferenca(core, tmp_path, capsys):
     (core / "custom_model.pth").unlink()
     assert pesos.main(["conferir", "--raiz", str(core), "--manifesto", str(manifesto)]) == 1
     assert "custom_model.pth" in capsys.readouterr().out
+
+
+def test_ca_e4_o_backup_em_zip_confere_sem_desempacotar(core, tmp_path):
+    manifesto = _manifesto(core, tmp_path)
+    zip_ = pesos.guardar(core, tmp_path / "backup")
+    assert zip_.suffix == ".zip" and zip_.parent == tmp_path / "backup"
+    assert pesos.conferir(zip_, manifesto) == []
+
+
+def test_ca_e4_o_zip_estragado_e_dito(core, tmp_path):
+    import zipfile
+
+    manifesto = _manifesto(core, tmp_path)
+    estragado = tmp_path / "estragado.zip"
+    with zipfile.ZipFile(estragado, "w") as z:
+        z.writestr("custom_model.pth", b"rede" * 100)
+        z.writestr("core/dados/diagrama_modelo.pth", b"diagrama")
+        z.writestr("training_data/a/1.png", b"um")
+        z.writestr("training_data/a/2.png", b"DOIS")             # mudou
+        z.writestr("training_data/U+00E9/1.png", b"e")
+    assert pesos.conferir(estragado, manifesto) == [
+        "training_data/a: mudou (2 arquivos no manifesto, 2 agora)"]
+
+
+def test_a_ordem_dos_arquivos_na_pasta_e_a_do_texto_do_caminho(core, tmp_path):
+    """A pasta com nomes de caixa diferente dá o mesmo resumo pela árvore e pelo zip."""
+    for nome in ("B.png", "a.png", "C.png"):
+        (core / "training_data" / "a" / nome).write_bytes(nome.encode())
+    manifesto = _manifesto(core, tmp_path)
+    assert pesos.conferir(pesos.guardar(core, tmp_path / "backup"), manifesto) == []

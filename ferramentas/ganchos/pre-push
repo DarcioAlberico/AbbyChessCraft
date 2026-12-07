@@ -45,7 +45,12 @@ else
 fi
 
 echo "pre-push: a suíte rápida em $raiz..." >&2
-if ! (cd "$raiz" && PYTHONPATH="$raiz" eval "$suite"); then
+# A suíte roda sem as variáveis do repositório que o git exporta para o gancho (GIT_DIR e as
+# outras): com elas, o git dos testes escreveria no repositório de verdade (07/12: core.bare e
+# um [user] "Teste" no .git/config).
+variaveis_do_git="$(git rev-parse --local-env-vars)"
+# shellcheck disable=SC2086
+if ! (cd "$raiz" && unset $variaveis_do_git && PYTHONPATH="$raiz" eval "$suite"); then
   echo "pre-push: a suíte rápida reprovou; o push foi recusado." >&2
   echo "pre-push: corrija, ou, sabendo o que faz, git push --no-verify." >&2
   exit 1

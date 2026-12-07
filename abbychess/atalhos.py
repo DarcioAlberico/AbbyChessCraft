@@ -1,4 +1,4 @@
-"""Os atalhos do programa, lidos de `docs/atalhos.yaml` (a fonte única, SPEC §3.4).
+"""Os atalhos do programa, lidos de `abbychess/atalhos.yaml` (a fonte única, SPEC §3.4).
 
 Sem Qt: o teste do CA-3.7 confere a tabela antes de existir janela, e a janela (do
 passo A2 em diante) registra os atalhos a partir daqui. As regras conferidas:
@@ -28,7 +28,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-ARQUIVO = Path(__file__).resolve().parent.parent / "docs" / "atalhos.yaml"
+#: Dentro do pacote (package-data, E-1): vale também numa instalação sem o checkout.
+ARQUIVO = Path(__file__).resolve().parent / "atalhos.yaml"
 
 MODIFICADORES = ("Ctrl", "Alt", "Shift", "Meta")
 _SINONIMOS = {
@@ -406,7 +407,7 @@ _NOMES_DOS_PERFIS = {"padrao": "Padrão", "finereader": "FineReader"}
 def markdown(tabela: Tabela) -> str:
     """`docs/ATALHOS.md`: uma tabela por escopo, com as duas colunas de perfil."""
     linhas = ["# Atalhos do AbbyChessCraft", "",
-              "Gerado de `docs/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à mão.", ""]
+              "Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à mão.", ""]
     for escopo in tabela.escopos:
         do_escopo = [a for a in tabela.acoes if a.escopo and a.escopo[0] == escopo]
         if do_escopo:

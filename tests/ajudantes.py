@@ -233,7 +233,7 @@ def _esperado_do_yaml():
     """As ações com tecla até o passo, lidas do YAML sem passar por `abbychess.atalhos`."""
     import yaml
 
-    bruto = yaml.safe_load((RAIZ / "docs" / "atalhos.yaml").read_text(encoding="utf-8"))
+    bruto = yaml.safe_load((RAIZ / "abbychess" / "atalhos.yaml").read_text(encoding="utf-8"))
     passos = [str(x) for x in bruto["passos"]]
     limite = passos.index(teclado.PASSO)
     esperado = {}

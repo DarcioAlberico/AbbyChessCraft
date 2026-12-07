@@ -121,6 +121,37 @@ def _pytest_filho(pasta, *args, codigo=None, **ambiente):
              **ambiente})
 
 
+def test_a_suite_nao_herda_o_repositorio_do_git(tmp_path):
+    """Rodada de dentro de um gancho do git, a suíte herda o `GIT_DIR` e as outras variáveis do
+    repositório, e todo `git` dos testes vai ao repositório de verdade. Em 07/12, pelo
+    `pre-push`, o `git init` e o `git config` dos repositórios de brinquedo escreveram no
+    `.git/config` (`core.bare = true` e um `[user]` "Teste"). O conftest as tira."""
+    codigo = ("import os\n\n"
+              "def test_sem_o_repositorio_do_git():\n"
+              "    assert not [v for v in os.environ if v in ('GIT_DIR', 'GIT_WORK_TREE',\n"
+              "                'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX')]\n")
+    falso = tmp_path / "git-falso"
+    r = _pytest_filho(tmp_path, codigo=codigo, GIT_DIR=str(falso), GIT_WORK_TREE=str(tmp_path),
+                      GIT_INDEX_FILE=str(falso / "index"), GIT_COMMON_DIR=str(falso),
+                      GIT_PREFIX="tests/")
+    assert r.returncode == 0, r.stdout
+
+
+def test_o_conftest_tira_todas_as_variaveis_do_repositorio_que_o_git_lista():
+    """A lista do conftest cobre a do próprio git (`git rev-parse --local-env-vars`)."""
+    import shutil
+    import subprocess
+
+    from tests.conftest import VARIAVEIS_DO_REPOSITORIO_GIT
+
+    if shutil.which("git") is None:
+        pytest.skip("sem o git nesta máquina")
+    do_git = subprocess.run(["git", "rev-parse", "--local-env-vars"], cwd=TESTES,
+                            capture_output=True, text=True, check=True).stdout.split()
+    assert set(do_git) <= set(VARIAVEIS_DO_REPOSITORIO_GIT), set(do_git) - set(
+        VARIAVEIS_DO_REPOSITORIO_GIT)
+
+
 def test_ca_q_t4_a_suite_rapida_acima_do_teto_reprova(tmp_path):
     """CA-Q-T4 (§13.5: 90 s com -n 4): passar do teto reprova a rodada que passaria; o teto
     zero o mostra num teste de brinquedo."""

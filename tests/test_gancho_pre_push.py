@@ -115,7 +115,9 @@ def _python_falso(repo):
     falso.parent.mkdir(parents=True)
     falso.write_text('#!/usr/bin/env bash\n'
                      'echo "ARGS $*" > "$(dirname "$0")/chamada.txt"\n'
-                     'echo "TETO ${ABBY_TETO_DA_RAPIDA_S-}" >> "$(dirname "$0")/chamada.txt"\n',
+                     'echo "TETO ${ABBY_TETO_DA_RAPIDA_S-}" >> "$(dirname "$0")/chamada.txt"\n'
+                     'echo "GIT ${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}${GIT_COMMON_DIR-}"'
+                     ' >> "$(dirname "$0")/chamada.txt"\n',
                      encoding="utf-8", newline="\n")
     falso.chmod(0o755)
     return falso.parent / "chamada.txt"
@@ -125,8 +127,22 @@ def _empurrar_pelo_venv(repo, linhas, **env):
     """O gancho com a suíte dele mesmo (sem `ABBY_PRE_PUSH_SUITE`), pelo python do `.venv`."""
     ambiente = {k: v for k, v in os.environ.items()
                 if k not in ("ABBY_PRE_PUSH_SUITE", "ABBY_PRE_PUSH_TRABALHADORES",
-                             "ABBY_TETO_DA_RAPIDA_S")}
+                             "ABBY_TETO_DA_RAPIDA_S") and not k.startswith("GIT_")}
     return _rodar_o_gancho(repo, linhas, {**ambiente, **env})
+
+
+def test_a_suite_do_push_nao_herda_o_repositorio_do_git(repo):
+    """O git exporta para o gancho o `GIT_DIR` e as outras variáveis do repositório. Em 07/12 a
+    suíte as herdou, e o `git init` e o `git config` dos repositórios de brinquedo dos testes
+    escreveram no `.git/config` de verdade: `core.bare = true`, que quebrou as worktrees, e um
+    `[user]` "Teste" para os commits. A suíte do gancho roda sem elas."""
+    chamada = _python_falso(repo)
+    git = repo / ".git"
+    r = _empurrar_pelo_venv(repo, [_ref(repo)], GIT_DIR=str(git), GIT_WORK_TREE=str(repo),
+                            GIT_INDEX_FILE=str(git / "index"), GIT_COMMON_DIR=str(git))
+    assert r.returncode == 0, r.stderr
+    assert re.search(r"^GIT $", chamada.read_text(encoding="utf-8"), re.M), \
+        chamada.read_text(encoding="utf-8")
 
 
 def test_os_trabalhadores_do_push_vem_da_ram_livre(repo):

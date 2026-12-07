@@ -14,10 +14,12 @@ trocada por um comando que passa ou reprova (`ABBY_PRE_PUSH_SUITE`).
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -53,14 +55,18 @@ def repo(tmp_path):
     return pasta
 
 
-def _empurrar(repo, linhas, suite_sai_com: int = 0, **env):
+def _rodar_o_gancho(repo, linhas, ambiente):
     """O gancho, como o git o chama: o remoto e a URL nos argumentos, as refs no stdin."""
-    ambiente = dict(os.environ, ABBY_PRE_PUSH_SUITE=(
-        f'"{sys.executable}" -c "import sys; print(\'SUITE RODOU\'); sys.exit({suite_sai_com})"'),
-        **env)
     return subprocess.run([BASH, str(GANCHO), "origin", "https://exemplo/repo.git"],
-                          cwd=repo, input="".join(l + "\n" for l in linhas),
+                          cwd=repo, input="".join(linha + "\n" for linha in linhas),
                           capture_output=True, text=True, encoding="utf-8", env=ambiente)
+
+
+def _empurrar(repo, linhas, suite_sai_com: int = 0, **env):
+    """O gancho com a suíte trocada por um comando que passa ou reprova."""
+    return _rodar_o_gancho(repo, linhas, dict(os.environ, ABBY_PRE_PUSH_SUITE=(
+        f'"{sys.executable}" -c "import sys; print(\'SUITE RODOU\'); sys.exit({suite_sai_com})"'),
+        **env))
 
 
 def _ref(repo, ramo="main"):
@@ -100,6 +106,69 @@ def test_texto_de_livro_continua_recusado_antes_da_suite(repo):
     r = _empurrar(repo, [_ref(repo)])
     assert r.returncode != 0 and "texto de livro" in r.stderr
     assert "SUITE RODOU" not in r.stdout + r.stderr
+
+
+def _python_falso(repo):
+    """O `.venv` do projeto, falso: anota os argumentos e o teto de tempo que recebe, e passa.
+    O gancho o acha pela pasta do `.git` comum, como acha o de verdade."""
+    falso = repo / ".venv" / "bin" / "python"
+    falso.parent.mkdir(parents=True)
+    falso.write_text('#!/usr/bin/env bash\n'
+                     'echo "ARGS $*" > "$(dirname "$0")/chamada.txt"\n'
+                     'echo "TETO ${ABBY_TETO_DA_RAPIDA_S-}" >> "$(dirname "$0")/chamada.txt"\n',
+                     encoding="utf-8", newline="\n")
+    falso.chmod(0o755)
+    return falso.parent / "chamada.txt"
+
+
+def _empurrar_pelo_venv(repo, linhas, **env):
+    """O gancho com a suíte dele mesmo (sem `ABBY_PRE_PUSH_SUITE`), pelo python do `.venv`."""
+    ambiente = {k: v for k, v in os.environ.items()
+                if k not in ("ABBY_PRE_PUSH_SUITE", "ABBY_PRE_PUSH_TRABALHADORES",
+                             "ABBY_TETO_DA_RAPIDA_S")}
+    return _rodar_o_gancho(repo, linhas, {**ambiente, **env})
+
+
+def test_os_trabalhadores_do_push_vem_da_ram_livre(repo):
+    """O gancho pede `-n auto`, e o conftest abre até 4 workers e menos com pouca RAM livre
+    (`pytest_xdist_auto_num_workers`). O `-n 4` fixo pesava ~3,4 GB a cada push, e em 07/12 a
+    máquina tinha 1,3 GB livres com o VS Code e o PyCharm abertos."""
+    chamada = _python_falso(repo)
+    r = _empurrar_pelo_venv(repo, [_ref(repo)])
+    assert r.returncode == 0, r.stderr
+    assert re.search(r"-n auto\b", chamada.read_text(encoding="utf-8"))
+
+
+def test_abby_pre_push_trabalhadores_continua_trocando_os_workers(repo):
+    chamada = _python_falso(repo)
+    r = _empurrar_pelo_venv(repo, [_ref(repo)], ABBY_PRE_PUSH_TRABALHADORES="2")
+    assert r.returncode == 0, r.stderr
+    assert re.search(r"-n 2\b", chamada.read_text(encoding="utf-8"))
+
+
+def test_o_teto_de_tempo_da_rapida_nao_recusa_o_push(repo):
+    """O teto de 90 s (CA-Q-T4) mede a suíte com -n 4 e a máquina livre. No push, com menos
+    workers ou a máquina carregada, ele recusaria por tempo, e não por teste vermelho."""
+    chamada = _python_falso(repo)
+    r = _empurrar_pelo_venv(repo, [_ref(repo)])
+    assert r.returncode == 0, r.stderr
+    teto = re.search(r"^TETO (.*)$", chamada.read_text(encoding="utf-8"), re.M).group(1)
+    assert teto and float(teto) > 24 * 3600, teto
+
+
+@pytest.mark.parametrize("livre_gb, esperado", [(1.3, 1), (3.2, 2), (16.0, 4)])
+def test_o_auto_abre_os_workers_que_a_ram_livre_comporta(monkeypatch, livre_gb, esperado):
+    """O contrato de que o gancho depende: 1,5 GB livres por worker, no máximo 4, e pelo
+    menos 1 (conftest: `MAX_WORKERS`, `GB_POR_WORKER`)."""
+    import psutil
+
+    from tests.conftest import pytest_xdist_auto_num_workers
+
+    monkeypatch.delenv("PYTEST_XDIST_AUTO_NUM_WORKERS", raising=False)
+    monkeypatch.setattr(psutil, "virtual_memory",
+                        lambda: SimpleNamespace(available=livre_gb * 2**30))
+    monkeypatch.setattr(psutil, "cpu_count", lambda logical=True: 6)
+    assert pytest_xdist_auto_num_workers(None) == esperado
 
 
 def test_o_instalador_copia_o_gancho_e_guarda_o_que_havia(tmp_path):

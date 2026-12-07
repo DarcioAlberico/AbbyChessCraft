@@ -1,4 +1,4 @@
-r"""Gera `docs/ATALHOS.md` de `docs/atalhos.yaml` e mostra os problemas da tabela.
+r"""Gera `docs/ATALHOS.md` de `abbychess/atalhos.yaml` e mostra os problemas da tabela.
 
     .venv\Scripts\python.exe ferramentas\atalhos.py
 """

@@ -8,7 +8,7 @@
 # interface pede. Mudar o catálogo passa pela revisão de produto (§16).
 #
 # As teclas dos comandos do passo 0 são as da janela de hoje (`abbychess/app/janela.py`).
-# `docs/atalhos.yaml` é a tabela de destino, com o passo em que cada atalho novo entra
+# `abbychess/atalhos.yaml` é a tabela de destino, com o passo em que cada atalho novo entra
 # (`desde_passo`); ali o Ctrl+T, por exemplo, deixa de ser o modo de treino no A2. Um
 # comando que muda de tecla num passo ganha uma entrada nova com aquele `passo`.
 #

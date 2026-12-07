@@ -1,4 +1,4 @@
-"""Os atalhos da janela, registrados a partir de `docs/atalhos.yaml` (SPEC §3.4, CA-3.7).
+"""Os atalhos da janela, registrados a partir de `abbychess/atalhos.yaml` (SPEC §3.4, CA-3.7).
 
 Cada ação do YAML vira uma `QAction` com o nome do id (`objectName`), as sequências do perfil
 e o contexto do escopo: `global` vale na janela inteira (`WindowShortcut`); os demais valem

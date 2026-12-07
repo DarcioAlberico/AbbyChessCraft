@@ -19,7 +19,7 @@ Esc esvazia a seleção.
 
 A paleta (F2) insere figurinas e símbolos de avaliação, que o teclado não tem.
 
-As teclas são as ações da janela (`app/teclado.py`, de `docs/atalhos.yaml`): o painel só
+As teclas são as ações da janela (`app/teclado.py`, de `abbychess/atalhos.yaml`): o painel só
 oferece os comandos (`pedir_*`). No campo do caractere, Enter, Shift+Enter, Delete e as
 setas das bordas ficam com o campo (a exceção 6 de §3.4), que dispara a ação delas.
 """

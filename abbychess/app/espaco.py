@@ -38,6 +38,7 @@ from abbychess import verificacao as vf
 from abbychess.modelo import LIDAS
 from abbychess.app import visor as vs
 from abbychess.app.confirmacao import BarraDeConfirmacao
+from abbychess.app.faixa_de_gravacao import FaixaDeGravacao
 from abbychess.app import acessibilidade, estilo, icones, registro_de_eventos, teclado, vazios
 from abbychess.app.editor_de_area import EditorDeArea
 from abbychess.app.inspetor import PainelDoInspetor
@@ -151,10 +152,13 @@ class EspacoDeTrabalho:
         self.divisor.addWidget(self.vista)
         self.linha = FaixaDaLinha()
         self.confirmacao = BarraDeConfirmacao()      # a pergunta do Ctrl+T (§8.4)
+        self.faixa_de_gravacao = FaixaDeGravacao()   # a página que não grava (CA-U6)
+        self.faixa_de_gravacao.ver_os_avisos.connect(self.abrir_avisos)
         centro = QWidget()
         caixa = QVBoxLayout(centro)
         caixa.setContentsMargins(0, 0, 0, 0)
         caixa.setSpacing(4)
+        caixa.addWidget(self.faixa_de_gravacao)
         caixa.addWidget(self.divisor, 1)
         caixa.addWidget(self.confirmacao)
         caixa.addWidget(self.linha)
@@ -445,6 +449,15 @@ class EspacoDeTrabalho:
         self.linha.mostrar(p.matriz, [boxes[indice[g]] for g in linha],
                            linha.index(gid) if gid in linha else None)
 
+    def boxes_da_linha(self, gid) -> list:
+        """Os boxes da linha do glifo `gid` (a do Documento, ou a da geometria), da esquerda
+        para a direita; nenhum sem glifo. O Glifo os usa para a escala comum (CA-U9)."""
+        p = self.pagina
+        if gid is None or not p.boxes:
+            return []
+        indice = self._indice_por_gid()
+        return [p.boxes[indice[g]] for g in _linha_do_glifo(self, gid, indice)]
+
     def _linha_pela_geometria(self, gid, indice_por_gid: dict) -> list:
         """Os glifos da altura do glifo (o centro de cada um dentro da faixa dele), da
         esquerda para a direita: a linha quando o Documento ainda não a tem."""
@@ -469,23 +482,30 @@ class EspacoDeTrabalho:
         """Esc: fecha o que está por cima, na ordem da §3.4 (regra 4): a seleção do modo de
         marcar, depois Resultados (a busca e os menus, que vêm antes, fecham sozinhos com o
         Esc). Nunca cancela tarefa. Com uma sessão de edição aberta no Documento, o Esc a
-        restaura (§6.3). A pergunta do Ctrl+T, se aberta, fecha antes de tudo (só ela)."""
-        if self.confirmacao.aberta:
-            self.confirmacao.recusar()
-        elif self.areas.ordenando:              # "Esc cancela" o Ordenar das áreas (§5)
-            self.areas.cancelar_ordenacao()
-        elif self._barra_de_busca_com_o_foco():
-            self.fechar_busca()
-        elif self.texto.tem_sessao:
-            self.texto.restaurar()
-        elif self.pagina.selecao:
-            self.pagina.limpar_selecao()
-        elif self.doca_resultados.isVisible():
-            foco = QApplication.focusWidget()       # antes do hide, que já move o foco
-            estava = foco is not None and (foco is self.resultados
-                                           or self.resultados.isAncestorOf(foco))
-            self.doca_resultados.hide()
-            self._devolver_o_foco(estava)
+        restaura (§6.3). A pergunta do Ctrl+T, se aberta, fecha antes de tudo (só ela). O modo
+        do arraste ligado (marcar glifo, áreas, borracha) sai depois da seleção (CA-U2)."""
+        # (dono, o atributo que diz se está aberto, como fecha), do que está mais por cima ao
+        # que está mais embaixo: só o primeiro aberto fecha. O atributo é lido na hora do Esc
+        # (um método é chamado), sem closure (a regra de CA-14.1).
+        por_cima = ((self.confirmacao, "aberta", self.confirmacao.recusar),
+                    (self.areas, "ordenando", self.areas.cancelar_ordenacao),        # §5
+                    (self, "_barra_de_busca_com_o_foco", self.fechar_busca),
+                    (self.texto, "tem_sessao", self.texto.restaurar),
+                    (self.pagina, "selecao", self.pagina.limpar_selecao),
+                    (self.modo_do_arraste, "ligado", self.modo_do_arraste.sair),
+                    (self.doca_resultados, "isVisible", self._fechar_os_resultados))
+        for dono, atributo, fechar in por_cima:
+            valor = getattr(dono, atributo)
+            if valor() if callable(valor) else valor:
+                fechar()
+                return
+
+    def _fechar_os_resultados(self) -> None:
+        foco = QApplication.focusWidget()           # antes do hide, que já move o foco
+        estava = foco is not None and (foco is self.resultados
+                                       or self.resultados.isAncestorOf(foco))
+        self.doca_resultados.hide()
+        self._devolver_o_foco(estava)
 
     def _devolver_o_foco(self, estava_em_resultados: bool) -> None:
         """Depois de fechar Resultados, o foco volta a quem o tinha antes do Alt+5 (ou à
@@ -606,8 +626,11 @@ class EspacoDeTrabalho:
         self.atualizar_avisos()
 
     def atualizar_avisos(self) -> None:
+        """O ⚠N da barra, na cor de erro se algum dos novos é erro (CA-U6)."""
         novos = self.avisos.novos
         self.botao_avisos.setText(f"⚠{novos}" if novos else "⚠")
+        estilo.papel(self.botao_avisos, "erro" if self.avisos.erros_novos
+                     else "aviso" if novos else "")
 
     def mostrar_resultados(self) -> None:
         """Abre Resultados / Avisos com a altura padrão (200 px, §3.1)."""

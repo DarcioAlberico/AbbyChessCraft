@@ -143,7 +143,8 @@ class DesenhoDaJanela:
                                               _faltam_ler(p)))
             return
         self.treino.mostrar(p.matriz, p.box_atual(), p.fila_da_pagina.posicao_do_atual(),
-                            tomar_o_foco=QApplication.focusWidget() is not self.texto)
+                            tomar_o_foco=QApplication.focusWidget() is not self.texto,
+                            linha=self.boxes_da_linha(p.atual))     # a escala da linha (CA-U9)
         if (sugestao := p.leitura.sugestao_do_atual()) is not None:    # §9.2: o palpite da rede
             self.treino.sugerir(*sugestao)
         elif (troca := p.leitura.sugestao_do_contexto()) is not None:  # a palavra ou a linha desmente
@@ -344,10 +345,13 @@ class DesenhoDaJanela:
             self.registrar_aviso(av.AVISO, titulo, linha)
 
     def _gravacao_falhou(self, indice, erro) -> None:
-        """CA-4.2 (A2): a falha de gravação vai para Avisos, além da barra."""
+        """CA-4.2 (A2): a falha de gravação vai para Avisos, além da barra; e a faixa fica à
+        vista até a página gravar (CA-U6)."""
         self._avisar_da_pagina("Gravação", indice, (
             f"não foi gravada ({erro}). Ela continua com as mudanças em memória e o programa "
             "tenta de novo; não feche antes de liberar o disco."))
+        self.faixa_de_gravacao.mostrar(indice, erro, lambda: (
+            self.projeto is not None and self.projeto.paginas_em_memoria.falhando))
 
     def _avisar_da_pagina(self, titulo: str, indice, resto: str) -> None:
         """O aviso de uma página na barra e em Avisos: "A página N " + `resto`."""

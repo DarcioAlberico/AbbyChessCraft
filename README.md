@@ -49,8 +49,10 @@ $env:ABBY_ROTULO_DA_MEDIDA = "linha-de-base"; .venv\Scripts\python.exe -m pytest
 ```
 
 O push só sai com a suíte rápida verde (E-2): o `pre-push` de `ferramentas/ganchos` roda a suíte
-na worktree que empurra e recusa texto de livro (`tests/verdade`, `tests/dados/fatia`). Instale-o
-uma vez (ele vai para `.git/hooks`, que as worktrees dividem) e de novo quando ele mudar:
+na worktree que empurra e recusa texto de livro (`tests/verdade`, `tests/dados/fatia`). Ele abre
+até 4 workers, um por 1,5 GB de RAM livre, e não recusa o push pelo teto de 90 s da suíte; o
+`ABBY_PRE_PUSH_TRABALHADORES` fixa os workers. Instale-o uma vez (ele vai para `.git/hooks`, que
+as worktrees dividem) e de novo quando ele mudar:
 
 ```text
 .venv\Scripts\python.exe ferramentas\instalar_ganchos.py

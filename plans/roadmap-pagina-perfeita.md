@@ -365,6 +365,26 @@ Fora dos marcos, como T1 fora do bloco 1. C-3 e C-4 (lote), depois C-7 e C-6: me
 
 Fora dos marcos, como T1 fora do bloco 1. E-1 (dependências, um OpenCV, YAML no pacote, lock, venv limpo), depois E-2, E-4 e E-5, independentes do resto do plano. E-6 está em PP5. **CA:** CA-E1, CA-E2, CA-E4, CA-E5.
 
+**Feito** em 2026-12-07, a partir da `main`, em três ramos (`e-1-e-5`, `e-2`, `e-4`):
+
+- **CA-E1** (`pyproject.toml`, `requirements.lock`, `abbychess/atalhos.yaml`): `chess`, `regex`,
+  `psutil` e `torch` declarados; um OpenCV só (`opencv-python-headless<5`); o YAML dos atalhos
+  dentro do pacote; o lock sai de `pip freeze` num venv limpo, com as versões em que a suíte passa
+  nesta máquina. Sem os pesos, a janela diz em Avisos o que falta. No venv limpo, os 148 arquivos
+  da suíte rápida rodaram, e reprovam só os três que reprovam também na `main`; a janela abriu com
+  o servidor de leitura. `ABBY_PESOS` não foi feito: apontar o core para outros pesos é mudança no
+  core (`config.paths`), que daqui não se edita; os pesos vêm do checkout.
+- **CA-E5** (`ferramentas/conferir_core.py`): o lock traz o core por git, no commit publicado
+  `7c1e9ca`; o comando compara o checkout editável com ele e diz se há mudança não commitada; o
+  portão avisa antes de começar, sem reprovar.
+- **CA-E2** (`ferramentas/ganchos/pre-push`, `ferramentas/instalar_ganchos.py`): o gancho roda a
+  suíte rápida (`-n 4`) uma vez por push e continua recusando texto de livro. **Não instalado**:
+  instalar muda o push do usuário, e hoje, com três arquivos vermelhos na `main`, recusaria todos.
+- **CA-E4** (`ferramentas/pesos.py`, `ferramentas/pesos.json`): o manifesto SHA-256 dos pesos
+  (o `custom_model.pth`, os `.pth` de `core/dados` e as 323 pastas da base, 644.964 arquivos, por
+  pasta), gerado em 07/12 (11 min 49 s), e `conferir --raiz` para o checkout ou um backup. **Falta
+  conferir o backup**: o lugar dele é do usuário.
+
 ## Trilha T4 — Arquitetura
 
 A-3 está em PPE. A-6 ao tocar. **A-1, A-2, A-4 e A-5 não são trilha:** nada muda para quem revisa. Só ao tocar no arquivo, em janela sem passo de leitura em voo, e A-2 só onde PP5 precisar. A-7 ao tocar. **A conversão da janela em objetos, mixin por mixin, só quando uma função tocar o mixin,** começando pela Galeria.

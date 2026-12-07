@@ -9,7 +9,10 @@
 #    Apagar um ramo no remoto não roda a suíte. Para empurrar assim mesmo: git push --no-verify.
 #
 # ABBY_PRE_PUSH_SUITE troca o comando da suíte (os testes do gancho usam);
-# ABBY_PRE_PUSH_TRABALHADORES, os processos do pytest (padrão 4: nunca -n auto nesta máquina).
+# ABBY_PRE_PUSH_TRABALHADORES, os processos do pytest. O padrão é -n auto, que o conftest limita
+# a 4 e a um por 1,5 GB de RAM livre: o -n 4 fixo pesava ~3,4 GB a cada push, com a máquina
+# como estivesse. O teto de 90 s da suíte rápida (CA-Q-T4) não vale aqui: com menos workers ou
+# a máquina carregada, ele recusaria o push por tempo, e não por teste vermelho.
 remoto="$1"
 zero=0000000000000000000000000000000000000000
 empurra_algo=0
@@ -37,7 +40,8 @@ else
     echo "pre-push: o push foi recusado. Para empurrar assim mesmo: git push --no-verify" >&2
     exit 1
   fi
-  suite="\"$python\" -m pytest -q -p no:cacheprovider -n ${ABBY_PRE_PUSH_TRABALHADORES:-4}"
+  suite="ABBY_TETO_DA_RAPIDA_S=inf \"$python\" -m pytest -q -p no:cacheprovider"
+  suite="$suite -n ${ABBY_PRE_PUSH_TRABALHADORES:-auto}"
 fi
 
 echo "pre-push: a suíte rápida em $raiz..." >&2

@@ -429,8 +429,11 @@ Fora dos marcos, como T1 fora do bloco 1. E-1 (dependências, um OpenCV, YAML no
   `7c1e9ca`; o comando compara o checkout editável com ele e diz se há mudança não commitada; o
   portão avisa antes de começar, sem reprovar.
 - **CA-E2** (`ferramentas/ganchos/pre-push`, `ferramentas/instalar_ganchos.py`): o gancho roda a
-  suíte rápida (`-n 4`) uma vez por push e continua recusando texto de livro. **Não instalado**:
-  instalar muda o push do usuário, e hoje, com três arquivos vermelhos na `main`, recusaria todos.
+  suíte rápida uma vez por push e continua recusando texto de livro. Instalado em 07/12, a pedido
+  do usuário, depois que os três vermelhos da `main` foram consertados (PR #15). Desde então ele
+  abre os workers pela RAM livre (`-n auto`, até 4, um por 1,5 GB), e o teto de 90 s da rápida não
+  recusa o push: com 1,3 GB livres, o `-n 4` fixo pesaria ~3,4 GB, e a rodada mais lenta seria
+  recusada por tempo, e não por teste vermelho.
 - **CA-E4** (`ferramentas/pesos.py`, `ferramentas/pesos.json`): o manifesto SHA-256 dos pesos
   (o `custom_model.pth`, os `.pth` de `core/dados` e as 323 pastas da base, 644.964 arquivos, por
   pasta), e `conferir --raiz` para o checkout, uma cópia em pasta ou o zip de `guardar`. Não havia

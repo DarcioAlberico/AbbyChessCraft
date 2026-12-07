@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixturas_espaco import janela  # noqa: E402,F401,F811
+
 RAIZ = Path(__file__).resolve().parent.parent
 
 #: O nome do import -> a distribuição que o traz. `core` e `config` são do PyBoxEditor, que vem
@@ -87,3 +89,18 @@ def test_ca_e1_o_pacote_construido_leva_os_atalhos_e_os_icones(tmp_path):
     nomes = set(zipfile.ZipFile(roda).namelist())
     assert "abbychess/atalhos.yaml" in nomes
     assert "abbychess/app/icones/search.svg" in nomes
+
+
+def test_ca_e1_sem_pesos_a_janela_diz_isso_em_avisos(app, janela, sem_dialogos):  # noqa: F811
+    """A rede ausente e a base vazia vão a Avisos, com o lugar onde os pesos são esperados."""
+    from abbychess.app import dialogos
+
+    j = janela
+    antes = len(j.avisos.itens)
+    dialogos.avisos_dos_modelos(j, {"rede": True, "base": 120}, 3)
+    assert len(j.avisos.itens) == antes                      # com os pesos, nada
+    dialogos.avisos_dos_modelos(j, {"rede": False, "base": 0}, 0)
+    novos = j.avisos.itens[antes:]
+    assert [a.titulo for a in novos] == ["Modelos", "Modelos"]
+    assert "custom_model.pth" in novos[0].texto and "training_data" in novos[1].texto
+    assert all("pesos.py conferir" in a.texto for a in novos)

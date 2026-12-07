@@ -99,6 +99,21 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
+@pytest.fixture(autouse=True, scope="session")
+def fonte_do_programa():
+    """A fonte da suíte é a que o Windows dá ao programa (Segoe UI 9), e não a genérica do
+    offscreen ("Sans Serif"), para a qual o Qt escolhe uma família qualquer da pasta de fontes:
+    desde 11/2026, a de diagramas "Šahš (Shahi)", sem letras, e os botões ficavam sem texto
+    e os painéis com outra largura. Autouse e de sessão, ela vem antes das `app` dos módulos."""
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication
+
+    from abbychess.app import estilo
+
+    aplicativo = QApplication.instance() or QApplication([])
+    aplicativo.setFont(QFont(estilo.FONTE_DA_INTERFACE, estilo.CORPO_DA_INTERFACE))
+
+
 class _ErrosLogados(logging.Handler):
     """Guarda os registros de ERROR e CRITICAL, de qualquer thread."""
 

@@ -126,6 +126,28 @@ def test_a_mancha_sem_a_poeira(app, janela):
     assert 90 < x1 <= 100 and x2 >= 300
 
 
+def test_o_titulo_mais_largo_que_a_coluna_fica_inteiro_na_mancha(janela):
+    """CA-U14 no Seirawan p. 26 (07/12): o título "TROCAR PEÇAS PARA TER UM FINAL VITORIOSO"
+    começa à esquerda da coluna, e o corte de 1 % dos glifos levava as letras dele como poeira: a
+    Imagem abria em "CAR PEÇAS". As letras de um título se encostam; poeira fica isolada."""
+    visor = janela.visor
+    coluna = [BoxEntry("a", 100 + 3 * k, 10, 112 + 3 * k, 20) for k in range(300)]
+    titulo = [BoxEntry("T", 40 + 20 * k, 0, 60 + 20 * k, 8) for k in range(6)]
+    visor._boxes = coluna + titulo
+    x1, _x2 = visor._mancha()
+    assert x1 <= 40
+
+
+def test_a_poeira_da_direita_sai_e_o_titulo_da_direita_fica(janela):
+    visor = janela.visor
+    coluna = [BoxEntry("a", 100 + 3 * k, 10, 112 + 3 * k, 20) for k in range(300)]
+    titulo = [BoxEntry("T", 1000 + 20 * k, 0, 1020 + 20 * k, 8) for k in range(3)]
+    poeira = [BoxEntry(".", 1500, 5, 1502, 7)]
+    visor._boxes = coluna + titulo + poeira
+    _x1, x2 = visor._mancha()
+    assert 1060 <= x2 < 1500
+
+
 def test_sem_glifos_nao_ha_mancha(janela):
     janela.visor._boxes = []
     assert janela.visor._mancha() is None

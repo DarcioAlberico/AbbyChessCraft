@@ -382,8 +382,10 @@ Fora dos marcos, como T1 fora do bloco 1. E-1 (dependências, um OpenCV, YAML no
   instalar muda o push do usuário, e hoje, com três arquivos vermelhos na `main`, recusaria todos.
 - **CA-E4** (`ferramentas/pesos.py`, `ferramentas/pesos.json`): o manifesto SHA-256 dos pesos
   (o `custom_model.pth`, os `.pth` de `core/dados` e as 323 pastas da base, 644.964 arquivos, por
-  pasta), gerado em 07/12 (11 min 49 s), e `conferir --raiz` para o checkout ou um backup. **Falta
-  conferir o backup**: o lugar dele é do usuário.
+  pasta), e `conferir --raiz` para o checkout, uma cópia em pasta ou o zip de `guardar`. Não havia
+  backup: o de 07/12 está em `D:\backup-pesos-pyboxeditor\pesos-2026-12-07.zip` (577 MB, outro disco
+  que o do checkout) e confere com o manifesto (646.984 arquivos da base). Treinar no PyBoxEditor
+  acrescenta amostras à base: depois, gerar, guardar e conferir de novo.
 
 ## Trilha T4 — Arquitetura
 

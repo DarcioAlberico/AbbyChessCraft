@@ -185,7 +185,7 @@ Vale o de `plans/abbychesscraft-roadmap.md` (português, UTF-8 sem BOM, LF, nunc
 
 ## Passo PPT — A tela mostra o que importa (M3)
 
-**Feito** em 2026-11-05, ramo pp-1b (docs/revisoes/pp-t.md): só capas tratadas como imagem na varredura. **Falta CA-F2.3 e a captura de CA-U13.**
+**Feito** em 2026-11-05, ramo pp-1b (docs/revisoes/pp-t.md): só capas tratadas como imagem na varredura. **CA-F2.3 e as capturas de CA-U13 e CA-U14 feitas** em 2026-12-07, ramo ppt-capturas: elas acharam o título cortado pelo "Largura" e 37 marcas fortes em lances descritivos lidos certos, e os dois foram consertados. A descritiva na legalidade e na fila Lances fica para o usuário decidir.
 
 **Contexto.** A 1366 px, a linha impressa quebra e a Imagem abre em 22 %. O realce satura. A capa do Seirawan inventa 1.442 linhas. Nada aqui usa 2.ª opinião.
 
@@ -368,14 +368,78 @@ De PP6 a PP9, os campos se escrevem quando o usuário pedir o passo.
      erro novo e na de aviso com aviso novo. "O relatório abre Avisos" ficou como o botão da
      faixa: a exportação já manda o relatório a Avisos.
 4. **Depois:** U-5b, U-5c, U-7, U-9.
+   **Feito** em 2026-11-09, um ramo por item (`u-5b`, `u-5c`, `u-7`, `u-9`), cada um a partir
+   da `main`, suíte rápida em série, arquivo por arquivo, em cada um; tudo no `offscreen`:
+   - **CA-U5b** (`ControladorDeDiagramas.por_conferir_na_pagina`): a pergunta do Ctrl+T diz
+     "1 diagrama por conferir"; o que falhou na leitura não conta, como no F8 (U-5a).
+   - **CA-U5c** (`diagramas_na_janela._carregar_os_impressos`, `estilo.ESTADOS_DO_DIAGRAMA`): a
+     grade busca numa thread o impresso das páginas fora da memória; na Imagem, cada estado do
+     tabuleiro tem o seu traço (pontilhado, tracejado, traço-ponto, contínuo), com a legenda de
+     quatro linhas no Glifo.
+   - **CA-U7** (`estilo.canetas_da_selecao`, `editor_diagrama.CANTO_DO_ESTADO`): a borda passa a
+     3,15:1 (claro) e 3,10:1 (escuro); o amarelo da seleção ganha o escuro por fora na Linha, no
+     corte do Glifo e da Imagem e na casa do Diagrama; cada estado da casa ganha um triângulo
+     escuro num canto próprio. Os fundos de realce do Documento (baixa confiança e busca quase
+     iguais, a sessão quase invisível) ficaram de fora: a SPEC pede o CA-U7 pelos tokens da
+     borda, da seleção e das casas.
+   - **CA-U9** (`painel_treino.faixa_da_linha`): o recorte do Glifo vai do topo ao pé da linha,
+     na mesma escala para os glifos dela, com o traço da linha de base.
 
 ## Trilha T2 — Confiabilidade
 
 Fora dos marcos, como T1 fora do bloco 1. C-3 e C-4 (lote), depois C-7 e C-6: meta que oscila passa à mediana de 5 rodadas. **CA:** CA-C3, CA-C4, CA-C6, CA-C7.
 
+**Feito** em 2026-11-19, a partir da `main`, um ramo por PR (`c-3-c-4`, `c-7`, `c-6`):
+
+- **CA-C3 e CA-C4** (`servidor_de_leitura.py`, juntos: os dois mudam o protocolo do filho). O
+  filho diz `("comecou", id)` e `("vivo", id)` a cada 50 glifos. Sem sinal por 60 s com um pedido
+  em curso, ele é morto; o pedido em curso leva a culpa da queda e, na segunda, falha sem voltar
+  ao filho, e o resto segue (a página que derruba o filho vai às falhas do lote). `reinicios`
+  zera a cada resposta: duas quedas só desistem seguidas, sem nada concluído. Três testes que
+  fixavam a regra antiga (uma queda depois de pedidos concluídos desistia) passam a provocar
+  duas quedas seguidas. Suíte rápida e camada `processo` em série.
+- **CA-C7** (`tests/test_ponta_a_ponta.py`): PDF, lote, matar até o servidor desistir, reabrir
+  numa janela nova, retomar, exportar, conferir glifo a glifo. Passa na `main`; dois mutantes do
+  retomar reprovam.
+- **CA-C6** (`tests/desempenho/`): o portão `alvo × 1,2` nas sete metas da §2 que não o tinham;
+  a que oscila, na mediana de 5 rodadas. Medido em 19/11 na máquina cadastrada: troca no cache
+  64 ms, fora do cache 198 ms, Enter 47 ms, desfazer 8,6 MB, atraso com o lote 2,7 ms (p99),
+  memória com o lote 1.723 MB; o CA-7.1 pela janela 2.294 ms de mediana (corte 2.400). **A
+  releitura de um glifo com o lote reprova:** 243 a 293 ms nas 5 rodadas, mediana 262, corte
+  180. Não oscila: está acima. Rever o alvo (150 ms) ou baixar o tempo é decisão do usuário.
+
+Em 19/11, `test_espaco.py` (4 testes de largura de painel, 553 contra 560 px), `test_estilo.py`
+(o contraste do tema escuro pelo Fusion) e `test_editar_boxes.py` (o Ctrl+D do core `97e3d98`)
+reprovam também na `main` pura: mudou o ambiente ou o core, não estes ramos.
+
 ## Trilha T3 — Entrega
 
 Fora dos marcos, como T1 fora do bloco 1. E-1 (dependências, um OpenCV, YAML no pacote, lock, venv limpo), depois E-2, E-4 e E-5, independentes do resto do plano. E-6 está em PP5. **CA:** CA-E1, CA-E2, CA-E4, CA-E5.
+
+**Feito** em 2026-12-07, a partir da `main`, em três ramos (`e-1-e-5`, `e-2`, `e-4`):
+
+- **CA-E1** (`pyproject.toml`, `requirements.lock`, `abbychess/atalhos.yaml`): `chess`, `regex`,
+  `psutil` e `torch` declarados; um OpenCV só (`opencv-python-headless<5`); o YAML dos atalhos
+  dentro do pacote; o lock sai de `pip freeze` num venv limpo, com as versões em que a suíte passa
+  nesta máquina. Sem os pesos, a janela diz em Avisos o que falta. No venv limpo, os 148 arquivos
+  da suíte rápida rodaram, e reprovam só os três que reprovam também na `main`; a janela abriu com
+  o servidor de leitura. `ABBY_PESOS` não foi feito: apontar o core para outros pesos é mudança no
+  core (`config.paths`), que daqui não se edita; os pesos vêm do checkout.
+- **CA-E5** (`ferramentas/conferir_core.py`): o lock traz o core por git, no commit publicado
+  `7c1e9ca`; o comando compara o checkout editável com ele e diz se há mudança não commitada; o
+  portão avisa antes de começar, sem reprovar.
+- **CA-E2** (`ferramentas/ganchos/pre-push`, `ferramentas/instalar_ganchos.py`): o gancho roda a
+  suíte rápida uma vez por push e continua recusando texto de livro. Instalado em 07/12, a pedido
+  do usuário, depois que os três vermelhos da `main` foram consertados (PR #15). Desde então ele
+  abre os workers pela RAM livre (`-n auto`, até 4, um por 1,5 GB), e o teto de 90 s da rápida não
+  recusa o push: com 1,3 GB livres, o `-n 4` fixo pesaria ~3,4 GB, e a rodada mais lenta seria
+  recusada por tempo, e não por teste vermelho.
+- **CA-E4** (`ferramentas/pesos.py`, `ferramentas/pesos.json`): o manifesto SHA-256 dos pesos
+  (o `custom_model.pth`, os `.pth` de `core/dados` e as 323 pastas da base, 644.964 arquivos, por
+  pasta), e `conferir --raiz` para o checkout, uma cópia em pasta ou o zip de `guardar`. Não havia
+  backup: o de 07/12 está em `D:\backup-pesos-pyboxeditor\pesos-2026-12-07.zip` (577 MB, outro disco
+  que o do checkout) e confere com o manifesto (646.984 arquivos da base). Treinar no PyBoxEditor
+  acrescenta amostras à base: depois, gerar, guardar e conferir de novo.
 
 ## Trilha T4 — Arquitetura
 

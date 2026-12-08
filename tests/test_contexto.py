@@ -41,6 +41,25 @@ def test_lance_numero_e_palavra_comum_passam(palavra):
     assert _marcados(palavra) == "." * len(palavra)
 
 
+@pytest.mark.parametrize("palavra", [
+    "R6T", "C4B+", "P5T+", "R4D;", "T2C", "4.T4B+!", "R3R+desc.", "C6R+!desc.", "BxPB",
+    "DxC3T+!", "P4BR", "C3BD", "TRxP", "P-4R", "4BR.", "P8R=D",
+])
+def test_o_lance_descritivo_passa(palavra):
+    """A notação descritiva dos livros em português (Xadrez Básico, p. 253): a fileira antes
+    da coluna, e o "x" minúsculo entre as peças; nem o algarismo nem o "x" são engano."""
+    assert _marcados(palavra) == "." * len(palavra)
+
+
+@pytest.mark.parametrize("palavra, marcados", [
+    ("BÁS1CO", "...1.."),               # a palavra do título não vira casa descritiva
+    ("p5C", ".5."),                     # o peão em minúscula segue engano
+    ("C0R", ".0."),                     # não há fileira 0
+])
+def test_o_que_parece_descritivo_e_nao_e_segue_marcado(palavra, marcados):
+    assert _marcados(palavra) == marcados
+
+
 def _linha(texto: str, *, fonte="neural", confianca=0.99, fontes=None):
     """Uma linha de boxes de 10×20 px, 1 px entre letras e 12 px entre palavras."""
     boxes, x = [], 40

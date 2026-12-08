@@ -7,20 +7,21 @@ name = "abbychesscraft"
 version = "0.1.0"
 description = "OCR de livros de xadrez com treino de padrões por livro, sobre o core do PyBoxEditor"
 requires-python = ">=3.11"
-# O PyBoxEditor não está no PyPI: instale-o em modo editável antes deste pacote
-#   pip install -e C:\Python-Chess2\PyBoxEditor_Tkinter --no-deps
-# PyYAML lê `docs/atalhos.yaml` (abbychess.atalhos). O YAML ainda mora em docs/, fora do
-# pacote: no passo A2, quando a janela passa a registrar os atalhos dele, ele vira dado do
-# pacote (package-data) para valer também numa instalação sem o checkout.
-dependencies = ["PySide6>=6.6", "numpy", "opencv-python", "Pillow", "PyMuPDF", "python-docx",
-                "PyYAML>=6.0"]
+# Tudo o que `abbychess` importa (tests/test_entrega.py confere), mais o torch, que o servidor
+# de leitura carrega pelo core. O PyBoxEditor não está no PyPI: ele vem do lock, preso a um
+# commit (requirements.lock, E-5), ou do checkout em modo editável. Um OpenCV só, o headless: o
+# core pede o opencv-python, e por isso ele se instala com --no-deps (o lock já traz tudo).
+dependencies = ["PySide6>=6.6", "numpy", "opencv-python-headless>=4.8,<5", "Pillow>=10,<13",
+                "PyMuPDF>=1.23,<3", "python-docx", "PyYAML>=6.0", "chess>=1.10", "regex",
+                "psutil>=5.9", "torch>=2.0"]
 
 [project.optional-dependencies]
-# pytest-timeout e psutil já são usados; hypothesis entra no passo 1b (CA-4.3),
-# pytest-qt no A2 e regex no B, pelo roadmap. pytest-xdist (2026-10-23) roda a suíte rápida
-# em paralelo (`-n auto`); as medidas de desempenho e o portão continuam em série.
+# Só os testes: o regex e o psutil, que o programa importa, foram para as dependências (E-1).
+# pytest-xdist roda a suíte rápida em paralelo (`-n 4`, nunca `-n auto` nesta máquina); as
+# medidas de desempenho e o portão continuam em série. pytest-cov é o da medida
+# (`ferramentas/qualidade.py`).
 dev = ["pytest>=8.0", "pytest-qt>=4.4", "pytest-timeout>=2.3", "hypothesis>=6.100",
-       "regex>=2024.0", "psutil>=5.9", "pytest-xdist>=3.6"]
+       "pytest-xdist>=3.6", "pytest-cov"]
 
 [project.scripts]
 abbychess = "abbychess.app.principal:main"
@@ -29,6 +30,8 @@ abbychess = "abbychess.app.principal:main"
 packages = ["abbychess", "abbychess.app"]
 
 [tool.setuptools.package-data]
+# Os atalhos (a fonte única, SPEC §3.4), dentro do pacote desde o E-1.
+"abbychess" = ["atalhos.yaml"]
 # Os ícones do Lucide (ISC): só os usados, com a licença (abbychess/app/icones.py).
 "abbychess.app" = ["icones/*.svg", "icones/LICENSE"]
 

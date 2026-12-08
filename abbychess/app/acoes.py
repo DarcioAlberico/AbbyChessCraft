@@ -1,7 +1,7 @@
 """As ações, a barra e os menus da janela principal, e quando cada ação vale.
 
 Cada ação chama um comando de controlador (`abbychess.controlador`) ou um método da
-janela que abre um diálogo antes. Os atalhos vêm de `docs/atalhos.yaml`, pelo id da ação
+janela que abre um diálogo antes. Os atalhos vêm de `abbychess/atalhos.yaml`, pelo id da ação
 (`app/teclado.py`): só os de `desde_passo` até o passo do programa têm tecla.
 """
 

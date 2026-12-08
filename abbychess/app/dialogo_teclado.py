@@ -2,7 +2,7 @@
 
 A tabela mostra cada ação com tecla neste passo, o escopo e as teclas no perfil escolhido;
 as teclas se editam como texto ("Ctrl+Shift+F; F3"). Ao aceitar, as trocas passam pelas
-mesmas regras do `docs/atalhos.yaml` (`teclado.problemas`); com problema, o diálogo diz qual
+mesmas regras do `abbychess/atalhos.yaml` (`teclado.problemas`); com problema, o diálogo diz qual
 e não fecha. As trocas valem para o perfil escolhido: trocar de perfil as desfaz.
 """
 

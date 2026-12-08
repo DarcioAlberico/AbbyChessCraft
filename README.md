@@ -7,22 +7,35 @@ contamina outros livros e é revisado numa interface em PySide6.
 
 ## Rodar
 
-O aplicativo usa o Python 3.13 do sistema, onde estão o PyTorch, o PySide6 e o OpenCV. O
-ambiente `.venv` enxerga esses pacotes e tem o PyBoxEditor e este projeto em modo editável.
+O aplicativo roda no Python 3.13, num `.venv` com este projeto e o PyBoxEditor em modo editável.
 
 ```text
 .venv\Scripts\python.exe -m abbychess
 .venv\Scripts\python.exe -m abbychess C:\caminho\do\projeto
 ```
 
-Para recriar o ambiente do zero:
+Para recriar o ambiente do zero, num venv limpo (sem `--system-site-packages`), com as versões
+em que a suíte passa (`requirements.lock`, E-1) e o core preso num commit (E-5):
 
 ```text
-py -3.13 -m venv --system-site-packages .venv
-.venv\Scripts\python.exe -m pip install -e C:\Python-Chess2\PyBoxEditor_Tkinter --no-deps
-.venv\Scripts\python.exe -m pip install -e . --no-deps
-.venv\Scripts\python.exe -m pip install hypothesis regex psutil pytest-timeout pytest-qt PyYAML
+py -3.13 -m venv .venv
+.venv\Scripts\python.exe -m pip install --no-deps -r requirements.lock --extra-index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\python.exe -m pip install --no-deps -e .
 ```
+
+O lock traz o core do GitHub, **sem os pesos** (`custom_model.pth` e `training_data`, fora do
+git do core): sem eles, a janela abre e diz em Avisos o que falta. Para ler com a rede e a base,
+use o checkout do core em modo editável no lugar do que o lock instalou, e confira os dois:
+
+```text
+.venv\Scripts\python.exe -m pip install --no-deps -e C:\Python-Chess2\PyBoxEditor_Tkinter
+.venv\Scripts\python.exe ferramentas\conferir_core.py
+```
+
+`conferir_core.py` diz se o checkout está no commit do lock e se tem mudança não commitada; o
+portão (`ferramentas/portao.py`) avisa do mesmo antes de começar. O `--no-deps` é de propósito: o
+core pede o `opencv-python`, e o lock traz um OpenCV só, o `opencv-python-headless` (o mesmo
+`cv2`); pip avisa desse conflito, e ele é esperado.
 
 Os testes vêm em camadas (SPEC §15.1). A suíte rápida roda sempre e fica abaixo de 60 s em
 paralelo (`-n 4`, do pytest-xdist: ~57 s; em série, ~100 s). Nunca `-n auto`: suítes e medidas
@@ -33,6 +46,16 @@ replay, Ace); as outras rodam com `-m`, em série, porque as de desempenho medem
 .venv\Scripts\python.exe -m pytest -q -n 4
 .venv\Scripts\python.exe -m pytest -q -m livro_real
 $env:ABBY_ROTULO_DA_MEDIDA = "linha-de-base"; .venv\Scripts\python.exe -m pytest -q -m desempenho tests\desempenho
+```
+
+O push só sai com a suíte rápida verde (E-2): o `pre-push` de `ferramentas/ganchos` roda a suíte
+na worktree que empurra e recusa texto de livro (`tests/verdade`, `tests/dados/fatia`). Ele abre
+até 4 workers, um por 1,5 GB de RAM livre, e não recusa o push pelo teto de 90 s da suíte; o
+`ABBY_PRE_PUSH_TRABALHADORES` fixa os workers. Instale-o uma vez (ele vai para `.git/hooks`, que
+as worktrees dividem) e de novo quando ele mudar:
+
+```text
+.venv\Scripts\python.exe ferramentas\instalar_ganchos.py
 ```
 
 `livro_real` usa os PDFs da pasta do PyBoxEditor e os modelos globais; com
@@ -47,7 +70,7 @@ RAM (`ferramentas/portao.py`, ~17 min, nada mais rodando):
 
 `desempenho` mede as metas de §2 da spec e grava o resultado em `docs/medidas/`.
 
-O projeto está em git desde 2026-10-16. Os atalhos têm uma fonte só, `docs/atalhos.yaml`;
+O projeto está em git desde 2026-10-16. Os atalhos têm uma fonte só, `abbychess/atalhos.yaml`;
 `docs/ATALHOS.md` é gerado dele por `ferramentas\atalhos.py`, e o teste reprova colisão,
 letra solta em campo de texto, Ctrl+Alt e ligação nativa encoberta sem exceção declarada.
 
@@ -179,7 +202,7 @@ Desde o passo A2 a janela é a do FineReader:
   gravado, como as páginas) e volta ao reabrir, com as docas, os tamanhos, o zoom, a aba e o
   editor ativos, o painel com o foco e a página aberta.
 - **Ajuda › Atalhos do teclado** mostra a tabela de `docs/ATALHOS.md`, gerada de
-  `docs/atalhos.yaml`, de onde o programa registra cada atalho.
+  `abbychess/atalhos.yaml`, de onde o programa registra cada atalho.
 
 **O que mudou de tecla no A2**: Tab → Alt+↓ (a fila); Ctrl+T (modo de treino) → **Ctrl+M**
 (marcar glifo à mão), e o Ctrl+T passou a "página verificada"; Alt+seta (bordas) →
@@ -648,7 +671,7 @@ as peças da paleta, os botões internos das docas) tem nome para o leitor de te
   selecionada no editor de áreas (texto, diagrama, tabela, imagem, ignorar).
 
 Na tabela, as teclas de cada ação se editam como texto (`Ctrl+Y; Ctrl+Shift+Z`, separadas
-por ponto e vírgula; vazio tira a tecla). Ao aceitar, as trocas passam pelas mesmas regras de `docs/atalhos.yaml`: tecla
+por ponto e vírgula; vazio tira a tecla). Ao aceitar, as trocas passam pelas mesmas regras de `abbychess/atalhos.yaml`: tecla
 repetida no mesmo contexto, letra sem modificador onde se digita, Ctrl+Alt (o AltGr dos
 teclados ABNT) e tecla que encobre uma ligação do campo são recusadas, com o motivo. O perfil
 e as trocas ficam lembrados; trocar de perfil desfaz as trocas. As dicas e os avisos que
@@ -839,6 +862,31 @@ glifo tem um número que não muda (o `pid`): a página aberta, a busca, o lote 
 origem das amostras seguem a página para onde ela for. O `projeto.json` guarda a ordem do
 livro desde o formato 3 (§12.4): o projeto antigo passa a ele na primeira abertura com o PDF
 no lugar, e os arquivos de antes ficam em `backup-v2/`.
+
+### Os pesos do core e o backup deles
+
+A rede de glifos (`custom_model.pth`) e a base global (`training_data/`, ~645 mil arquivos em
+323 pastas, ~600 MB) moram no checkout do PyBoxEditor, fora do git dele: perdê-los é o único dano
+que não se desfaz (E-4). `ferramentas/pesos.json` é o manifesto deles: o SHA-256 de cada arquivo
+de pesos e, de cada pasta da base, quantos arquivos e um SHA-256 dos nomes e do conteúdo. Conferir
+lê a base inteira (~12 min):
+
+```text
+.venv\Scripts\python.exe ferramentas\pesos.py conferir
+.venv\Scripts\python.exe ferramentas\pesos.py gerar
+.venv\Scripts\python.exe ferramentas\pesos.py guardar --destino D:\backup-pesos-pyboxeditor
+.venv\Scripts\python.exe ferramentas\pesos.py conferir --raiz D:\backup-pesos-pyboxeditor\pesos-2026-12-07.zip
+```
+
+O primeiro confere o checkout do core; o segundo grava o manifesto de novo; o terceiro guarda os
+pesos e a base num zip só (`pesos-AAAA-MM-DD.zip`, ~580 MB, sem comprimir: os PNG já vêm
+comprimidos); o quarto confere o zip, lendo as entradas, sem desempacotar. `--raiz` também aceita
+uma cópia em pasta. Com diferença, `conferir` lista o que falta, sobra ou mudou e sai com 1.
+
+O backup fica em `D:\backup-pesos-pyboxeditor\`, num disco diferente do SSD do checkout: o de
+07/12/2026 confere com o manifesto. **Treinar no PyBoxEditor acrescenta amostras à base** (em
+07/12, ~2.000 em cinco minutos): depois de treinar, gere o manifesto, guarde e confira de novo,
+com o PyBoxEditor parado (uma base mudando no meio dá diferença, e o `conferir` a acusa).
 
 ### O projeto no disco
 
@@ -1396,7 +1444,7 @@ Grava `docs\medidas\qualidade\crap-<commit>.txt`, `duplicacao-<commit>.txt` e
 | `docs/SPEC.md` | A especificação da aplicação completa (v0.4, aprovada nas revisões) |
 | `plans/abbychesscraft-roadmap.md` | O roadmap em passos, com a ordem serial e o contrato de cada passo |
 | `docs/pesquisa/`, `docs/revisoes/` | A pesquisa do FineReader e a auditoria do programa; o registro das rodadas de revisão |
-| `docs/atalhos.yaml`, `docs/ATALHOS.md` | Os atalhos (a fonte única) e a tabela gerada |
+| `abbychess/atalhos.yaml`, `docs/ATALHOS.md` | Os atalhos (a fonte única) e a tabela gerada |
 | `docs/medidas/` | A máquina cadastrada e cada medida, em JSON |
 | `abbychess/atalhos.py` | Ler e conferir a tabela de atalhos, sem Qt |
 | `ferramentas/` | `rotular.py` (gabaritos, conferência cega, revisão), `folha_de_conferencia.py` (a folha HTML para revisar a estrutura e os FEN), `medir.py` (qualidade), `replay_fatia.py` e `replay/comandos.yaml` (a fatia), `tempo_da_fatia.py` (CA-F.2), `atalhos.py`, `resumo_medidas.py` (as tabelas do README), `qualidade.py`, `crapper.py` e `dryer.py` (a qualidade do código) |

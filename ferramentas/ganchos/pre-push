@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# O pre-push do AbbyChessCraft (SPEC-pagina-perfeita, E-2). Instale com
+#   .venv\Scripts\python.exe ferramentas\instalar_ganchos.py
+# Ele vai para .git/hooks, que as worktrees dividem.
+#
+# 1. Recusa o push que levaria texto de livro (gabaritos ou fatias) ao GitHub: os dois moram
+#    fora do git desde 07/11/2026 (ferramentas/comum.py: ABBY_VERDADE, ABBY_FATIAS).
+# 2. Roda a suíte rápida na worktree que empurra, uma vez por push; vermelha, o push não sai.
+#    Apagar um ramo no remoto não roda a suíte. Para empurrar assim mesmo: git push --no-verify.
+#
+# ABBY_PRE_PUSH_SUITE troca o comando da suíte (os testes do gancho usam);
+# ABBY_PRE_PUSH_TRABALHADORES, os processos do pytest. O padrão é -n auto, que o conftest limita
+# a 4 e a um por 1,5 GB de RAM livre: o -n 4 fixo pesava ~3,4 GB a cada push, com a máquina
+# como estivesse. O teto de 90 s da suíte rápida (CA-Q-T4) não vale aqui: com menos workers ou
+# a máquina carregada, ele recusaria o push por tempo, e não por teste vermelho.
+remoto="$1"
+zero=0000000000000000000000000000000000000000
+empurra_algo=0
+while read -r ref_local sha_local ref_remoto sha_remoto; do
+  [ "$sha_local" = "$zero" ] && continue
+  empurra_algo=1
+  if git rev-list --objects "$sha_local" --not --remotes="$remoto" \
+      | grep -qE ' tests/verdade/| tests/dados/fatia/'; then
+    echo "pre-push: $ref_local traz tests/verdade ou tests/dados/fatia (texto de livro)." >&2
+    echo "pre-push: é do histórico antigo; o push foi recusado." >&2
+    exit 1
+  fi
+done
+[ "$empurra_algo" = 1 ] || exit 0
+
+raiz="$(git rev-parse --show-toplevel)"
+if [ -n "$ABBY_PRE_PUSH_SUITE" ]; then
+  suite="$ABBY_PRE_PUSH_SUITE"
+else
+  comum="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+  python="$(dirname "$comum")/.venv/Scripts/python.exe"
+  [ -x "$python" ] || python="$(dirname "$comum")/.venv/bin/python"
+  if [ ! -x "$python" ]; then
+    echo "pre-push: não achei o venv do projeto ($python); a suíte não rodou." >&2
+    echo "pre-push: o push foi recusado. Para empurrar assim mesmo: git push --no-verify" >&2
+    exit 1
+  fi
+  suite="ABBY_TETO_DA_RAPIDA_S=inf \"$python\" -m pytest -q -p no:cacheprovider"
+  suite="$suite -n ${ABBY_PRE_PUSH_TRABALHADORES:-auto}"
+fi
+
+echo "pre-push: a suíte rápida em $raiz..." >&2
+# A suíte roda sem as variáveis do repositório que o git exporta para o gancho (GIT_DIR e as
+# outras): com elas, o git dos testes escreveria no repositório de verdade (07/12: core.bare e
+# um [user] "Teste" no .git/config).
+variaveis_do_git="$(git rev-parse --local-env-vars)"
+# shellcheck disable=SC2086
+if ! (cd "$raiz" && unset $variaveis_do_git && PYTHONPATH="$raiz" eval "$suite"); then
+  echo "pre-push: a suíte rápida reprovou; o push foi recusado." >&2
+  echo "pre-push: corrija, ou, sabendo o que faz, git push --no-verify." >&2
+  exit 1
+fi
+exit 0

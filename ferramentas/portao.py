@@ -88,12 +88,22 @@ def aprovou(resultado: dict) -> bool:
     return resultado["saida"] in (0, 5) and not resultado["interrompido"]
 
 
+def avisar_do_core() -> None:
+    """O core diferente do lock, ou com mudança não commitada (E-5): o portão avisa antes de
+    começar, e não reprova por isso. Um resultado vale com o core dele."""
+    import conferir_core
+
+    for problema in conferir_core.conferir():
+        print(f"portão: aviso: {problema}", flush=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arquivos", nargs="+", default=list(ARQUIVOS))
     parser.add_argument("--saida", type=Path)
     args = parser.parse_args()
     saida = args.saida or Path(tempfile.mkdtemp(prefix="portao-")) / "portao.txt"
+    avisar_do_core()
     resultados = []
     with saida.open("w", encoding="utf-8") as resumo:
         for arquivo in args.arquivos:

@@ -1,6 +1,6 @@
 # Atalhos do AbbyChessCraft
 
-Gerado de `docs/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à mão.
+Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à mão.
 
 ## global
 

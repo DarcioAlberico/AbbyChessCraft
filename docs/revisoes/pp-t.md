@@ -4,9 +4,9 @@
 |---|---|---|---|
 | D-3 | `nativo.remendar`: as edições por cima da camada, palavra a palavra, por `difflib`; a página lida por OCR com glifo decidido sai dos boxes | CA-D3, sobre a página fabricada com figura e tabela e sobre a exportação de um PDF digital | Quebra, junção, parágrafo e letra inserida não se aplicam e vão ao relatório. Abaixo de 90 % igual, nada se aplica. Compara por palavra, e não "sem espaços" como a SPEC: cada glifo importado é uma palavra. Não testado num livro digital real |
 | C-1 | `vigiar_o_pai` no começo de `_principal`, antes de carregar os modelos | CA-C1, com um processo de verdade morto à força | — |
-| U-13 | `setNonBreakableLines` na linha impressa; o corpo desce até 9 pt | CA-U13 sobre linhas fabricadas | A captura do Seirawan p. 26 a 1366×768 não foi olhada |
-| U-14 | "Largura" mede a mancha, sem o 1 % de glifos da margem; o zoom inicial é o da largura | CA-U14 sobre página fabricada | Em página sem leitura, vale a folha. Numa página real, a captura não foi olhada |
-| F-2 | Os fortes (□, palavra desmentida, ilegal) com fundo de 3,9:1 sobre o papel e traço, por cima do realce de hoje | CA-F2.1, CA-F2.2, CA-F4.6 | **CA-F2.3, as capturas num livro treinado, não foi feito** |
+| U-13 | `setNonBreakableLines` na linha impressa; o corpo desce até 9 pt | CA-U13 sobre linhas fabricadas; a captura do Seirawan p. 26, olhada em 07/12 | — |
+| U-14 | "Largura" mede a mancha, sem a poeira da margem; o zoom inicial é o da largura | CA-U14 sobre página fabricada; a captura do Seirawan p. 26, olhada em 07/12 | Em página sem leitura, vale a folha |
+| F-2 | Os fortes (□, palavra desmentida, ilegal) com fundo de 3,9:1 sobre o papel e traço, por cima do realce de hoje | CA-F2.1, CA-F2.2, CA-F4.6; CA-F2.3 no Xadrez Básico, em 07/12 | O juízo da palavra só conhece o lance descritivo; a legalidade e a fila Lances, não |
 | U-3 | `verificadas 123/300 · lances por conferir 410 · diagramas 14`, na barra; a fila vazia diz a tecla do lote | CA-U3 | — |
 | U-10 | Filtro ao digitar; um resultado só já escolhe; 1 a 0 nos mais usados; a grade saía abaixo de 900 px, e voltou em 06/11 a pedido do usuário: a 768 px ela nunca aparecia | CA-U10: F2, `+`, `=` | **Os mais usados são da sessão, não do livro:** não há onde contar sem gravar nada novo no projeto |
 | L-9 | `abbychess/tipo_de_pagina.py`, `PaginaLida.imagem`, a área `figura`, a exportação, o resumo, o fim do lote, a gaveta, o Documento, Ctrl+Shift+T | CA-L9.1 a CA-L9.4 | Abaixo |
@@ -37,11 +37,30 @@ O programa inteiro, no `offscreen`, com a rede e sem padrões ensinados, a 1366�
 
 **O que a tela achou e os testes não:** o campo abria a linha toda selecionada, e uma tecla sem querer apagaria a linha; agora começa sem seleção, em letra menor. A etiqueta do progresso ficava para trás até a próxima mudança; agora conta a página aberta. **O campo do Inspetor continua estreito para uma linha de 70 caracteres:** a comparação é na faixa Linha.
 
-**Não é captura num livro treinado:** CA-F2.3 continua por fazer. Sem padrões, os fortes são muitos (29 na p. 26).
+**Não é captura num livro treinado:** sem padrões, os fortes são muitos (29 na p. 26). CA-F2.3 vem abaixo.
+
+## As capturas olhadas, em 2026-12-07 (ramo ppt-capturas)
+
+O programa inteiro no `offscreen`, sobre uma cópia do projeto e do PDF: o original não foi aberto. As imagens ficam fora do git, porque mostram o texto do livro.
+
+**CA-U13, Seirawan p. 26, a 1280, 1366 e 1920 px:** nenhuma linha impressa quebra, e nada rola de lado. Passa.
+
+**CA-U14, a mesma página: a captura achou um defeito que o teste não via.** O título "TROCAR PEÇAS…" saía cortado à esquerda: o "Largura" tirava o 1 % de glifos de cada margem, e na p. 26 esse 1 % eram as primeiras letras do título, mais largo que a coluna. Agora, desse 1 %, só sai o glifo separado do resto por um vão de mais de duas larguras medianas de glifo (`visor.VAO_DA_POEIRA`), que é a poeira. Com teste vermelho antes, sobre o título à esquerda e a poeira à direita. O zoom inicial caiu de 0,268 para 0,25, ainda 51 % acima da folha (0,166); o mínimo é 15 %.
+
+**CA-F2.3, Xadrez Básico, índice 252 (p. 253 de 602), com 457 amostras ensinadas em 73 caracteres:** antes e depois do F-2, nos dois temas, a 1366 e a 1920 px. **A captura achou falso alarme em massa:**
+
+| Medida | Antes do conserto | Depois |
+|---|---|---|
+| Glifos fortes | 66 | 29 |
+| "A palavra desmente" | 46 | 9 |
+| "Ninguém leu" | 20 | 20 |
+| Fila da página | 85 | 48 |
+
+37 dos 46 "A palavra desmente" eram lances lidos certos na notação descritiva do livro ("R6T", "C4B+", "BxPB", "DxC3T+!", "R3R+desc."): o algarismo entre letras e o "x" minúsculo entre maiúsculas. Agora `contexto.julgar_palavra` reconhece o lance descritivo como já reconhecia o algébrico (`_LANCE_DESCRITIVO`), e só ali: a troca de letra por algarismo, a legalidade e a fila Lances não mudam. Os 9 que ficaram estão todos em palavra errada ("BÁS1CO", "Combir1ação", "Desen'□ol□□em-se", "□ogan1" por "Jogam"); em "p5C" e "lRxC" a marca cai no glifo vizinho do errado, mas a palavra vai à revisão. Os 20 "Ninguém leu" são glifos de verdade sem leitura. Com a marca só no que está errado, o forte se destaca na tela clara e na escura.
 
 ## O que não foi verificado
 
-- CA-F2.3, a captura num livro já treinado.
+- **A notação descritiva fora do juízo da palavra:** a SPEC e o core só leem o algébrico, e nesta página "lances por conferir" é 0. Reconhecer a descritiva na legalidade e na fila Lances é decisão do usuário.
 - Foco e teclado à mão: o agente só tem o `offscreen`.
 - O teclado da paleta num menu de verdade: o teste manda as teclas ao `QMenu` direto.
 

@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from typing import Dict, Tuple
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette, QPen
 
 from abbychess import grade as gd
 
@@ -177,13 +177,52 @@ CASA_ARBITRADA = QColor(192, 57, 43, 90)
 CASA_DUVIDOSA = QColor(230, 126, 34, 90)
 
 
+def canetas_da_selecao(largura: float = 2) -> Tuple[QPen, QPen]:
+    """(a de fora, a de dentro) do contorno duplo da seleção (CA-U7): o escuro por fora, mais
+    largo, e o amarelo por dentro. O amarelo sozinho dá 1,66:1 no papel; desenhe com as duas,
+    nessa ordem, como o visor (§3.3)."""
+    fora = QPen(CONTORNO_DA_SELECAO)
+    fora.setWidthF(largura + 2)
+    dentro = QPen(SELECIONADO)
+    dentro.setWidthF(largura)
+    return fora, dentro
+
+
+#: Cada estado do tabuleiro na Imagem: a cor, o traço e o nome da legenda (CA-U5c). O traço
+#: também muda, e não só a cor (a regra do topo deste arquivo).
+ESTADOS_DO_DIAGRAMA = {
+    "por_ler": (DIAGRAMA_POR_LER, Qt.PenStyle.DotLine, "Diagrama por ler"),
+    "a_conferir": (DIAGRAMA_A_CONFERIR, Qt.PenStyle.DashLine, "Diagrama a conferir"),
+    "confiavel": (DIAGRAMA_CONFIAVEL, Qt.PenStyle.DashDotLine, "Diagrama confiável"),
+    "conferido": (DIAGRAMA_CONFERIDO, Qt.PenStyle.SolidLine, "Diagrama conferido"),
+}
+LARGURA_DO_TABULEIRO = 2.5
+
+
+def estado_do_diagrama(diagrama) -> str:
+    """Um de `ESTADOS_DO_DIAGRAMA`."""
+    if diagrama.conferido:
+        return "conferido"
+    if not diagrama.lido:
+        return "por_ler"
+    return "confiavel" if diagrama.confiavel else "a_conferir"
+
+
 def cor_do_diagrama(diagrama) -> QColor:
     """Tracejado do tabuleiro: cinza por ler, laranja a conferir, azul confiável, roxo conferido."""
-    if diagrama.conferido:
-        return DIAGRAMA_CONFERIDO
-    if not diagrama.lido:
-        return DIAGRAMA_POR_LER
-    return DIAGRAMA_CONFIAVEL if diagrama.confiavel else DIAGRAMA_A_CONFERIR
+    return ESTADOS_DO_DIAGRAMA[estado_do_diagrama(diagrama)][0]
+
+
+def traco_do_diagrama(diagrama) -> Traco:
+    """O traço do tabuleiro na Imagem: a cor e o estilo do estado (CA-U5c)."""
+    cor, estilo_do_traco, _nome = ESTADOS_DO_DIAGRAMA[estado_do_diagrama(diagrama)]
+    return Traco(cor, LARGURA_DO_TABULEIRO, estilo_do_traco)
+
+
+def legenda_dos_diagramas():
+    """[(Traco, nome)] dos quatro estados, na ordem da legenda do Glifo."""
+    return [(Traco(cor, LARGURA_DO_TABULEIRO, traco), nome)
+            for cor, traco, nome in ESTADOS_DO_DIAGRAMA.values()]
 
 
 # ----------------------------------------------------------------------
@@ -242,14 +281,14 @@ class Tema:
 CLARO = Tema("claro", janela=QColor(240, 240, 240), base=QColor(255, 255, 255),
              base_alternada=QColor(246, 246, 246), texto=QColor(20, 20, 20),
              texto_secundario=QColor(85, 85, 85), botao=QColor(240, 240, 240),
-             borda=QColor(190, 190, 190), destaque=QColor(0, 114, 178),
+             borda=QColor(135, 135, 135), destaque=QColor(0, 114, 178),     # 3,15:1 (CA-U7)
              texto_do_destaque=QColor(255, 255, 255), dica_fundo=QColor(255, 255, 225),
              erro=QColor(176, 40, 30), aviso=QColor(160, 85, 0), acerto=QColor(0, 110, 70),
              link=QColor(0, 90, 160))
 ESCURO = Tema("escuro", janela=QColor(37, 37, 38), base=QColor(30, 30, 30),
               base_alternada=QColor(45, 45, 48), texto=QColor(230, 230, 230),
               texto_secundario=QColor(170, 170, 170), botao=QColor(55, 55, 58),
-              borda=QColor(80, 80, 85), destaque=QColor(86, 156, 214),
+              borda=QColor(130, 130, 135), destaque=QColor(86, 156, 214),    # 3,10:1 (CA-U7)
               texto_do_destaque=QColor(0, 0, 0), dica_fundo=QColor(60, 60, 64),
               erro=QColor(255, 120, 110), aviso=QColor(240, 175, 80),
               acerto=QColor(110, 210, 150), link=QColor(120, 180, 255))

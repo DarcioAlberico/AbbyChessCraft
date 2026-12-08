@@ -20,6 +20,19 @@ import weakref
 
 import pytest
 
+#: As variáveis do repositório que o git exporta para os ganchos (`git rev-parse
+#: --local-env-vars`). A suíte rodada por um gancho as herdaria, e todo `git` dos testes, mesmo
+#: o dos repositórios de brinquedo, iria ao repositório de verdade: em 07/12, pelo `pre-push`,
+#: o `git init` e o `git config` deles escreveram `core.bare = true` e um `[user]` "Teste" no
+#: `.git/config`. Elas saem antes de qualquer teste.
+VARIAVEIS_DO_REPOSITORIO_GIT = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY", "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
+    "GIT_SHALLOW_FILE", "GIT_COMMON_DIR")
+for _variavel in VARIAVEIS_DO_REPOSITORIO_GIT:
+    os.environ.pop(_variavel, None)
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # A suíte rápida abre os projetos sem o servidor de leitura (um processo por abertura): os
 # testes do servidor (`-m processo`) o ligam com `ABBY_SERVIDOR=1` e o leitor falso.
@@ -97,6 +110,21 @@ def app():
     from PySide6.QtWidgets import QApplication
 
     return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True, scope="session")
+def fonte_do_programa():
+    """A fonte da suíte é a que o Windows dá ao programa (Segoe UI 9), e não a genérica do
+    offscreen ("Sans Serif"), para a qual o Qt escolhe uma família qualquer da pasta de fontes:
+    desde 11/2026, a de diagramas "Šahš (Shahi)", sem letras, e os botões ficavam sem texto
+    e os painéis com outra largura. Autouse e de sessão, ela vem antes das `app` dos módulos."""
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication
+
+    from abbychess.app import estilo
+
+    aplicativo = QApplication.instance() or QApplication([])
+    aplicativo.setFont(QFont(estilo.FONTE_DA_INTERFACE, estilo.CORPO_DA_INTERFACE))
 
 
 class _ErrosLogados(logging.Handler):

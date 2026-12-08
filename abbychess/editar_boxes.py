@@ -8,7 +8,7 @@ de um box (`_ler_um`): cada edição relê na hora os boxes que criou ou mudou (
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import numpy as np
 from PIL import Image
@@ -38,8 +38,9 @@ def dividir(imagem: Image.Image, boxes: List[BoxEntry], indice: int,
 
     Com `x`, a coluna da página onde cortar, o corte é vertical ali: é o ponto
     que o usuário escolheu no recorte ampliado. Sem `x`, quem decide é o
-    `BoxService.split_box` do PyBoxEditor, que corta no vão mais fundo da tinta
-    e escolhe o eixo sozinho.
+    `BoxService.split_box` do PyBoxEditor, que corta no vão mais fundo da tinta,
+    sempre lado a lado, ao longo da leitura (desde o core 97e3d98; no box girado,
+    o eixo y da imagem).
 
     **Cada parte é aparada à própria tinta.** Num "rp" colado, o box vai da
     altura do x ao fim da perna do "p"; sem aparar, o "r" sairia com a altura
@@ -47,10 +48,12 @@ def dividir(imagem: Image.Image, boxes: List[BoxEntry], indice: int,
     do tamanho de um "p".
 
     **O pingo do "i" não é um glifo.** Em "vi", "wi" e "xi" o vão horizontal sob o
-    pingo é mais fundo que o vertical entre as letras, e o core corta ali (ele diz
-    isso na própria `split_box`): saíam o pingo e o par sem pingo, um em cima do
-    outro, e o pingo solto partia a linha. Quando a parte de cima é só um pingo, o
-    corte vai para o vão vertical mais fundo do resto (`_corte_sob_o_pingo`).
+    pingo é mais fundo que o vertical entre as letras, e o core de antes do 97e3d98
+    escolhia o eixo pelo vão e cortava ali: saíam o pingo e o par sem pingo, um em
+    cima do outro, e o pingo solto partia a linha. Quando a parte de cima é só um
+    pingo, o corte vai para o vão vertical mais fundo do resto (`_corte_sob_o_pingo`).
+    O core do `requirements.lock` já não corta em y o box em pé, e esta guarda não
+    age mais.
 
     As partes entram no lugar do box, a da esquerda (ou de cima) primeiro, sem
     leitura e fora do manual. Com `leitor`, são relidas na hora. Devolve os
@@ -105,9 +108,9 @@ def corte_entre_letras(imagem: Image.Image, box: BoxEntry) -> Optional[int]:
     o corte de `dividir` já cai entre elas; quando ele cortaria em pé, a coluna do vale vertical
     mais fundo da tinta, e sem vale, o meio da largura.
 
-    O core escolhe o eixo pela tinta, e sem vão nenhum corta o box alto em y: o certo para o
-    glifo que o usuário manda dividir, o errado para as letras que ele digitou na linha, que
-    sairiam uma em cima da outra."""
+    O core de antes do 97e3d98 escolhia o eixo pela tinta, e sem vão nenhum cortava o box alto
+    em y: as letras que o usuário digitou na linha sairiam uma em cima da outra. O core do
+    `requirements.lock` já corta lado a lado, e aqui sai sempre `None`."""
     matriz = np.asarray(imagem.convert("L"))
     partes = BoxService.split_box(box, matriz)
     tinta = BoxService._tinta_do_box(box, matriz)
@@ -270,6 +273,14 @@ def juntar(imagem: Image.Image, boxes: List[BoxEntry], i: int, j: int,
     return i
 
 
+def _tamanho(imagem) -> Tuple[int, int]:
+    """(largura, altura) da página: a da imagem PIL, ou a da matriz (`cinza`)."""
+    if isinstance(imagem, Image.Image):
+        return imagem.size
+    altura, largura = imagem.shape[:2]
+    return largura, altura
+
+
 def ajustar(imagem: Image.Image, boxes: List[BoxEntry], indice: int,
             leitor: Optional[LeitorDoLivro] = None, *,
             esquerda: int = 0, cima: int = 0, direita: int = 0, baixo: int = 0) -> BoxEntry:
@@ -278,10 +289,11 @@ def ajustar(imagem: Image.Image, boxes: List[BoxEntry], indice: int,
     Positivo move a borda para a direita ou para baixo, como as coordenadas.
     O box fica dentro da página (`BoxService.clamp_box`) e com pelo menos um
     pixel de cada lado; a leitura antiga, mesmo a manual, vale para o desenho
-    antigo e sai.
+    antigo e sai. A `imagem` pode ser a matriz da página (`cinza`): a janela passa a que já
+    tem, e o Alt+seta não converte a página inteira de novo.
     """
     box = boxes[indice]
-    largura, altura = imagem.size
+    largura, altura = _tamanho(imagem)
     novo = BoxService.clamp_box(replace(box, x1=box.x1 + esquerda, y1=box.y1 + cima,
                                         x2=box.x2 + direita, y2=box.y2 + baixo),
                                 largura, altura)

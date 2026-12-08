@@ -1,4 +1,4 @@
-"""CA-3.7, a parte de dados: `docs/atalhos.yaml` passa nas próprias regras desde o passo 0.
+"""CA-3.7, a parte de dados: `abbychess/atalhos.yaml` passa nas próprias regras desde o passo 0.
 
 Cada regra tem um caso negativo montado à mão, para o verificador não passar por ser
 frouxo. A parte da janela (os atalhos registrados são os do YAML) entra no passo A2.

@@ -43,6 +43,23 @@ from abbychess.app.item_dos_boxes import ItemDosBoxes
 
 #: Com menos glifos que isto, a página não tem mancha a medir (U-14).
 MINIMO_DA_MANCHA = 20
+#: A poeira da margem: até 1 % dos glifos, e só o que um vão de mais que estas larguras
+#: medianas de glifo separa do resto. As letras de um título mais largo que a coluna se
+#: encostam, e ficam (CA-U14 no Seirawan p. 26: a Imagem abria em "CAR PEÇAS").
+VAO_DA_POEIRA = 2.0
+
+
+def _borda_sem_poeira(intervalos, corte: int, vao: float) -> float:
+    """A borda esquerda dos intervalos `(x1, x2)` sem a poeira: dos `corte` mais à esquerda, sai
+    o que um vão de mais que `vao` separa de tudo o que vem depois. Para a direita, os
+    intervalos vão com o sinal trocado."""
+    ordenados = sorted(intervalos)
+    borda, alcance = ordenados[0]
+    for inicio, fim in ordenados[1:corte + 1]:
+        if inicio - alcance > vao:
+            borda = inicio                      # o que ficou à esquerda do vão é poeira
+        alcance = max(alcance, fim)
+    return borda
 
 
 class VisorDePagina(QGraphicsView):
@@ -178,8 +195,9 @@ class VisorDePagina(QGraphicsView):
         self.ir_ao_topo()
 
     def mostrar_boxes(self, boxes: List[BoxEntry], pendentes: set, tabuleiros=(),
-                      cores_dos_tabuleiros=None) -> None:
-        """`cores_dos_tabuleiros`, uma cor por tabuleiro, diz o estado da leitura."""
+                      tracos_dos_tabuleiros=None) -> None:
+        """`tracos_dos_tabuleiros`, um `estilo.Traco` por tabuleiro, diz o estado da leitura
+        pela cor e pelo traço (CA-U5c)."""
         cena = self.scene()
         for item in self._itens:
             cena.removeItem(item)
@@ -188,7 +206,7 @@ class VisorDePagina(QGraphicsView):
             self._destaque = None
         self._trocar_os_boxes(boxes)
         self._tabuleiros = [tuple(t) for t in tabuleiros]
-        self._itens = _desenhar_tabuleiros(cena, self._tabuleiros, cores_dos_tabuleiros)
+        self._itens = _desenhar_tabuleiros(cena, self._tabuleiros, tracos_dos_tabuleiros)
         if self.item_dos_boxes is not None:
             self.item_dos_boxes.trocar(boxes, [gd.estado(b, i in pendentes)
                                                for i, b in enumerate(boxes)])
@@ -326,14 +344,15 @@ class VisorDePagina(QGraphicsView):
         return min((vista.width() - 4) / cena.width(), (vista.height() - 4) / cena.height())
 
     def _mancha(self) -> Optional[tuple]:
-        """A largura do texto impresso, sem os 1 % de glifos mais à margem (a poeira): é ela, e
-        não a folha, que a largura mede (U-14). None sem glifos, ou com a mancha quase vazia."""
+        """A largura do texto impresso, sem a poeira da margem (`VAO_DA_POEIRA`): é ela, e não a
+        folha, que a largura mede (U-14). None sem glifos, ou com a mancha quase vazia."""
         if len(self._boxes) < MINIMO_DA_MANCHA:
             return None
-        esquerdas = sorted(b.x1 for b in self._boxes)
-        direitas = sorted(b.x2 for b in self._boxes)
         corte = len(self._boxes) // 100
-        x1, x2 = esquerdas[corte], direitas[-1 - corte]
+        larguras = sorted(b.x2 - b.x1 for b in self._boxes)
+        vao = VAO_DA_POEIRA * larguras[len(larguras) // 2]
+        x1 = _borda_sem_poeira([(b.x1, b.x2) for b in self._boxes], corte, vao)
+        x2 = -_borda_sem_poeira([(-b.x2, -b.x1) for b in self._boxes], corte, vao)
         folga = (x2 - x1) * 0.03
         return (x1 - folga, x2 + folga) if x2 > x1 else None
 
@@ -482,10 +501,11 @@ class VisorDePagina(QGraphicsView):
         if coluna is None or indice is None or not 0 <= indice < len(self._boxes):
             return
         b = self._boxes[indice]
-        caneta = QPen(estilo.SELECIONADO)
-        caneta.setCosmetic(True)
-        caneta.setWidthF(2)
-        self._corte = self.scene().addLine(coluna, b.y1 - 4, coluna, b.y2 + 4, caneta)
+        fora, dentro = estilo.canetas_da_selecao(2)      # o contorno duplo (CA-U7)
+        for caneta in (fora, dentro):
+            caneta.setCosmetic(True)
+        self._corte = self.scene().addLine(coluna, b.y1 - 4, coluna, b.y2 + 4, fora)
+        QGraphicsLineItem(self._corte.line(), self._corte).setPen(dentro)   # sai junto
         self._corte.setZValue(11)
 
     def marcar_palavra(self, caixa) -> None:
@@ -804,14 +824,15 @@ class VisorDePagina(QGraphicsView):
 # ----------------------------------------------------------------------
 # As partes do visor (funções: a classe não cresce)
 # ----------------------------------------------------------------------
-def _desenhar_tabuleiros(cena: QGraphicsScene, tabuleiros, cores) -> List[QGraphicsRectItem]:
-    """O contorno tracejado de cada tabuleiro, na cor do estado da leitura dele."""
+def _desenhar_tabuleiros(cena: QGraphicsScene, tabuleiros, tracos) -> List[QGraphicsRectItem]:
+    """O contorno de cada tabuleiro, na cor e no traço do estado da leitura dele."""
     itens = []
     for i, (x1, y1, x2, y2) in enumerate(tabuleiros):
-        caneta = QPen(cores[i] if cores else estilo.DIAGRAMA_POR_LER)
+        traco = tracos[i] if tracos else estilo.legenda_dos_diagramas()[0][0]    # por ler
+        caneta = QPen(traco.cor)
         caneta.setCosmetic(True)
-        caneta.setWidthF(2.5)
-        caneta.setStyle(Qt.PenStyle.DashLine)
+        caneta.setWidthF(traco.largura)
+        caneta.setStyle(traco.estilo)
         item = QGraphicsRectItem(x1, y1, x2 - x1, y2 - y1)
         item.setPen(caneta)
         cena.addItem(item)

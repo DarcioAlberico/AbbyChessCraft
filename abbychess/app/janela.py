@@ -21,7 +21,7 @@ O caminho de uso é o do FineReader com treino de padrões:
 A janela só compõe, liga sinais a comandos e desenha o que os eventos dizem (SPEC §14.1).
 Os comandos e o estado estão nos controladores sem Qt (`abbychess.controlador`,
 `abbychess.controladores`); as ações e os menus, em `app/acoes.py` (os atalhos, de
-`docs/atalhos.yaml` por `app/teclado.py`); os painéis, os arranjos e o espaço por projeto,
+`abbychess/atalhos.yaml` por `app/teclado.py`); os painéis, os arranjos e o espaço por projeto,
 em `app/espaco.py`; os diálogos, em `app/dialogos.py`.
 """
 

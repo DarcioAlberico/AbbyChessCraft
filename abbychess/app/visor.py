@@ -43,6 +43,23 @@ from abbychess.app.item_dos_boxes import ItemDosBoxes
 
 #: Com menos glifos que isto, a página não tem mancha a medir (U-14).
 MINIMO_DA_MANCHA = 20
+#: A poeira da margem: até 1 % dos glifos, e só o que um vão de mais que estas larguras
+#: medianas de glifo separa do resto. As letras de um título mais largo que a coluna se
+#: encostam, e ficam (CA-U14 no Seirawan p. 26: a Imagem abria em "CAR PEÇAS").
+VAO_DA_POEIRA = 2.0
+
+
+def _borda_sem_poeira(intervalos, corte: int, vao: float) -> float:
+    """A borda esquerda dos intervalos `(x1, x2)` sem a poeira: dos `corte` mais à esquerda, sai
+    o que um vão de mais que `vao` separa de tudo o que vem depois. Para a direita, os
+    intervalos vão com o sinal trocado."""
+    ordenados = sorted(intervalos)
+    borda, alcance = ordenados[0]
+    for inicio, fim in ordenados[1:corte + 1]:
+        if inicio - alcance > vao:
+            borda = inicio                      # o que ficou à esquerda do vão é poeira
+        alcance = max(alcance, fim)
+    return borda
 
 
 class VisorDePagina(QGraphicsView):
@@ -311,14 +328,15 @@ class VisorDePagina(QGraphicsView):
         return min((vista.width() - 4) / cena.width(), (vista.height() - 4) / cena.height())
 
     def _mancha(self) -> Optional[tuple]:
-        """A largura do texto impresso, sem os 1 % de glifos mais à margem (a poeira): é ela, e
-        não a folha, que a largura mede (U-14). None sem glifos, ou com a mancha quase vazia."""
+        """A largura do texto impresso, sem a poeira da margem (`VAO_DA_POEIRA`): é ela, e não a
+        folha, que a largura mede (U-14). None sem glifos, ou com a mancha quase vazia."""
         if len(self._boxes) < MINIMO_DA_MANCHA:
             return None
-        esquerdas = sorted(b.x1 for b in self._boxes)
-        direitas = sorted(b.x2 for b in self._boxes)
         corte = len(self._boxes) // 100
-        x1, x2 = esquerdas[corte], direitas[-1 - corte]
+        larguras = sorted(b.x2 - b.x1 for b in self._boxes)
+        vao = VAO_DA_POEIRA * larguras[len(larguras) // 2]
+        x1 = _borda_sem_poeira([(b.x1, b.x2) for b in self._boxes], corte, vao)
+        x2 = -_borda_sem_poeira([(-b.x2, -b.x1) for b in self._boxes], corte, vao)
         folga = (x2 - x1) * 0.03
         return (x1 - folga, x2 + folga) if x2 > x1 else None
 

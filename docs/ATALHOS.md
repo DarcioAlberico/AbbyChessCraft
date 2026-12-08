@@ -102,6 +102,7 @@ Gerado de `docs/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à mão.
 | Função da zona: nota | N | N | imagem_areas | F |
 | Função da zona: número de página | P | P | imagem_areas | F |
 | Função da zona: rodapé | R | R | imagem_areas | F |
+| Função da zona: tabela | B | B | imagem_areas | F |
 | Função da zona: texto | T | T | imagem_areas | F |
 | Função da zona: título | H | H | imagem_areas | F |
 | Ordenar áreas | — | — | imagem_areas | F |

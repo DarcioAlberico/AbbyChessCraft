@@ -104,7 +104,20 @@ def test_o_menu_da_area_tem_imagem_e_ela_vira_imagem(app, janela):  # noqa: F811
     acoes["Imagem"].trigger()
     z = janela.projeto.carregar_zonas(0)[0]
     assert (z.tipo, z.funcao) == (zn.IMAGEM, "figura")
-    assert janela.acoes_das_funcoes[-2].shortcut().toString() == "I"
+    assert janela.acoes_das_funcoes[-3].shortcut().toString() == "I"
+
+
+def test_o_menu_da_area_tem_tabela_e_ela_sai_do_texto(app, janela):  # noqa: F811
+    janela.acao_areas.setChecked(True)
+    janela.modo_areas(True)
+    _esperar(app, janela)
+    acoes = {a.text().split("\t")[0]: a for a in janela.visor.menu_da_zona(0).actions()}
+    assert acoes["Tabela"].text() == "Tabela\tB"
+    acoes["Tabela"].trigger()
+    z = janela.projeto.carregar_zonas(0)[0]
+    assert (z.tipo, z.funcao) == (zn.IMAGEM, "tabela")
+    assert janela.acoes_das_funcoes[-2].shortcut().toString() == "B"
+    assert janela.editor_de_area.campo.findData("tabela") >= 0
 
 
 def test_funcao_e_ordem_das_areas_atualizam_o_documento_e_desfazem(app, janela):  # noqa: F811

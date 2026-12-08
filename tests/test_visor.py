@@ -346,6 +346,36 @@ def test_zoom_no_item_atual_e_shift_roda(app, janela):
     assert barra.value() > antes
 
 
+def test_ctrl_roda_amplia_no_cursor_depois_do_editor_de_areas(app):
+    """O reconhecimento fecha o editor de áreas, que desliga o rastreio do mouse; o Ctrl+roda
+    seguia a âncora do Qt (o último movimento visto) e ampliava em volta de um ponto velho."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QPixmap, QWheelEvent
+
+    from abbychess.app.visor import VisorDePagina
+
+    visor = VisorDePagina()
+    visor.resize(500, 400)
+    visor.show()
+    app.processEvents()
+    visor.mostrar_pagina(QPixmap(2000, 3000))
+    visor.definir_modo_areas(True)
+    visor.definir_modo_areas(False)
+    visor.zoom_100()
+    visor.centerOn(1000, 1500)
+    cursor = QPointF(80, 60)                # longe do meio da vista
+    antes = visor.mapToScene(cursor.toPoint())
+    for _ in range(3):
+        visor.wheelEvent(QWheelEvent(cursor, cursor, QPoint(0, 0), QPoint(0, 120),
+                                     Qt.MouseButton.NoButton,
+                                     Qt.KeyboardModifier.ControlModifier,
+                                     Qt.ScrollPhase.NoScrollPhase, False))
+    depois = visor.mapToScene(cursor.toPoint())
+    assert visor.escala() > 1.4
+    assert abs(depois.x() - antes.x()) <= 2 and abs(depois.y() - antes.y()) <= 2
+    visor.close()
+
+
 def test_pixmap_em_cache_vale_so_para_a_mesma_imagem(app, janela):
     from PIL import Image
 

@@ -232,6 +232,22 @@ class VisorDePagina(QGraphicsView):
         self.modo_zoom = modo
         self.zoom_mudou.emit(self.escala(), limite if avisar else "")
 
+    def _escalar_no_ponto(self, nova: float, ponto) -> None:
+        """O zoom da roda: o ponto da página sob `ponto` (da vista) fica sob ele. A âncora do Qt
+        (AnchorUnderMouse) usa o último movimento do mouse que a vista viu, e ele para de
+        chegar quando o rastreio do mouse sai (o editor de áreas o desliga ao fechar, e o
+        reconhecimento o fecha): o zoom ia para um ponto velho."""
+        tela = ponto.toPoint()
+        na_pagina = self.mapToScene(tela)
+        ancora = self.transformationAnchor()
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
+        self._escalar(nova)
+        self.setTransformationAnchor(ancora)
+        desvio = self.mapFromScene(na_pagina) - tela
+        barra_h, barra_v = self.horizontalScrollBar(), self.verticalScrollBar()
+        barra_h.setValue(barra_h.value() + desvio.x())
+        barra_v.setValue(barra_v.value() + desvio.y())
+
     def zoom_mais(self) -> None:
         self._escalar(self.escala() * self.PASSO_DO_ZOOM)
 
@@ -776,7 +792,7 @@ class VisorDePagina(QGraphicsView):
         modificadores = evento.modifiers()
         if modificadores & Qt.KeyboardModifier.ControlModifier:
             fator = self.PASSO_DA_RODA if evento.angleDelta().y() > 0 else 1 / self.PASSO_DA_RODA
-            self._escalar(self.escala() * fator)        # ancorado no cursor (a âncora da vista)
+            self._escalar_no_ponto(self.escala() * fator, evento.position())
             return
         if modificadores & Qt.KeyboardModifier.ShiftModifier:
             barra = self.horizontalScrollBar()

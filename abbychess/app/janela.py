@@ -175,6 +175,7 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         self.verificacao.anterior.connect(lambda: self.fila.andar_no_painel(-1))
         self.verificacao.ignorar_todas.connect(v.ignorar_todas)
         self.verificacao.adicionar.connect(self._adicionar_palavra)
+        self.verificacao.perguntar_ao_gemma.connect(v.perguntar_ao_gemma)
         self.verificacao.glifo_escolhido.connect(self._glifo_da_palavra)
 
         self.texto = VistaDoDocumento()         # o Documento (§6.1), só leitura até o D1

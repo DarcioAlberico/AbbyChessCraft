@@ -64,7 +64,9 @@ _LANCE = re.compile(rf"^[(\[]?(\d+\.+)?({_PECA}?[a-h]?[1-8]?[x:]?[a-h][1-8](=?{_
 #: Um lance na notação descritiva dos livros em português, espanhol e francês ("P4R", "C3BD",
 #: "BxPB", "DxC3T+!", "R3R+desc.", "C3AR", "F4D"): a peça, e a casa com a fileira antes da
 #: coluna (T, C, e o B do bispo, o A do alfil ou o F do fou, com o R ou a D do lado; ou D e R
-#: sozinhas); na tomada, a peça tomada e a casa dela, se o livro a dá. A casa sozinha ("4BR.")
+#: sozinhas); a peça pode vir com o lado ("TR") ou com a coluna onde está ("TC"), e com a
+#: casa de onde sai entre parênteses ("C(4)2R"); na tomada, com "x" ou "×", a peça tomada e a
+#: casa dela, se o livro a dá. A casa sozinha ("4BR.")
 #: também, como a "f7" do algébrico. Basta reconhecer: a legalidade e a fila Lances jogam a
 #: descritiva por `descritiva`, que sabe o idioma; aqui, sem ele, o B, o A e o F valem juntos.
 _COLUNA = r"(?:[TCBAF][RD]?|[RD])"
@@ -73,10 +75,12 @@ _COLUNA = r"(?:[TCBAF][RD]?|[RD])"
 _NUMERO_DO_LANCE = r"(?:\d+(?:\.+|[—–]\.*))?"
 _NUMERO_DO_LANCE_INGLES = r"(?:\d+(?:[—–]\.*|\.*))?"
 _CASA = rf"[1-8]{_COLUNA}"
-_PECA_DESCRITIVA = rf"(?:[TCBAF][RD]|[RDTBCAF]|P{_COLUNA}?)"
+_PECA_DESCRITIVA = rf"(?:[TCBAF][TCBAF]?[RD]?|[RD]|P{_COLUNA}?)"
+_ORIGEM = rf"(?:\((?:{_CASA}|[1-8])\))?"
 _LANCE_DESCRITIVO = re.compile(
-    rf"^[(\[]?{_NUMERO_DO_LANCE}({_PECA_DESCRITIVA}[-–]?{_CASA}|{_PECA_DESCRITIVA}[x:]"
-    rf"{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBCAF])?[+#‡†]*[!?]*(desc\.)?[)\],.;:]*$")
+    rf"^[(\[]?{_NUMERO_DO_LANCE}({_PECA_DESCRITIVA}{_ORIGEM}[-–]?{_CASA}|{_PECA_DESCRITIVA}"
+    rf"{_ORIGEM}[x:×]{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBCAF])?[+#‡†]*[!?]*"
+    r"(desc\.|[ea]\.p\.)?[)\],.;:]*$")
 #: O lance na descritiva inglesa ("P-K4", "N-KB3", "Q-R5ch", "QBPxP", "N-B6dis.ch"): a coluna
 #: antes da fileira, o hífen, o "Kt" do cavalo e o xeque por extenso (`descritiva`).
 _LANCE_DESCRITIVO_INGLES = re.compile(

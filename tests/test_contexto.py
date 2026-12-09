@@ -292,3 +292,9 @@ def test_o_lote_troca_pela_sugestao_da_linha_e_so_por_ela():
     boxes = _linha_medida("the pawn,s and dog,s", altos={7, 15})
     assert contexto.lote_da_lista(boxes, {","}, "'") == [7, 15]
     assert contexto.lote_da_lista(boxes, {","}, ".") == []
+
+
+def test_o_numero_com_travessao_colado_ao_lance_descritivo():
+    """"7—P4TD" (o Fischer em português): o número com travessão também é número do lance."""
+    assert _marcados("7—P4TD") == "." * 6
+    assert _marcados("10—...CD3B") == "." * 10

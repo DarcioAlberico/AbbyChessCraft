@@ -256,3 +256,14 @@ def test_o_ponto_e_virgula_entre_os_pares_nao_corta_a_linha():
     assert _rotulos("1.e4 e5; 1.d4 d5", "pt") == ["1.e4", "1...e5"]
     assert _rotulos("1.e4 e5; e o resto 2.Cf3", "pt") == ["1.e4", "1...e5"]
     assert _rotulos("1.e4 e5; (2.f4) 2.Cf3", "pt") == ["1.e4", "1...e5"]
+
+
+def test_o_numero_com_travessao():
+    """O Fischer em português imprime o número com travessão ("7 — P4TD", "10 — ... CD3B",
+    "1—P4R"): é o número do lance. Antes de prosa, o travessão segue travessão."""
+    assert _rotulos("1 — P4R P3R 2 — P4D P4D", "pt") == ["1.P4R", "1...P3R", "2.P4D", "2...P4D"]
+    assert _rotulos("1—P4R P3R 2—P4D P4D", "pt") == ["1.P4R", "1...P3R", "2.P4D", "2...P4D"]
+    assert _rotulos("10 — ... CD3B 11 — O-O", "pt") == ["10...CD3B", "11.O-O"]
+    assert _rotulos("10—...CD3B 11—O-O", "pt") == ["10...CD3B", "11.O-O"]
+    assert _rotulos("12 — BxP+!, RxB; 13 — C5C+ etc.", "pt") == ["12.BxP+", "12...RxB", "13.C5C+"]
+    assert _rotulos("de 1 — a resposta 2 — P4D", "pt") == ["2.P4D"]

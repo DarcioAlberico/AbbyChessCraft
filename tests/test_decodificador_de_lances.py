@@ -304,3 +304,9 @@ def test_o_ponto_e_virgula_entre_os_pares_nao_perde_a_posicao():
         ("e4", "legal"), ("e5", "legal"), ("d4", "sem_posicao"), ("d5", "sem_posicao")]
     assert _estados(d, "1.e4 e5; Nf3 2.Nf3") == [
         ("e4", "legal"), ("e5", "legal"), ("Nf3", "sem_posicao"), ("Nf3", "sem_posicao")]
+
+
+def test_o_numero_com_travessao_anda_na_fila():
+    d = _Diagrama("d", INICIAL + " w - - 0 1")
+    assert _estados(d, "1 — P4R P3R 2—P4D P4D", chave="pt") == [
+        ("P4R", "legal"), ("P3R", "legal"), ("P4D", "legal"), ("P4D", "legal")]

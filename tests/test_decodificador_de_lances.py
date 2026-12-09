@@ -204,3 +204,31 @@ def test_lances_por_conferir():
     assert dl.lances_por_conferir(documento, set(), "KQRBN") == 2
     assert dl.lances_por_conferir(documento, confirmados, "KQRBN") == 1
     assert dl.lances_por_conferir(documento, set(documento.chars), "KQRBN") == 0
+
+
+# ----------------------------------------------------------------------
+# A notação descritiva (PPD, parte 3)
+# ----------------------------------------------------------------------
+
+def test_a_descritiva_anda_na_posicao_do_diagrama():
+    d = _Diagrama("d", INICIAL + " w - - 0 1")
+    assert _estados(d, "1.P4R P4R 2.C3BR C3BD 3.B5C P3TD 4.BxC PDxB", chave="RDTBC") == [
+        ("P4R", "legal"), ("P4R", "legal"), ("C3BR", "legal"), ("C3BD", "legal"),
+        ("B5C", "legal"), ("P3TD", "legal"), ("BxC", "legal"), ("PDxB", "legal")]
+
+
+def test_o_lance_descritivo_errado_fica_com_marca_e_os_seguintes_sem_posicao():
+    d = _Diagrama("d", INICIAL + " w - - 0 1")
+    documento, diagramas = _documento(d, "1.P4R P4R 2.B5T C3BD")
+    saida = dl.decodificar(documento, diagramas, "RDTBC")
+    assert [(t.impresso, t.estado) for t in saida.lances] == [
+        ("P4R", "legal"), ("P4R", "legal"), ("B5T", "ilegal"), ("C3BD", "sem_posicao")]
+    assert "não se joga aqui" in saida.ilegais[0].motivo
+
+
+def test_o_lance_descritivo_ambiguo_fica_com_marca():
+    d = _Diagrama("d", INICIAL + " w - - 0 1")
+    documento, diagramas = _documento(d, "1.C3B")
+    saida = dl.decodificar(documento, diagramas, "RDTBC")
+    assert [t.estado for t in saida.lances] == ["ilegal"]
+    assert "é ambíguo aqui" in saida.ilegais[0].motivo

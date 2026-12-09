@@ -295,7 +295,7 @@ def test_o_en_passant_descritivo_no_primeiro_lance():
     com a casa dele, como o "exd6" do algébrico (análise dos 15 livros, PPD "Fora")."""
     fen = "4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1"
     for texto, idioma in (("1. PxP a.p.", "pt"), ("1. P×P a.p.", "es"), ("1. PxP", "pt"),
-                          ("1 PxP e.p.", "en"), ("1. PxP a.p. R2R", "pt")):
+                          ("1 PxP e.p.", "en"), ("1. PxP a.p. R1B", "pt")):
         v = lc.validar(fen, lc.primeira_linha(texto, idioma), lado="w")
         assert (v.estado, v.lances[:1]) == (lc.CONFIAVEL, ("exd6",)), texto
     # As pretas: o peão branco acabou de andar duas casas.

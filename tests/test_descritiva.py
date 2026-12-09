@@ -53,6 +53,8 @@ def _movimento(posicao: str, lance: str) -> str:
     (_DAMA_ENTRE_DOIS_CAVALOS, "DxC3TD", "d3a3"),
     (_DUAS_TORRES, "TD1D", "a1d1"),                     # o lado da peça desempata
     (_DUAS_TORRES, "TR1D", "h1d1"),
+    (_DUAS_TORRES, "T(1TD)1D", "a1d1"),                 # a casa de onde a peça sai
+    (_DUAS_TORRES, "T(1TR)1D", "h1d1"),
     (_PEAO_NA_SETIMA, "P8T=D", "a7a8q"),
     (_PEAO_NA_SETIMA, "P8T(C)", "a7a8n"),
     (_PEAO_NA_SETIMA, "P8T", "a7a8q"),                  # sem a peça, a dama

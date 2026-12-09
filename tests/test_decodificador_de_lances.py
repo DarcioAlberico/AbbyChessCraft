@@ -232,3 +232,10 @@ def test_o_lance_descritivo_ambiguo_fica_com_marca():
     saida = dl.decodificar(documento, diagramas, "RDTBC")
     assert [t.estado for t in saida.lances] == ["ilegal"]
     assert "é ambíguo aqui" in saida.ilegais[0].motivo
+
+
+def test_os_pontos_soltos_dizem_que_as_pretas_jogam():
+    """Xadrez Básico, p. 252: "1. . . . D6T+!! 2. RxD"; a dama preta de h7 joga em h3."""
+    d = _Diagrama("d", "k7/7q/8/8/8/8/6K1/8 b - - 0 1")
+    assert _estados(d, "1. . . . D6T+!! 2. RxD", chave="RDTBC") == [
+        ("D6T", "legal"), ("RxD", "legal")]

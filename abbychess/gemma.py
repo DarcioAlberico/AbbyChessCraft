@@ -237,8 +237,20 @@ def chave(png: bytes, modelo: str = MODELO) -> str:
 _JUNTAS = 3
 
 
+#: As trocas do OCR que o alinhamento não conta: com o "0" de "impede 0 ataque" diferente do
+#: "o" lido, sair mais barato juntar "impede0" a "impede" e partir "oataque" em "o ataque", e
+#: a opinião "o" ia para o primeiro "a" de "ataque" (Seirawan, p. 24).
+_DOBRAS = str.maketrans({"0": "o", "1": "l"})
+#: O hífen do fim da linha, e o que o OCR lê no lugar dele ("bran:" de "bran-", p. 25).
+_HIFENS = "-‐–—~¬:"
+
+
 def _comparavel(texto: str) -> str:
-    return camada._limpa(texto).lower()
+    return camada._limpa(texto).lower().translate(_DOBRAS)
+
+
+def _sem_hifen(texto: str) -> str:
+    return texto.rstrip(_HIFENS)
 
 
 def _partir(caixa: Caixa, textos: Sequence[str]) -> List[Caixa]:
@@ -268,6 +280,13 @@ JUNTAR = 0.9
 #: Caro o bastante para que juntar "kings am" e partir "andvertical" não saia mais barato
 #: que trocar "am" por "and" (0,6): a palavra curta engolida pela vizinha passa do limiar.
 _PRECO_DE_PARTIR = 0.3
+#: A palavra partida no fim da linha ("bran-" e "cas") o Gemma lê inteira ("brancas") ou
+#: partida em outro lugar ("mobiliz-" e "ado" para "mobili-" e "zado"). Ali a quebra da linha
+#: explica a diferença: o preço é menor que o de duas trocas quase iguais.
+_PRECO_DA_QUEBRA = 0.1
+#: E a grafia pode estar mais longe que no juntar da mesma linha: "estraté—" e "a" (o "gia"
+#: mal lido) com "estratégia" dão 0,89 (Seirawan, p. 27).
+QUEBRA = 0.85
 
 
 def _na_mesma_linha(palavras: Sequence[PalavraDoOcr]) -> bool:
@@ -294,7 +313,29 @@ def _partir_ou_juntar(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence
             saida.append((_distancia(a[i - 1], "".join(b[j - k:j])), (1, k), PARTIR))
         if i >= k and j >= 1 and _na_mesma_linha(ocr[i - k:i]):
             saida.append((_distancia("".join(a[i - k:i]), b[j - 1]), (k, 1), JUNTAR))
-    return [(d + _PRECO_DE_PARTIR, p) for d, p, limiar in saida if 1 - d >= limiar]
+    saida = [(d + _PRECO_DE_PARTIR, p) for d, p, limiar in saida if 1 - d >= limiar]
+    return saida + _quebras(ocr, a, b, i, j)
+
+
+def _quebras(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],
+             i: int, j: int) -> List[Tuple[float, Passo]]:
+    """(custo, passo) de ler as duas palavras do OCR antes de `i`, a do fim de uma linha (com
+    o hífen, ou o que o OCR leu no lugar dele: "superi," na p. 26) e a do começo da outra,
+    como uma palavra partida: igual à lida `j - 1` (o Gemma juntou) ou às duas antes de `j`
+    juntas (o Gemma partiu em outro lugar). Sem o hífen, o "de" do fim da linha e o
+    "17...Dc5" da outra (p. 17) davam 0,89 com o "17...Dc5" lido."""
+    if (i < 2 or _na_mesma_linha(ocr[i - 2:i])
+            or not ocr[i - 2].texto.endswith(tuple(_HIFENS + ","))):
+        return []
+    partida = _sem_hifen(a[i - 2]) + a[i - 1]
+    saida = []
+    for k in (1, 2):
+        if j >= k:
+            lida = _sem_hifen(b[j - 2]) + b[j - 1] if k == 2 else b[j - 1]
+            d = _distancia(partida, lida)
+            if 1 - d >= QUEBRA:
+                saida.append((d + _PRECO_DA_QUEBRA, (2, k)))
+    return saida
 
 
 def _passos(ocr, a, b, i: int, j: int) -> List[Tuple[float, Passo]]:
@@ -338,12 +379,57 @@ def _palavras_do_par(ocr: Sequence[PalavraDoOcr], lidas: Sequence[str],
                      i1: int, i2: int, j1: int, j2: int) -> List[camada.PalavraDaCamada]:
     """As palavras lidas do par com a caixa delas: a da palavra do OCR, partida quando ela
     virou várias, ou a das palavras juntadas. Sem par, nada."""
-    if i2 - i1 == 1 and j2 > j1:
-        pedacos = _partir(ocr[i1].caixa, lidas[j1:j2]) if j2 - j1 > 1 else [ocr[i1].caixa]
-        return [camada.PalavraDaCamada(c, t) for c, t in zip(pedacos, lidas[j1:j2])]
-    if i2 - i1 > 1 and j2 - j1 == 1:
+    if j2 == j1 or i2 == i1:
+        return []
+    if i2 - i1 == 2 and not _na_mesma_linha(ocr[i1:i2]):
+        return _metades(ocr[i1], ocr[i1 + 1], lidas[j1:j2])
+    if i2 - i1 == 1:
+        return _de_uma(ocr[i1], lidas[j1:j2])
+    if j2 - j1 == 1:
         return [camada.PalavraDaCamada(_caixa_de([p.caixa for p in ocr[i1:i2]]), lidas[j1])]
     return []
+
+
+def _de_uma(palavra: PalavraDoOcr, lidas: Sequence[str]) -> List[camada.PalavraDaCamada]:
+    """A palavra do OCR lida como uma (com o trema dela) ou como várias (a caixa partida)."""
+    if len(lidas) == 1:
+        return [camada.PalavraDaCamada(palavra.caixa, _com_o_trema(palavra.texto, lidas[0]))]
+    return [camada.PalavraDaCamada(c, t) for c, t in zip(_partir(palavra.caixa, lidas), lidas)]
+
+
+def _metades(fim: PalavraDoOcr, comeco: PalavraDoOcr,
+             lidas: Sequence[str]) -> List[camada.PalavraDaCamada]:
+    """A palavra partida no fim da linha: a leitura do Gemma, junta, partida onde o OCR a
+    partiu, cada metade na caixa da sua. "predeter-" e "minada." com "predeterminada." dão
+    "predeter" e "minada.": a opinião não põe a palavra inteira numa das metades."""
+    lida = _sem_hifen(lidas[0]) + lidas[1] if len(lidas) == 2 else lidas[0]
+    corte = _onde_cortar(_sem_hifen(fim.texto), comeco.texto, lida)
+    return [camada.PalavraDaCamada(fim.caixa, _com_o_trema(fim.texto, lida[:corte])),
+            camada.PalavraDaCamada(comeco.caixa, _com_o_trema(comeco.texto, lida[corte:]))]
+
+
+def _onde_cortar(antes: str, depois: str, lida: str) -> int:
+    """Em que letra de `lida` cai a divisa entre `antes` e `depois`, pelas letras iguais."""
+    corte = len(antes)
+    blocos = SequenceMatcher(None, (antes + depois).lower().translate(_DOBRAS),
+                             lida.lower().translate(_DOBRAS), autojunk=False).get_opcodes()
+    for _, i1, i2, j1, j2 in blocos:
+        if i1 <= corte <= i2:
+            return j1 + round((corte - i1) * (j2 - j1) / max(i2 - i1, 1))
+    return min(corte, len(lida))
+
+
+def _com_o_trema(ocr: str, lida: str) -> str:
+    """A leitura com o trema que o OCR viu e o Gemma tirou: ele moderniza "tranqüilo" para
+    "tranquilo", e o livro é de antes do Acordo (Seirawan, p. 22, 24 e 27)."""
+    letras = list(lida)
+    blocos = SequenceMatcher(None, ocr.lower(), lida.lower(), autojunk=False).get_opcodes()
+    for tag, i1, i2, j1, j2 in blocos:
+        if tag == "replace" and i2 - i1 == j2 - j1:
+            for k in range(i2 - i1):
+                if ocr[i1 + k] in "üÜ" and lida[j1 + k] in "uU":
+                    letras[j1 + k] = "ü" if lida[j1 + k] == "u" else "Ü"
+    return "".join(letras)
 
 
 def alinhar(ocr: Sequence[PalavraDoOcr], leitura: str) -> List[camada.PalavraDaCamada]:
@@ -358,8 +444,26 @@ def alinhar(ocr: Sequence[PalavraDoOcr], leitura: str) -> List[camada.PalavraDaC
     lidas = leitura.split()
     a = [_comparavel(p.texto) for p in ocr]
     b = [_comparavel(t) for t in lidas]
-    return [palavra for par in _caminho(_tabela(ocr, a, b))
-            for palavra in _palavras_do_par(ocr, lidas, *par)]
+    pares = _caminho(_tabela(ocr, a, b))
+    if lidas and not lidas[-1].endswith(_FIM_DE_FRASE):
+        pares = _sem_a_ultima_se_cortada(pares)
+    return [palavra for par in pares for palavra in _palavras_do_par(ocr, lidas, *par)]
+
+
+#: Como termina a leitura que o Gemma não cortou no meio.
+_FIM_DE_FRASE = (".", "!", "?", ":", ";", ")", "»", '"', "”", "-")
+
+
+def _sem_a_ultima_se_cortada(pares: List[Tuple[int, int, int, int]]
+                             ) -> List[Tuple[int, int, int, int]]:
+    """Os pares sem o da última palavra lida quando o OCR segue sem par depois dela: o Gemma
+    parou no meio, e a última palavra dele pode ser metade ("considera" no lugar de
+    "considerações", Seirawan, p. 24). Com a leitura terminada em ponto, o OCR que sobra é
+    outra coisa ("hran as." com "brancas.", p. 26)."""
+    com_lida = [k for k, (_, _, j1, j2) in enumerate(pares) if j2 > j1]
+    if not com_lida or com_lida[-1] == len(pares) - 1:
+        return pares
+    return pares[:com_lida[-1]] + pares[com_lida[-1] + 1:]
 
 
 # ----------------------------------------------------------------------

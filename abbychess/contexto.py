@@ -149,6 +149,23 @@ def _pede_algarismo(chars: Sequence[str], trocada: Sequence[str]) -> bool:
     return bool(com_algarismo and _NUMERO.match("".join(trocada)))
 
 
+#: As trocas do OCR na descritiva inglesa (Eagan, *Chess Traps*, pelo Internet Archive): o Q
+#: lido O, o 1 lido I, l, | ou i ("Kt-Ktich"), o 5 lido S.
+_TROCAS_DA_INGLESA = {"O": "Q", "I": "1", "l": "1", "|": "1", "i": "1", "S": "5"}
+
+
+def _trocas_da_inglesa(chars: Sequence[str]) -> List[Optional[str]]:
+    """Para cada glifo, o que a descritiva inglesa pede no lugar dele ("O--Kt3", "R--BI",
+    "Q-KS"), ou None: só quando as trocas fazem da palavra um lance inglês que ela não era. Na
+    casa inglesa só cabem K, Q, R, N, B, Kt e um algarismo: a troca é quase certa."""
+    trocas = [_TROCAS_DA_INGLESA.get(c) for c in chars]
+    nada: List[Optional[str]] = [None] * len(chars)
+    if not any(trocas) or _e_lance(chars) or _e_lance_descritivo(chars):
+        return nada
+    trocada = "".join(t or c for t, c in zip(trocas, chars))
+    return trocas if _LANCE_DESCRITIVO_INGLES.match(trocada) else nada
+
+
 def _na_outra_caixa(c: str, maiuscula: bool) -> str:
     """A letra trocada de caixa, com o I e o l que se confundem pelo desenho."""
     if maiuscula:
@@ -162,6 +179,9 @@ def julgar_palavra(chars: Sequence[str]) -> List[Optional[str]]:
     algarismos = _algarismos_pedidos(chars)
     if any(algarismos):
         return algarismos
+    inglesa = _trocas_da_inglesa(chars)
+    if any(inglesa):
+        return inglesa
     if _e_lance(chars) or _e_lance_descritivo(chars):
         return saida
     tipos = [_tipo(c) for c in chars]

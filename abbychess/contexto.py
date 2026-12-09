@@ -582,7 +582,8 @@ def _pela_forma(pagina, linhas: Sequence[Sequence[Sequence[int]]], char,
     era ("1a" é "la", "l" sozinho é "1"; `_troca_pela_forma`). Os já julgados ficam."""
     entry = {b.gid: b.entry for b in pagina.boxes if b.entry.char}
     palavras = [(p, "".join(char[g] for g in p)) for linha in linhas for p in linha]
-    formas = _formas_da_pagina(palavras, entry)
+    formas = _formas_da_pagina(palavras, entry, getattr(pagina, "forma_do_livro", None),
+                               julgados)
     saida: Dict[int, str] = {}
     if formas is None:
         return saida
@@ -622,20 +623,33 @@ def _numero_ou_lance(texto: str) -> bool:
     return bool(_NUMERO.match(texto)) or _e_lance(list(texto))
 
 
-def _formas_da_pagina(palavras, entry) -> Optional[Tuple[Tuple[float, float], ...]]:
-    """((altura, largura) do l, (altura, largura) do 1): as medianas do l das palavras de
-    três letras ou mais e do 1 dos números e lances. None com menos de `FORMAS_DA_PAGINA` de
-    algum deles, ou quando as duas formas são iguais (Mirkovic, *Chess School 1*)."""
-    do_l, do_um = [], []
+def _formas_da_pagina(palavras, entry, do_livro=None, fora: Collection[int] = ()
+                      ) -> Optional[Tuple[Tuple[float, float], ...]]:
+    """((altura, largura) do l, (altura, largura) do 1): as medianas das referências da
+    página (`_referencias_da_forma`). Com menos de `FORMAS_DA_PAGINA` de alguma delas, a forma
+    do livro (`do_livro`, `resumo_do_livro.forma_do_livro`); None quando as duas formas são
+    iguais (Mirkovic, *Chess School 1*): a página que mede e não separa não usa a do livro."""
+    do_l, do_um = _referencias_da_forma(palavras, entry, fora)
+    if min(len(do_l), len(do_um)) < FORMAS_DA_PAGINA:
+        return do_livro
+    formas = (_forma_mediana(do_l), _forma_mediana(do_um))
+    return None if formas[0] == formas[1] else formas
+
+
+def _referencias_da_forma(palavras, entry, fora: Collection[int] = ()
+                          ) -> Tuple[List[Tuple[int, int]], ...]:
+    """(as (altura, largura) do l, as do 1) que o contexto rotula: o l das palavras de três
+    letras ou mais e o 1 dos números e lances, sem os glifos `fora`, que o juízo já marcou (o
+    "e1" do artigo é lance, e o l dele era 13 das 16 referências do 1 na p. 136 do Grau)."""
+    entry = {g: e for g, e in entry.items() if g not in fora}
+    do_l: List[Tuple[int, int]] = []
+    do_um: List[Tuple[int, int]] = []
     for palavra, texto in palavras:
         if texto.isalpha() and len(texto) >= 3:
             do_l += _dimensoes_dos(palavra, entry, "l")
         elif _numero_ou_lance(texto):
             do_um += _dimensoes_dos(palavra, entry, "1")
-    if min(len(do_l), len(do_um)) < FORMAS_DA_PAGINA:
-        return None
-    formas = (_forma_mediana(do_l), _forma_mediana(do_um))
-    return None if formas[0] == formas[1] else formas
+    return do_l, do_um
 
 
 def _dimensoes_dos(palavra: Sequence[int], entry, lido: str) -> List[Tuple[int, int]]:
@@ -778,7 +792,8 @@ _TRAVA = threading.Lock()
 def _chave(pagina) -> tuple:
     """O que a regra lê: o caractere e a caixa de cada glifo, e as decisões de palavra."""
     return (tuple((b.gid, b.entry.char, b.entry.x1, b.entry.y1, b.entry.x2, b.entry.y2,
-                   getattr(b.entry, "angulo", 0)) for b in pagina.boxes), pagina.decisoes)
+                   getattr(b.entry, "angulo", 0)) for b in pagina.boxes), pagina.decisoes,
+            getattr(pagina, "forma_do_livro", None))
 
 
 def julgar(pagina) -> Dict[int, str]:

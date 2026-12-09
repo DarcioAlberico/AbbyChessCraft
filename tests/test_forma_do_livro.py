@@ -1,5 +1,5 @@
-"""A forma do l e do 1 do livro (`contexto.forma_do_livro`): os rótulos do contexto de cada
-página (`contexto.amostras_da_forma`) vão ao resumo do `livro.json`, e a página aberta pelo
+"""A forma do l e do 1 do livro (`resumo_do_livro.forma_do_livro`): os rótulos do contexto de cada
+página (`resumo_do_livro.amostras_da_forma`) vão ao resumo do `livro.json`, e a página aberta pelo
 projeto traz a forma do livro, que o juízo usa onde ela não mede sozinha."""
 
 from __future__ import annotations

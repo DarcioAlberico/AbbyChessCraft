@@ -34,9 +34,10 @@ log = logging.getLogger(__name__)
 #: A versão do formato de `livro.json`; outra versão é refeita das páginas.
 #: 2: a confiança 1,0 ganhou a faixa 100 do histograma; 3: o `pid` de cada página e os
 #: estados de §4.4; 4: chaveado por `pid` (passo L), com o índice da página no PDF em cada
-#: resumo (os caches anteriores são refeitos); 5: as amostras da forma do l e do 1 de cada
-#: página (`forma_do_l_e_1`, `amostras_da_forma`).
-VERSAO_DO_LIVRO = 5
+#: resumo (os caches anteriores são refeitos). Uma chave a mais não muda a versão (M2): a
+#: página sem ela conta como desconhecida até ser gravada de novo (as amostras da forma,
+#: `forma_do_l_e_1`, desde 09/12/2026).
+VERSAO_DO_LIVRO = 4
 
 
 class ResumoDoLivro:
@@ -238,7 +239,8 @@ class ResumoDoLivro:
 
     @staticmethod
     def _da_forma(pagina: Pagina) -> dict:
-        return {"forma_do_l_e_1": amostras_da_forma(pagina)} if pagina.boxes else {}
+        amostras = amostras_da_forma(pagina) if pagina.boxes else {}
+        return {"forma_do_l_e_1": amostras} if any(amostras.values()) else {}
 
     def _da_forma_guardada(self, pagina: Pagina) -> dict:
         """As amostras da última gravação, como `_dos_lances_guardados`: o Enter não monta as

@@ -13,6 +13,8 @@ from abbychess import resumo_do_livro as rl
 from abbychess import pagina as pg
 from abbychess.leitor import FONTE_LIVRO, FONTE_MANUAL, FONTE_NATIVA
 from abbychess.projeto import Limiares, pendentes_pelo_histograma, resumo_das_confiancas
+from tests.formas_do_l_e_1 import (_FORMA_DO_GRAU, _L_COMO_UM, _REFERENCIAS, _UM_COMO_L,
+                                   _linha_de_formas)
 
 
 def _marcados(palavra: str) -> str:
@@ -465,29 +467,6 @@ def test_a_letra_antes_de_numero_sem_lance_fica(texto):
 # A forma do l e do 1: a altura e a largura que a página mede
 # ----------------------------------------------------------------------
 
-#: No texto dos testes, o 1 desenhado como l e o l desenhado como 1.
-_UM_COMO_L, _L_COMO_UM = "¹", "ł"
-
-
-def _linha_de_formas(texto: str, forma_do_l=(29, 7), forma_do_um=(28, 9)):
-    """Uma linha com o l e o 1 do Grau (Rudimentos): o l de 29×7 px, o 1 de 28×9; as outras
-    letras de 20×10. `_UM_COMO_L` e `_L_COMO_UM` marcam o glifo lido com a forma do outro."""
-    formas = {"l": forma_do_l, _L_COMO_UM: forma_do_um, "1": forma_do_um, _UM_COMO_L: forma_do_l}
-    lidos = {_UM_COMO_L: "1", _L_COMO_UM: "l"}
-    boxes, x = [], 40
-    for c in texto:
-        if c == " ":
-            x += 12
-            continue
-        altura, largura = formas.get(c, (20, 10))
-        base = 98 if c == "'" else 120                  # o apóstrofo no alto, e não vírgula
-        altura = 8 if c == "'" else altura
-        boxes.append(BoxEntry(lidos.get(c, c), x, base - altura, x + largura, base, 0.99,
-                              "neural"))
-        x += largura + 1
-    return boxes
-
-
 def _trocadas_pela_forma(texto: str, forma_do_livro=None, **formas) -> list:
     lido = texto.replace(_UM_COMO_L, "1").replace(_L_COMO_UM, "l")
     sugestoes = _sugestoes_da_linha(_linha_de_formas(texto, **formas), forma_do_livro)
@@ -498,10 +477,6 @@ def _trocadas_pela_forma(texto: str, forma_do_livro=None, **formas) -> list:
             saida.append((palavra, trocada))
         k += len(palavra)
     return saida
-
-
-#: As referências da página: o l das palavras e o 1 dos números.
-_REFERENCIAS = "las blancas llegan 1. y 10. y 12."
 
 
 @pytest.mark.parametrize("texto, trocadas", [
@@ -542,10 +517,6 @@ def test_a_forma_nao_faz_maiuscula_depois_de_minuscula():
 def test_a_pagina_sem_diferenca_entre_o_l_e_o_1_nao_decide():
     """Mirkovic, *Chess School 1*: o l e o 1 da fonte têm a mesma caixa."""
     assert _trocadas_pela_forma(f"{_REFERENCIAS} y ¹a casa", forma_do_um=(29, 7)) == []
-
-
-#: A forma do l e do 1 no Grau inteiro (Rudimentos, 6.659 l e 2.637 1 das leituras gravadas).
-_FORMA_DO_GRAU = ((29, 7), (28, 9))
 
 
 def test_a_pagina_que_nao_mede_usa_a_forma_do_livro():

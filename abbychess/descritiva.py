@@ -14,7 +14,9 @@ ela é reescrita na ordem latina ("N-KB3" é "N3BK") e segue a mesma regra.
   depois dizem o lado (TR é h, BD é c); D é d, R é e.
 - **A peça** pode vir com o lado ("TR", a torre do rei), e o peão, com a coluna ("PB", o peão
   do bispo). A coluna do peão é a de agora e filtra; o lado da peça diz de onde ela saiu, o que
-  a posição não sabe, e por isso ele só desempata. A casa de onde a peça sai vem entre
+  a posição não sabe, e por isso ele só desempata. A peça com o nome de outra coluna ("TC", a
+  torre da coluna do cavalo; Pachman, *Táctica moderna II*) também diz a coluna de agora: o C
+  não pode ser lado, e filtra. A casa de onde a peça sai vem entre
   parênteses quando duas podem ir ("T(7C)7TR", a torre de 7C), e essa filtra.
 - **A tomada** diz a peça tomada, com a coluna do peão e a casa, se o livro as dá ("BxPB",
   "DxC3T"). A falta do "x" não conta, como no algébrico: o OCR perde mais do que inventa.
@@ -32,7 +34,7 @@ from typing import Callable, FrozenSet, List, Optional
 import chess
 
 _COLUNA = r"(?:[RNB][KQ]?|[KQ])"
-_PECA = rf"(?:[KQ]|[RNB][KQ]?|P{_COLUNA}?)"
+_PECA = rf"(?:[KQ]|[RNB][KQ]?|[RNB][RNB][KQ]?|P{_COLUNA}?)"
 _CASA = rf"[1-8]{_COLUNA}"
 #: O lance descritivo, com as letras em inglês e sem xeque nem juízo: `lances` o usa no meio do
 #: padrão dela, que traz o resto.
@@ -157,16 +159,20 @@ def _casa_tomada(board: chess.Board, movimento: chess.Move) -> chess.Square:
     return movimento.to_square
 
 
-def _peao_na_coluna(nome: str, casa: chess.Square) -> bool:
-    """O peão com a coluna ("PB") está numa dela; a peça com o lado passa (só desempata)."""
-    return nome[0] != "P" or len(nome) == 1 or chess.square_file(casa) in _colunas(nome[1:])
+def _na_coluna_dita(nome: str, casa: chess.Square) -> bool:
+    """O peão com a coluna ("PB") e a peça com o nome de outra coluna ("RN", a torre da coluna
+    do cavalo) estão numa dela; a peça com o lado ("RK") passa (só desempata)."""
+    coluna = nome[1:]
+    if not coluna or (nome[0] != "P" and coluna[0] in "KQ"):
+        return True
+    return chess.square_file(casa) in _colunas(coluna)
 
 
 def _bate(board: chess.Board, movimento: chess.Move, casado: re.Match) -> bool:
     peca = casado["peca"]
     if board.piece_type_at(movimento.from_square) != _TIPO[peca[0]]:
         return False
-    if not _peao_na_coluna(peca, movimento.from_square) or not _promocao(movimento, casado):
+    if not _na_coluna_dita(peca, movimento.from_square) or not _promocao(movimento, casado):
         return False
     if casado["origem"] is not None and not _na_casa(movimento.from_square, casado["origem"],
                                                      board.turn):
@@ -190,7 +196,7 @@ def _tomada(board: chess.Board, movimento: chess.Move, casado: re.Match) -> bool
         return False
     alvo = _casa_tomada(board, movimento)
     tomada = casado["tomada"]
-    if board.piece_type_at(alvo) != _TIPO[tomada[0]] or not _peao_na_coluna(tomada, alvo):
+    if board.piece_type_at(alvo) != _TIPO[tomada[0]] or not _na_coluna_dita(tomada, alvo):
         return False
     casa = casado["casa_tomada"]
     return casa is None or _na_casa(movimento.to_square, casa, board.turn)
@@ -208,7 +214,7 @@ def _desempatar(board: chess.Board, candidatos: List[chess.Move],
 
 
 def _do_lado(candidatos: List[chess.Move], nome, casa: Callable) -> List[chess.Move]:
-    if not nome or nome[0] == "P" or len(nome) == 1:
+    if not nome or nome[0] == "P" or len(nome) == 1 or nome[1] not in "KQ":
         return candidatos
     do_lado = [m for m in candidatos if chess.square_file(casa(m)) in _LADO[nome[1]]]
     return do_lado or candidatos

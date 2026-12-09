@@ -87,11 +87,17 @@ _VEZ_PELO_VERBO = re.compile(r"^\W*(white|black)\s*m[o0]ves?\s*(?:[-–—:,.]|$
 
 #: O lance que levou à posição, que a legenda diz ("Posición después de 30. ...P×P", "Posição
 #: após 7 — P4TD", "Position after 12 N-B3"): a vez é do outro lado. Com as reticências, o lance
-#: foi das pretas. O que segue o número precisa ser lance (`_e_lance_de_algum_livro`).
-_DEPOIS_DE = r"(?<!\w)(?:ap[oó]s|depois\s+d[eo]|despu[eé]s\s+de|after|apr[eè]s)"
+#: foi das pretas. O que segue o número precisa ser lance (`_e_lance_de_algum_livro`). **Só com
+#: cara de legenda:** "Posição", "Position" ou "Diagrama" logo antes, ou o "após" no começo, e o
+#: lance fechando a frase. Na prosa, "after 12 PxB, NxB; 13" é uma variante, e não a posição
+#: (Horowitz e Reinfeld, *Chess Traps*), e a prosa encostada no tabuleiro entra nas legendas.
+_CABECA_DA_LEGENDA = (r"(?:^\W*|(?<!\w)(?:posici[oó]n|posi[cç][aã]o|position|situaci[oó]n"
+                      r"|situa[cç][aã]o|diagram[ae]?)\s+)")
+_DEPOIS_DE = rf"{_CABECA_DA_LEGENDA}(?:ap[oó]s|depois\s+d[eo]|despu[eé]s\s+de|after|apr[eè]s)"
+_FIM_DA_LEGENDA = r"[\s.,;:!?)\]]*$"
 _VEZ_DEPOIS_DO_LANCE = re.compile(
     rf"{_DEPOIS_DE}\s+[1-9]\d{{0,2}}\s*(?:\.|[—–-])?\s*(?P<pretas>(?:\.\s*){{2,}}|…)?\s*"
-    r"(?P<lance>[^\s,;:]+)", re.IGNORECASE)
+    rf"(?P<lance>[^\s,;:]+?){_FIM_DA_LEGENDA}", re.IGNORECASE)
 
 #: O lance dito pela cor de quem o jogou: "después de la jugada 17 de las negras", "após o 17º
 #: lance das brancas", "after Black's 17th move". A vez é do outro lado.
@@ -101,8 +107,10 @@ _ORDINAL = r"[1-9]\d{0,2}(?:[º°ª]|st|nd|rd|th|e)?"
 _VEZ_PELA_COR = (
     re.compile(rf"{_DEPOIS_DE}\s+(?:(?:o|el|la|le|the)\s+)?"
                rf"(?:{_NOME_DO_LANCE}\s+{_ORDINAL}|{_ORDINAL}\s+{_NOME_DO_LANCE})\s+"
-               rf"d(?:e|as|os|es)\s+(?:(?:las|los|les)\s+)?{_COR_QUE_JOGOU}", re.IGNORECASE),
-    re.compile(rf"{_DEPOIS_DE}\s+{_COR_QUE_JOGOU}['’]s\s+{_ORDINAL}\s+move", re.IGNORECASE),
+               rf"d(?:e|as|os|es)\s+(?:(?:las|los|les)\s+)?{_COR_QUE_JOGOU}{_FIM_DA_LEGENDA}",
+               re.IGNORECASE),
+    re.compile(rf"{_DEPOIS_DE}\s+{_COR_QUE_JOGOU}['’]s\s+{_ORDINAL}\s+move{_FIM_DA_LEGENDA}",
+               re.IGNORECASE),
 )
 _JOGOU_COM_AS_BRANCAS = ("white", "brancas", "blancas", "blancs")
 

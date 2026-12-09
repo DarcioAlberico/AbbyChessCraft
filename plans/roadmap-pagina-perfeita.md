@@ -205,7 +205,9 @@ Vale o de `plans/abbychesscraft-roadmap.md` (português, UTF-8 sem BOM, LF, nunc
 
 **Custo:** 3 a 4 sessões. **Carga:** suíte rápida; portão no fim, por L-9. CA-F2.3 e CA-U13 pedem capturas, uma vez.
 
-## Passo PPD — A notação descritiva (fora dos marcos)
+## Passo PPD — A notação descritiva (fora dos marcos) — feito em 2026-12-08
+
+**Feito:** as três partes, mais a inglesa ("P-K4", "N-KB3", "Kt", "ch", "Castles", o número sem ponto), pedida no mesmo dia; as reticências soltas e a casa de onde a peça sai, do Xadrez Básico; o ")" da promoção entre parênteses; o F do fou francês no juízo da palavra. Registro e medida (Xadrez Básico e Grau) em `docs/revisoes/pp-d.md`.
 
 **Pedido pelo usuário em 2026-12-08,** depois de CA-F2.3: o Xadrez Básico é todo em notação descritiva ("P4R", "C3BD", "BxPB", "DxC3T+!"), e só o juízo da palavra a conhecia. A linha de lances depois do diagrama, a legalidade, o PGN e a fila Lances liam só o algébrico.
 
@@ -214,7 +216,7 @@ Vale o de `plans/abbychesscraft-roadmap.md` (português, UTF-8 sem BOM, LF, nunc
 2. **A linha, a legalidade e o PGN:** `lances._em_san` reconhece a descritiva nos idiomas em que o rei é R (português, espanhol, francês), e a validação a joga pelo resolvedor. O PGN sai do SAN validado, como já sai.
 3. **A fila Lances, o F-3 e o juízo da palavra:** o decodificador joga pelo mesmo resolvedor; o juízo da palavra aceita o A do alfil espanhol.
 
-**Fora:** a descritiva inglesa ("P-K4", a coluna antes da fileira) e o en passant no primeiro lance depois do diagrama.
+**Fora:** o en passant no primeiro lance depois do diagrama. A descritiva inglesa saiu daqui: foi pedida e feita no mesmo dia, sem livro real para medir.
 
 **Pronto quando:** os lances do Xadrez Básico validam o diagrama e entram no PGN; nenhum teste do algébrico muda. **Carga:** suíte rápida em série; portão não, porque a leitura não muda.
 

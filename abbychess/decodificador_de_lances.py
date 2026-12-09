@@ -6,8 +6,9 @@ inicial **como hipótese**: vale se os dois primeiros lances são legais nela. A
 chama (o estado do fim da página anterior, na passada de livro) também vale.
 
 **Sincronia, sem rebobinar (M2).** A posição só anda enquanto o número for o esperado. Número que
-volta, `(`, `;`, ou lance das brancas sem número: a posição se perde, e tudo fica sem posição, sem
-marca, até o próximo diagrama. **Nunca se marca lance sem posição,** e só o primeiro ilegal de cada
+volta, `(`, `;` seguido de outra coisa que não um número, ou lance das brancas sem número: a
+posição se perde, e tudo fica sem posição, sem marca, até o próximo diagrama. O `;` seguido do
+número esperado não perde nada: nos livros em descritiva ele separa um par do seguinte. **Nunca se marca lance sem posição,** e só o primeiro ilegal de cada
 sequência é marcado. PP7 troca essa perda pela rebobinada. O `)` e o `;` antes de haver posição
 não perdem nada: o diagrama segue esperando o número dele (o `]` que o OCR leu numa palavra, o
 `;` da prosa), como na validação, que ignora o que vem antes do primeiro lance.
@@ -121,13 +122,15 @@ class _Posicao:
         self.recem_do_diagrama = False
         #: Veio um diagrama, lido ou não: a posição é dele, e não a inicial por hipótese.
         self.sem_hipotese = False
+        #: O ";" depois de um lance: a posição segue só no número seguinte.
+        self.ponto_e_virgula = False
         if semente is not None:
             self.board = chess.Board(semente[0])
             self.esperado, self.origem = semente[1], ANTERIOR
 
     def perder(self) -> None:
         self.board, self.esperado, self.numero, self.colado = None, None, None, False
-        self.origem, self.fen_do_diagrama = "", None
+        self.origem, self.fen_do_diagrama, self.ponto_e_virgula = "", None, False
 
 
 def decodificar(documento, diagramas: Sequence, chave: str = "pt",
@@ -171,18 +174,40 @@ def _no_bloco(estado: _Posicao, saida: Decodificada, bloco, documento, chave: st
 
 def _na_palavra(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:
     token = p.token
-    if "(" in token.abre or "[" in token.abre or "{" in token.abre:
-        _desfazer_a_hipotese(estado, saida)
-        estado.perder()
+    if any(c in token.abre for c in "([{") or _corta_o_ponto_e_virgula(estado, token):
+        _perder(estado, saida)
     if token.numero:
         _no_numero(estado, saida, token.numero)
     if token.classe == tk.LANCE:
         _no_lance(estado, saida, p)
     elif token.classe == tk.PROSA:
         estado.numero, estado.colado = None, False
-    if estado.board is not None and any(c in token.fecha for c in ")]};"):
-        _desfazer_a_hipotese(estado, saida)
-        estado.perder()
+    _no_fecho(estado, saida, token.fecha)
+
+
+def _perder(estado: _Posicao, saida: Decodificada) -> None:
+    _desfazer_a_hipotese(estado, saida)
+    estado.perder()
+
+
+def _corta_o_ponto_e_virgula(estado: _Posicao, token: tk.Token) -> bool:
+    """Se o ";" do token anterior acaba a linha: só o número segue nela (o `_no_numero` diz se
+    é o esperado), e o sinal espera o token seguinte."""
+    if not estado.ponto_e_virgula or (token.classe == tk.SINAL and not token.numero):
+        return False
+    estado.ponto_e_virgula = False
+    return not token.numero
+
+
+def _no_fecho(estado: _Posicao, saida: Decodificada, fecha: str) -> None:
+    """O fecho da variante perde a posição; o ";" espera o número seguinte (`_Linha` faz igual).
+    Antes de haver posição, nenhum dos dois conta."""
+    if estado.board is None:
+        return
+    if any(c in fecha for c in ")]}"):
+        _perder(estado, saida)
+    elif ";" in fecha:
+        estado.ponto_e_virgula = True
 
 
 def _no_numero(estado: _Posicao, saida: Decodificada, numero: str) -> None:

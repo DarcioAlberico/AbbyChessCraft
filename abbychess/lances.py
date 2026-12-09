@@ -14,9 +14,12 @@ nada. Depois, cada lance entra se tiver número ou se for a resposta das pretas 
 do lance das brancas; a prosa no meio não corta a linha, mas o lance seguinte precisa do
 número. A linha acaba:
 
-- num parêntese, colchete ou ponto e vírgula (a variante);
+- num parêntese ou colchete (a variante);
 - num número que não é o esperado: o livro volta a um lance que já passou (`11...` depois
-  do `14.`), o que também é variante.
+  do `14.`), o que também é variante;
+- no ponto e vírgula que não é seguido do número esperado. Nos livros em descritiva ele
+  separa um par do seguinte ("1. P4R, P3R; 2. P4D, P4D"); entre alternativas ("12...Ta6;
+  12...Ta7"), o número que volta corta.
 
 **As letras são as do idioma do livro** (`modelo.PECAS`: `Cf3` em português é `Nf3`) e as
 figurinas valem em qualquer idioma. Por isso o texto entra no modo impresso: no modo SAN o
@@ -416,6 +419,7 @@ class _Linha:
         self.esperado: Optional[Tuple[int, bool]] = None
         self.numero: Optional[Tuple[int, bool]] = None
         self.colado = False              # o token anterior foi um lance aceito
+        self.ponto_e_virgula = False     # o ";" depois de um lance espera o número seguinte
 
     def outro(self, tipo: str, valor) -> bool:
         """O token que não é lance; True: ele acaba a linha. O xeque por extenso solto ("Q-R5
@@ -427,16 +431,18 @@ class _Linha:
         if self._corta(tipo, valor):
             return True
         self.numero, self.colado = (valor if tipo == "numero" else None), False
+        self.ponto_e_virgula = tipo == "fim" and bool(self.lances)
         return False
 
     def _corta(self, tipo: str, valor) -> bool:
-        """A variante, o ponto e vírgula e o número que não é o esperado acabam a linha
-        começada (o livro volta a um lance que já passou)."""
+        """A variante e o número que não é o esperado acabam a linha começada (o livro volta a
+        um lance que já passou). O ";" não acaba sozinho: nos livros em descritiva ele separa
+        um par do seguinte ("1. P4R, P3R; 2. P4D"); depois dele, só o número esperado segue."""
         if not self.lances:
             return False
         if tipo == "numero":
             return valor != self.esperado
-        return tipo in ("variante", "fim")
+        return tipo == "variante" or (self.ponto_e_virgula and tipo != "fim")
 
     def lance(self, valor: Lance) -> bool:
         """Põe o lance na linha, se ele tem número ou é a resposta das pretas logo depois do
@@ -444,7 +450,7 @@ class _Linha:
         if self.numero is not None:
             n, pretas = self.numero
         elif not (self.lances and self.colado):
-            return False                        # lance solto na prosa
+            return self.ponto_e_virgula         # lance solto na prosa; depois do ";", outra coisa
         elif self.esperado is not None and self.esperado[1]:
             n, pretas = self.esperado
         else:

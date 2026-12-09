@@ -71,6 +71,29 @@ Os 3 ilegais da fila caem nos mesmos diagramas. Os 81 sem posição vêm:
 
 Duas leituras falsas que a medida achou foram consertadas antes desta tabela: o "o" lido como "0" (p. 180, que tirava um confiável) e o "del 1 a1 8" (p. 25).
 
+## Os livros da pasta de descritiva (F1 a F7)
+
+Uma análise de 15 livros em descritiva (português, espanhol e inglês; fora do git, porque o repositório é público) achou sete falhas no ramo, com sondas reproduzíveis. Cada uma teve um commit vermelho e um verde:
+
+| Falha | Ação | Prova |
+|---|---|---|
+| F1 | O ";" separa um par do seguinte ("1. P4R, P3R; 2. P4D, P4D;"): na linha e na fila ele espera o token seguinte, e só o número esperado continua. Outro número, prosa, variante ou lance sem número acabam a linha, como antes; "12...Ta6; 12...Ta7" segue cortando | `tests/test_lances_descritivos.py`, `tests/test_decodificador_de_lances.py` |
+| F2 | O número com travessão do Fischer em português ("7 — P4TD", "7— P4TD", "1—P4R", "10 — ... CD3B"): `lances._com_o_travessao` troca o travessão pelo ponto, com o gid dele, só antes de um lance ou das reticências | Os mesmos, e `tests/test_contexto.py` |
+| F3 | O travessão e o "--" entre a peça e a casa da inglesa ("P—K4", "P--K4"; o OCR do Internet Archive lê o travessão "--") | `tests/test_descritiva.py` e os mesmos |
+| F4 | A peça pela coluna onde está ("TC×P"): depois de T, C e B, o nome de outra coluna filtra, como a coluna do peão; o R e a D seguem lado, que só desempata | `tests/test_descritiva.py`, `tests/test_lances_descritivos.py` |
+| F5 | O en passant espanhol "a.p." e o colado antes do xeque ("fxg3a.p.+"), no algébrico e nas duas descritivas; solto, "a.p.+" passa o xeque ao lance anterior | `tests/test_lances_descritivos.py` |
+| F6 | O juízo da palavra conhece o "×", a origem entre parênteses e a peça pela coluna da descritiva latina ("D×C3T+!", "C(4)2R", "TC×P") | `tests/test_contexto.py` |
+| F7 | O juízo sugere as trocas do OCR na inglesa: O por Q, I, l, \| ou i por 1, S por 5 ("O--Kt3", "R--BI", "Q-KS"), só quando a palavra trocada é lance inglês | `tests/test_contexto.py` |
+
+`_na_palavra` (decodificador) e `_em_san` (lances) tinham passado de complexidade 10 com o passo; ambos foram divididos.
+
+**As sondas da análise:** todas passam, menos duas, que ficam como estão:
+
+- **"1. P4R, P4R; ... 3. A5C, P3TD; 4. ..., C3A":** o texto pula o 4º lance das brancas, e a linha para em 6, como manda a regra do número que não é o esperado. A sonda pedia 8 lances, e o texto tem 7.
+- **"2 O-R5" na linha:** a troca do O pelo Q é do juízo (F7), como a análise pediu, e não do resolvedor. O juízo sugere o Q, e a linha lê o lance depois da correção.
+
+**A medida não muda:** no Xadrez Básico e no Grau, F1 a F7 dão os mesmos números, página a página, que a tabela acima.
+
 ## O que não foi verificado
 
 - **A inglesa num livro real:** não há livro inglês em descritiva entre os projetos; a regra vem dos testes. Ficaram de fora:
@@ -78,5 +101,6 @@ Duas leituras falsas que a medida achou foram consertadas antes desta tabela: o 
   - a barra na origem ("R/1-K1");
   - a conferência do "ch" solto na fila: ele conta como sinal, mas não confere o xeque (na validação, confere).
 - **O francês** (R D T F C) entra pelas mesmas regras, sem livro real.
+- **Os 15 livros da análise não foram lidos pelo programa:** quase todos são só imagem. F1 a F7 foram vistos pelas sondas e pelos testes, sobre lances soltos. Ficaram de fora o "P K4" (o traço perdido, que viraria prosa demais), as duas páginas por imagem (Fischer e Pachman em espanhol), as tabelas de duas colunas, a legenda que diz o lado ("Posición después de 30. ...P×P") e a casa algébrica na prosa de um livro descritivo.
 - **Na tela:** a fila e o F-3 foram vistos pelos testes e pela medida, não por captura.
 - **O en passant no primeiro lance depois do diagrama**, na descritiva: o diagrama não diz o último lance, e `_com_en_passant` só lê o SAN.

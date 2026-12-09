@@ -272,3 +272,19 @@ def test_o_numero_com_travessao():
 def test_a_inglesa_com_travessao_e_traco_duplo():
     assert _rotulos("1. P--K4 P--K4 2. Kt--KB3 Kt—QB3", "en") == [
         "1.P--K4", "1...P--K4", "2.Kt--KB3", "2...Kt—QB3"]
+
+
+def test_a_peca_pela_coluna_onde_esta_e_lance():
+    assert _rotulos("26. ..., TC×P 27. P4R", "es") == ["26...TC×P", "27.P4R"]
+
+
+def test_o_en_passant_espanhol_e_o_colado():
+    """O "a.p." do espanhol (al paso) e o en passant colado ao lance, com o xeque depois dele
+    (Keres, *El arte del análisis*: "fxg3a.p.+")."""
+    assert _rotulos("40. ... fxg3a.p.+ 41. hxg3", "es") == ["40...fxg3a.p.+", "41.hxg3"]
+    assert _rotulos("40. ... fxg3e.p.+ 41. hxg3", "es") == ["40...fxg3e.p.+", "41.hxg3"]
+    assert _rotulos("5. P5R P4AD 6. PxPa.p.+", "es") == ["5.P5R", "5...P4AD", "6.PxPa.p.+"]
+    for texto in ("40. ... fxg3a.p.+ 41. hxg3", "40. ... fxg3 a.p.+ 41. hxg3"):
+        assert [l.marca for l in lc.primeira_linha(texto, "es")] == ["+", ""]
+    assert tk.classificar_token("fxg3a.p.+", "es").xeque == "+"
+    assert tk.classificar_token("a.p.+", "es").classe == tk.SINAL

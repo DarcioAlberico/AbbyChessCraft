@@ -116,6 +116,14 @@ def test_a_troca_fica_no_lugar_dela_e_so_parte_o_que_e_quase_igual():
     assert len(partida) == 2
 
 
+def test_a_palavra_colada_com_erro_de_letra_tambem_parte():
+    """Seirawan, p. 21: "umjogad0r" colado e com 0 no lugar de o. Sem partir, o Gemma sugeria
+    "jogador", e quem aceitasse perdia o "um"."""
+    lidas = gemma.alinhar(_ocr("vencer", "umjogad0r", "muito"), "vencer um jogador muito")
+    assert [p.texto for p in lidas] == ["vencer", "um", "jogador", "muito"]
+    assert lidas[1].caixa[0] == 100 and lidas[2].caixa[2] == 190
+
+
 def test_nao_junta_palavras_de_linhas_diferentes():
     """Seirawan, p. 17: o Gemma pulou o "de" do fim da linha, e "de" + "17...Dc5" (da linha de
     baixo) virava uma caixa da largura da página."""

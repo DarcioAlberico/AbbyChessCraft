@@ -258,9 +258,13 @@ def _partir(caixa: Caixa, textos: Sequence[str]) -> List[Caixa]:
 #: fica no lugar dela, entre as vizinhas iguais, e o trecho que não fecha sai sem par.
 _SOBRA = 0.6
 #: Partir ou juntar palavras só vale entre grafias quase iguais ("distancebetween" e
-#: "distance between"): é onde o OCR e o Gemma discordam do espaço, não da palavra. Com 0,75,
-#: a palavra curta que o Gemma pulou grudava na vizinha ("depois de" → "depois", 0,86).
-PARTIR_OU_JUNTAR = 0.9
+#: "distance between"): é onde o OCR e o Gemma discordam do espaço, não da palavra.
+#: Partir (uma do OCR, várias lidas) aceita o erro de letra da palavra colada: "umjogad0r" e
+#: "um jogador" dão 0,89, e sem partir a sugestão era "jogador", sem o "um" (Seirawan, p. 21).
+PARTIR = 0.8
+#: Juntar (várias do OCR, uma lida) é mais exigente: com 0,75, a palavra curta que o Gemma
+#: pulou grudava na vizinha ("depois de" → "depois", 0,86, Seirawan, p. 17).
+JUNTAR = 0.9
 #: Caro o bastante para que juntar "kings am" e partir "andvertical" não saia mais barato
 #: que trocar "am" por "and" (0,6): a palavra curta engolida pela vizinha passa do limiar.
 _PRECO_DE_PARTIR = 0.3
@@ -287,10 +291,10 @@ def _partir_ou_juntar(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence
     saida = []
     for k in range(2, _JUNTAS + 1):
         if i >= 1 and j >= k:
-            saida.append((_distancia(a[i - 1], "".join(b[j - k:j])), (1, k)))
+            saida.append((_distancia(a[i - 1], "".join(b[j - k:j])), (1, k), PARTIR))
         if i >= k and j >= 1 and _na_mesma_linha(ocr[i - k:i]):
-            saida.append((_distancia("".join(a[i - k:i]), b[j - 1]), (k, 1)))
-    return [(d + _PRECO_DE_PARTIR, p) for d, p in saida if 1 - d >= PARTIR_OU_JUNTAR]
+            saida.append((_distancia("".join(a[i - k:i]), b[j - 1]), (k, 1), JUNTAR))
+    return [(d + _PRECO_DE_PARTIR, p) for d, p, limiar in saida if 1 - d >= limiar]
 
 
 def _passos(ocr, a, b, i: int, j: int) -> List[Tuple[float, Passo]]:
@@ -348,7 +352,7 @@ def alinhar(ocr: Sequence[PalavraDoOcr], leitura: str) -> List[camada.PalavraDaC
     Alinhamento global (Needleman-Wunsch) das duas listas de palavras, com o custo pela
     grafia: o par igual não custa, a troca custa a distância das letras, e a palavra sem par
     custa `_SOBRA`. Uma palavra pode virar até três, e três uma, só entre grafias quase iguais
-    (`PARTIR_OU_JUNTAR`). A troca de uma por uma vale qualquer que seja a grafia: o lugar,
+    (`PARTIR`, `JUNTAR`). A troca de uma por uma vale qualquer que seja a grafia: o lugar,
     entre as vizinhas, é que a garante ("am" e "and"; "rook" e "bishop" é discordância que o
     usuário tem de ver). A palavra sem par fica de fora: não há onde pôr a opinião dela."""
     lidas = leitura.split()

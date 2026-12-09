@@ -47,7 +47,7 @@ from core import lado_a_jogar
 from core.box_model import BoxEntry
 from core.tabuleiro_edicao import TabuleiroEdicao
 
-from abbychess import lances
+from abbychess import lances, tokens
 from abbychess.geometria import cinza as _cinza
 from abbychess.lances import Validacao
 
@@ -85,18 +85,78 @@ _FIM_DE_FRASE = re.compile(r"[.:!?…»”\"]\s*$")
 #: perde o espaço ("whitemoves") e lê o `o` como `0` ("Black m0ves").
 _VEZ_PELO_VERBO = re.compile(r"^\W*(white|black)\s*m[o0]ves?\s*(?:[-–—:,.]|$)", re.IGNORECASE)
 
+#: O lance que levou à posição, que a legenda diz ("Posición después de 30. ...P×P", "Posição
+#: após 7 — P4TD", "Position after 12 N-B3"): a vez é do outro lado. Com as reticências, o lance
+#: foi das pretas. O que segue o número precisa ser lance (`_e_lance_de_algum_livro`). **Só com
+#: cara de legenda:** "Posição", "Position" ou "Diagrama" logo antes, ou o "após" no começo, e o
+#: lance fechando a frase. Na prosa, "after 12 PxB, NxB; 13" é uma variante, e não a posição
+#: (Horowitz e Reinfeld, *Chess Traps*), e a prosa encostada no tabuleiro entra nas legendas.
+_CABECA_DA_LEGENDA = (r"(?:^\W*|(?<!\w)(?:posici[oó]n|posi[cç][aã]o|position|situaci[oó]n"
+                      r"|situa[cç][aã]o|diagram[ae]?)\s+)")
+_DEPOIS_DE = rf"{_CABECA_DA_LEGENDA}(?:ap[oó]s|depois\s+d[eo]|despu[eé]s\s+de|after|apr[eè]s)"
+_FIM_DA_LEGENDA = r"[\s.,;:!?)\]]*$"
+_VEZ_DEPOIS_DO_LANCE = re.compile(
+    rf"{_DEPOIS_DE}\s+[1-9]\d{{0,2}}\s*(?:\.|[—–-])?\s*(?P<pretas>(?:\.\s*){{2,}}|…)?\s*"
+    rf"(?P<lance>[^\s,;:]+?){_FIM_DA_LEGENDA}", re.IGNORECASE)
+
+#: O lance dito pela cor de quem o jogou: "después de la jugada 17 de las negras", "após o 17º
+#: lance das brancas", "after Black's 17th move". A vez é do outro lado.
+_COR_QUE_JOGOU = r"(?P<cor>white|black|brancas|pretas|negras|blancas|blancs|noirs)"
+_NOME_DO_LANCE = r"(?:lance|jugada|move|coup)"
+_ORDINAL = r"[1-9]\d{0,2}(?:[º°ª]|st|nd|rd|th|e)?"
+_VEZ_PELA_COR = (
+    re.compile(rf"{_DEPOIS_DE}\s+(?:(?:o|el|la|le|the)\s+)?"
+               rf"(?:{_NOME_DO_LANCE}\s+{_ORDINAL}|{_ORDINAL}\s+{_NOME_DO_LANCE})\s+"
+               rf"d(?:e|as|os|es)\s+(?:(?:las|los|les)\s+)?{_COR_QUE_JOGOU}{_FIM_DA_LEGENDA}",
+               re.IGNORECASE),
+    re.compile(rf"{_DEPOIS_DE}\s+{_COR_QUE_JOGOU}['’]s\s+{_ORDINAL}\s+move{_FIM_DA_LEGENDA}",
+               re.IGNORECASE),
+)
+_JOGOU_COM_AS_BRANCAS = ("white", "brancas", "blancas", "blancs")
+
+#: Os idiomas em que o lance da legenda é procurado: o livro pode ser de qualquer um.
+_IDIOMAS_DA_LEGENDA = ("pt", "es", "en", "fr", "de")
+
 
 def ler_legenda(texto: Optional[str]) -> "lado_a_jogar.LadoLido":
-    """O lado dito por uma legenda (`core.lado_a_jogar.ler`), e também pelo verbo
-    (`_VEZ_PELO_VERBO`) quando o core não achou nada."""
+    """O lado dito por uma legenda (`core.lado_a_jogar.ler`); quando o core não achou nada,
+    também pelo verbo (`_VEZ_PELO_VERBO`) e pelo lance que levou à posição."""
     lido = lado_a_jogar.ler(texto)
     if lido or lido.origem != "ausente":
         return lido
-    casado = _VEZ_PELO_VERBO.match(str(texto or "").strip())
+    limpo = str(texto or "").strip()
+    return _vez_pelo_verbo(limpo) or _vez_depois_do_lance(limpo) or lido
+
+
+def _vez_pelo_verbo(texto: str) -> Optional["lado_a_jogar.LadoLido"]:
+    casado = _VEZ_PELO_VERBO.match(texto)
     if casado is None:
-        return lido
+        return None
     return lado_a_jogar.LadoLido("w" if casado.group(1).lower() == "white" else "b",
-                                 "legenda", casado.group(0).strip(" -–—:,."))
+                                 LADO_DA_LEGENDA, casado.group(0).strip(" -–—:,."))
+
+
+def _vez_depois_do_lance(texto: str) -> Optional["lado_a_jogar.LadoLido"]:
+    """A vez do outro lado, quando a legenda diz o lance que levou à posição."""
+    for padrao in _VEZ_PELA_COR:
+        casado = padrao.search(texto)
+        if casado is not None:
+            brancas = casado.group("cor").lower() in _JOGOU_COM_AS_BRANCAS
+            return _vez_depois(brancas, casado.group(0))
+    casado = _VEZ_DEPOIS_DO_LANCE.search(texto)
+    if casado is None or not _e_lance_de_algum_livro(casado.group("lance")):
+        return None
+    return _vez_depois(not casado.group("pretas"), casado.group(0))
+
+
+def _vez_depois(jogaram_as_brancas: bool, trecho: str) -> "lado_a_jogar.LadoLido":
+    return lado_a_jogar.LadoLido("b" if jogaram_as_brancas else "w", LADO_DA_LEGENDA,
+                                 trecho.strip(" .,;:"))
+
+
+def _e_lance_de_algum_livro(token: str) -> bool:
+    return any(tokens.classificar_token(token, idioma).classe == tokens.LANCE
+               for idioma in _IDIOMAS_DA_LEGENDA)
 
 
 def ler_legendas(*textos: Optional[str]) -> "lado_a_jogar.LadoLido":

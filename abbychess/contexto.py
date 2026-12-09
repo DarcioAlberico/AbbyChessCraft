@@ -85,6 +85,9 @@ _LANCE_DESCRITIVO = re.compile(
 #: antes da fileira, o hífen, o "Kt" do cavalo e o xeque por extenso (`descritiva`).
 _LANCE_DESCRITIVO_INGLES = re.compile(
     rf"^[(\[]?{_NUMERO_DO_LANCE_INGLES}{dsc.NUCLEO_INGLES}{dsc.MARCA_INGLESA}[!?]*(?:e\.p\.)?[)\],.;:]*$")
+#: A casa sozinha da descritiva inglesa, na prosa ("a pawn on QB4", "the knight on KB3"), como
+#: a latina ("em 3CD") e a "c6" do algébrico.
+_CASA_INGLESA_SOLTA = re.compile(rf"^[(\[]?{dsc.CASA_INGLESA}[)\],.;:]*$")
 
 
 def _e_lance(chars: Sequence[str]) -> bool:
@@ -95,7 +98,8 @@ def _e_lance(chars: Sequence[str]) -> bool:
 
 def _e_lance_descritivo(chars: Sequence[str]) -> bool:
     palavra = "".join(chars)
-    return bool(_LANCE_DESCRITIVO.match(palavra) or _LANCE_DESCRITIVO_INGLES.match(palavra))
+    return bool(_LANCE_DESCRITIVO.match(palavra) or _LANCE_DESCRITIVO_INGLES.match(palavra)
+                or _CASA_INGLESA_SOLTA.match(palavra))
 
 
 def _tipo(c: str) -> str:
@@ -157,13 +161,21 @@ _TROCAS_DA_INGLESA = {"O": "Q", "I": "1", "l": "1", "|": "1", "i": "1", "S": "5"
 def _trocas_da_inglesa(chars: Sequence[str]) -> List[Optional[str]]:
     """Para cada glifo, o que a descritiva inglesa pede no lugar dele ("O--Kt3", "R--BI",
     "Q-KS"), ou None: só quando as trocas fazem da palavra um lance inglês que ela não era. Na
-    casa inglesa só cabem K, Q, R, N, B, Kt e um algarismo: a troca é quase certa."""
+    casa inglesa só cabem K, Q, R, N, B, Kt e um algarismo: a troca é quase certa. A casa
+    sozinha só pede o Q no lugar do O ("OB4"): com o algarismo trocado, "OS" e "Ol" virariam
+    casas."""
     trocas = [_TROCAS_DA_INGLESA.get(c) for c in chars]
     nada: List[Optional[str]] = [None] * len(chars)
     if not any(trocas) or _e_lance(chars) or _e_lance_descritivo(chars):
         return nada
-    trocada = "".join(t or c for t, c in zip(trocas, chars))
-    return trocas if _LANCE_DESCRITIVO_INGLES.match(trocada) else nada
+    if _LANCE_DESCRITIVO_INGLES.match(_trocada(chars, trocas)):
+        return trocas
+    so_o_q = [t if c == "O" else None for t, c in zip(trocas, chars)]
+    return so_o_q if _CASA_INGLESA_SOLTA.match(_trocada(chars, so_o_q)) else nada
+
+
+def _trocada(chars: Sequence[str], trocas: Sequence[Optional[str]]) -> str:
+    return "".join(t or c for t, c in zip(trocas, chars))
 
 
 def _na_outra_caixa(c: str, maiuscula: bool) -> str:

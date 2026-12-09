@@ -561,17 +561,48 @@ def _tabuleiro(pecas: str, vez: str, roque: str, numero: int) -> chess.Board:
 
 def _com_en_passant(board: chess.Board, san: str) -> None:
     """A casa de en passant do primeiro lance, se só ela explica a captura de peão: o diagrama
-    não diz qual foi o último lance. Com o peão que acabou de andar duas casas ao lado."""
-    if _CAPTURA_DE_PEAO.match(san) is None:
-        return
-    alvo = chess.parse_square(san[2:])
+    não diz qual foi o último lance. Com o peão que acabou de andar duas casas ao lado. Na
+    descritiva ("PxP a.p.", "P×P"), a única dessas casas em que o lance é o en passant, e só
+    quando ele não é jogável sem ela."""
+    if _CAPTURA_DE_PEAO.match(san) is not None:
+        alvo = chess.parse_square(san[2:])
+        if alvo in _casas_de_en_passant(board):
+            board.ep_square = alvo
+    elif dsc.e_descritivo(san) and not _jogavel(board, san):
+        certas = [alvo for alvo in _casas_de_en_passant(board)
+                  if _e_en_passant(board, san, alvo)]
+        if len(certas) == 1:
+            board.ep_square = certas[0]
+
+
+def _casas_de_en_passant(board: chess.Board) -> List[int]:
+    """Atrás de cada peão do outro lado que pode ter acabado de andar duas casas: as duas por
+    onde ele passou estão vazias."""
     passo = -8 if board.turn == chess.WHITE else 8
-    if chess.square_rank(alvo) != (5 if board.turn == chess.WHITE else 2):
-        return
-    peao = board.piece_at(alvo + passo)
-    if (peao == chess.Piece(chess.PAWN, not board.turn) and board.piece_at(alvo) is None
-            and board.piece_at(alvo - passo) is None):
-        board.ep_square = alvo
+    fileira = 5 if board.turn == chess.WHITE else 2
+    outro = chess.Piece(chess.PAWN, not board.turn)
+    return [alvo for alvo in chess.SquareSet(chess.BB_RANKS[fileira])
+            if board.piece_at(alvo + passo) == outro and board.piece_at(alvo) is None
+            and board.piece_at(alvo - passo) is None]
+
+
+def _jogavel(board: chess.Board, san: str) -> bool:
+    try:
+        jogada(board, san)
+    except ValueError:                          # ilegal ou ambíguo
+        return False
+    return True
+
+
+def _e_en_passant(board: chess.Board, san: str, alvo: int) -> bool:
+    """Se, com a casa de en passant em `alvo`, o lance é o en passant."""
+    antes, board.ep_square = board.ep_square, alvo
+    try:
+        return board.is_en_passant(jogada(board, san))
+    except ValueError:
+        return False
+    finally:
+        board.ep_square = antes
 
 
 def _contradiz(board: chess.Board, movimento: chess.Move, lance: Lance) -> str:

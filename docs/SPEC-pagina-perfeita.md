@@ -288,6 +288,8 @@ Sem uma leitura independente, o programa não sabe quando errou com confiança a
 - **CA-L2.7.** Enter em p95 ≤ 100 ms com evidência carregada, sem abrir arquivo (teste com contador de `open`).
 - **CA-L2.8.** Trocar de projeto com a opinião em curso não grava nem mostra nada dela no novo. Os testes usam um executável falso, por `ABBY_TESSERACT`.
 
+**O Gemma no F7 (09/12/2026, decisão do usuário).** Antes do L-2, uma opinião sob demanda: o botão "Perguntar ao Gemma" do painel de verificação manda as linhas de prosa da página aberta, em recortes de até 4 linhas, ao Gemma 4 E4B (`gemma4:e4b-it-qat`, 6,1 GB) no Ollama local, e `gemma.alinhar` dá a cada palavra lida a caixa da palavra do OCR (alinhamento global, com partir e juntar só entre grafias quase iguais e na mesma linha). Depois é a regra da camada do PDF (`camada.opinioes`, motivo `gemma`): sugere na palavra marcada e marca a aceita que ele lê como outra conhecida; **nada é trocado**, e lance não é comparado. As leituras ficam em `<projeto>/gemma.json`, pela chave do recorte. Não é leitor principal (§11): sem caixa nem confiança por caractere, e o erro é plausível. **Medido no Seirawan, p. 17** (caixas da pasta do PyBoxEditor, 9 recortes, ~1,5 min, GTX 750 com 72% na CPU, ~1,7 GB de RAM livres com o modelo carregado): 4 sugestões certas (`defeSa`, `suaS`, `c0luna–c`, `reto,ma`), 1 errada (`coluna–e` → `coluna`: ele engoliu o `-e`), 1 marca falsa (`perdedora` → `perdida`, paráfrase), e "Diagram" no lugar de "Diagrama" que o léxico barrou. Em 1 de 2 recortes de sumário (p. 8) ele entrou em laço de repetição, que o Ollama aborta; o recorte fica sem opinião. **Na janela, p. 22 a 27** (F5 sem treino do livro; Gemma em 106 a 203 s por página; cada opinião conferida contra a imagem): das 163 opiniões, 31 erradas, 17 delas de palavra partida no fim da linha (o Gemma a lê inteira, e a palavra ia para uma das metades: `bran` → `brancas`), 5 do "0" do OCR diferente do "o" (o "o" lido caía no primeiro "a" de "ataque"), 3 do trema que ele tira (`tranqüilo` → `tranquilo`). O alinhamento agora parte a leitura onde o OCR partiu a palavra (só com o hífen, ou o que o OCR leu no lugar dele, no fim da linha), não conta 0/o e 1/l, devolve o trema e não deixa opinar a última palavra da leitura que parou no meio: com as mesmas leituras, saem 17 das erradas e nenhuma certa, e entra `a` → `gia` (o começo da linha que o OCR leu mal). Ficam os erros do próprio Gemma (paráfrase, palavra pulada, acento a mais).
+
 ### 4.3 L-3. Qual motor (P2, Medido; Dec-2)
 
 | Motor | A favor | Contra | Papel proposto |
@@ -645,7 +647,7 @@ Você pode passar de A a B e de B a C a qualquer momento: nada se perde. **Regra
 
 ## 11. O que não fazer agora
 
-- **VLM como leitor principal.** Sem caixa nem confiança por caractere, com erro plausível.
+- **VLM como leitor principal.** Sem caixa nem confiança por caractere, com erro plausível. Como opinião que só aponta, o Gemma entrou no F7 (§4.2).
 - **LLM para corrigir lance.** Evidência fraca, e troca erro visível por silencioso.
 - **Gramática dura na saída.** Troca erro visível por silencioso. Em [Reading or Guessing?, 2026], a máscara de escrita na saída de VLM piorou o CER em até 74,7 pontos no grego; não mede gramática de lance, e desaconselha importar a ideia sem medir.
 - **`--user-patterns` para lance.** É dica, e não sabe a posição.

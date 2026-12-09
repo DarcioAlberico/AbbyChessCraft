@@ -332,3 +332,14 @@ def test_as_trocas_do_ocr_na_descritiva_inglesa(palavra, sugestoes):
 @pytest.mark.parametrize("palavra", ["O-O", "SOS", "ISBN", "OK", "N-B6dis.ch"])
 def test_a_troca_da_inglesa_so_onde_vira_lance(palavra):
     assert contexto.julgar_palavra(list(palavra)) == [None] * len(palavra)
+
+
+@pytest.mark.parametrize("palavra", ["QB4", "KB3", "QR5", "KKt3", "QKt5", "K4", "(KB3)", "QB4."])
+def test_a_casa_solta_da_inglesa_e_provavel(palavra):
+    """A casa solta da prosa inglesa ("a pawn on QB4", "the knight on KB3") é provável, como a
+    latina ("em 3CD") e a algébrica ("pawn on c6"): análise dos 15 livros em descritiva, §4."""
+    assert contexto.julgar_palavra(list(palavra)) == [None] * len(palavra)
+
+
+def test_a_casa_inglesa_lida_com_o_por_q_pede_a_troca():
+    assert contexto.julgar_palavra(list("OB4")) == ["Q", None, None]

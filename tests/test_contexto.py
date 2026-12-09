@@ -253,10 +253,11 @@ def _linha_medida(texto: str, x0: int = 40, altos=(), baixos=()):
     return boxes
 
 
-def _sugestoes_da_linha(boxes):
+def _sugestoes_da_linha(boxes, forma_do_livro=None):
     from abbychess import texto as tx
 
     pagina = tx.pagina_avulsa(boxes)
+    pagina.forma_do_livro = forma_do_livro
     sugestoes = contexto.sugestoes(pagina)
     return {k: sugestoes[b.gid] for k, b in enumerate(pagina.boxes) if b.gid in sugestoes}
 
@@ -486,9 +487,9 @@ def _linha_de_formas(texto: str, forma_do_l=(29, 7), forma_do_um=(28, 9)):
     return boxes
 
 
-def _trocadas_pela_forma(texto: str, **formas) -> list:
+def _trocadas_pela_forma(texto: str, forma_do_livro=None, **formas) -> list:
     lido = texto.replace(_UM_COMO_L, "1").replace(_L_COMO_UM, "l")
-    sugestoes = _sugestoes_da_linha(_linha_de_formas(texto, **formas))
+    sugestoes = _sugestoes_da_linha(_linha_de_formas(texto, **formas), forma_do_livro)
     saida, k = [], 0
     for palavra in lido.split():
         trocada = "".join(sugestoes.get(k + j, c) for j, c in enumerate(palavra))
@@ -540,6 +541,41 @@ def test_a_forma_nao_faz_maiuscula_depois_de_minuscula():
 def test_a_pagina_sem_diferenca_entre_o_l_e_o_1_nao_decide():
     """Mirkovic, *Chess School 1*: o l e o 1 da fonte têm a mesma caixa."""
     assert _trocadas_pela_forma(f"{_REFERENCIAS} y ¹a casa", forma_do_um=(29, 7)) == []
+
+
+#: A forma do l e do 1 no Grau inteiro (Rudimentos, 6.659 l e 2.637 1 das leituras gravadas).
+_FORMA_DO_GRAU = ((29, 7), (28, 9))
+
+
+def test_a_pagina_que_nao_mede_usa_a_forma_do_livro():
+    """Grau: 87 das 203 páginas não têm três l e três 1 de referência; a forma do livro (os
+    rótulos do contexto das outras páginas) decide nelas."""
+    assert _trocadas_pela_forma("las negras y ¹a casa") == []
+    assert _trocadas_pela_forma("las negras y ¹a casa", _FORMA_DO_GRAU) == [("1a", "la")]
+
+
+def test_a_pagina_que_mede_decide_sem_o_livro():
+    """A página com referências que mostram o l e o 1 iguais não usa a forma do livro."""
+    assert _trocadas_pela_forma(f"{_REFERENCIAS} y ¹a casa", _FORMA_DO_GRAU,
+                                forma_do_um=(29, 7)) == []
+
+
+def test_as_amostras_da_forma_sao_o_l_das_palavras_e_o_1_dos_numeros():
+    from abbychess import texto as tx
+
+    pagina = tx.pagina_avulsa(_linha_de_formas(f"{_REFERENCIAS} y ¹a casa"))
+    assert contexto.amostras_da_forma(pagina) == {"l": {"29x7": 4}, "1": {"28x9": 3}}
+
+
+@pytest.mark.parametrize("amostras, forma", [
+    ([{"l": {"29x7": 2}, "1": {"28x9": 1}},
+      {"l": {"29x7": 1, "30x7": 1}, "1": {"28x9": 1, "28x12": 1}}], _FORMA_DO_GRAU),
+    ([{"l": {"29x7": 2}, "1": {"28x9": 5}}], None),         # dois l só
+    ([{"l": {"29x7": 3}, "1": {"29x7": 3}}], None),         # o Mirkovic: a mesma forma
+    ([None, {}], None),                                     # páginas sem amostras
+])
+def test_a_forma_do_livro_junta_as_paginas(amostras, forma):
+    assert contexto.forma_do_livro(amostras) == forma
 
 
 def test_o_glifo_fora_das_duas_formas_nao_vota():

@@ -9,6 +9,7 @@ import pytest
 from core.box_model import BoxEntry
 
 from abbychess import contexto
+from abbychess import resumo_do_livro as rl
 from abbychess import pagina as pg
 from abbychess.leitor import FONTE_LIVRO, FONTE_MANUAL, FONTE_NATIVA
 from abbychess.projeto import Limiares, pendentes_pelo_histograma, resumo_das_confiancas
@@ -560,11 +561,24 @@ def test_a_pagina_que_mede_decide_sem_o_livro():
                                 forma_do_um=(29, 7)) == []
 
 
+#: Os artigos lidos como casa, com o l de 29×7: a regra do artigo os marca.
+_ARTIGOS = "e¹ alfil, e¹ rey, de¹ centro, a¹ flanco"
+
+
+def test_o_glifo_ja_julgado_nao_e_referencia_da_forma():
+    """Grau, p. 136 e 190: o "e1" do artigo conta como lance, e o l dele entrava nas
+    referências do 1 (13 de 16 na p. 136); com elas, a página media o l e o 1 iguais."""
+    assert ("1a", "la") in _trocadas_pela_forma(f"{_REFERENCIAS} {_ARTIGOS} y ¹a casa")
+
+
 def test_as_amostras_da_forma_sao_o_l_das_palavras_e_o_1_dos_numeros():
     from abbychess import texto as tx
 
     pagina = tx.pagina_avulsa(_linha_de_formas(f"{_REFERENCIAS} y ¹a casa"))
-    assert contexto.amostras_da_forma(pagina) == {"l": {"29x7": 4}, "1": {"28x9": 3}}
+    assert rl.amostras_da_forma(pagina) == {"l": {"29x7": 4}, "1": {"28x9": 3}}
+    # Os artigos lidos como casa, que o juízo marca, não são rótulos do 1.
+    pagina = tx.pagina_avulsa(_linha_de_formas(f"{_REFERENCIAS} {_ARTIGOS}"))
+    assert rl.amostras_da_forma(pagina) == {"l": {"29x7": 5}, "1": {"28x9": 3}}
 
 
 @pytest.mark.parametrize("amostras, forma", [
@@ -575,7 +589,7 @@ def test_as_amostras_da_forma_sao_o_l_das_palavras_e_o_1_dos_numeros():
     ([None, {}], None),                                     # páginas sem amostras
 ])
 def test_a_forma_do_livro_junta_as_paginas(amostras, forma):
-    assert contexto.forma_do_livro(amostras) == forma
+    assert rl.forma_do_livro(amostras) == forma
 
 
 def test_o_glifo_fora_das_duas_formas_nao_vota():

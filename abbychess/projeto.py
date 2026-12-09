@@ -467,7 +467,16 @@ class ProjetoDeLivro:
             return pagina
 
     def carregar_modelo(self, indice: int) -> Optional[Pagina]:
-        """A página no modelo v2, ou `None` se nada foi gravado dela."""
+        """A página no modelo v2, ou `None` se nada foi gravado dela; com a forma do l e do 1
+        do livro (`Pagina.forma_do_livro`), para o juízo."""
+        return self._com_a_forma_do_livro(self._carregar_modelo(indice))
+
+    def _com_a_forma_do_livro(self, pagina: Optional[Pagina]) -> Optional[Pagina]:
+        if pagina is not None:
+            pagina.forma_do_livro = self.resumo.forma_do_livro()
+        return pagina
+
+    def _carregar_modelo(self, indice: int) -> Optional[Pagina]:
         pid = self.ordem.pid_em(indice)              # antes das travas (a do livro, se montar)
         if pid is None:
             return None                         # fora do livro: nada gravado
@@ -563,7 +572,7 @@ class ProjetoDeLivro:
             pid = self.ordem.pid_em(indice, criar=True)
             self.ordem.gravar_o_contador(pid)       # antes do arquivo da página
             entrada = self.sequencia.entrada_de(pid)
-            pagina = Pagina(pid=pid, indice=indice)
+            pagina = Pagina(pid=pid, indice=indice, forma_do_livro=self.resumo.forma_do_livro())
             if entrada is not None:
                 pagina.geometria, pagina.tamanho = entrada.geometria, entrada.tamanho
             self.paginas_em_memoria.guardar(pagina)
@@ -709,11 +718,12 @@ class ProjetoDeLivro:
         with self._trava_do_livro:
             em_cache = self.paginas_em_memoria.do_pid(pid)
             if em_cache is not None:
-                return em_cache
+                return self._com_a_forma_do_livro(em_cache)
             arquivo = self._arquivo_v2(pid)
             if not arquivo.is_file():
                 return None
-            return self._de_json(json.loads(arquivo.read_text(encoding="utf-8")))
+            return self._com_a_forma_do_livro(
+                self._de_json(json.loads(arquivo.read_text(encoding="utf-8"))))
 
     def _carimbo_do_pid(self, pid: int) -> Optional[tuple]:
         try:

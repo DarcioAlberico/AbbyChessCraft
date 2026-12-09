@@ -435,6 +435,30 @@ def test_a_palavra_ao_lado_de_um_lance_so_fica(texto):
     assert _trocadas(texto) == []
 
 
+@pytest.mark.parametrize("texto, trocadas", [
+    # Grau, Rudimentos: o número do lance partido pelo segmentador, com o 1 lido l.
+    ("podría seguir l 8.Cg5+ Rg8", [("l", "1")]),
+    ("seguiría l 5.♘xd4 ♘xd4", [("l", "1")]),
+    ("si l 7...Rd7, Cf3", [("l", "1")]),
+    ("así, a l .Ae3, el alfil", [("l", "1")]),
+    ("en la posición l 1. Ad7", [("l", "1")]),
+])
+def test_o_numero_do_lance_partido(texto, trocadas):
+    """"l 8.Cg5+" é o 18.Cg5+ que o segmentador partiu, com o 1 lido l: o lance logo depois
+    decide, como o "l ...d3" das pretas."""
+    assert _trocadas(texto) == trocadas
+
+
+@pytest.mark.parametrize("texto", [
+    "las blancas o 15.Cf3 y las negras",   # "o" é a conjunção: o 0 não começa o número
+    "la casilla l 6 casillas más",         # sem o ponto do número do lance
+    "veamos l .y las negras",              # depois do ponto não há lance
+    "veamos l 6. y las negras",            # o número sem lance depois
+])
+def test_a_letra_antes_de_numero_sem_lance_fica(texto):
+    assert _trocadas(texto) == []
+
+
 # ----------------------------------------------------------------------
 # A forma do l e do 1: a altura e a largura que a página mede
 # ----------------------------------------------------------------------

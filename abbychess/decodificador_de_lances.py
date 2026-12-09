@@ -8,7 +8,9 @@ chama (o estado do fim da página anterior, na passada de livro) também vale.
 **Sincronia, sem rebobinar (M2).** A posição só anda enquanto o número for o esperado. Número que
 volta, `(`, `;`, ou lance das brancas sem número: a posição se perde, e tudo fica sem posição, sem
 marca, até o próximo diagrama. **Nunca se marca lance sem posição,** e só o primeiro ilegal de cada
-sequência é marcado. PP7 troca essa perda pela rebobinada.
+sequência é marcado. PP7 troca essa perda pela rebobinada. O `)` e o `;` antes de haver posição
+não perdem nada: o diagrama segue esperando o número dele (o `]` que o OCR leu numa palavra, o
+`;` da prosa), como na validação, que ignora o que vem antes do primeiro lance.
 
 **Saída.** Nada é trocado: `decodificar` só diz o estado de cada token. A regra do que é lance é a
 de `tokens.classificar_token`, a mesma da fila e da medida.
@@ -179,7 +181,7 @@ def _na_palavra(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:
         _no_lance(estado, saida, p)
     elif token.classe == tk.PROSA:
         estado.numero, estado.colado = None, False
-    if any(c in token.fecha for c in ")]};"):
+    if estado.board is not None and any(c in token.fecha for c in ")]};"):
         _desfazer_a_hipotese(estado, saida)
         estado.perder()
 

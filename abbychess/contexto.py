@@ -389,17 +389,45 @@ def _letras_da_outra_caixa(pares: list, alturas: dict, saida: dict) -> None:
 
 
 def _numeros_soltos(linhas: Sequence[Sequence[Sequence[int]]], char) -> Dict[int, str]:
-    """{gid: algarismo} da letra solta que é o número do lance das pretas logo depois,
-    separado das reticências ("l ...d3", `lances._NUMERO_SEPARADO`)."""
+    """{gid: algarismo} da letra solta que é o número do lance logo depois: separado das
+    reticências ("l ...d3", `lances._NUMERO_SEPARADO`) ou partido pelo segmentador ("l
+    8.Cg5+", "l .Ae3", "l 1. Ad7"; `_numero_partido`)."""
     saida = {}
     for linha in linhas:
-        for palavra, seguinte in zip(linha, linha[1:]):
+        textos = ["".join(char[g] for g in p) for p in linha]
+        for k, palavra in enumerate(linha[:-1]):
             chars = [char[g] for g in palavra]
-            numero = "".join(_ALGARISMO_DA_LETRA.get(c, c) for c in chars)
-            if (numero.isdigit() and not numero.startswith("0")     # "o ...Cf6" é o artigo
-                    and _lance_das_pretas(seguinte, char)):
+            if _numero_de_letras(chars) and _lance_logo_depois(linha, textos, k, char):
                 saida.update(_letras_algarismo(palavra, chars))
     return saida
+
+
+def _numero_de_letras(chars: Sequence[str]) -> bool:
+    """Se a palavra, com as letras que parecem algarismo trocadas, é um número que não começa
+    por 0 ("o ...Cf6" é o artigo)."""
+    numero = "".join(_ALGARISMO_DA_LETRA.get(c, c) for c in chars)
+    return numero.isdigit() and not numero.startswith("0")
+
+
+def _lance_logo_depois(linha: Sequence[Sequence[int]], textos: Sequence[str], k: int,
+                       char) -> bool:
+    """Se depois da palavra `k` vem o resto do número com o lance (`_numeros_soltos`)."""
+    return (_lance_das_pretas(linha[k + 1], char)
+            or _numero_partido(textos[k + 1], textos[k + 2:k + 3]))
+
+
+#: O resto do número do lance partido: algarismos (ou nada) e o ponto, e o que vem colado.
+_RESTO_DO_NUMERO = re.compile(r"^(\d*)(\.+|…)(.*)$")
+
+
+def _numero_partido(seguinte: str, depois: Sequence[str]) -> bool:
+    """Se a palavra seguinte é o resto do número do lance com o lance: colado ("8.Cg5+",
+    ".Ae3,", "7...Rd7,") ou na palavra depois ("1. Ad7"). Sem o lance, "l 6." fica."""
+    achado = _RESTO_DO_NUMERO.match(seguinte)
+    if achado is None:
+        return False
+    lance = achado.group(3) or (depois[0] if depois else "")
+    return _e_lance(list(lance.rstrip(".,;:!?)")))
 
 
 def _lance_das_pretas(palavra: Sequence[int], char) -> bool:

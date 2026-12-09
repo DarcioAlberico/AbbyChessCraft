@@ -60,7 +60,7 @@ NOMES = {CONFIAVEL: "confiável pelos lances", ILEGAL: "lance do texto não é l
 
 #: As funções de bloco que não são o texto que segue o diagrama.
 FORA_DO_TEXTO = frozenset({"legenda", "cabecalho", "rodape", "numero_de_pagina", "ignorar",
-                           "imagem", "figura"})
+                           "imagem", "figura", "tabela"})
 #: As funções que encerram o texto de um diagrama (além do próximo diagrama).
 FIM_DO_TEXTO = frozenset({"titulo"})
 

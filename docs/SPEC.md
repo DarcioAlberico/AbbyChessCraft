@@ -679,7 +679,9 @@ OCR (o servidor não recebe pedido de leitura).
 - **Diagramas do livro** (aba da vista direita): grade com recorte, desenho e estado; filtros
   por conferir, lidos sem confiança, conferidos.
 - **Validação pelos lances** (a ideia do chesspdf): os lances do texto depois do diagrama (até
-  o próximo diagrama ou título), em SAN, jogados a partir do FEN (python-chess). Primeiro
+  o próximo diagrama ou título), em SAN ou em notação descritiva (a latina, "P4R", "C3BD",
+  nos livros em que o rei é R; a inglesa, "P-K4", "N-KB3", nos de letras inglesas), jogados
+  a partir do FEN (python-chess). Primeiro
   lance ilegal: aviso ("1.♘f3 do texto não é legal aqui") e o diagrama entra na fila de
   diagramas. Todos os lances da primeira linha legais: estado **confiável pelos lances**.
 - **Roque**: rei e torre nas casas iniciais sugerem o roque, marcado "inferido", nunca

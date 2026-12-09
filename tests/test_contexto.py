@@ -44,6 +44,10 @@ def test_lance_numero_e_palavra_comum_passam(palavra):
 @pytest.mark.parametrize("palavra", [
     "R6T", "C4B+", "P5T+", "R4D;", "T2C", "4.T4B+!", "R3R+desc.", "C6R+!desc.", "BxPB",
     "DxC3T+!", "P4BR", "C3BD", "TRxP", "P-4R", "4BR.", "P8R=D",
+    "A4A", "C3AR", "CxPA", "DxPC", "A2R", "P4AD",       # o espanhol, com o A do alfil (Grau)
+    "C3FR", "F4D", "P4FD", "FxC", "F5CR+",              # o francês, com o F do fou
+    "P-K4", "N-KB3", "Q-R5ch", "KtxP", "QBPxP", "B-N5ch!", "PxPe.p.", "Kt-KB3", "QxRP+",
+    "N(Q2)-B4", "R(1)-K1", "P-K8=Q", "KR-Q1", "1.P-K4", "N-B6dis.ch", "Q-R7mate",  # o inglês
 ])
 def test_o_lance_descritivo_passa(palavra):
     """A notação descritiva dos livros em português (Xadrez Básico, p. 253): a fileira antes
@@ -55,6 +59,8 @@ def test_o_lance_descritivo_passa(palavra):
     ("BÁS1CO", "...1.."),               # a palavra do título não vira casa descritiva
     ("p5C", ".5."),                     # o peão em minúscula segue engano
     ("C0R", ".0."),                     # não há fileira 0
+    ("Q-R5cb", "...5.."),               # o "ch" do xeque inglês, e não outra coisa
+    ("N-KB9", "....9"),                 # não há fileira 9
 ])
 def test_o_que_parece_descritivo_e_nao_e_segue_marcado(palavra, marcados):
     assert _marcados(palavra) == marcados
@@ -286,3 +292,43 @@ def test_o_lote_troca_pela_sugestao_da_linha_e_so_por_ela():
     boxes = _linha_medida("the pawn,s and dog,s", altos={7, 15})
     assert contexto.lote_da_lista(boxes, {","}, "'") == [7, 15]
     assert contexto.lote_da_lista(boxes, {","}, ".") == []
+
+
+def test_o_numero_com_travessao_colado_ao_lance_descritivo():
+    """"7—P4TD" (o Fischer em português): o número com travessão também é número do lance."""
+    assert _marcados("7—P4TD") == "." * 6
+    assert _marcados("10—...CD3B") == "." * 10
+
+
+@pytest.mark.parametrize("palavra", ["Kt--KB3", "N—KB3", "P--K4", "Q--R5ch", "1.P—K4"])
+def test_a_inglesa_com_travessao_passa(palavra):
+    assert _marcados(palavra) == "." * len(palavra)
+
+
+@pytest.mark.parametrize("palavra", [
+    "A×C,", "D×A+,", "P×PT;", "PR×A", "C(4)2R;", "TC×P;", "D×C3T+!", "A×P5R", "P—K4", "P--K4",
+])
+def test_o_juizo_conhece_o_x_a_origem_e_a_coluna_da_peca(palavra):
+    """O "×" dos livros, a origem entre parênteses ("C(4)2R") e a peça pela coluna onde está
+    ("TC×P") também são lance descritivo."""
+    assert contexto._e_lance_descritivo(list(palavra))
+    assert _marcados(palavra) == "." * len(palavra)
+
+
+@pytest.mark.parametrize("palavra, sugestoes", [
+    ("R--BI", [None, None, None, None, "1"]),
+    ("N-Bl", [None, None, None, "1"]),
+    ("O--Kt3", ["Q", None, None, None, None, None]),
+    ("Kt--O6", [None, None, None, None, "Q", None]),
+    ("Q-KS", [None, None, None, "5"]),
+    ("Kt--Ktich", [None] * 6 + ["1", None, None]),
+])
+def test_as_trocas_do_ocr_na_descritiva_inglesa(palavra, sugestoes):
+    """O OCR do Internet Archive lê o Q como O, o 1 como I ou l, o 5 como S: na casa da
+    descritiva inglesa a troca é quase certa."""
+    assert contexto.julgar_palavra(list(palavra)) == sugestoes
+
+
+@pytest.mark.parametrize("palavra", ["O-O", "SOS", "ISBN", "OK", "N-B6dis.ch"])
+def test_a_troca_da_inglesa_so_onde_vira_lance(palavra):
+    assert contexto.julgar_palavra(list(palavra)) == [None] * len(palavra)

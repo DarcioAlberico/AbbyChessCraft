@@ -60,7 +60,7 @@ O programa inteiro no `offscreen`, sobre uma cópia do projeto e do PDF: o origi
 
 ## O que não foi verificado
 
-- **A notação descritiva fora do juízo da palavra:** a SPEC e o core só leem o algébrico, e nesta página "lances por conferir" é 0. Reconhecer a descritiva na legalidade e na fila Lances é decisão do usuário.
+- **A notação descritiva fora do juízo da palavra:** a SPEC e o core só leem o algébrico, e nesta página "lances por conferir" é 0. Reconhecer a descritiva na legalidade e na fila Lances é decisão do usuário. Feito depois, no passo PPD (`docs/revisoes/pp-d.md`).
 - Foco e teclado à mão: o agente só tem o `offscreen`.
 - O teclado da paleta num menu de verdade: o teste manda as teclas ao `QMenu` direto.
 

@@ -91,6 +91,12 @@ _NUMERO_DO_OCR = re.compile(r"^([0-9lI|Oo]{1,3})(\.[.…]+,?|…,?|\.)(.*)$")
 #: dele o das pretas; sem ponto ("1", dos livros ingleses), o lance que o segue faz dele número.
 #: Não começa por 0: não há lance 0, e o "o" do espanhol lido como "0" não é número.
 _NUMERO_QUE_ESPERA = re.compile(r"^[(\[{]?[1-9]\d{0,2}\.?$")
+#: O número com travessão do Fischer em português: separado ("7 — P4TD"), colado ao número
+#: ("7—" P4TD) ou ao lance ("1—P4R", "10—...CD3B").
+_NUMERO_SEM_PONTO = re.compile(r"[(\[{]?[1-9]\d{0,2}")
+_TRAVESSOES = ("—", "–", "-", "--")
+_NUMERO_E_TRAVESSAO = re.compile(r"[(\[{]?[1-9]\d{0,2}[—–]")
+_NUMERO_COM_TRAVESSAO = re.compile(r"([(\[{]?[1-9]\d{0,2})[—–](.+)")
 #: O peão que chega à primeira ou à última fileira sem promover: nunca é lance jogável.
 _PEAO_SEM_PROMOCAO = re.compile(r"^(?:[a-h][x:×])?[a-h][18]$")
 _ALGARISMOS_DO_OCR = str.maketrans("lI|Oo", "11100")
@@ -300,12 +306,14 @@ def juntar_palavras(palavras: Iterable[Palavra], tabela: Dict[str, str]
       ("1. . . . D6T+!!", "1. .. . TxB", "1. … e5", "Se 1. . . .,T2R;", "12 ... N-B3"), até a
       que já traz o lance: a palavra do lance das pretas ("1....,T2R;");
     - o número sem ponto e o lance que o segue ("1 P-K4", dos livros ingleses), com o ponto;
+    - o número com travessão ("7 — P4TD", "1—P4R", "10 — ... CD3B", do Fischer em português),
+      com o ponto no lugar do travessão (`_com_o_travessao`);
     - o roque por extenso e o lado dele ("Castles QR").
 
     Sem isso, a fila daria a vez às brancas no "1." antes dos pontos. O caractere que o livro
     não imprimiu (o ponto, o espaço) leva o gid do anterior."""
     numero: Optional[Tuple[str, List[int]]] = None
-    for texto, gids in _com_o_lado_do_roque(palavras):
+    for texto, gids in _com_o_lado_do_roque(_com_o_travessao(palavras, tabela)):
         if numero is not None:
             impresso, gids_do_numero = numero
             if texto[:1] in ".…":
@@ -325,6 +333,45 @@ def juntar_palavras(palavras: Iterable[Palavra], tabela: Dict[str, str]
             yield texto, gids
     if numero is not None:
         yield numero
+
+
+def _com_o_travessao(palavras: Iterable[Palavra], tabela: Dict[str, str]
+                     ) -> Iterator[Tuple[str, List[int]]]:
+    """As palavras, com o travessão depois do número trocado pelo ponto, se o que vem depois é
+    um lance ou as reticências: "7 — P4TD" é "7." e "P4TD"; "1—P4R" é "1.P4R". O ponto leva o
+    gid do travessão. Antes de prosa ("de 1 — a resposta"), o travessão segue travessão."""
+    antes: List[Tuple[str, List[int]]] = []     # o número, e o travessão que o seguiu
+    for texto, gids in palavras:
+        gids = list(gids)
+        if _NUMERO_E_TRAVESSAO.fullmatch(texto):  # "7—", colado ao número
+            yield from antes
+            antes = [(texto[:-1], gids[:-1]), (texto[-1], gids[-1:])]
+            continue
+        if len(antes) == 1 and texto in _TRAVESSOES:
+            antes.append((texto, gids))
+            continue
+        if len(antes) == 2 and _leva_o_numero(texto, tabela):
+            (numero, gids_do_numero), (_travessao, gids_do_travessao) = antes
+            antes = [(numero + ".", gids_do_numero + gids_do_travessao)]
+        yield from antes
+        antes = [(texto, gids)] if _NUMERO_SEM_PONTO.fullmatch(texto) else []
+        if not antes:
+            yield _com_o_travessao_colado(texto, gids, tabela)
+    yield from antes
+
+
+def _com_o_travessao_colado(texto: str, gids: List[int], tabela: Dict[str, str]
+                            ) -> Tuple[str, List[int]]:
+    """"1—P4R" é "1.P4R", e "10—...CD3B" é "10....CD3B": o ponto no lugar do travessão."""
+    colado = _NUMERO_COM_TRAVESSAO.fullmatch(texto)
+    if colado is None or not _leva_o_numero(colado[2], tabela):
+        return texto, gids
+    return colado[1] + "." + colado[2], gids
+
+
+def _leva_o_numero(texto: str, tabela: Dict[str, str]) -> bool:
+    """Se a palavra completa o número que a precede: as reticências ou um lance."""
+    return texto[:1] in ".…" or _e_lance(texto, tabela)
 
 
 def _com_o_lado_do_roque(palavras: Iterable[Palavra]) -> Iterator[Tuple[str, List[int]]]:

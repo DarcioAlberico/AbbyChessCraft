@@ -68,15 +68,19 @@ _LANCE = re.compile(rf"^[(\[]?(\d+\.+)?({_PECA}?[a-h]?[1-8]?[x:]?[a-h][1-8](=?{_
 #: também, como a "f7" do algébrico. Basta reconhecer: a legalidade e a fila Lances jogam a
 #: descritiva por `descritiva`, que sabe o idioma; aqui, sem ele, o B, o A e o F valem juntos.
 _COLUNA = r"(?:[TCBAF][RD]?|[RD])"
+#: O número antes do lance descritivo: com ponto ou com travessão ("7—P4TD", do Fischer em
+#: português); na inglesa, também sem ponto.
+_NUMERO_DO_LANCE = r"(?:\d+(?:\.+|[—–]\.*))?"
+_NUMERO_DO_LANCE_INGLES = r"(?:\d+(?:[—–]\.*|\.*))?"
 _CASA = rf"[1-8]{_COLUNA}"
 _PECA_DESCRITIVA = rf"(?:[TCBAF][RD]|[RDTBCAF]|P{_COLUNA}?)"
 _LANCE_DESCRITIVO = re.compile(
-    rf"^[(\[]?(\d+\.+)?({_PECA_DESCRITIVA}[-–]?{_CASA}|{_PECA_DESCRITIVA}[x:]"
+    rf"^[(\[]?{_NUMERO_DO_LANCE}({_PECA_DESCRITIVA}[-–]?{_CASA}|{_PECA_DESCRITIVA}[x:]"
     rf"{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBCAF])?[+#‡†]*[!?]*(desc\.)?[)\],.;:]*$")
 #: O lance na descritiva inglesa ("P-K4", "N-KB3", "Q-R5ch", "QBPxP", "N-B6dis.ch"): a coluna
 #: antes da fileira, o hífen, o "Kt" do cavalo e o xeque por extenso (`descritiva`).
 _LANCE_DESCRITIVO_INGLES = re.compile(
-    rf"^[(\[]?(?:\d+\.*)?{dsc.NUCLEO_INGLES}{dsc.MARCA_INGLESA}[!?]*(?:e\.p\.)?[)\],.;:]*$")
+    rf"^[(\[]?{_NUMERO_DO_LANCE_INGLES}{dsc.NUCLEO_INGLES}{dsc.MARCA_INGLESA}[!?]*(?:e\.p\.)?[)\],.;:]*$")
 
 
 def _e_lance(chars: Sequence[str]) -> bool:

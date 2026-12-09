@@ -237,3 +237,22 @@ def test_o_numero_sem_ponto_nao_leva_o_peao_que_nao_promove():
     assert [lance.rotulo() for lance in lc.primeira_linha(texto, "es")] == ["1.e4", "1...e5"]
     assert [lance.rotulo() for lance in lc.primeira_linha("7 bxa8=D Txa8", "es")] == [
         "7.bxa8=D", "7...Txa8"]
+
+
+def _rotulos(texto: str, idioma: str):
+    return [lance.rotulo() for lance in lc.primeira_linha(texto, idioma)]
+
+
+def test_o_ponto_e_virgula_entre_os_pares_nao_corta_a_linha():
+    """Os livros em descritiva separam as brancas das pretas com a vírgula e um lance do
+    seguinte com o ponto e vírgula ("1. P4R, P3R; 2. P4D, P4D;"): a linha segue no número
+    esperado. Outro número, a prosa ou a variante depois do ";" acabam a linha, como antes."""
+    assert _rotulos("1. P4R, P3R; 2. P4D, P4D; 3. C3AD, A5C;", "es") == [
+        "1.P4R", "1...P3R", "2.P4D", "2...P4D", "3.C3AD", "3...A5C"]
+    assert _rotulos("13. ..., P3T; 14. A×C, C×A; 15. P×P, P×P", "es") == [
+        "13...P3T", "14.A×C", "14...C×A", "15.P×P", "15...P×P"]
+    assert _rotulos("19 ..., P-QB4; 20 QR-N1, Q-QB3; 21 Q-Q3!", "en") == [
+        "19...P-QB4", "20.QR-N1", "20...Q-QB3", "21.Q-Q3"]
+    assert _rotulos("1.e4 e5; 1.d4 d5", "pt") == ["1.e4", "1...e5"]
+    assert _rotulos("1.e4 e5; e o resto 2.Cf3", "pt") == ["1.e4", "1...e5"]
+    assert _rotulos("1.e4 e5; (2.f4) 2.Cf3", "pt") == ["1.e4", "1...e5"]

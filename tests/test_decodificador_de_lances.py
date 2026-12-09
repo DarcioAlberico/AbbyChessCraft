@@ -292,3 +292,15 @@ def test_o_xeque_por_extenso_que_nao_e_fica_com_marca():
 def test_o_parentese_da_promocao_nao_fecha_variante(texto, chave):
     d = _Diagrama("d", "4k3/P7/8/8/8/8/8/4K3 w - - 0 1")
     assert [estado for _impresso, estado in _estados(d, texto, chave=chave)] == ["legal"] * 3
+
+
+def test_o_ponto_e_virgula_entre_os_pares_nao_perde_a_posicao():
+    """Na fila, o ";" depois do par também espera o número seguinte: o esperado segue."""
+    d = _Diagrama("d", INICIAL + " w - - 0 1")
+    assert _estados(d, "1. P4R, P3R; 2. P4D, P4D; 3. C3AD, A5C;", chave="es") == [
+        ("P4R", "legal"), ("P3R", "legal"), ("P4D", "legal"), ("P4D", "legal"),
+        ("C3AD", "legal"), ("A5C", "legal")]
+    assert _estados(d, "1.e4 e5; 1.d4 d5") == [
+        ("e4", "legal"), ("e5", "legal"), ("d4", "sem_posicao"), ("d5", "sem_posicao")]
+    assert _estados(d, "1.e4 e5; Nf3 2.Nf3") == [
+        ("e4", "legal"), ("e5", "legal"), ("Nf3", "sem_posicao"), ("Nf3", "sem_posicao")]

@@ -374,7 +374,31 @@ def test_o_artigo_do_espanhol_lido_como_casa(texto, trocadas):
     assert _trocadas(texto) == trocadas
 
 
+@pytest.mark.parametrize("texto, trocadas", [
+    # A seguinte também lida com algarismo (Grau, Rudimentos: "e1 b1anco", "e1 a1fi1").
+    ("las blancas y las negras con e1 caba11o", [("e1", "el"), ("caba11o", "caballo")]),
+    # "el que", "el de": o artigo do relativo (Grau, p. 35 e 158).
+    ("las blancas y las negras: e1 que juega gana", [("e1", "el")]),
+    ("las blancas y las negras pierden e1 de su rey", [("e1", "el")]),
+])
+def test_o_artigo_do_espanhol_com_a_seguinte_lida_errada(texto, trocadas):
+    assert _trocadas(texto) == trocadas
+
+
+def test_o_artigo_do_espanhol_no_fim_da_linha():
+    """O artigo no fim da linha tem a seguinte na linha de baixo (Grau: "jugadas e1 / ca-")."""
+    from abbychess import texto as tx
+
+    de_cima = _linha("las blancas y las negras juegan con e1")
+    de_baixo = [replace(b, y1=b.y1 + 40, y2=b.y2 + 40) for b in _linha("alfil y su torre")]
+    pagina = tx.pagina_avulsa(de_cima + de_baixo)
+    sugestoes = contexto.sugestoes(pagina)
+    assert {k: sugestoes[b.gid] for k, b in enumerate(pagina.boxes) if b.gid in sugestoes} \
+        == {len("lasblancasylasnegrasjuegancone"): "l"}
+
+
 @pytest.mark.parametrize("texto", [
+    "las blancas y las negras: las torres en a1 c1 y su rey",  # a seguinte é casa
     "las blancas llevan la torre de a1 a e1 y las negras",   # "de el" e "a el" não existem
     "las blancas y las negras: la casilla e1 es débil",
     "las blancas juegan con la torre en e1, y las negras",    # a pontuação colada

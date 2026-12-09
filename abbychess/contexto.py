@@ -617,9 +617,7 @@ def _dimensoes_dos(palavra: Sequence[int], entry, lido: str) -> List[Tuple[int, 
 
 def _forma_mediana(medidas: Sequence[Tuple[int, int]]) -> Tuple[float, float]:
     """(altura, largura) medianas."""
-    from statistics import median
-
-    return median(h for h, _w in medidas), median(w for _h, w in medidas)
+    return _mediana([h for h, _w in medidas]), _mediana([w for _h, w in medidas])
 
 
 def _forma_do_outro(e, formas) -> bool:

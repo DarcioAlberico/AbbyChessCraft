@@ -454,7 +454,10 @@ def _linha_de_formas(texto: str, forma_do_l=(29, 7), forma_do_um=(28, 9)):
             x += 12
             continue
         altura, largura = formas.get(c, (20, 10))
-        boxes.append(BoxEntry(lidos.get(c, c), x, 120 - altura, x + largura, 120, 0.99, "neural"))
+        base = 98 if c == "'" else 120                  # o apóstrofo no alto, e não vírgula
+        altura = 8 if c == "'" else altura
+        boxes.append(BoxEntry(lidos.get(c, c), x, base - altura, x + largura, base, 0.99,
+                              "neural"))
         x += largura + 1
     return boxes
 
@@ -472,7 +475,7 @@ def _trocadas_pela_forma(texto: str, **formas) -> list:
 
 
 #: As referências da página: o l das palavras e o 1 dos números.
-_REFERENCIAS = "las blancas llegan 1. 13 14 15"
+_REFERENCIAS = "las blancas llegan 1. y 10. y 12."
 
 
 @pytest.mark.parametrize("texto, trocadas", [
@@ -480,9 +483,12 @@ _REFERENCIAS = "las blancas llegan 1. 13 14 15"
     (f"{_REFERENCIAS} y ¹a casa", [("1a", "la")]),
     (f"{_REFERENCIAS} todos ¹0s peones", [("10s", "los")]),
     (f"{_REFERENCIAS} su materia¹, y", [("materia1,", "material,")]),
-    # O l com a forma do 1, onde a troca faz número ou lance (Grau: "l", "''gl").
-    (f"{_REFERENCIAS} y ł casa", [("l", "1")]),
+    # O l com a forma do 1, onde a troca faz número ao lado de um número ou lance (Grau:
+    # "9 l," é "91,", "l 5.♕g5+" é "15.", e "''gl").
+    (f"{_REFERENCIAS} 87, 9 ł, 12", [("l,", "1,")]),
     (f"{_REFERENCIAS} en ''gł'' y", [("''gl''", "''g1''")]),
+    # O 1 no começo antes de consoante é o I (Aagaard, p. 94: "It is not possible").
+    (f"{_REFERENCIAS} so ¹t is", [("1t", "It")]),
 ])
 def test_a_forma_decide_o_l_e_o_1(texto, trocadas):
     assert _trocadas_pela_forma(texto) == trocadas
@@ -492,10 +498,19 @@ def test_a_forma_decide_o_l_e_o_1(texto, trocadas):
     f"{_REFERENCIAS} y 1a casa",          # o ordinal com a forma do 1 fica
     f"{_REFERENCIAS} todo eł peón",       # palavra de letras: "el" não vira casa pela forma
     f"{_REFERENCIAS} y ¹. casa",          # o número com a forma do l: a palavra decide
-    "las blancas llegan 1. 13 y ¹a",      # dois 1 de referência só: a página não mede
+    "las blancas llegan 1. y 10. y ¹a",   # dois 1 de referência só: a página não mede
+    f"{_REFERENCIAS} as black ł would",   # o I do inglês sem número ao lado (Aagaard)
+    f"{_REFERENCIAS} g5-pawn. ł am",      # a vizinha tem algarismo, mas é prosa (p. 507)
 ])
 def test_a_forma_nao_decide(texto):
     assert _trocadas_pela_forma(texto) == []
+
+
+def test_a_forma_nao_faz_maiuscula_depois_de_minuscula():
+    """Grau, p. 134: "11," lido "11S"; o "llS" da troca não é palavra. (O S baixo vira s pela
+    altura, `_pela_linha`: outra regra.)"""
+    trocadas = _trocadas_pela_forma(f"{_REFERENCIAS} núms. ¹1S 12")
+    assert [t for t in trocadas if t[1].startswith("l")] == []
 
 
 def test_a_pagina_sem_diferenca_entre_o_l_e_o_1_nao_decide():

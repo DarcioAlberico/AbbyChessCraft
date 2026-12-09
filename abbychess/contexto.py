@@ -39,6 +39,13 @@ ou em duas alturas, e pela palavra seguinte (o "l" solto antes de "...d3" é o n
 - **a letra entre dois lances é algarismo** (`_entre_lances`): "15.Tf1 Tel 16.Cf3" é o Te1,
   mas "Tel" e "Del" ao lado de um lance só ficam ("15.Tf1 Del mismo modo").
 
+E a forma decide o l e o 1 onde a palavra fica entre prosa e número (`_pela_forma`): a
+página mede a altura e a largura do l das palavras e do 1 dos números (no Grau, *Rudimentos*,
+29×7 e 28×9 px), e o glifo com a forma do outro é improvável quando a troca faz da palavra o
+que ela não era: "1a" é "la", "10s" é "los", "l" sozinho é "1", "''gl''" é a casa g1. A
+palavra de letras não vira casa pela forma ("el" fica: quem decide é `_artigos_do_espanhol`),
+nem o número vira palavra; e a página com as duas formas iguais (Mirkovic) não decide.
+
 A página decide a figurina larga demais (`_figurinas_largas`): as figurinas de um livro têm
 todas a mesma largura, e a que passa disso engoliu a letra colada nela ("♘f4" lido "♘4" na
 p. 88 do Mirkovic, com confiança alta). Ela não tem sugestão: a revisão a divide.
@@ -528,6 +535,177 @@ def _casa_pelo_que_vem_antes(palavras: Sequence[str], k: int) -> bool:
             and _e_lance(list(palavras[k - 2].rstrip(_PONTUACAO))))
 
 
+# ----------------------------------------------------------------------
+# A forma do l e do 1: a altura e a largura que a página mede
+# ----------------------------------------------------------------------
+
+#: Quantos l das palavras e quantos 1 dos números a página precisa para medir as duas formas.
+FORMAS_DA_PAGINA = 3
+#: As letras sem cara de letra na troca do 1: o ordinal ("1º", "1ª") é número.
+_ORDINAIS = frozenset("ºª")
+#: A dimensão em que as duas formas da página são iguais: ela não vota.
+_NAO_SEPARA = "não separa"
+
+
+def _pela_forma(pagina, linhas: Sequence[Sequence[Sequence[int]]], char,
+                julgados: Collection[int]) -> Dict[int, str]:
+    """{gid: sugestão} do l e do 1 que a forma desmente: a altura e a largura do glifo, perto
+    das do outro na página (`_formas_da_pagina`), onde a troca faz da palavra o que ela não
+    era ("1a" é "la", "l" sozinho é "1"; `_troca_pela_forma`). Os já julgados ficam."""
+    entry = {b.gid: b.entry for b in pagina.boxes if b.entry.char}
+    palavras = [(p, "".join(char[g] for g in p)) for linha in linhas for p in linha]
+    formas = _formas_da_pagina(palavras, entry)
+    saida: Dict[int, str] = {}
+    if formas is None:
+        return saida
+    for linha in linhas:
+        saida.update(_pela_forma_na_linha(linha, char, entry, formas, julgados))
+    return saida
+
+
+def _pela_forma_na_linha(linha: Sequence[Sequence[int]], char, entry, formas,
+                         julgados: Collection[int]) -> Dict[int, str]:
+    """As sugestões de `_pela_forma` numa linha, com as palavras vizinhas de cada uma."""
+    textos = ["".join(char[g] for g in p) for p in linha]
+    saida: Dict[int, str] = {}
+    for k, palavra in enumerate(linha):
+        lido = _com_a_forma_do_outro(palavra, entry, formas, julgados)
+        if lido:
+            vizinhas = textos[max(0, k - 1):k] + textos[k + 1:k + 2]
+            saida.update(_troca_pela_forma(palavra, textos[k], char, lido, julgados, vizinhas))
+    return saida
+
+
+def _com_a_forma_do_outro(palavra: Sequence[int], entry, formas,
+                          julgados: Collection[int]) -> Optional[str]:
+    """O caractere lido ("l" ou "1") do primeiro glifo da palavra com a forma do outro que
+    nenhuma regra julgou ainda; None sem um."""
+    for g in palavra:
+        if g not in julgados and _forma_do_outro(entry.get(g), formas):
+            return entry[g].char
+    return None
+
+
+def _dimensoes(e) -> Tuple[int, int]:
+    return e.y2 - e.y1, e.x2 - e.x1
+
+
+def _numero_ou_lance(texto: str) -> bool:
+    return bool(_NUMERO.match(texto)) or _e_lance(list(texto))
+
+
+def _formas_da_pagina(palavras, entry) -> Optional[Tuple[Tuple[float, float], ...]]:
+    """((altura, largura) do l, (altura, largura) do 1): as medianas do l das palavras de
+    três letras ou mais e do 1 dos números e lances. None com menos de `FORMAS_DA_PAGINA` de
+    algum deles, ou quando as duas formas são iguais (Mirkovic, *Chess School 1*)."""
+    do_l, do_um = [], []
+    for palavra, texto in palavras:
+        if texto.isalpha() and len(texto) >= 3:
+            do_l += _dimensoes_dos(palavra, entry, "l")
+        elif _numero_ou_lance(texto):
+            do_um += _dimensoes_dos(palavra, entry, "1")
+    if min(len(do_l), len(do_um)) < FORMAS_DA_PAGINA:
+        return None
+    formas = (_forma_mediana(do_l), _forma_mediana(do_um))
+    return None if formas[0] == formas[1] else formas
+
+
+def _dimensoes_dos(palavra: Sequence[int], entry, lido: str) -> List[Tuple[int, int]]:
+    """(altura, largura) dos glifos da palavra lidos como `lido`."""
+    return [_dimensoes(entry[g]) for g in palavra if g in entry and entry[g].char == lido]
+
+
+def _forma_mediana(medidas: Sequence[Tuple[int, int]]) -> Tuple[float, float]:
+    """(altura, largura) medianas."""
+    from statistics import median
+
+    return median(h for h, _w in medidas), median(w for _h, w in medidas)
+
+
+def _forma_do_outro(e, formas) -> bool:
+    """Se o l ou o 1 tem a forma do outro: cada dimensão em que as duas formas da página
+    diferem vota, e todas concordam."""
+    if e is None or e.char not in ("l", "1"):
+        return False
+    votos = {_voto(v, do_l, do_um) for v, do_l, do_um in zip(_dimensoes(e), *formas)}
+    votos.discard(_NAO_SEPARA)
+    return votos == {"1" if e.char == "l" else "l"}
+
+
+def _voto(valor: int, do_l: float, do_um: float) -> Optional[str]:
+    """A forma mais perto do valor, "l" ou "1"; None fora das duas (com 1 px de folga) ou no
+    meio delas; `_NAO_SEPARA` se as duas são iguais nessa dimensão."""
+    if abs(do_l - do_um) < 1:
+        return _NAO_SEPARA
+    if not min(do_l, do_um) - 1 <= valor <= max(do_l, do_um) + 1:
+        return None
+    ate_o_l, ate_o_um = abs(valor - do_l), abs(valor - do_um)
+    return "l" if ate_o_l < ate_o_um else "1" if ate_o_um < ate_o_l else None
+
+
+def _troca_pela_forma(palavra: Sequence[int], texto: str, char, lido: str,
+                      julgados: Collection[int], vizinhas: Sequence[str]) -> Dict[int, str]:
+    """{gid: sugestão} da palavra cujo `lido` tem a forma do outro, se a troca a faz palavra
+    ou número (`_letras_pela_forma`, `_algarismos_pela_forma`); nada no número e no lance."""
+    if _numero_ou_lance(texto.strip(_PONTUACAO)):
+        return {}
+    if lido == "1":
+        trocas = _letras_pela_forma([g for g in palavra if char[g] not in _PONTUACAO], char)
+    else:
+        trocas = _algarismos_pela_forma(palavra, texto, char, vizinhas)
+    return {g: s for g, s in trocas.items() if g not in julgados}
+
+
+#: As vogais e o l, depois dos quais o 1 do começo é l ("la", "lo", "llama"); antes de
+#: consoante ou de maiúscula ele é o I ("It", "If", "In", "II.").
+_DEPOIS_DO_L = frozenset("aeiouáéíóúl")
+
+
+def _letras_pela_forma(nucleo: Sequence[int], char) -> Dict[int, str]:
+    """{gid: letra} dos algarismos da palavra (sem a pontuação), se eles a fazem de letras: o
+    1 no começo antes de consoante ou maiúscula é o I ("It"; Aagaard), os
+    outros pelo desenho ("1a" é "la", "10s" é "los"). Nada no ordinal ("1º") e na palavra com
+    maiúscula depois de minúscula ("11," lido "11S" viraria "llS")."""
+    letras = {g: _LETRA_DO_ALGARISMO[char[g]] for g in nucleo if char[g] in _LETRA_DO_ALGARISMO}
+    if _e_o_i(nucleo, char):
+        letras[nucleo[0]] = "I"
+    trocada = "".join(letras.get(g, char[g]) for g in nucleo)
+    return letras if _de_letras(trocada) else {}
+
+
+def _e_o_i(nucleo: Sequence[int], char) -> bool:
+    """Se o primeiro glifo é o 1 antes de consoante ou maiúscula: o I ("It", "If")."""
+    return (len(nucleo) > 1 and char[nucleo[0]] == "1" and char[nucleo[1]].isalpha()
+            and char[nucleo[1]] not in _DEPOIS_DO_L)
+
+
+def _de_letras(trocada: str) -> bool:
+    """Se a palavra trocada é de letras: sem ordinal e sem maiúscula depois de minúscula."""
+    return (trocada.isalpha() and not _ORDINAIS & set(trocada)
+            and not any(a.islower() and b.isupper() for a, b in zip(trocada, trocada[1:])))
+
+
+def _algarismos_pela_forma(palavra: Sequence[int], texto: str, char,
+                           vizinhas: Sequence[str]) -> Dict[int, str]:
+    """{gid: algarismo} das letras da palavra, se elas a fazem número ao lado de outro
+    algarismo ("9 l," é "91,", "l 5.♕g5+" é "15."; sem ele, o "l" sozinho pode ser o I do
+    inglês: "As Black I would") e sem ser palavra de letras ("el" fica), ou lance com marca de
+    lance ("''gl''", "...el+")."""
+    limpa = texto.strip(_PONTUACAO)
+    trocada = "".join(_ALGARISMO_DA_LETRA.get(c, c) for c in limpa)
+    if not (_numero_ao_lado_de_numero(limpa, trocada, vizinhas)
+            or _e_lance(list(trocada)) and not texto.strip(".,;:()").isalpha()):
+        return {}
+    return {g: _ALGARISMO_DA_LETRA[char[g]] for g in palavra if char[g] in _ALGARISMO_DA_LETRA}
+
+
+def _numero_ao_lado_de_numero(limpa: str, trocada: str, vizinhas: Sequence[str]) -> bool:
+    """Se a troca faz número da palavra que não é de letras ("l", e não "lo"), com uma vizinha
+    que começa por algarismo ("9 l,", "l 5.♕g5+"; e não "g5-pawn. I am", Aagaard p. 507)."""
+    return (trocada.isdigit() and not (limpa.isalpha() and len(limpa) >= 2)
+            and any(v.strip(_PONTUACAO)[:1].isdigit() for v in vizinhas))
+
+
 #: Quanto a figurina pode passar da largura das outras iguais da página, em frações da altura
 #: dela: as do Mirkovic variam 2 px em 36, e uma letra colada acrescenta pelo menos um "l".
 FOLGA_DA_FIGURINA = 0.2
@@ -618,6 +796,7 @@ def _julgada(pagina) -> Dict[int, str]:
     saida.update(_numeros_soltos(linhas, char))
     saida.update(_entre_lances(linhas, char))
     saida.update(_artigos_do_espanhol(linhas, char))
+    saida.update(_pela_forma(pagina, linhas, char, saida))
     saida.update((g, "") for g in _figurinas_largas(pagina) if g not in saida)
     return saida
 

@@ -678,8 +678,7 @@ def texto_e_unidades(pagina: Pagina) -> Tuple[str, List[Unidade]]:
 
     def da_linha(linha) -> None:
         for n, palavra in enumerate(linha.palavras):
-            if n:
-                unidades.append(Unidade(" ", None, ESPACO))
+            unidades.extend(Unidade(c, None, ESPACO) for c in tx.separador_da_palavra(linha, n))
             da_palavra(palavra)
 
     for bloco in documento.blocos:

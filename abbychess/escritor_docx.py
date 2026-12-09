@@ -36,9 +36,10 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 from xml.etree import ElementTree
 
-from core.pagina import Figura, PaginaExtraida, Paragrafo
+from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import epub
+from abbychess import tabelas as tb
 from abbychess import links_internos
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
@@ -362,8 +363,28 @@ class _EscritaDoDocx:
         for bloco in pagina.blocos:
             if isinstance(bloco, Figura):
                 self.figura(bloco)
+            elif isinstance(bloco, Tabela):
+                self.tabela(bloco)
             elif isinstance(bloco, Paragrafo) and bloco.texto.strip():
                 self.paragrafo(bloco)
+
+    def tabela(self, bloco: Tabela) -> None:
+        """A tabela com o estilo de grade do Word (`Table Grid`, o único do modelo padrão; sem
+        estilo ela sai sem fio); a linha de uma célula de duas, como quebra de linha."""
+        filas = tb.filas_retangulares(bloco)
+        if not filas:
+            return
+        tabela = self.doc.add_table(rows=len(filas), cols=len(filas[0]))
+        if "Table Grid" in [s.name for s in self.doc.styles]:
+            tabela.style = self.doc.styles["Table Grid"]
+        for i, fila in enumerate(filas):
+            for j, celula in enumerate(fila):
+                paragrafo = tabela.cell(i, j).paragraphs[0]
+                for k, linha in enumerate(epub.limpo(epub.aspas_curvas(celula)).split("\n")):
+                    if k:
+                        paragrafo.add_run().add_break()
+                    paragrafo.add_run(linha)
+        self.comecar_a_pagina(tabela.cell(0, 0).paragraphs[0])
 
     def comecar_a_pagina(self, paragrafo) -> None:
         """O primeiro parágrafo da página leva o marcador dela. A página impressa começa numa

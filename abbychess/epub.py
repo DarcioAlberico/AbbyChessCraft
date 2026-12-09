@@ -44,10 +44,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from core.pagina import Figura, PaginaExtraida, Paragrafo
+from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
+from abbychess import tabelas as tb
 from abbychess import marcacao
 from abbychess.marcacao import trechos_marcados
 from abbychess.validacao_do_epub import conferir
@@ -126,6 +127,8 @@ figure.diagrama { margin: 1em auto; text-align: center; break-inside: avoid; }
 figure.diagrama img { width: 16em; max-width: 100%; height: auto; }
 figure.recorte img { width: 18em; max-width: 100%; height: auto; }
 img.capa { display: block; max-width: 100%; max-height: 100vh; margin: 0 auto; }
+table.tabela { border-collapse: collapse; margin: 1em auto; break-inside: avoid; }
+table.tabela td { border: 1px solid; padding: 0.1em 0.5em; vertical-align: top; }
 """
 
 CSS_DOS_SIMBOLOS = """\
@@ -340,9 +343,18 @@ def _abre_capitulo(bloco) -> bool:
 
 
 def _tem_conteudo(bloco) -> bool:
-    """A figura, ou o parágrafo com texto: o bloco que vai ao capítulo."""
-    return isinstance(bloco, Figura) or (isinstance(bloco, Paragrafo)
-                                         and bool(bloco.texto.strip()))
+    """A figura, a tabela ou o parágrafo com texto: o bloco que vai ao capítulo."""
+    return isinstance(bloco, (Figura, Tabela)) or (isinstance(bloco, Paragrafo)
+                                                   and bool(bloco.texto.strip()))
+
+
+def xhtml_da_tabela(tabela: Tabela) -> str:
+    """A tabela como `<table>`: sem `<th>`, porque nada diz se a primeira fila é cabeçalho
+    (o mesmo do `core.exportar`); a linha de uma célula de duas vira `<br/>`."""
+    filas = "".join("<tr>" + "".join(
+        "<td>" + "<br/>".join(_e(aspas_curvas(linha)) for linha in celula.split("\n")) + "</td>"
+        for celula in fila) + "</tr>" for fila in tb.filas_retangulares(tabela))
+    return f'<table class="tabela"><tbody>{filas}</tbody></table>' if filas else ""
 
 
 @dataclass
@@ -392,9 +404,15 @@ class _EscritaDosCapitulos:
             pendente = False
         if isinstance(bloco, Figura):
             self.figura(bloco)
+        elif isinstance(bloco, Tabela):
+            self.tabela(bloco)
         elif isinstance(bloco, Paragrafo) and bloco.texto.strip():
             self.paragrafo(bloco)
         return pendente
+
+    def tabela(self, bloco: Tabela) -> None:
+        self.atual.partes.append(xhtml_da_tabela(bloco))
+        self.atual.tamanho += sum(len(c) for fila in bloco.linhas for c in fila)
 
     def ancorar(self, numero: int) -> None:
         """A âncora da página no capítulo em que o primeiro bloco dela cai; o rótulo é o

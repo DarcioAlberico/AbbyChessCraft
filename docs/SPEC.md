@@ -279,10 +279,14 @@ FineReader) só passam declaradas no YAML com o motivo.
 - **Zona** (a área da página, gravada): `Zona(id, tipo, caixa, funcao, ordem, automatica)`,
   `funcao ∈ {texto, titulo, cabecalho, rodape, numero_de_pagina, nota, legenda, diagrama,
   figura, tabela, ignorar}`. O tipo deriva da função (texto ← texto, título, cabeçalho,
-  rodapé, nº de página, nota, legenda; diagrama ← diagrama; imagem ← figura; tabela ← tabela;
+  rodapé, nº de página, nota, legenda, tabela; diagrama ← diagrama; imagem ← figura;
   ignorar ← ignorar), e escolher um tipo (Ctrl+1…5 no perfil FineReader) dá a função padrão
   dele (texto, diagrama, figura, tabela, ignorar). O layout divide zonas automáticas por
-  função; zona do usuário não é dividida.
+  função; zona do usuário não é dividida. A **tabela** é lida sem as réguas
+  (`tabelas.apagar_reguas`) e montada à parte da ordem de leitura, em linhas, colunas e
+  palavras pela geometria dos glifos (`tabelas.grade`): no Documento, um bloco `tabela` com a
+  coluna de cada palavra (tabulação entre as colunas); na exportação, `core.pagina.Tabela`
+  (`<table>` no EPUB, tabela no DOCX, tabulação no TXT).
 - **Decisões do usuário**, gravadas e chaveadas por gid: `quebras: set[gid]` (palavra nova
   antes do gid); `juncoes: set[(gid_a, gid_b)]`; `paragrafo_antes: set[gid]`; `virtuais:
   list[GlifoVirtual(gid, char, depois_de: gid | None, palavra_nova: bool, zona_id)]`;

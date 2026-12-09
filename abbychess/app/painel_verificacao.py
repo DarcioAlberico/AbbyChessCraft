@@ -80,6 +80,8 @@ class PainelDeVerificacao(QWidget):
     anterior = Signal()
     ignorar_todas = Signal()
     adicionar = Signal()
+    #: Pedir a segunda opinião do Gemma para a página (`gemma.py`).
+    perguntar_ao_gemma = Signal()
     #: O índice do box (na página) do glifo clicado no recorte.
     glifo_escolhido = Signal(int)
 
@@ -127,6 +129,13 @@ class PainelDeVerificacao(QWidget):
         for n, botao in enumerate((self.botao_corrigir, self.botao_ensinar, self.botao_anterior,
                                    self.botao_pular, self.botao_todas, self.botao_adicionar)):
             grade.addWidget(botao, n // 2, n % 2)
+        # Fora do `habilitar`: vale também na página sem nenhuma palavra marcada, onde o
+        # Gemma pode achar a palavra certa no lugar errado ("am" por "and").
+        self.botao_gemma = self._botao("Perguntar ao Gemma",
+                                       "O Gemma 4 relê a prosa da página e marca onde discorda; "
+                                       "não troca nada. Roda no Ollama, na CPU: leva minutos",
+                                       self.perguntar_ao_gemma.emit)
+        grade.addWidget(self.botao_gemma, 3, 0, 1, 2)
 
         dica = QLabel("O léxico só aponta: nada é trocado sem você. Notação (Bxf6, exd5) "
                       "nunca aparece aqui. Um espaço separa a palavra em duas; com letras de "
@@ -219,9 +228,10 @@ class PainelDeVerificacao(QWidget):
             return palavra.sugestao
         lidos = " ".join(boxes[i].char or "□" for i in palavra.indices)
         if palavra.sugestao:
-            # A leitura da camada de texto do PDF (`camada.opinioes`): o espaço dela parte a
-            # palavra, como o digitado.
-            self.lido.setText(f"Glifos: {lidos}   ·   a camada do PDF lê: {palavra.sugestao}")
+            # A leitura da camada de texto do PDF ou do Gemma (`camada.opinioes`): o espaço
+            # dela parte a palavra, como o digitado.
+            quem = vf.QUEM_SUGERE.get(palavra.quem_sugere, "a camada do PDF")
+            self.lido.setText(f"Glifos: {lidos}   ·   {quem} lê: {palavra.sugestao}")
             return palavra.sugestao
         self.lido.setText(f"Glifos: {lidos}")
         # O glifo sem leitura não ganha letra inventada: falta digitá-la.

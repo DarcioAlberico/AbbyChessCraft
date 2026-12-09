@@ -433,3 +433,80 @@ def test_a_letra_entre_dois_lances_e_o_algarismo(texto, trocadas):
 @pytest.mark.parametrize("texto", ["15.Tf1 Del mismo modo", "Del 16.Cf3", "15.Tf1 y 16.Cf3"])
 def test_a_palavra_ao_lado_de_um_lance_so_fica(texto):
     assert _trocadas(texto) == []
+
+
+# ----------------------------------------------------------------------
+# A forma do l e do 1: a altura e a largura que a página mede
+# ----------------------------------------------------------------------
+
+#: No texto dos testes, o 1 desenhado como l e o l desenhado como 1.
+_UM_COMO_L, _L_COMO_UM = "¹", "ł"
+
+
+def _linha_de_formas(texto: str, forma_do_l=(29, 7), forma_do_um=(28, 9)):
+    """Uma linha com o l e o 1 do Grau (Rudimentos): o l de 29×7 px, o 1 de 28×9; as outras
+    letras de 20×10. `_UM_COMO_L` e `_L_COMO_UM` marcam o glifo lido com a forma do outro."""
+    formas = {"l": forma_do_l, _L_COMO_UM: forma_do_um, "1": forma_do_um, _UM_COMO_L: forma_do_l}
+    lidos = {_UM_COMO_L: "1", _L_COMO_UM: "l"}
+    boxes, x = [], 40
+    for c in texto:
+        if c == " ":
+            x += 12
+            continue
+        altura, largura = formas.get(c, (20, 10))
+        boxes.append(BoxEntry(lidos.get(c, c), x, 120 - altura, x + largura, 120, 0.99, "neural"))
+        x += largura + 1
+    return boxes
+
+
+def _trocadas_pela_forma(texto: str, **formas) -> list:
+    lido = texto.replace(_UM_COMO_L, "1").replace(_L_COMO_UM, "l")
+    sugestoes = _sugestoes_da_linha(_linha_de_formas(texto, **formas))
+    saida, k = [], 0
+    for palavra in lido.split():
+        trocada = "".join(sugestoes.get(k + j, c) for j, c in enumerate(palavra))
+        if trocada != palavra:
+            saida.append((palavra, trocada))
+        k += len(palavra)
+    return saida
+
+
+#: As referências da página: o l das palavras e o 1 dos números.
+_REFERENCIAS = "las blancas llegan 1. 13 14 15"
+
+
+@pytest.mark.parametrize("texto, trocadas", [
+    # O 1 com a forma do l, onde a troca faz palavra (Grau: "1a", "10s", "materia1,").
+    (f"{_REFERENCIAS} y ¹a casa", [("1a", "la")]),
+    (f"{_REFERENCIAS} todos ¹0s peones", [("10s", "los")]),
+    (f"{_REFERENCIAS} su materia¹, y", [("materia1,", "material,")]),
+    # O l com a forma do 1, onde a troca faz número ou lance (Grau: "l", "''gl").
+    (f"{_REFERENCIAS} y ł casa", [("l", "1")]),
+    (f"{_REFERENCIAS} en ''gł'' y", [("''gl''", "''g1''")]),
+])
+def test_a_forma_decide_o_l_e_o_1(texto, trocadas):
+    assert _trocadas_pela_forma(texto) == trocadas
+
+
+@pytest.mark.parametrize("texto", [
+    f"{_REFERENCIAS} y 1a casa",          # o ordinal com a forma do 1 fica
+    f"{_REFERENCIAS} todo eł peón",       # palavra de letras: "el" não vira casa pela forma
+    f"{_REFERENCIAS} y ¹. casa",          # o número com a forma do l: a palavra decide
+    "las blancas llegan 1. 13 y ¹a",      # dois 1 de referência só: a página não mede
+])
+def test_a_forma_nao_decide(texto):
+    assert _trocadas_pela_forma(texto) == []
+
+
+def test_a_pagina_sem_diferenca_entre_o_l_e_o_1_nao_decide():
+    """Mirkovic, *Chess School 1*: o l e o 1 da fonte têm a mesma caixa."""
+    assert _trocadas_pela_forma(f"{_REFERENCIAS} y ¹a casa", forma_do_um=(29, 7)) == []
+
+
+def test_o_glifo_fora_das_duas_formas_nao_vota():
+    """Um 1 de 28×12 (o 1 largo do Grau) não está entre o l de 7 e o 1 de 9: a largura não
+    vota, e só a altura não basta quando as duas separam."""
+    boxes = _linha_de_formas(f"{_REFERENCIAS} y 1a casa")
+    k = len(f"{_REFERENCIAS}y".replace(" ", ""))
+    boxes[k] = replace(boxes[k], y1=120 - 29, x2=boxes[k].x1 + 12)
+    assert _sugestoes_da_linha(boxes) == {}

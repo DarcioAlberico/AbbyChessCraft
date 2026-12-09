@@ -110,17 +110,22 @@ _NUMERO_SEPARADO = re.compile(r"(?<!\S)([(\[{]?[1-9lI|][0-9lI|Oo]{0,2})\s+"
 #: A avaliação que o livro cola no lance ("♗c4–+", "Cf3±"): não é xeque nem juízo.
 _AVALIACAO = r"(?:[±∓⩱⩲=∞⯹□→↑⇆⇄⟳○⨀⨁⇔⇗⊞⟪⟫✕⊥⯺⯻⯼⯽]|\+[-–—]|[-–—]\+)*"
 _FILEIRA_1_DO_OCR = re.compile(rf"(?<=[a-h])[lI|](?=[+#!?‼⁇⁈⁉]*{_AVALIACAO}$)")
+#: O en passant: o "e.p." e o "a.p." do espanhol (al paso), colado ao lance antes do xeque
+#: ("fxg3a.p.+"; Keres, *El arte del análisis*) ou no fim. Não é lance.
+_EN_PASSANT = r"(?:[ea]\.?p\.?)?"
 _LANCE = re.compile(r"^(?P<lance>O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?[x:×]?[a-h][1-8](?:=?[QRBN])?)"
-                    rf"(?P<marca>[+#]*)(?P<juizo>[!?‼⁇⁈⁉]*)(?P<avaliacao>{_AVALIACAO})"
-                    r"(?:e\.?p\.?)?$")
+                    rf"{_EN_PASSANT}(?P<marca>[+#]*)(?P<juizo>[!?‼⁇⁈⁉]*)"
+                    rf"(?P<avaliacao>{_AVALIACAO}){_EN_PASSANT}$")
 #: O lance na notação descritiva (`descritiva`), com as letras já em inglês. O "desc." do xeque
-#: descoberto e o en passant ("e.p.", o "a.p." do espanhol) vão com a avaliação: não são lance.
-_DESCRITIVA = re.compile(rf"^(?P<lance>{dsc.NUCLEO})(?P<marca>[+#]*)(?P<juizo>[!?‼⁇⁈⁉]*)"
+#: descoberto e o en passant do fim vão com a avaliação: não são lance.
+_DESCRITIVA = re.compile(rf"^(?P<lance>{dsc.NUCLEO}){_EN_PASSANT}(?P<marca>[+#]*)"
+                         rf"(?P<juizo>[!?‼⁇⁈⁉]*)"
                          rf"(?P<avaliacao>{_AVALIACAO}(?:desc\.?|[ea]\.?p\.?)?)$")
 #: O lance na descritiva inglesa (`descritiva`), com o xeque e o mate também por extenso
 #: ("Q-R5ch", "N-B6dis.ch", "Q-R7mate"): só nos livros com as letras inglesas.
-_INGLESA = re.compile(rf"^(?P<lance>{dsc.NUCLEO_INGLES})(?P<marca>{dsc.MARCA_INGLESA})"
-                      rf"(?P<juizo>[!?‼⁇⁈⁉]*)(?P<avaliacao>{_AVALIACAO}(?:e\.?p\.?)?)$")
+_INGLESA = re.compile(rf"^(?P<lance>{dsc.NUCLEO_INGLES}){_EN_PASSANT}"
+                      rf"(?P<marca>{dsc.MARCA_INGLESA})(?P<juizo>[!?‼⁇⁈⁉]*)"
+                      rf"(?P<avaliacao>{_AVALIACAO}(?:e\.?p\.?)?)$")
 #: O roque por extenso da descritiva inglesa: "Castles" é o pequeno; "Castles QR", "Castles(Q)",
 #: o grande.
 _ROQUE_POR_EXTENSO = re.compile(r"^Castles(?:\s?\(?(?P<lado>[KQ])R?\)?)?")
@@ -135,7 +140,9 @@ _ROQUE_IMPRESSO = re.compile(r"^[O0][-–—][O0](?:[-–—][O0])?")
 #: A captura de peão que só o en passant pode explicar, na casa de destino certa.
 _CAPTURA_DE_PEAO = re.compile(r"^[a-h]x[a-h][36]$")
 #: Δ, ∇, ⌓ e ∟ ficam de fora: eles anunciam outro lance ("Δ Cf3"), que não é a resposta.
-_SINAL = re.compile(r"^(?:[+#!?‼⁇⁈⁉±∓⩱⩲=∞⯹□■△▼→↑⇆⇄⟳○⨀⨁⇔⇗⊞⟪⟫✕⊥⯺⯻⯼⯽–—-]+|e\.?p\.?)$")
+_SINAL = re.compile(r"^(?:[+#!?‼⁇⁈⁉±∓⩱⩲=∞⯹□■△▼→↑⇆⇄⟳○⨀⨁⇔⇗⊞⟪⟫✕⊥⯺⯻⯼⯽–—-]+|[ea]\.?p\.?[+#]*)$")
+#: O en passant solto com o xeque depois ("fxg3 a.p.+"): o xeque é do lance que ele segue.
+_XEQUE_DO_EN_PASSANT = re.compile(r"[ea]\.?p\.?([+#]+)")
 
 #: Os sinais de juízo que viram NAG no PGN.
 _NAGS = {"!": chess.pgn.NAG_GOOD_MOVE, "?": chess.pgn.NAG_MISTAKE,
@@ -267,6 +274,14 @@ def _marca(marca: str) -> str:
     """A marca de xeque como o SAN a escreve: o "ch" e o "dis.ch" da descritiva inglesa são
     "+", o "mate" é "#"."""
     return _XEQUE_POR_EXTENSO.sub(lambda m: "#" if m[0] == "mate" else "+", marca)
+
+
+def _marca_do_sinal(sinal: str) -> str:
+    """O "+" ou o "#" que o sinal solto dá ao lance que ele segue ("ch", "a.p.+"), ou vazio."""
+    if _XEQUE_POR_EXTENSO.fullmatch(sinal):
+        return _marca(sinal)
+    depois = _XEQUE_DO_EN_PASSANT.fullmatch(sinal)
+    return depois[1] if depois else ""
 
 
 def e_xeque_solto(nucleo: str, tabela: Dict[str, str]) -> bool:
@@ -478,10 +493,12 @@ class _Linha:
 
     def outro(self, tipo: str, valor) -> bool:
         """O token que não é lance; True: ele acaba a linha. O xeque por extenso solto ("Q-R5
-        ch") vale como a marca do lance que ele segue."""
+        ch") e o que segue o en passant solto ("fxg3 a.p.+") valem como a marca do lance que
+        eles seguem."""
         if tipo == "sinal":
-            if self.colado and _XEQUE_POR_EXTENSO.fullmatch(valor):
-                self.lances[-1] = replace(self.lances[-1], marca=_marca(valor))
+            marca = _marca_do_sinal(valor)
+            if self.colado and marca:
+                self.lances[-1] = replace(self.lances[-1], marca=marca)
             return False
         if self._corta(tipo, valor):
             return True

@@ -197,7 +197,7 @@ def _tabela(idioma: str) -> Dict[str, str]:
 def _em_san(nucleo: str, tabela: Dict[str, str]) -> Optional[re.Match]:
     """O lance do token em SAN inglês, ou `None` se o token não for lance. Nos idiomas em que o
     rei é R (português, espanhol, francês), também a descritiva: o grupo "lance" sai então com
-    as letras em inglês ("P4K"), e só `_jogada` o joga."""
+    as letras em inglês ("P4K"), e só `jogada` o joga."""
     convertido = "".join(tabela.get(c, c) for c in nucleo if c not in _PEOES)
     convertido = _ROQUE_IMPRESSO.sub(lambda m: "O-O-O" if len(m[0]) > 3 else "O-O", convertido)
     achado = _LANCE.match(convertido)
@@ -208,7 +208,7 @@ def _em_san(nucleo: str, tabela: Dict[str, str]) -> Optional[re.Match]:
     return achado
 
 
-def _jogada(board: chess.Board, san: str) -> chess.Move:
+def jogada(board: chess.Board, san: str) -> chess.Move:
     """O movimento do lance de `_em_san` na posição: o SAN pelo python-chess, a descritiva pelo
     `descritiva`. As exceções são as de `Board.parse_san`."""
     return dsc.jogada(board, san) if dsc.e_descritivo(san) else board.parse_san(san)
@@ -442,7 +442,7 @@ def _validar_os_lances(board: chess.Board, linha: Sequence[Lance], vez: str,
     _com_en_passant(board, linha[0].san)
     for lance in linha:
         try:
-            movimento = _jogada(board, lance.san)
+            movimento = jogada(board, lance.san)
             motivo = _contradiz(board, movimento, lance)
         except chess.AmbiguousMoveError:
             motivo = "é ambíguo aqui"

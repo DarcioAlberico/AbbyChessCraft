@@ -251,7 +251,7 @@ def _jogar(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:
         _anotar(saida, p, ILEGAL, f"{token.nucleo} {motivo}", estado.origem)
         estado.perder()                             # os seguintes ficam sem posição
         return
-    estado.board.push_san(token.san)
+    estado.board.push(lc.jogada(estado.board, token.san))
     _anotar(saida, p, LEGAL, semente=estado.origem)
     if estado.hipotese is not None:
         estado.hipotese.append(len(saida.lances) - 1)
@@ -264,7 +264,7 @@ def _jogar(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:
 def _motivo(board: chess.Board, lance: lc.Lance) -> str:
     """Por que o lance não vale aqui; vazio se vale (a regra de `lances._validar_os_lances`)."""
     try:
-        return lc._contradiz(board, board.parse_san(lance.san), lance)
+        return lc._contradiz(board, lc.jogada(board, lance.san), lance)
     except chess.AmbiguousMoveError:
         return "é ambíguo aqui"
     except ValueError:

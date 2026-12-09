@@ -44,7 +44,9 @@ _LANCE = re.compile(NUCLEO)
 
 _NOME_INGLES = r"(?:Kt|[RNB])"
 _COLUNA_INGLESA = rf"(?:[KQ]?{_NOME_INGLES}|[KQ])"
-_CASA_INGLESA = rf"{_COLUNA_INGLESA}[1-8]"
+#: A casa na descritiva inglesa ("K4", "QB4", "KKt3"): a coluna antes da fileira.
+CASA_INGLESA = rf"{_COLUNA_INGLESA}[1-8]"
+_CASA_INGLESA = CASA_INGLESA
 _PECA_INGLESA = rf"(?:{_COLUNA_INGLESA}?P|[KQ]?{_NOME_INGLES}|[KQ])"
 #: O lance na descritiva inglesa, sem xeque nem juízo: a coluna antes da fileira ("K4", "KB3"),
 #: o hífen entre a peça e a casa (ou o travessão, que o OCR do Internet Archive lê "--"), a casa

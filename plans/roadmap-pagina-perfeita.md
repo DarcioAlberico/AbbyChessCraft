@@ -216,7 +216,7 @@ Vale o de `plans/abbychesscraft-roadmap.md` (português, UTF-8 sem BOM, LF, nunc
 2. **A linha, a legalidade e o PGN:** `lances._em_san` reconhece a descritiva nos idiomas em que o rei é R (português, espanhol, francês), e a validação a joga pelo resolvedor. O PGN sai do SAN validado, como já sai.
 3. **A fila Lances, o F-3 e o juízo da palavra:** o decodificador joga pelo mesmo resolvedor; o juízo da palavra aceita o A do alfil espanhol.
 
-**Fora:** o en passant no primeiro lance depois do diagrama. A descritiva inglesa saiu daqui: foi pedida e feita no mesmo dia, sem livro real para medir.
+**Fora:** nada. A descritiva inglesa foi pedida e feita no mesmo dia, sem livro real para medir. O en passant no primeiro lance depois do diagrama, a legenda que diz o lado pelo lance anterior e a casa solta da inglesa na prosa entraram em 2026-12-09, ramo `descritiva-legenda` (`docs/revisoes/pp-d.md`, "As sobras da análise").
 
 **Pronto quando:** os lances do Xadrez Básico validam o diagrama e entram no PGN; nenhum teste do algébrico muda. **Carga:** suíte rápida em série; portão não, porque a leitura não muda.
 

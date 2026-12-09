@@ -433,3 +433,49 @@ def test_legenda_pelo_verbo_diz_o_lado():
     [novo] = dg.rederivar_lados([d], [], _legenda("Black moves - a draw", 110, 530))
     assert (novo.lado, novo.lado_origem) == ("b", dg.LADO_DA_LEGENDA)
     assert zn._parece_legenda("White moves - a draw")
+
+
+def test_legenda_pelo_lance_que_levou_a_posicao_diz_o_lado():
+    """A legenda que diz o lance anterior dá a vez ao outro lado: "Posición después de 30.
+    ...P×P" (Pachman), "Posição após 7 — P4TD" (Fischer), "Posición después de la jugada 17
+    de las negras". Com as reticências, o lance foi das pretas."""
+    casos = {
+        "Posición después de 30. ...P×P": "w",
+        "Posição após 7 — P4TD": "b",
+        "Posição após 7.P4TD": "b",
+        "Posição após 10 — ... CD3B": "w",
+        "Posición después de la jugada 17 de las negras": "w",
+        "Posición después de la jugada 17 de las blancas": "b",
+        "Diagrama núm. 113. Posición después de la jugada 17 de las negras": "w",
+        "Position after 12...N-B3": "w",
+        "Position after 12 N-B3": "b",
+        "Posição depois de 15.Cf3": "b",
+        "Position après 12...Cf6": "w",
+        "Position after Black's 17th move": "w",
+        "Diagrama após o 17º lance das brancas": "b",
+    }
+    assert {t: dg.ler_legenda(t).lado for t in casos} == casos
+    lido = dg.ler_legenda("Posição após 7 — P4TD")
+    assert lido.origem == dg.LADO_DA_LEGENDA and "7 — P4TD" in lido.trecho
+    # Sem o lance, não diz: o número do diagrama, a hora, o capítulo, os lances contados.
+    for texto in ("Diagrama núm. 113", "Posição após 3 horas de jogo",
+                  "Posición después del capítulo 4", "after 12 moves", "after 12 the end"):
+        assert dg.ler_legenda(texto).lado is None, texto
+    # O que o core já lê vale antes: a legenda que diz a vez com todas as letras.
+    assert dg.ler_legenda("Juegan las blancas").lado == "w"
+
+
+def test_a_variante_da_prosa_nao_e_legenda_do_lado():
+    """Na prosa, "after 12 PxB, NxB" é uma variante, e não a posição do diagrama (Horowitz e
+    Reinfeld, *Chess Traps*; Eagan, *Chess Strategy*): a legenda diz "Posição", "Position" ou
+    "Diagrama" antes, ou começa pelo "após", e o lance fecha a frase."""
+    for texto in ("After 4 NxQ White is two Pawns up, with a won game.",
+                  "purposes of gaining time for development. Thus, after 1 P—K4,",
+                  "but White’s position is definitely more promising after 2 R—B2.",
+                  "KPxB, N—R4, he loses a piece just the same after 12 PxB, NxB; 13",
+                  "After 1 . . . NxN; 2 PxN, Q—KI Black would find himself in",
+                  "after 10 BPxP etc.",
+                  "o que se joga depois de la jugada 17 de las negras é outra coisa"):
+        assert dg.ler_legenda(texto).lado is None, texto
+    assert dg.ler_legenda("After 1 . . . Q—N4").lado == "w"
+    assert dg.ler_legenda("After 13 B—QN5ch").lado == "b"

@@ -94,6 +94,22 @@ Uma análise de 15 livros em descritiva (português, espanhol e inglês; fora do
 
 **A medida não muda:** no Xadrez Básico e no Grau, F1 a F7 dão os mesmos números, página a página, que a tabela acima.
 
+## As sobras da análise (2026-12-09)
+
+Do que a análise dos 15 livros deixou "fora do lance", três itens não pediam decisão do usuário e entraram, cada um com um commit vermelho e um verde, no ramo `descritiva-legenda`:
+
+| Item | Ação | Prova |
+|---|---|---|
+| A legenda que diz o lado | "Posición después de 30. ...P×P", "Posição após 7 — P4TD", "Position after 12 N-B3", "después de la jugada 17 de las negras", "after Black's 17th move": a vez é do outro lado (`diagramas.ler_legenda`, depois do core e do verbo). O que segue o número precisa ser lance em algum idioma; a frase precisa ter cara de legenda: "Posição", "Position" ou "Diagrama" logo antes do "após", ou o "após" no começo, e o lance ou a cor fechando a frase | `tests/test_diagramas.py` |
+| O en passant descritivo no primeiro lance | "1. PxP a.p." logo depois do diagrama: quando o lance não é jogável sem a casa do en passant, e só uma casa possível o faz en passant, ela entra (`lances._com_en_passant`, o mesmo da linha e da fila). O "PxP" que já é jogável sem ela não a ganha | `tests/test_lances_descritivos.py`, `tests/test_decodificador_de_lances.py` |
+| A casa solta da inglesa na prosa | "a pawn on QB4", "the knight on KB3": a casa sozinha é provável no juízo, como a latina ("em 3CD") e a algébrica ("pawn on c6"), que já passavam. Para virar casa, só o O troca pelo Q ("OB4"): com o algarismo trocado, "OS", "Ol" e "OBS" virariam casas | `tests/test_contexto.py` |
+
+**A legenda contra a prosa.** A primeira versão lia "after N lance" em qualquer lugar da linha. Nos três PDFs ingleses com camada de texto da pasta (Eagan, *Chess Strategy*; Horowitz e Reinfeld, *Chess Traps* e *The Macmillan Handbook*), 59 das 79 linhas com "after N" eram prosa e ganhavam um lado ("After 4 NxQ White is two Pawns up"). A prosa encostada no tabuleiro entra em `legendas_dos_boxes`, e o lado da legenda vale como dito. Com a cara de legenda, as 79 linhas não dizem nada. Os livros em espanhol e o Fischer não têm camada de texto: as legendas deles vêm só das transcrições da análise, nos testes.
+
+**As manobras e as casas soltas** ("C(1C)2D-3C", "em 3CD", "hacia 4AD", "en 2C") já acabavam a linha antes delas: ficou um teste de guarda.
+
+**A medida:** nos dois livros, nenhuma legenda diz o lado pelo lance (o Xadrez Básico tem 5 diagramas, todos com legenda; o Grau, 488, 395 com legenda), e o lado de nenhum diagrama muda. A validação e a fila dão os mesmos números, página a página, que a medida de F1 a F7.
+
 ## O que não foi verificado
 
 - **A inglesa num livro real:** não há livro inglês em descritiva entre os projetos; a regra vem dos testes. Ficaram de fora:
@@ -101,6 +117,6 @@ Uma análise de 15 livros em descritiva (português, espanhol e inglês; fora do
   - a barra na origem ("R/1-K1");
   - a conferência do "ch" solto na fila: ele conta como sinal, mas não confere o xeque (na validação, confere).
 - **O francês** (R D T F C) entra pelas mesmas regras, sem livro real.
-- **Os 15 livros da análise não foram lidos pelo programa:** quase todos são só imagem. F1 a F7 foram vistos pelas sondas e pelos testes, sobre lances soltos. Ficaram de fora o "P K4" (o traço perdido, que viraria prosa demais), as duas páginas por imagem (Fischer e Pachman em espanhol), as tabelas de duas colunas, a legenda que diz o lado ("Posición después de 30. ...P×P") e a casa algébrica na prosa de um livro descritivo.
+- **Os 15 livros da análise não foram lidos pelo programa:** quase todos são só imagem. F1 a F7 foram vistos pelas sondas e pelos testes, sobre lances soltos. Ficaram de fora o "P K4" (o traço perdido, que viraria prosa demais), as duas páginas por imagem (Fischer e Pachman em espanhol), as tabelas de duas colunas. A legenda que diz o lado e a casa solta na prosa entraram depois (seção acima).
 - **Na tela:** a fila e o F-3 foram vistos pelos testes e pela medida, não por captura.
-- **O en passant no primeiro lance depois do diagrama**, na descritiva: o diagrama não diz o último lance, e `_com_en_passant` só lê o SAN.
+- **A legenda pelo lance nos livros em espanhol e português:** sem camada de texto, só pelas transcrições da análise. O "Diagrama núm. 113" sozinho não diz nada.

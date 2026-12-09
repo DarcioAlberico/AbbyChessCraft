@@ -20,7 +20,9 @@ número. A linha acaba:
 
 **As letras são as do idioma do livro** (`modelo.PECAS`: `Cf3` em português é `Nf3`) e as
 figurinas valem em qualquer idioma. Por isso o texto entra no modo impresso: no modo SAN o
-`♖` já virou `R`, que em português seria o rei.
+`♖` já virou `R`, que em português seria o rei. **A notação descritiva** dos livros em
+português, espanhol e francês ("P4R", "C3BD", "BxPB") também é lance: `descritiva` a joga na
+posição, e a validação, o PGN e a fila Lances a leem como o algébrico.
 
 ## O que conta como erro
 
@@ -47,6 +49,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import chess
 import chess.pgn
+
+from abbychess import descritiva as dsc
 
 CONFIAVEL = "confiavel_pelos_lances"
 ILEGAL = "lance_ilegal"
@@ -87,6 +91,10 @@ _FILEIRA_1_DO_OCR = re.compile(rf"(?<=[a-h])[lI|](?=[+#!?‼⁇⁈⁉]*{_AVALIAC
 _LANCE = re.compile(r"^(?P<lance>O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?[x:×]?[a-h][1-8](?:=?[QRBN])?)"
                     rf"(?P<marca>[+#]*)(?P<juizo>[!?‼⁇⁈⁉]*)(?P<avaliacao>{_AVALIACAO})"
                     r"(?:e\.?p\.?)?$")
+#: O lance na notação descritiva (`descritiva`), com as letras já em inglês. O "desc." do xeque
+#: descoberto e o en passant ("e.p.", o "a.p." do espanhol) vão com a avaliação: não são lance.
+_DESCRITIVA = re.compile(rf"^(?P<lance>{dsc.NUCLEO})(?P<marca>[+#]*)(?P<juizo>[!?‼⁇⁈⁉]*)"
+                         rf"(?P<avaliacao>{_AVALIACAO}(?:desc\.?|[ea]\.?p\.?)?)$")
 #: O roque com qualquer traço e com o zero ou o O ("O–O", "0—0—0").
 _ROQUE_IMPRESSO = re.compile(r"^[O0][-–—][O0](?:[-–—][O0])?")
 #: A captura de peão que só o en passant pode explicar, na casa de destino certa.
@@ -187,13 +195,23 @@ def _tabela(idioma: str) -> Dict[str, str]:
 
 
 def _em_san(nucleo: str, tabela: Dict[str, str]) -> Optional[re.Match]:
-    """O lance do token em SAN inglês, ou `None` se o token não for lance."""
+    """O lance do token em SAN inglês, ou `None` se o token não for lance. Nos idiomas em que o
+    rei é R (português, espanhol, francês), também a descritiva: o grupo "lance" sai então com
+    as letras em inglês ("P4K"), e só `_jogada` o joga."""
     convertido = "".join(tabela.get(c, c) for c in nucleo if c not in _PEOES)
     convertido = _ROQUE_IMPRESSO.sub(lambda m: "O-O-O" if len(m[0]) > 3 else "O-O", convertido)
     achado = _LANCE.match(convertido)
     if achado is None and (convertido[:1] in _INGLES or "x" in convertido):
         achado = _LANCE.match(_FILEIRA_1_DO_OCR.sub("1", convertido))
+    if achado is None and tabela.get("R") == "K":
+        achado = _DESCRITIVA.match(convertido)
     return achado
+
+
+def _jogada(board: chess.Board, san: str) -> chess.Move:
+    """O movimento do lance de `_em_san` na posição: o SAN pelo python-chess, a descritiva pelo
+    `descritiva`. As exceções são as de `Board.parse_san`."""
+    return dsc.jogada(board, san) if dsc.e_descritivo(san) else board.parse_san(san)
 
 
 def _numero(nucleo: str) -> Optional[re.Match]:
@@ -424,7 +442,7 @@ def _validar_os_lances(board: chess.Board, linha: Sequence[Lance], vez: str,
     _com_en_passant(board, linha[0].san)
     for lance in linha:
         try:
-            movimento = board.parse_san(lance.san)
+            movimento = _jogada(board, lance.san)
             motivo = _contradiz(board, movimento, lance)
         except chess.AmbiguousMoveError:
             motivo = "é ambíguo aqui"

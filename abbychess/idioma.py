@@ -59,12 +59,12 @@ def contar(texto: str) -> Counter:
     return contagem
 
 
-def provavel(textos: Iterable[str] | str) -> Optional[str]:
-    """O código do idioma do texto, ou `None` quando ele não diz (pouco texto, ou dois
-    idiomas perto um do outro)."""
+def provavel(textos: Iterable[str] | str, minimo: int = MINIMO) -> Optional[str]:
+    """O código do idioma do texto, ou `None` quando ele não diz (menos de `minimo` palavras
+    comuns, ou dois idiomas perto um do outro)."""
     texto = textos if isinstance(textos, str) else "\n".join(textos)
     contagem = contar(texto).most_common(2)
-    if not contagem or contagem[0][1] < MINIMO:
+    if not contagem or contagem[0][1] < minimo:
         return None
     if len(contagem) > 1 and contagem[0][1] < VANTAGEM * contagem[1][1]:
         return None

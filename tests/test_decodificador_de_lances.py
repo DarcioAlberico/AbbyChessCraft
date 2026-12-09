@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import pytest
+
 from abbychess import decodificador_de_lances as dl
 from abbychess import texto as tx
 
@@ -239,3 +241,19 @@ def test_os_pontos_soltos_dizem_que_as_pretas_jogam():
     d = _Diagrama("d", "k7/7q/8/8/8/8/6K1/8 b - - 0 1")
     assert _estados(d, "1. . . . D6T+!! 2. RxD", chave="RDTBC") == [
         ("D6T", "legal"), ("RxD", "legal")]
+
+
+@pytest.mark.parametrize("antes", ["cia'] de Dama.", "Jogam as Pretas; o Rei branco cai.",
+                                   "a fuga) termina."])
+def test_o_que_fecha_antes_da_linha_nao_perde_o_diagrama(antes):
+    """Xadrez Básico, p. 252: o "]" que o OCR leu em "inicial" e o ";" da prosa vêm antes do
+    primeiro número; não há posição a perder, e o diagrama segue esperando a linha dele."""
+    d = _Diagrama("d", "k7/7q/8/8/8/8/6K1/8 b - - 0 1")
+    assert _estados(d, f"{antes} 1. . . . D6T+!! 2. RxD", chave="RDTBC") == [
+        ("D6T", "legal"), ("RxD", "legal")]
+
+
+def test_o_parentese_que_abre_antes_da_linha_ainda_perde_o_diagrama():
+    d = _Diagrama("d", "k7/7q/8/8/8/8/6K1/8 b - - 0 1")
+    assert _estados(d, "(veja 1. . . . D6T+!! 2. RxD", chave="RDTBC") == [
+        ("D6T", "sem_posicao"), ("RxD", "sem_posicao")]

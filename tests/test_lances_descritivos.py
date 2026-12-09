@@ -288,3 +288,35 @@ def test_o_en_passant_espanhol_e_o_colado():
         assert [l.marca for l in lc.primeira_linha(texto, "es")] == ["+", ""]
     assert tk.classificar_token("fxg3a.p.+", "es").xeque == "+"
     assert tk.classificar_token("a.p.+", "es").classe == tk.SINAL
+
+
+def test_o_en_passant_descritivo_no_primeiro_lance():
+    """O diagrama não diz o último lance: o "PxP a.p." que só o en passant explica abre a linha
+    com a casa dele, como o "exd6" do algébrico (análise dos 15 livros, PPD "Fora")."""
+    fen = "4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1"
+    for texto, idioma in (("1. PxP a.p.", "pt"), ("1. P×P a.p.", "es"), ("1. PxP", "pt"),
+                          ("1 PxP e.p.", "en"), ("1. PxP a.p. R1B", "pt")):
+        v = lc.validar(fen, lc.primeira_linha(texto, idioma), lado="w")
+        assert (v.estado, v.lances[:1]) == (lc.CONFIAVEL, ("exd6",)), texto
+    # As pretas: o peão branco acabou de andar duas casas.
+    fen = "4k3/8/8/8/3Pp3/8/8/4K3 b - - 0 1"
+    v = lc.validar(fen, lc.primeira_linha("1. ... PxP a.p.", "pt"), lado="b")
+    assert (v.estado, v.lances) == (lc.CONFIAVEL, ("exd3",))
+
+
+def test_o_pxp_jogavel_sem_en_passant_nao_ganha_a_casa():
+    """Com outra captura de peão possível, o "PxP" é ela: a casa do en passant só entra quando
+    nada mais explica o lance (o resolvedor acharia dois)."""
+    fen = "4k3/8/5p2/3pP3/8/8/8/4K3 w - - 0 1"
+    v = lc.validar(fen, lc.primeira_linha("1. PxP", "pt"), lado="w")
+    assert (v.estado, v.lances) == (lc.CONFIAVEL, ("exf6",))
+
+
+def test_as_manobras_e_as_casas_soltas_nao_sao_lances():
+    """A manobra ("C(1C)2D-3C", Panov) e a casa solta da prosa ("em 3CD", "hacia 4AD", "en
+    2C") não são lances: a linha acaba antes delas (análise dos 15 livros, §4)."""
+    assert _rotulos("1. P4R P4R 2. C3BR e depois em 3CD", "pt") == ["1.P4R", "1...P4R", "2.C3BR"]
+    assert _rotulos("1. P4R P4R 2. C(1C)2D-3C", "pt") == ["1.P4R", "1...P4R"]
+    assert _rotulos("hacia 4AD", "es") == []
+    assert _rotulos("1. P4R, P4R; 2. C3AR, C3AD; 3. A5C en 2C", "es") == [
+        "1.P4R", "1...P4R", "2.C3AR", "2...C3AD", "3.A5C"]

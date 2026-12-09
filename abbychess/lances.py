@@ -20,9 +20,14 @@ número. A linha acaba:
 
 **As letras são as do idioma do livro** (`modelo.PECAS`: `Cf3` em português é `Nf3`) e as
 figurinas valem em qualquer idioma. Por isso o texto entra no modo impresso: no modo SAN o
-`♖` já virou `R`, que em português seria o rei. **A notação descritiva** dos livros em
-português, espanhol e francês ("P4R", "C3BD", "BxPB") também é lance: `descritiva` a joga na
+`♖` já virou `R`, que em português seria o rei. **A notação descritiva** também é lance: a
+latina dos livros em português, espanhol e francês ("P4R", "C3BD", "BxPB") e a inglesa dos
+livros com as letras inglesas ("P-K4", "N-KB3", "Q-R5ch", "Castles"). `descritiva` a joga na
 posição, e a validação, o PGN e a fila Lances a leem como o algébrico.
+
+**O número** pode vir separado do que o completa (`juntar_palavras`): as reticências soltas
+do lance das pretas ("1. . . . D6T+!!", "12 ... N-B3") e, sem ponto, o lance que o segue
+("1 P-K4", como imprimem os livros ingleses). O número sem ponto antes de prosa é prosa.
 
 ## O que conta como erro
 

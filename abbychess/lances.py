@@ -228,20 +228,28 @@ def _em_san(nucleo: str, tabela: Dict[str, str]) -> Optional[re.Match]:
     a latina nos idiomas em que o rei é R (português, espanhol, francês), com o grupo "lance"
     nas letras inglesas ("P4K"); a inglesa nos livros com as letras inglesas, como o livro a
     imprime ("P-K4"), com o roque por extenso. Só `jogada` joga a descritiva."""
-    convertido = "".join(tabela.get(c, c) for c in nucleo if c not in _PEOES)
-    convertido = _ROQUE_IMPRESSO.sub(lambda m: "O-O-O" if len(m[0]) > 3 else "O-O", convertido)
-    inglesa = _e_inglesa(tabela)
-    if inglesa:
-        convertido = _ROQUE_POR_EXTENSO.sub(lambda m: "O-O-O" if m["lado"] == "Q" else "O-O",
-                                            convertido)
+    convertido = _convertido(nucleo, tabela)
     achado = _LANCE.match(convertido)
     if achado is None and (convertido[:1] in _INGLES or "x" in convertido):
         achado = _LANCE.match(_FILEIRA_1_DO_OCR.sub("1", convertido))
-    if achado is None and tabela.get("R") == "K":
-        achado = _DESCRITIVA.match(convertido)
-    if achado is None and inglesa:
-        achado = _INGLESA.match(convertido)
-    return achado
+    return achado if achado is not None else _descritivo(convertido, tabela)
+
+
+def _convertido(nucleo: str, tabela: Dict[str, str]) -> str:
+    """O token com as letras em inglês e o roque em SAN, também o "Castles" da inglesa."""
+    convertido = "".join(tabela.get(c, c) for c in nucleo if c not in _PEOES)
+    convertido = _ROQUE_IMPRESSO.sub(lambda m: "O-O-O" if len(m[0]) > 3 else "O-O", convertido)
+    if _e_inglesa(tabela):
+        convertido = _ROQUE_POR_EXTENSO.sub(lambda m: "O-O-O" if m["lado"] == "Q" else "O-O",
+                                            convertido)
+    return convertido
+
+
+def _descritivo(convertido: str, tabela: Dict[str, str]) -> Optional[re.Match]:
+    """O lance descritivo: o latino onde o rei é R, o inglês onde as letras são as inglesas."""
+    if tabela.get("R") == "K":
+        return _DESCRITIVA.match(convertido)
+    return _INGLESA.match(convertido) if _e_inglesa(tabela) else None
 
 
 def _e_inglesa(tabela: Dict[str, str]) -> bool:

@@ -149,6 +149,69 @@ def test_o_glifo_fora_do_lugar_nao_leva_a_sugestao_da_linha_de_cima():
     assert [d.sugestao for d in camada.opinioes(marcadas, boxes, palavras, lex)] == ["retoma"]
 
 
+def _duas_linhas(primeira, segunda):
+    """Palavras do OCR em duas linhas: a de cima em y 0, a de baixo em y 40."""
+    return ([gemma.PalavraDoOcr(t, (100 * k, 0, 100 * k + 90, 20))
+             for k, t in enumerate(primeira)]
+            + [gemma.PalavraDoOcr(t, (100 * k, 40, 100 * k + 90, 60))
+               for k, t in enumerate(segunda)])
+
+
+def test_o_zero_do_ocr_nao_desloca_a_palavra():
+    """Seirawan, p. 24: com o "0" diferente do "o", juntar "impede0" e partir "oataque" saía
+    mais barato, e o "o" do Gemma ia para o primeiro "a" de "ataque"."""
+    ocr = _ocr("impede", "0", "ataque", "das")
+    lidas = gemma.alinhar(ocr, "impede o ataque das")
+    assert [(p.texto, p.caixa) for p in lidas] == [
+        (t, o.caixa) for t, o in zip(["impede", "o", "ataque", "das"], ocr)]
+
+
+def test_a_palavra_partida_no_fim_da_linha_fica_partida():
+    """Seirawan, p. 22 a 27: o Gemma lê inteira a palavra partida no fim da linha, ou a parte
+    em outro lugar, e a palavra inteira ia para uma das metades ("bran" → "brancas")."""
+    ocr = _duas_linhas(["pela", "predeter-"], ["minada.", "Isso"])
+    lidas = gemma.alinhar(ocr, "pela predeterminada. Isso")
+    assert [(p.texto, p.caixa) for p in lidas] == [
+        (t, o.caixa) for t, o in zip(["pela", "predeter", "minada.", "Isso"], ocr)]
+    outro_lugar = gemma.alinhar(_duas_linhas(["mobili-"], ["zado"]), "mobiliz- ado")
+    assert [p.texto for p in outro_lugar] == ["mobili", "zado"]
+    # O hífen lido como dois-pontos, e a metade de baixo mal lida.
+    assert [p.texto for p in gemma.alinhar(_duas_linhas(["as", "bran:"], ["hcas"]),
+                                           "as brancas")] == ["as", "bran", "cas"]
+
+
+def test_sem_o_hifen_a_linha_de_baixo_nao_junta():
+    """Sem o hífen no fim da linha, "de" e "Dc5" não são metades de "deDc5": o "de" fica sem
+    par, e não ganha um pedaço da palavra de baixo."""
+    ocr = _duas_linhas(["depois", "de"], ["Dc5"])
+    lidas = gemma.alinhar(ocr, "depois deDc5")
+    assert [(p.texto, p.caixa) for p in lidas] == [
+        ("depois", ocr[0].caixa), ("deDc5", ocr[2].caixa)]
+
+
+def test_o_trema_que_o_gemma_tira_volta():
+    """O livro é de antes do Acordo: o Gemma escreve "tranquilo" onde se lê "tranqüilo"."""
+    lidas = gemma.alinhar(_ocr("muito", "tranqüi1o", "tranqüilo"), "muito tranquilo tranquilo")
+    assert [p.texto for p in lidas] == ["muito", "tranqüilo", "tranqüilo"]
+    lex = _lex("muito", "tranquilo")
+    boxes = _linha("muito tranqüi1o", 40, 100)
+    palavras = [camada.PalavraDaCamada((40, 100, 95, 120), "muito"),
+                camada.PalavraDaCamada((106, 100, 205, 120), "tranqüilo")]
+    opinioes = camada.opinioes(vf.desconhecidas(boxes, lex), boxes, palavras, lex,
+                               gemma.MOTIVO)
+    assert [(d.palavra, d.sugestao) for d in opinioes] == [("tranqüi1o", "tranqüilo")]
+
+
+def test_a_ultima_palavra_da_leitura_cortada_nao_opina():
+    """Seirawan, p. 24: o Gemma parou em "considera", e a opinião era "considera" no lugar de
+    "considerações". Com a leitura terminada em ponto, o que sobra do OCR não conta."""
+    cortada = gemma.alinhar(_ocr("mais", "simples", "considerações", "materiais."),
+                            "mais simples considera")
+    assert [p.texto for p in cortada] == ["mais", "simples"]
+    inteira = gemma.alinhar(_ocr("Jogam", "hranas", "as."), "Jogam brancas.")
+    assert [p.texto for p in inteira] == ["Jogam", "brancas."]
+
+
 def test_palavras_repetidas_nao_desalinham():
     """O difflib casava o "cab" do Gemma com o vizinho errado e partia "bca" em dois."""
     lidas = gemma.alinhar(_ocr("abc", "abc", "abc", "cab", "bca"), "abc abc cab cab cab")

@@ -15,10 +15,10 @@ Aqui a palavra decide. Um glifo é improvável quando:
 - é uma minúscula entre maiúsculas ("VITORlOSO").
 
 Nada disso vale na palavra que é um lance ("Tae1+", "Cxh2", "12.h3+"), também na notação
-descritiva ("P4R", "BxPB", "DxC3T+!"): ali algarismo e letra se misturam de propósito. O glifo improvável vai para a revisão mesmo com confiança alta,
-inclusive o lido por um padrão do livro (o padrão foi ensinado noutro contexto: um `1` de
-"1.e4" lendo o `l` de uma palavra). Só o que o usuário confirmou (manual, revisado) e o texto
-nativo do PDF não voltam.
+descritiva ("P4R", "BxPB", "DxC3T+!", "C3AR"): ali algarismo e letra se misturam de propósito.
+O glifo improvável vai para a revisão mesmo com confiança alta, inclusive o lido por um padrão
+do livro (o padrão foi ensinado noutro contexto: um `1` de "1.e4" lendo o `l` de uma palavra).
+Só o que o usuário confirmou (manual, revisado) e o texto nativo do PDF não voltam.
 
 O contrário também (Mirkovic, *Chess School 1*, onde o `1` e o `l` da fonte quase não
 diferem): **a letra onde o lance ou o número pede algarismo** — "l.♗h7!", "♕el", "♖adl",
@@ -60,17 +60,18 @@ _LANCE = re.compile(rf"^[(\[]?(\d+\.+)?({_PECA}?[a-h]?[1-8]?[x:]?[a-h][1-8](=?{_
                     r"[+#‡†]*[!?]*[)\],.;:]*$")
 
 
-#: Um lance na notação descritiva dos livros em português ("P4R", "C3BD", "BxPB", "DxC3T+!",
-#: "R3R+desc."): a peça, e a casa com a fileira antes da coluna (T, C ou B com o R ou a D do
-#: lado, ou D e R sozinhas); na tomada, a peça tomada e a casa dela, se o livro a dá. A casa
-#: sozinha ("4BR.") também, como a "f7" do algébrico. Só o juízo da palavra o conhece: nem a
-#: legalidade nem a fila dos Lances leem a descritiva.
-_COLUNA = r"(?:[TCB][RD]?|[RD])"
+#: Um lance na notação descritiva dos livros em português e espanhol ("P4R", "C3BD", "BxPB",
+#: "DxC3T+!", "R3R+desc.", "C3AR"): a peça, e a casa com a fileira antes da coluna (T, C, e o B
+#: do bispo ou o A do alfil, com o R ou a D do lado; ou D e R sozinhas); na tomada, a peça
+#: tomada e a casa dela, se o livro a dá. A casa sozinha ("4BR.") também, como a "f7" do
+#: algébrico. Basta reconhecer: a legalidade e a fila Lances jogam a descritiva por
+#: `descritiva`, que sabe o idioma; aqui, sem ele, o B e o A valem juntos.
+_COLUNA = r"(?:[TCBA][RD]?|[RD])"
 _CASA = rf"[1-8]{_COLUNA}"
-_PECA_DESCRITIVA = rf"(?:[TCB][RD]|[RDTBC]|P{_COLUNA}?)"
+_PECA_DESCRITIVA = rf"(?:[TCBA][RD]|[RDTBCA]|P{_COLUNA}?)"
 _LANCE_DESCRITIVO = re.compile(
     rf"^[(\[]?(\d+\.+)?({_PECA_DESCRITIVA}[-–]?{_CASA}|{_PECA_DESCRITIVA}[x:]"
-    rf"{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBC])?[+#‡†]*[!?]*(desc\.)?[)\],.;:]*$")
+    rf"{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBCA])?[+#‡†]*[!?]*(desc\.)?[)\],.;:]*$")
 
 
 def _e_lance(chars: Sequence[str]) -> bool:

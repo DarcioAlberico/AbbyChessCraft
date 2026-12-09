@@ -343,3 +343,66 @@ def test_a_casa_solta_da_inglesa_e_provavel(palavra):
 
 def test_a_casa_inglesa_lida_com_o_por_q_pede_a_troca():
     assert contexto.julgar_palavra(list("OB4")) == ["Q", None, None]
+
+
+# ----------------------------------------------------------------------
+# O l e o 1 que a palavra sozinha não decide: "el" é e1, "al" é a1, "Tel" é Te1
+# ----------------------------------------------------------------------
+
+def _trocadas(texto: str) -> list:
+    """As palavras da linha que a página desmente: (lida, com as sugestões)."""
+    sugestoes = _sugestoes_da_linha(_linha(texto))
+    saida, k = [], 0
+    for palavra in texto.split():
+        trocada = "".join(sugestoes.get(k + j, c) for j, c in enumerate(palavra))
+        if trocada != palavra:
+            saida.append((palavra, trocada))
+        k += len(palavra)
+    return saida
+
+
+@pytest.mark.parametrize("texto, trocadas", [
+    ("las blancas juegan con e1 alfil y las negras", [("e1", "el")]),
+    ("las negras llevan a1 rey y su torre al flanco", [("a1", "al")]),
+    ("las blancas y las negras luchan por e1 control de1 centro",
+     [("e1", "el"), ("de1", "del")]),
+    ("De1 mismo modo las blancas y las negras", [("De1", "Del")]),
+])
+def test_o_artigo_do_espanhol_lido_como_casa(texto, trocadas):
+    """No espanhol as palavras mais comuns também são casas: "e1 alfil" é "el alfil". A prosa
+    em volta decide, e só na página em espanhol."""
+    assert _trocadas(texto) == trocadas
+
+
+@pytest.mark.parametrize("texto", [
+    "las blancas llevan la torre de a1 a e1 y las negras",   # "de el" e "a el" não existem
+    "las blancas y las negras: la casilla e1 es débil",
+    "las blancas juegan con la torre en e1, y las negras",    # a pontuação colada
+    "las blancas y las negras con a1 y e1 libres",            # duas casas ligadas
+    "las blancas juegan 1.e4 e5 2.Cf3 Cc6 3.Te1 y las negras",
+])
+def test_a_casa_na_prosa_do_espanhol_fica(texto):
+    assert _trocadas(texto) == []
+
+
+@pytest.mark.parametrize("texto", [
+    "the white rook goes from a1 to e1 rook and the bishop",
+    "as brancas jogam com a torre em e1 contra o rei",
+])
+def test_a_casa_fora_do_espanhol_fica(texto):
+    assert _trocadas(texto) == []
+
+
+@pytest.mark.parametrize("texto, trocadas", [
+    ("15.Tf1 Tel 16.Cf3 Cc6", [("Tel", "Te1")]),
+    ("15.Tf1 Del 16.Cf3", [("Del", "De1")]),
+    ("15.Rf1 Rel 16.Nf3", [("Rel", "Re1")]),
+])
+def test_a_letra_entre_dois_lances_e_o_algarismo(texto, trocadas):
+    """"Tel" sozinho é palavra; entre dois lances, é o Te1 com o 1 lido l."""
+    assert _trocadas(texto) == trocadas
+
+
+@pytest.mark.parametrize("texto", ["15.Tf1 Del mismo modo", "Del 16.Cf3", "15.Tf1 y 16.Cf3"])
+def test_a_palavra_ao_lado_de_um_lance_so_fica(texto):
+    assert _trocadas(texto) == []

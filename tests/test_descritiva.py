@@ -180,3 +180,18 @@ def test_a_peca_que_joga(san, peca):
 def test_o_travessao_e_o_traco_duplo_da_inglesa(lance):
     """Os livros antigos imprimem o travessão ("P—K4"), e o OCR do Internet Archive o lê "--"."""
     assert dsc.jogada(chess.Board(), lance).uci() == "e2e4"
+
+
+#: As torres em b5 e e1 tomam o peão de e5.
+_DUAS_TORRES_E_O_PEAO = "4k3/8/8/1R2p3/8/8/8/4RK2 w - - 0 1"
+
+
+@pytest.mark.parametrize("lance, uci", [
+    ("TCxP", "b5e5"),           # a torre na coluna do cavalo: a coluna de agora, e filtra
+    ("TRxP", "e1e5"),           # o lado do rei: só desempata
+    ("TDxP", "b5e5"),
+])
+def test_a_peca_pela_coluna_onde_esta(lance, uci):
+    """Pachman, *Táctica moderna II*: "TC×P", a torre da coluna do cavalo. O C não pode ser lado;
+    é a coluna em que a torre está agora."""
+    assert _movimento(_DUAS_TORRES_E_O_PEAO, lance) == uci

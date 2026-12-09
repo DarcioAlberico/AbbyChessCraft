@@ -220,3 +220,11 @@ def test_os_glifos_do_lance_ingles_rejeitado_depois_do_numero_sem_ponto():
     diagrama = type("D", (), {"id": "d", "validacao": lc.Validacao(lc.ILEGAL, 3, 1, "x")})()
     gids = lc.gids_do_rejeitado(documento, diagrama, "en")
     assert "".join(documento.chars[g] for g in gids) == "P-K5"
+
+
+def test_o_zero_nao_e_numero_de_lance():
+    """Grau, *Rudimentos*, p. 180: o "o" do espanhol lido como "0" antes das reticências não
+    é o lance 0 das pretas; a linha é a do "1."."""
+    texto = "amenazando ...Txe2+ 0 ...Txe2+, especulando. 1.Tf6+ gxf6 2.Af4+"
+    assert [lance.rotulo() for lance in lc.primeira_linha(texto, "es")] == [
+        "1.Tf6+", "1...gxf6", "2.Af4+"]

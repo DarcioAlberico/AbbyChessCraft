@@ -422,12 +422,18 @@ def _entre_lances(linhas: Sequence[Sequence[Sequence[int]]], char) -> Dict[int, 
     for linha in linhas:
         palavras = [[char[g] for g in p] for p in linha]
         for k in range(1, len(linha) - 1):
-            chars = palavras[k]
-            trocas = [_LETRAS_DO_UM.get(c) for c in chars]
-            if (any(trocas) and not _e_lance(chars) and _e_lance(_trocada(chars, trocas))
-                    and _e_lance(palavras[k - 1]) and _e_lance(palavras[k + 1])):
-                saida.update((g, t) for g, t in zip(linha[k], trocas) if t)
+            if _e_lance(palavras[k - 1]) and _e_lance(palavras[k + 1]):
+                saida.update(_uns_da_palavra(linha[k], palavras[k]))
     return saida
+
+
+def _uns_da_palavra(palavra: Sequence[int], chars: Sequence[str]) -> List[Tuple[int, str]]:
+    """(gid, "1") das letras que, trocadas pelo 1, fazem da palavra um lance; nenhum se ela já
+    é lance ou se a troca não a faz um."""
+    trocas = [_LETRAS_DO_UM.get(c) for c in chars]
+    if not any(trocas) or _e_lance(chars) or not _e_lance(_trocada(chars, trocas)):
+        return []
+    return [(g, t) for g, t in zip(palavra, trocas) if t]
 
 
 #: As palavras do espanhol que viram casa com o `l` lido `1`, e o que elas são.
@@ -456,17 +462,31 @@ def _artigos_do_espanhol(linhas: Sequence[Sequence[Sequence[int]]], char) -> Dic
     """{gid: "l"} do `1` das casas que, numa página em espanhol, são o artigo lido errado:
     "e1 alfil", "a1 rey", "de1 centro", "De1 mismo modo"."""
     palavras_das_linhas = [["".join(char[g] for g in p) for p in linha] for linha in linhas]
-    texto = " ".join(" ".join(palavras) for palavras in palavras_das_linhas)
-    if idioma.provavel(texto, minimo=MINIMO_DO_ESPANHOL) != "es":
+    if not _em_espanhol(palavras_das_linhas):
         return {}
     saida = {}
     for linha, palavras in zip(linhas, palavras_das_linhas):
-        for k, palavra in enumerate(palavras):
-            if (palavra in _ARTIGOS_DO_ESPANHOL and k + 1 < len(palavras)
-                    and _segue_o_artigo(palavras[k + 1])
-                    and not _casa_pelo_que_vem_antes(palavras, k)):
-                saida.update((g, "l") for g in linha[k] if char[g] == "1")
+        for k in range(len(palavras) - 1):
+            if _e_artigo(palavras, k):
+                saida.update(_eles_do_artigo(linha[k], char))
     return saida
+
+
+def _eles_do_artigo(palavra: Sequence[int], char) -> Dict[int, str]:
+    """{gid: "l"} dos `1` da palavra."""
+    return {g: "l" for g in palavra if char[g] == "1"}
+
+
+def _em_espanhol(palavras_das_linhas: Sequence[Sequence[str]]) -> bool:
+    """Se a prosa da página é espanhol (`MINIMO_DO_ESPANHOL`)."""
+    texto = " ".join(p for palavras in palavras_das_linhas for p in palavras)
+    return idioma.provavel(texto, minimo=MINIMO_DO_ESPANHOL) == "es"
+
+
+def _e_artigo(palavras: Sequence[str], k: int) -> bool:
+    """Se a palavra `k`, que não é a última da linha, é o artigo lido como casa."""
+    return (palavras[k] in _ARTIGOS_DO_ESPANHOL and _segue_o_artigo(palavras[k + 1])
+            and not _casa_pelo_que_vem_antes(palavras, k))
 
 
 def _segue_o_artigo(seguinte: str) -> bool:

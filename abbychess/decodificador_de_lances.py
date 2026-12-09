@@ -159,15 +159,14 @@ def _no_diagrama(estado: _Posicao, saida: Decodificada, diagrama) -> None:
 
 
 def _no_bloco(estado: _Posicao, saida: Decodificada, bloco, documento, chave: str) -> None:
-    """As palavras do bloco na ordem, com o número e as reticências soltas juntos
-    (`lances.com_as_reticencias`): o "1." sozinho daria a vez às brancas antes dos pontos."""
+    """As palavras do bloco na ordem, com as que o livro separou juntas
+    (`lances.juntar_palavras`): o "1." sozinho daria a vez às brancas antes dos pontos, e o "1"
+    sem ponto não seria número."""
     normal = tx.normalizador(tx.IMPRESSO)
     impressas = (lc._palavra_impressa(p, documento, normal)
                  for linha in bloco.linhas for p in linha.palavras)
-    for grupo in lc.com_as_reticencias(impressas, lambda par: par[0]):
-        texto = "".join(impressa for impressa, _gids in grupo)
-        gids = tuple(g for _impressa, gids_da_palavra in grupo for g in gids_da_palavra)
-        _na_palavra(estado, saida, PalavraLida(gids, tk.classificar_token(texto, chave)))
+    for texto, gids in lc.juntar_palavras(impressas, lc._tabela(chave)):
+        _na_palavra(estado, saida, PalavraLida(tuple(gids), tk.classificar_token(texto, chave)))
 
 
 def _na_palavra(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:
@@ -238,7 +237,8 @@ def _no_lance(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:
 def _jogar(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:
     token = p.token
     n, pretas = estado.esperado
-    lance = lc.Lance(token.nucleo, token.san, n, pretas, token.xeque.translate(_XEQUE_MARCA))
+    lance = lc.Lance(token.nucleo, token.san, n, pretas,
+                     lc._marca(token.xeque.translate(_XEQUE_MARCA)))
     if estado.recem_do_diagrama:
         lc._com_en_passant(estado.board, token.san)
         estado.recem_do_diagrama = False

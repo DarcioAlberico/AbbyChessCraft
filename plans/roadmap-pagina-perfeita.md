@@ -207,7 +207,7 @@ Vale o de `plans/abbychesscraft-roadmap.md` (português, UTF-8 sem BOM, LF, nunc
 
 ## Passo PPD — A notação descritiva (fora dos marcos) — feito em 2026-12-08
 
-**Feito:** as três partes, mais a inglesa ("P-K4", "N-KB3", "Kt", "ch", "Castles", o número sem ponto), pedida no mesmo dia; as reticências soltas e a casa de onde a peça sai, do Xadrez Básico; o ")" da promoção entre parênteses; o F do fou francês no juízo da palavra. Registro e medida (Xadrez Básico e Grau) em `docs/revisoes/pp-d.md`.
+**Feito:** as três partes, mais a inglesa ("P-K4", "N-KB3", "Kt", "ch", "Castles", o número sem ponto), pedida no mesmo dia; as reticências soltas e a casa de onde a peça sai, do Xadrez Básico; o ")" da promoção entre parênteses; o F do fou francês no juízo da palavra. Depois, F1 a F7 da análise de 15 livros: o ";" entre os pares, o número com travessão, o "--" da inglesa, a peça pela coluna, o "a.p.", e o "×" e as trocas do OCR no juízo. Registro e medida (Xadrez Básico e Grau) em `docs/revisoes/pp-d.md`.
 
 **Pedido pelo usuário em 2026-12-08,** depois de CA-F2.3: o Xadrez Básico é todo em notação descritiva ("P4R", "C3BD", "BxPB", "DxC3T+!"), e só o juízo da palavra a conhecia. A linha de lances depois do diagrama, a legalidade, o PGN e a fila Lances liam só o algébrico.
 

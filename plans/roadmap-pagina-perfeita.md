@@ -43,6 +43,8 @@ Plano de execução da `docs/SPEC-pagina-perfeita.md`. Evidência em `docs/pesqu
 
 ## Quando o plano acaba
 
+**Parado em M3: sem gabarito.** Em 2026-12-08 o usuário escolheu a Dec-5 A: M1 a M3 e PP1b estão na `main`, e PP2 não começa. O ponto de parada de M2 segue sem resposta. Passar à B depois não perde nada.
+
 - **Fim curto, o padrão (Dec-5 A):** M1, M2, M3 e PP1b mesclados, com o ponto de parada de M2 respondido, ou registrado como sem resposta. O roadmap diz "parado em M3: sem gabarito". Nada fica pendente.
 - **Fim completo (Dec-5 B ou C):** M4 e M5 mesclados, com o ponto de parada de M5 respondido: a fila nova como padrão ou como opção, e a tabela por livro no registro. CA-A5 é feito aqui, e Dec-4 é perguntada com o número.
 - **Não é condição de fim:** os alvos da §1 da SPEC, sem prova; M6; T1 blocos 3 e 4; T2; T3.
@@ -202,6 +204,21 @@ Vale o de `plans/abbychesscraft-roadmap.md` (português, UTF-8 sem BOM, LF, nunc
 **Pronto quando:** os CA passam; a capa lê em menos de 5 s; o golden muda só com motivo escrito.
 
 **Custo:** 3 a 4 sessões. **Carga:** suíte rápida; portão no fim, por L-9. CA-F2.3 e CA-U13 pedem capturas, uma vez.
+
+## Passo PPD — A notação descritiva (fora dos marcos) — feito em 2026-12-08
+
+**Feito:** as três partes, mais a inglesa ("P-K4", "N-KB3", "Kt", "ch", "Castles", o número sem ponto), pedida no mesmo dia; as reticências soltas e a casa de onde a peça sai, do Xadrez Básico; o ")" da promoção entre parênteses; o F do fou francês no juízo da palavra. Depois, F1 a F7 da análise de 15 livros: o ";" entre os pares, o número com travessão, o "--" da inglesa, a peça pela coluna, o "a.p.", e o "×" e as trocas do OCR no juízo. Registro e medida (Xadrez Básico e Grau) em `docs/revisoes/pp-d.md`.
+
+**Pedido pelo usuário em 2026-12-08,** depois de CA-F2.3: o Xadrez Básico é todo em notação descritiva ("P4R", "C3BD", "BxPB", "DxC3T+!"), e só o juízo da palavra a conhecia. A linha de lances depois do diagrama, a legalidade, o PGN e a fila Lances liam só o algébrico.
+
+**Fazer, um commit vermelho e um verde por parte:**
+1. **O lance descritivo vira movimento na posição** (`abbychess/descritiva.py`): a peça, a fileira contada do lado de quem joga e a coluna pelo nome da peça (T, C, B, com o R ou a D do lado; D; R), a peça tomada e a casa dela. O que o livro qualifica (o peão do bispo, a torre do rei) só desempata, menos a coluna do peão, que é objetiva. Ambíguo e sem movimento são os erros de hoje.
+2. **A linha, a legalidade e o PGN:** `lances._em_san` reconhece a descritiva nos idiomas em que o rei é R (português, espanhol, francês), e a validação a joga pelo resolvedor. O PGN sai do SAN validado, como já sai.
+3. **A fila Lances, o F-3 e o juízo da palavra:** o decodificador joga pelo mesmo resolvedor; o juízo da palavra aceita o A do alfil espanhol.
+
+**Fora:** o en passant no primeiro lance depois do diagrama. A descritiva inglesa saiu daqui: foi pedida e feita no mesmo dia, sem livro real para medir.
+
+**Pronto quando:** os lances do Xadrez Básico validam o diagrama e entram no PGN; nenhum teste do algébrico muda. **Carga:** suíte rápida em série; portão não, porque a leitura não muda.
 
 ## Passo PP2 — A régua (M4)
 

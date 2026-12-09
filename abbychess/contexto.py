@@ -15,10 +15,10 @@ Aqui a palavra decide. Um glifo é improvável quando:
 - é uma minúscula entre maiúsculas ("VITORlOSO").
 
 Nada disso vale na palavra que é um lance ("Tae1+", "Cxh2", "12.h3+"), também na notação
-descritiva ("P4R", "BxPB", "DxC3T+!"): ali algarismo e letra se misturam de propósito. O glifo improvável vai para a revisão mesmo com confiança alta,
-inclusive o lido por um padrão do livro (o padrão foi ensinado noutro contexto: um `1` de
-"1.e4" lendo o `l` de uma palavra). Só o que o usuário confirmou (manual, revisado) e o texto
-nativo do PDF não voltam.
+descritiva ("P4R", "BxPB", "DxC3T+!", "C3AR"): ali algarismo e letra se misturam de propósito.
+O glifo improvável vai para a revisão mesmo com confiança alta, inclusive o lido por um padrão
+do livro (o padrão foi ensinado noutro contexto: um `1` de "1.e4" lendo o `l` de uma palavra).
+Só o que o usuário confirmou (manual, revisado) e o texto nativo do PDF não voltam.
 
 O contrário também (Mirkovic, *Chess School 1*, onde o `1` e o `l` da fonte quase não
 diferem): **a letra onde o lance ou o número pede algarismo** — "l.♗h7!", "♕el", "♖adl",
@@ -48,6 +48,7 @@ import threading
 from types import MappingProxyType
 from typing import Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
+from abbychess import descritiva as dsc
 from abbychess.modelo import LETRAS_DAS_PECAS
 
 #: Um lance em SAN, com as letras das peças de todos os idiomas (`modelo.LETRAS_DAS_PECAS`, e
@@ -60,17 +61,30 @@ _LANCE = re.compile(rf"^[(\[]?(\d+\.+)?({_PECA}?[a-h]?[1-8]?[x:]?[a-h][1-8](=?{_
                     r"[+#‡†]*[!?]*[)\],.;:]*$")
 
 
-#: Um lance na notação descritiva dos livros em português ("P4R", "C3BD", "BxPB", "DxC3T+!",
-#: "R3R+desc."): a peça, e a casa com a fileira antes da coluna (T, C ou B com o R ou a D do
-#: lado, ou D e R sozinhas); na tomada, a peça tomada e a casa dela, se o livro a dá. A casa
-#: sozinha ("4BR.") também, como a "f7" do algébrico. Só o juízo da palavra o conhece: nem a
-#: legalidade nem a fila dos Lances leem a descritiva.
-_COLUNA = r"(?:[TCB][RD]?|[RD])"
+#: Um lance na notação descritiva dos livros em português, espanhol e francês ("P4R", "C3BD",
+#: "BxPB", "DxC3T+!", "R3R+desc.", "C3AR", "F4D"): a peça, e a casa com a fileira antes da
+#: coluna (T, C, e o B do bispo, o A do alfil ou o F do fou, com o R ou a D do lado; ou D e R
+#: sozinhas); a peça pode vir com o lado ("TR") ou com a coluna onde está ("TC"), e com a
+#: casa de onde sai entre parênteses ("C(4)2R"); na tomada, com "x" ou "×", a peça tomada e a
+#: casa dela, se o livro a dá. A casa sozinha ("4BR.")
+#: também, como a "f7" do algébrico. Basta reconhecer: a legalidade e a fila Lances jogam a
+#: descritiva por `descritiva`, que sabe o idioma; aqui, sem ele, o B, o A e o F valem juntos.
+_COLUNA = r"(?:[TCBAF][RD]?|[RD])"
+#: O número antes do lance descritivo: com ponto ou com travessão ("7—P4TD", do Fischer em
+#: português); na inglesa, também sem ponto.
+_NUMERO_DO_LANCE = r"(?:\d+(?:\.+|[—–]\.*))?"
+_NUMERO_DO_LANCE_INGLES = r"(?:\d+(?:[—–]\.*|\.*))?"
 _CASA = rf"[1-8]{_COLUNA}"
-_PECA_DESCRITIVA = rf"(?:[TCB][RD]|[RDTBC]|P{_COLUNA}?)"
+_PECA_DESCRITIVA = rf"(?:[TCBAF][TCBAF]?[RD]?|[RD]|P{_COLUNA}?)"
+_ORIGEM = rf"(?:\((?:{_CASA}|[1-8])\))?"
 _LANCE_DESCRITIVO = re.compile(
-    rf"^[(\[]?(\d+\.+)?({_PECA_DESCRITIVA}[-–]?{_CASA}|{_PECA_DESCRITIVA}[x:]"
-    rf"{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBC])?[+#‡†]*[!?]*(desc\.)?[)\],.;:]*$")
+    rf"^[(\[]?{_NUMERO_DO_LANCE}({_PECA_DESCRITIVA}{_ORIGEM}[-–]?{_CASA}|{_PECA_DESCRITIVA}"
+    rf"{_ORIGEM}[x:×]{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBCAF])?[+#‡†]*[!?]*"
+    r"(desc\.|[ea]\.p\.)?[)\],.;:]*$")
+#: O lance na descritiva inglesa ("P-K4", "N-KB3", "Q-R5ch", "QBPxP", "N-B6dis.ch"): a coluna
+#: antes da fileira, o hífen, o "Kt" do cavalo e o xeque por extenso (`descritiva`).
+_LANCE_DESCRITIVO_INGLES = re.compile(
+    rf"^[(\[]?{_NUMERO_DO_LANCE_INGLES}{dsc.NUCLEO_INGLES}{dsc.MARCA_INGLESA}[!?]*(?:e\.p\.)?[)\],.;:]*$")
 
 
 def _e_lance(chars: Sequence[str]) -> bool:
@@ -80,7 +94,8 @@ def _e_lance(chars: Sequence[str]) -> bool:
 
 
 def _e_lance_descritivo(chars: Sequence[str]) -> bool:
-    return bool(_LANCE_DESCRITIVO.match("".join(chars)))
+    palavra = "".join(chars)
+    return bool(_LANCE_DESCRITIVO.match(palavra) or _LANCE_DESCRITIVO_INGLES.match(palavra))
 
 
 def _tipo(c: str) -> str:
@@ -134,6 +149,23 @@ def _pede_algarismo(chars: Sequence[str], trocada: Sequence[str]) -> bool:
     return bool(com_algarismo and _NUMERO.match("".join(trocada)))
 
 
+#: As trocas do OCR na descritiva inglesa (Eagan, *Chess Traps*, pelo Internet Archive): o Q
+#: lido O, o 1 lido I, l, | ou i ("Kt-Ktich"), o 5 lido S.
+_TROCAS_DA_INGLESA = {"O": "Q", "I": "1", "l": "1", "|": "1", "i": "1", "S": "5"}
+
+
+def _trocas_da_inglesa(chars: Sequence[str]) -> List[Optional[str]]:
+    """Para cada glifo, o que a descritiva inglesa pede no lugar dele ("O--Kt3", "R--BI",
+    "Q-KS"), ou None: só quando as trocas fazem da palavra um lance inglês que ela não era. Na
+    casa inglesa só cabem K, Q, R, N, B, Kt e um algarismo: a troca é quase certa."""
+    trocas = [_TROCAS_DA_INGLESA.get(c) for c in chars]
+    nada: List[Optional[str]] = [None] * len(chars)
+    if not any(trocas) or _e_lance(chars) or _e_lance_descritivo(chars):
+        return nada
+    trocada = "".join(t or c for t, c in zip(trocas, chars))
+    return trocas if _LANCE_DESCRITIVO_INGLES.match(trocada) else nada
+
+
 def _na_outra_caixa(c: str, maiuscula: bool) -> str:
     """A letra trocada de caixa, com o I e o l que se confundem pelo desenho."""
     if maiuscula:
@@ -147,6 +179,9 @@ def julgar_palavra(chars: Sequence[str]) -> List[Optional[str]]:
     algarismos = _algarismos_pedidos(chars)
     if any(algarismos):
         return algarismos
+    inglesa = _trocas_da_inglesa(chars)
+    if any(inglesa):
+        return inglesa
     if _e_lance(chars) or _e_lance_descritivo(chars):
         return saida
     tipos = [_tipo(c) for c in chars]

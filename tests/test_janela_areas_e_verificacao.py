@@ -353,3 +353,41 @@ def test_a_camada_do_pdf_sugere_no_campo(app, janela, monkeypatch):  # noqa: F81
     assert [(d.palavra, d.sugestao) for d in janela.verificador.desconhecidas] == [("bca", "cab")]
     assert janela.verificacao.campo.text() == "cab"
     assert "camada do PDF" in janela.verificacao.lido.text()
+
+
+def test_o_gemma_relê_a_pagina_e_so_aponta(app, janela, monkeypatch):  # noqa: F811
+    """O botão do F7 manda a prosa ao Gemma (de mentira) em segundo plano: ele sugere na palavra
+    marcada e desmente uma aceita, e nenhum glifo muda. O recorte lido fica no projeto e não
+    volta ao Ollama."""
+    from abbychess import gemma
+
+    pedidos = []
+
+    class _Falso(gemma.ClienteDoOllama):
+        def conferir(self):
+            pass
+
+        def ler(self, png, caracteres=400):
+            pedidos.append(png)
+            return "abc abc cab cab cab"
+
+    monkeypatch.setattr(gemma, "ClienteDoOllama", _Falso)
+    _ler_a_mao(app, janela)
+    antes = [b.char for b in boxes(janela)]
+    janela.verificador.lexico = lexico.Lexico(palavras={"abc", "cab"})
+    janela.verificar_texto()
+    assert [d.palavra for d in janela.verificador.desconhecidas] == ["bca"]
+    janela.verificacao.botao_gemma.click()
+    _esperar(app, janela)
+    assert [(d.palavra, d.motivo, d.sugestao) for d in janela.verificador.desconhecidas] == [
+        ("abc", "gemma", "cab"), ("bca", "fora-do-dicionario", "cab")]
+    assert "o Gemma lê" in janela.verificacao.lido.text()
+    assert "O Gemma leu a página" in janela.statusBar().currentMessage()
+    assert [b.char for b in boxes(janela)] == antes
+    assert (janela.projeto.pasta / gemma.ARQUIVO).exists()
+    n = len(pedidos)
+    janela.verificador.esquecer_projeto()
+    janela.verificador.lexico = lexico.Lexico(palavras={"abc", "cab"})
+    janela.verificacao.botao_gemma.click()
+    _esperar(app, janela)
+    assert len(pedidos) == n and len(janela.verificador.desconhecidas) == 2

@@ -20,9 +20,10 @@ a página do livro inteira (sem quadro nem giro): a camada está nas coordenadas
 
 from __future__ import annotations
 
+import statistics
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import List, Sequence, Tuple
 
@@ -114,7 +115,12 @@ def _conhecida(lex, texto: str) -> bool:
     from abbychess import verificacao as vf
 
     limpa = _limpa(texto)
-    return bool(limpa) and vf.conhecida_pelas_partes(lex, limpa)
+    if not limpa:
+        return False
+    # O livro de antes do Acordo escreve "tranqüilo"; o léxico só conhece "tranquilo".
+    sem_trema = limpa.replace("ü", "u").replace("Ü", "U")
+    return vf.conhecida_pelas_partes(lex, limpa) or (
+        sem_trema != limpa and vf.conhecida_pelas_partes(lex, sem_trema))
 
 
 def sugestao(camada: Sequence[PalavraDaCamada], caixa: Caixa, lido: str, lex) -> str:
@@ -174,24 +180,38 @@ def _outra_conhecida(lex, lido: str, texto: str):
     return None
 
 
-def opinioes(desconhecidas, boxes: Sequence[BoxEntry], camada: Sequence[PalavraDaCamada], lex):
+def opinioes(desconhecidas, boxes: Sequence[BoxEntry], camada: Sequence[PalavraDaCamada], lex,
+             motivo: str = MOTIVO):
     """As desconhecidas da verificação com a sugestão da camada, mais as discordâncias dela
-    (`MOTIVO`), na ordem de leitura."""
+    (`motivo`), na ordem de leitura. A sugestão que a palavra já trazia (de outra opinião,
+    como a do Gemma depois da camada) fica quando esta não tem outra."""
     from abbychess import verificacao as vf
 
     if not camada:
         return list(desconhecidas)
-    saida = []
-    vistos = set()
-    for d in desconhecidas:
-        vistos.update(d.indices)
-        lidos = [i for i in d.indices if boxes[i].char]
-        sugerida = sugestao(camada, vf.caixa_da_palavra(boxes, lidos or d.indices), d.palavra, lex)
-        saida.append(vf.Desconhecida(d.palavra, d.indices, d.motivo, sugerida))
+    saida = [_com_a_sugestao(d, boxes, camada, lex, motivo) for d in desconhecidas]
+    vistos = {i for d in desconhecidas for i in d.indices}
     for lido, indices, da_camada in discordancias(camada, boxes, lex, vistos):
-        saida.append(vf.Desconhecida(lido, indices, MOTIVO, da_camada))
+        saida.append(vf.Desconhecida(lido, indices, motivo, da_camada, quem_sugere=motivo))
     ordem = {i: k for k, i in enumerate(_ordem_de_leitura(boxes))}
     return sorted(saida, key=lambda d: min(ordem.get(i, len(ordem)) for i in d.indices))
+
+
+def _com_a_sugestao(d, boxes: Sequence[BoxEntry], camada: Sequence[PalavraDaCamada], lex,
+                    motivo: str):
+    """A desconhecida com a sugestão desta opinião, se ela tem uma; senão, como veio."""
+    lidos = [i for i in d.indices if boxes[i].char]
+    sugerida = sugestao(camada, _caixa_pela_mediana(boxes, lidos or d.indices), d.palavra, lex)
+    return replace(d, sugestao=sugerida, quem_sugere=motivo) if sugerida else d
+
+
+def _caixa_pela_mediana(boxes: Sequence[BoxEntry], indices: Sequence[int]) -> Caixa:
+    """A caixa da palavra com a largura de todos os glifos e a altura da mediana deles: um
+    glifo com a caixa fora do lugar (a vírgula de "reto,ma" no Seirawan, p. 17, subia 40 px)
+    não estica a palavra até a linha de cima, onde ela pegaria a palavra de outro."""
+    escolhidos = [boxes[i] for i in indices]
+    return (min(b.x1 for b in escolhidos), statistics.median(b.y1 for b in escolhidos),
+            max(b.x2 for b in escolhidos), statistics.median(b.y2 for b in escolhidos))
 
 
 def _ordem_de_leitura(boxes: Sequence[BoxEntry]) -> List[int]:

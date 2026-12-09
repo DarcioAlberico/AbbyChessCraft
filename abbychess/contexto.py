@@ -444,14 +444,16 @@ _ANTES_DA_CASA = frozenset({"de", "a", "casilla", "casillas"})
 #: As conjunções que ligam duas casas ("a1 y e1"): depois de uma casa, a outra também é.
 _CONJUNCOES = frozenset({"y", "o", "u", "e"})
 #: O que segue a casa e não segue o artigo: conjunção, preposição, verbo de ligação, outro
-#: artigo ("en e1 la torre"). Na dúvida ("el que", "el no") a casa fica.
+#: artigo ("en e1 la torre"). Na dúvida ("el no") a casa fica. O "que" e o "de" seguem o
+#: artigo do relativo ("el que juega", "el de h4"): no Grau eram artigo todas as vezes.
 _DEPOIS_DA_CASA = frozenset({
-    "y", "o", "u", "e", "ni", "a", "al", "de", "del", "en", "con", "sin", "por", "para",
+    "y", "o", "u", "e", "ni", "a", "al", "del", "en", "con", "sin", "por", "para",
     "hacia", "hasta", "desde", "sobre", "entre", "contra", "es", "está", "están", "era", "fue",
-    "son", "será", "queda", "quedan", "se", "no", "ya", "que", "la", "las", "los", "lo", "el",
+    "son", "será", "queda", "quedan", "se", "no", "ya", "la", "las", "los", "lo", "el",
     "un", "una", "le", "les", "pero", "como", "donde", "mientras", "si", "sí", "también"})
-#: A pontuação em volta da palavra seguinte, que não a faz deixar de ser prosa.
-_PONTUACAO = ".,;:!?()«»“”\"'¡¿"
+#: A pontuação em volta da palavra seguinte, que não a faz deixar de ser prosa; o hífen é o
+#: da palavra partida no fim da linha ("e1 ca-").
+_PONTUACAO = ".,;:!?()«»“”\"'¡¿-­"
 #: Quantas palavras comuns do espanhol a página precisa (com o dobro das de outro idioma,
 #: `idioma.VANTAGEM`) para o artigo valer. O livro precisa de `idioma.MINIMO`; aqui basta
 #: que a prosa da página seja espanhol, e uma página de lances tem pouca prosa.
@@ -465,10 +467,21 @@ def _artigos_do_espanhol(linhas: Sequence[Sequence[Sequence[int]]], char) -> Dic
     if not _em_espanhol(palavras_das_linhas):
         return {}
     saida = {}
-    for linha, palavras in zip(linhas, palavras_das_linhas):
-        for k in range(len(palavras) - 1):
-            if _e_artigo(palavras, k):
+    for linha, palavras, seguintes in zip(linhas, palavras_das_linhas,
+                                          _seguintes(palavras_das_linhas)):
+        for k, seguinte in enumerate(seguintes):
+            if _e_artigo(palavras, k, seguinte):
                 saida.update(_eles_do_artigo(linha[k], char))
+    return saida
+
+
+def _seguintes(palavras_das_linhas: Sequence[Sequence[str]]) -> List[List[str]]:
+    """Para cada palavra de cada linha, a que vem depois dela: a da linha, ou a primeira da
+    linha de baixo para a última ("" na última da página)."""
+    saida = []
+    for i, palavras in enumerate(palavras_das_linhas):
+        de_baixo = next((ps[0] for ps in palavras_das_linhas[i + 1:] if ps), "")
+        saida.append(list(palavras[1:]) + [de_baixo])
     return saida
 
 
@@ -483,16 +496,24 @@ def _em_espanhol(palavras_das_linhas: Sequence[Sequence[str]]) -> bool:
     return idioma.provavel(texto, minimo=MINIMO_DO_ESPANHOL) == "es"
 
 
-def _e_artigo(palavras: Sequence[str], k: int) -> bool:
-    """Se a palavra `k`, que não é a última da linha, é o artigo lido como casa."""
-    return (palavras[k] in _ARTIGOS_DO_ESPANHOL and _segue_o_artigo(palavras[k + 1])
+def _e_artigo(palavras: Sequence[str], k: int, seguinte: str) -> bool:
+    """Se a palavra `k` da linha, com a `seguinte` depois dela, é o artigo lido como casa."""
+    return (palavras[k] in _ARTIGOS_DO_ESPANHOL and _segue_o_artigo(seguinte)
             and not _casa_pelo_que_vem_antes(palavras, k))
 
 
 def _segue_o_artigo(seguinte: str) -> bool:
-    """Se a palavra seguinte é prosa que segue o artigo, e não a casa ("alfil", "Rey")."""
+    """Se a palavra seguinte é prosa que segue o artigo, e não a casa ("alfil", "Rey"). Ela
+    pode vir com os algarismos que parecem letras ("b1anco", "caba11o"), mas não ser lance
+    ("c1") nem só algarismos ("15"). Partida no fim da linha ("es-", "se-"), ela é o começo
+    de uma palavra maior, e não o "es" ou o "se" de `_DEPOIS_DA_CASA`."""
     limpa = seguinte.strip(_PONTUACAO)
-    return len(limpa) >= 2 and limpa.isalpha() and limpa.lower() not in _DEPOIS_DA_CASA
+    if not any(c.isalpha() for c in limpa) or _e_lance(list(limpa)):
+        return False
+    letras = "".join(_LETRA_DO_ALGARISMO.get(c, c) for c in limpa)
+    partida = seguinte.rstrip(".,;:").endswith(("-", "­"))
+    return (len(letras) >= 2 and letras.isalpha()
+            and (partida or letras.lower() not in _DEPOIS_DA_CASA))
 
 
 def _casa_pelo_que_vem_antes(palavras: Sequence[str], k: int) -> bool:

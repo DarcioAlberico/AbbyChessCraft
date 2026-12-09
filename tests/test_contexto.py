@@ -380,6 +380,8 @@ def test_o_artigo_do_espanhol_lido_como_casa(texto, trocadas):
     # "el que", "el de": o artigo do relativo (Grau, p. 35 e 158).
     ("las blancas y las negras: e1 que juega gana", [("e1", "el")]),
     ("las blancas y las negras pierden e1 de su rey", [("e1", "el")]),
+    # A palavra partida no fim da linha não é o "es" nem o "se" (Grau: "e1 es-", "e1 se-").
+    ("las blancas y las negras: e1 es- tudio", [("e1", "el")]),
 ])
 def test_o_artigo_do_espanhol_com_a_seguinte_lida_errada(texto, trocadas):
     assert _trocadas(texto) == trocadas
@@ -387,14 +389,15 @@ def test_o_artigo_do_espanhol_com_a_seguinte_lida_errada(texto, trocadas):
 
 def test_o_artigo_do_espanhol_no_fim_da_linha():
     """O artigo no fim da linha tem a seguinte na linha de baixo (Grau: "jugadas e1 / ca-")."""
-    from abbychess import texto as tx
-
-    de_cima = _linha("las blancas y las negras juegan con e1")
-    de_baixo = [replace(b, y1=b.y1 + 40, y2=b.y2 + 40) for b in _linha("alfil y su torre")]
-    pagina = tx.pagina_avulsa(de_cima + de_baixo)
-    sugestoes = contexto.sugestoes(pagina)
-    assert {k: sugestoes[b.gid] for k, b in enumerate(pagina.boxes) if b.gid in sugestoes} \
-        == {len("lasblancasylasnegrasjuegancone"): "l"}
+    char, linhas = {}, []
+    for texto in ("las blancas y las negras juegan con e1", "alfil y su torre", "a1"):
+        linha = []
+        for palavra in texto.split():
+            linha.append(list(range(len(char), len(char) + len(palavra))))
+            char.update(zip(linha[-1], palavra))
+        linhas.append(linha)
+    um_do_e1 = linhas[0][-1][1]
+    assert contexto._artigos_do_espanhol(linhas, char) == {um_do_e1: "l"}   # o último fica
 
 
 @pytest.mark.parametrize("texto", [

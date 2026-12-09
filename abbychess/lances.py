@@ -86,7 +86,8 @@ _NUMERO = re.compile(r"^(\d{1,3})(\.[.…]+,?|…,?|\.)(.*)$")
 _NUMERO_DO_OCR = re.compile(r"^([0-9lI|Oo]{1,3})(\.[.…]+,?|…,?|\.)(.*)$")
 #: O número que espera a palavra seguinte: com um ponto ("1."), as reticências soltas fazem
 #: dele o das pretas; sem ponto ("1", dos livros ingleses), o lance que o segue faz dele número.
-_NUMERO_QUE_ESPERA = re.compile(r"^[(\[{]?\d{1,3}\.?$")
+#: Não começa por 0: não há lance 0, e o "o" do espanhol lido como "0" não é número.
+_NUMERO_QUE_ESPERA = re.compile(r"^[(\[{]?[1-9]\d{0,2}\.?$")
 _ALGARISMOS_DO_OCR = str.maketrans("lI|Oo", "11100")
 #: O número separado das reticências da variante ("l ...d3", "1 ...♖e8"; Mirkovic, p. 88): o
 #: lance das pretas sem número continuaria a linha principal. Não começa por O ou o: o

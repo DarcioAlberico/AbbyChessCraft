@@ -45,6 +45,9 @@ def test_lance_numero_e_palavra_comum_passam(palavra):
     "R6T", "C4B+", "P5T+", "R4D;", "T2C", "4.T4B+!", "R3R+desc.", "C6R+!desc.", "BxPB",
     "DxC3T+!", "P4BR", "C3BD", "TRxP", "P-4R", "4BR.", "P8R=D",
     "A4A", "C3AR", "CxPA", "DxPC", "A2R", "P4AD",       # o espanhol, com o A do alfil (Grau)
+    "C3FR", "F4D", "P4FD", "FxC", "F5CR+",              # o francês, com o F do fou
+    "P-K4", "N-KB3", "Q-R5ch", "KtxP", "QBPxP", "B-N5ch!", "PxPe.p.", "Kt-KB3", "QxRP+",
+    "N(Q2)-B4", "R(1)-K1", "P-K8=Q", "KR-Q1", "1.P-K4", "N-B6dis.ch", "Q-R7mate",  # o inglês
 ])
 def test_o_lance_descritivo_passa(palavra):
     """A notação descritiva dos livros em português (Xadrez Básico, p. 253): a fileira antes
@@ -56,6 +59,8 @@ def test_o_lance_descritivo_passa(palavra):
     ("BÁS1CO", "...1.."),               # a palavra do título não vira casa descritiva
     ("p5C", ".5."),                     # o peão em minúscula segue engano
     ("C0R", ".0."),                     # não há fileira 0
+    ("Q-R5cb", "...5.."),               # o "ch" do xeque inglês, e não outra coisa
+    ("N-KB9", "....9"),                 # não há fileira 9
 ])
 def test_o_que_parece_descritivo_e_nao_e_segue_marcado(palavra, marcados):
     assert _marcados(palavra) == marcados

@@ -33,9 +33,11 @@ def test_a_descritiva_espanhola_tem_o_alfil():
     assert v.confiavel and v.lances == RUY_EM_SAN
 
 
-def test_o_livro_em_ingles_nao_le_descritiva():
-    """A descritiva inglesa põe a coluna antes da fileira ("P-K4"), e fica de fora."""
+def test_cada_idioma_le_a_ordem_dele():
+    """O livro em inglês põe a coluna antes da fileira ("P-K4"); os latinos, a fileira antes
+    ("P4R"). A ordem do outro não é lance."""
     assert lc.primeira_linha("1.P4K P4K", "en") == []
+    assert lc.primeira_linha("1.P-K4 P-K4", "pt") == []
 
 
 @pytest.mark.parametrize("texto, aviso", [
@@ -122,3 +124,97 @@ def test_os_glifos_do_lance_rejeitado_depois_dos_pontos_soltos():
     diagrama = type("D", (), {"id": "d", "validacao": lc.Validacao(lc.ILEGAL, 3, 2, "x")})()
     gids = lc.gids_do_rejeitado(documento, diagrama, "pt")
     assert "".join(documento.chars[g] for g in gids) == "C6R+"
+
+
+# ----------------------------------------------------------------------
+# A descritiva inglesa
+# ----------------------------------------------------------------------
+
+#: A mesma variante das trocas, como a escreve um livro americano (o número sem ponto).
+FISCHER = "1 P-K4 P-K4 2 N-KB3 N-QB3 3 B-N5 P-QR3 4 BxN QPxB"
+
+
+@pytest.mark.parametrize("texto", [
+    FISCHER,
+    "1. P-K4 P-K4 2. Kt-KB3 Kt-QB3 3. B-Kt5 P-QR3 4. BxKt QPxB",
+    "1.P-K4 P-K4 2.N-KB3 N-QB3 3.B-N5 P-QR3 4.BxN QPxB",
+])
+def test_a_linha_na_descritiva_inglesa_valida_o_diagrama(texto):
+    v = lc.validar(INICIAL, lc.primeira_linha(texto, "en"))
+    assert v.confiavel and v.lances == RUY_EM_SAN
+
+
+def test_o_pgn_da_descritiva_inglesa_sai_em_algebrico():
+    d = _lido(INICIAL)
+    d = replace(d, validacao=lc.validar(d.fen, lc.primeira_linha(FISCHER, "en")))
+    jogo = chess.pgn.read_game(io.StringIO(lc.pgn_do_diagrama(d)))
+    assert tuple(n.san() for n in jogo.mainline()) == RUY_EM_SAN
+
+
+@pytest.mark.parametrize("texto, rotulos", [
+    ("1 P-K4 P-K4 2 N-KB3", ["1.P-K4", "1...P-K4", "2.N-KB3"]),
+    ("12 ... N-B3 13 P-Q4", ["12...N-B3", "13.P-Q4"]),
+    ("12 . . . N-B3", ["12...N-B3"]),
+    ("23 RxPch! K-N1 24 Q-R5 ch K-B1", ["23.RxPch", "23...K-N1", "24.Q-R5", "24...K-B1"]),
+    ("with 2 rooks after 1 P-K4", ["1.P-K4"]),           # o número antes de prosa é prosa
+    ("10 Castles QR K-N1", ["10.Castles QR", "10...K-N1"]),
+    ("10 Castles(Q) K-N1 11 O-O", ["10.Castles(Q)", "10...K-N1", "11.O-O"]),
+])
+def test_o_numero_sem_ponto_o_xeque_e_o_roque_por_extenso(texto, rotulos):
+    assert [lance.rotulo() for lance in lc.primeira_linha(texto, "en")] == rotulos
+
+
+@pytest.mark.parametrize("texto", [
+    "1 P-KB3 P-K4 2 P-KN4 Q-R5 mate", "1 P-KB3 P-K4 2 P-KN4 Q-R5mate",
+    "1 P-KB3 P-K4 2 P-KN4 Q-R5ch", "1 P-KB3 P-K4 2 P-KN4 Q-R5 ch",
+])
+def test_o_mate_do_tolo_por_extenso(texto):
+    v = lc.validar(INICIAL, lc.primeira_linha(texto, "en"))
+    assert v.confiavel and v.lances == ("f3", "e5", "g4", "Qh4#")
+
+
+@pytest.mark.parametrize("texto, aviso", [
+    ("1 P-K4 P-K4 2 Q-R5ch", "2.Q-R5ch do texto não dá xeque aqui"),
+    ("1 P-K4 P-K4 2 Q-R5 ch", "2.Q-R5 do texto não dá xeque aqui"),     # o "ch" solto também
+    ("1 P-K4 P-K4 2 Q-R5 mate", "2.Q-R5 do texto não dá mate aqui"),
+    ("1 P-K4 P-K5", "1...P-K5 do texto não é legal aqui"),
+    ("1 N-B3", "1.N-B3 do texto é ambíguo aqui"),
+])
+def test_o_lance_ingles_que_nao_vale_diz_por_que(texto, aviso):
+    v = lc.validar(INICIAL, lc.primeira_linha(texto, "en"))
+    assert v.estado == lc.ILEGAL and v.aviso == aviso
+
+
+def test_o_roque_por_extenso_vira_o_roque():
+    texto = "1 P-K4 P-K4 2 N-KB3 N-QB3 3 B-B4 B-B4 4 Castles"
+    v = lc.validar(INICIAL, lc.primeira_linha(texto, "en"))
+    assert v.confiavel and v.lances[-1] == "O-O"
+
+
+@pytest.mark.parametrize("palavra, classe, nucleo, xeque, sinal, peca", [
+    ("Q-R5ch!", tk.LANCE, "Q-R5", "ch", "!", "Q"),
+    ("Kt-KB3", tk.LANCE, "Kt-KB3", "", "", "N"),
+    ("KR-Q1", tk.LANCE, "KR-Q1", "", "", "R"),
+    ("QBPxP", tk.LANCE, "QBPxP", "", "", ""),
+    ("N-B6dis.ch", tk.LANCE, "N-B6", "dis.ch", "", "N"),
+    ("Q-R7mate", tk.LANCE, "Q-R7", "mate", "", "Q"),
+    ("Castles", tk.LANCE, "Castles", "", "", ""),
+])
+def test_o_token_da_descritiva_inglesa(palavra, classe, nucleo, xeque, sinal, peca):
+    t = tk.classificar_token(palavra, "en")
+    assert (t.classe, t.nucleo, t.xeque, t.sinal, t.peca) == (classe, nucleo, xeque, sinal, peca)
+
+
+@pytest.mark.parametrize("palavra, letras, classe", [
+    ("ch", "en", tk.SINAL), ("mate", "en", tk.SINAL), ("dis.ch", "en", tk.SINAL),
+    ("ch", "pt", tk.PROSA), ("P-K4", "pt", tk.PROSA), ("P4R", "en", tk.PROSA),
+])
+def test_o_xeque_solto_e_sinal_so_em_ingles(palavra, letras, classe):
+    assert tk.classificar_token(palavra, letras).classe == classe
+
+
+def test_os_glifos_do_lance_ingles_rejeitado_depois_do_numero_sem_ponto():
+    documento = _documento("d", "1 P-K4 P-K5 2 N-KB3")
+    diagrama = type("D", (), {"id": "d", "validacao": lc.Validacao(lc.ILEGAL, 3, 1, "x")})()
+    gids = lc.gids_do_rejeitado(documento, diagrama, "en")
+    assert "".join(documento.chars[g] for g in gids) == "P-K5"

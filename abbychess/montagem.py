@@ -14,8 +14,10 @@ from typing import AbstractSet, Collection, Dict, List, Optional, Sequence, Tupl
 from PIL import Image
 
 from core.box_model import BoxEntry
-from core.pagina import Figura, PaginaExtraida, Paragrafo
+from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
+from abbychess import tabelas as tb
+from abbychess import texto as tx
 from abbychess.diagramas import DiagramaLido, em_ordem, para_caixas
 from abbychess.layout import OrdemDeLeitura, lugares_da_pilha
 from abbychess.projeto import ProjetoDeLivro
@@ -95,6 +97,9 @@ class Estrutura:
     palavras_do_documento: list = field(default_factory=list)
     #: O `id()` de cada glifo -> a posição da palavra dele em `palavras_do_documento`.
     palavra_de: Dict[int, int] = field(default_factory=dict)
+    #: As áreas de tabela como o Documento as monta (`tabelas.TabelaDaArea`): os glifos delas não
+    #: entram nos parágrafos.
+    tabelas: list = field(default_factory=list)
 
     def funcao(self, b: BoxEntry) -> str:
         return self.funcoes.get(id(b), "texto")
@@ -117,6 +122,9 @@ class Estrutura:
         entrada_do = {b.gid: b.entry for b in lidos}
         estrutura._das_juncoes(pagina.decisoes, entrada_do)
         estrutura._das_palavras(pagina, entrada_do)
+        if any(z.funcao == "tabela" for z in pagina.zonas):
+            estrutura.tabelas = tb.tabelas_do_documento(tx.montar(pagina), pagina.zonas,
+                                                        tx.normalizador(tx.IMPRESSO))
         return list(estrutura.vivos), estrutura
 
     def _das_areas(self, zonas, lidos) -> None:
@@ -173,8 +181,6 @@ class Estrutura:
 
     def _das_palavras(self, pagina, entrada_do: dict) -> None:
         """As palavras do texto do Documento e a palavra de cada glifo (Q-E1)."""
-        from abbychess import texto as tx
-
         virtuais = {v.gid: v.char for v in pagina.decisoes.virtuais}
         for linha in tx.linhas_dos_gids(pagina, com_os_nao_lidos=False):
             for p in linha:
@@ -845,23 +851,32 @@ def pagina_extraida(indice: int, boxes: Sequence[BoxEntry],
     `Estrutura` do Documento, as áreas de margem e as de ignorar saem (as de margem
     ficam com `manter_margens`), e títulos, estilos e parágrafos seguem o Documento.
     """
-    cortes = [t[1] for t in tabuleiros] if imagem is not None else []
+    areas_de_tabela = getattr(estrutura, "tabelas", [])
     texto = _texto_da_pagina(boxes, tabuleiros, estrutura, manter_margens)
     leitura = OrdemDeLeitura.da_pagina(texto, tabuleiros)
-    com_trecho = _paragrafos_por_trecho(texto, cortes, leitura, estrutura, manter_quebras)
-    blocos: list = [p for _trecho, p in com_trecho]
-    figuras = []
+    com_trecho = _paragrafos_por_trecho(texto, _cortes(tabuleiros, imagem, areas_de_tabela),
+                                        leitura, estrutura, manter_quebras)
+    figuras, com_trecho_e_topo = [], [(t, p.topo or 0, p) for t, p in com_trecho]
     if imagem is not None:
         figuras = _figuras_da_pagina(imagem, leitura, tabuleiros, diagramas, desenhar_diagramas)
         figuras, com_trecho_e_topo = _com_a_pilha(texto, leitura, estrutura, tabuleiros, figuras,
                                                   com_trecho)
-        blocos = _na_ordem_de_leitura(com_trecho_e_topo, figuras)
+    blocos = _na_ordem_de_leitura(com_trecho_e_topo,
+                                  figuras + _tabelas_da_pagina(leitura, areas_de_tabela),
+                                  ordenar=imagem is not None)
     blocos = _na_ordem_das_areas(blocos, figuras, tabuleiros, estrutura)
     largura, altura = imagem.size if imagem is not None else (0, 0)
     return PaginaExtraida(numero=indice, blocos=blocos,
                           caracteres=sum(len(b.char) for b in boxes if b.char),
                           diagramas=len(figuras), altura=altura, largura=largura,
                           dpi=DPI_DA_LEITURA)
+
+
+def _cortes(tabuleiros, imagem, areas_de_tabela) -> List[int]:
+    """As alturas que partem o parágrafo: o topo de cada tabuleiro (com a imagem, que traz a
+    figura) e o de cada área de tabela (o texto de cima e o de baixo não se juntam)."""
+    cortes = [t[1] for t in tabuleiros] if imagem is not None else []
+    return cortes + [area.caixa[1] for area in areas_de_tabela]
 
 
 def _na_ordem_das_areas(blocos: list, figuras: list, tabuleiros, estrutura: Optional[Estrutura]
@@ -880,12 +895,27 @@ def _na_ordem_das_areas(blocos: list, figuras: list, tabuleiros, estrutura: Opti
 def _texto_da_pagina(boxes: Sequence[BoxEntry], tabuleiros, estrutura: Optional[Estrutura],
                      manter_margens: bool) -> List[BoxEntry]:
     """Os boxes do texto: sem os do tabuleiro e as coordenadas dele e, com a `Estrutura`,
-    sem as áreas de margem (salvo `manter_margens`) e as de ignorar."""
+    sem as áreas de margem (salvo `manter_margens`), as de ignorar e as de tabela (que saem
+    como `Tabela`)."""
     texto = _sem_coordenadas([b for b in boxes if b.char], tabuleiros)
     if estrutura is None:
         return texto
-    fora = ("ignorar",) if manter_margens else FORA_DA_EXPORTACAO
+    fora = ("ignorar", "tabela") if manter_margens else FORA_DA_EXPORTACAO + ("tabela",)
     return [b for b in texto if estrutura.funcao(b) not in fora]
+
+
+def _tabelas_da_pagina(leitura: OrdemDeLeitura, areas: Sequence) -> list:
+    """(trecho, topo, `Tabela`) de cada área de tabela (`tabelas.TabelaDaArea`) com célula
+    escrita, no trecho e na altura da área; a `Tabela` leva a ordem da área (`ordem_da_area`)."""
+    saida = []
+    for area in areas:
+        if not any(c for fila in area.filas for c in fila):
+            continue
+        tabela = Tabela(area.filas)
+        tabela.ordem_da_area = area.ordem
+        x1, y1, x2, _y2 = area.caixa
+        saida.append((leitura.chave((x1 + x2) / 2, y1), y1, tabela))
+    return saida
 
 
 def _figuras_da_pagina(imagem: Image.Image, leitura: OrdemDeLeitura, tabuleiros,
@@ -919,7 +949,11 @@ def _no_lugar(item: tuple, legendas: dict) -> tuple:
     return item if destino is None else (destino[0], destino[1] - 0.6, item[2])
 
 
-def _na_ordem_de_leitura(paragrafos, figuras) -> list:
+def _na_ordem_de_leitura(paragrafos, figuras, ordenar: bool = True) -> list:
+    """Os blocos pelo trecho e pela altura. Sem `ordenar` nem figura (a página sem imagem e
+    sem tabela), os parágrafos ficam na ordem em que saíram."""
+    if not ordenar and not figuras:
+        return [b for _t, _y, b in paragrafos]
     ordem = list(paragrafos) + figuras
     return [b for _t, _y, b in sorted(ordem, key=lambda item: (item[0], item[1]))]
 

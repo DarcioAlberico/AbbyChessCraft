@@ -128,11 +128,15 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     from abbychess import editar_boxes as eb
     from abbychess import efeitos as ef
     from abbychess import procedencia
+    from abbychess import tabelas as tb
     from abbychess import tipo_de_pagina as tp
     from abbychess import zonas as zn
 
     if not zonas and not marcados and tp.e_imagem(imagem):
         return PaginaLida([], [], [], None, imagem=True)
+    # As réguas das áreas de tabela fazem dela um contorno só, sem glifo nenhum dentro (§4.2):
+    # a página é segmentada e lida sem elas.
+    imagem = tb.apagar_reguas(imagem, [z.caixa for z in zonas if z.funcao == "tabela"])
     segmentada = zn.segmentar(imagem, zonas, leitor)
     if marcados:
         segmentada.boxes = eb.manter_marcados(segmentada.boxes, marcados)

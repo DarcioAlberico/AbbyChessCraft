@@ -45,9 +45,10 @@ _COLUNA_INGLESA = rf"(?:[KQ]?{_NOME_INGLES}|[KQ])"
 _CASA_INGLESA = rf"{_COLUNA_INGLESA}[1-8]"
 _PECA_INGLESA = rf"(?:{_COLUNA_INGLESA}?P|[KQ]?{_NOME_INGLES}|[KQ])"
 #: O lance na descritiva inglesa, sem xeque nem juízo: a coluna antes da fileira ("K4", "KB3"),
-#: o hífen entre a peça e a casa, a casa da tomada depois de "/" ou entre parênteses.
+#: o hífen entre a peça e a casa (ou o travessão, que o OCR do Internet Archive lê "--"), a casa
+#: da tomada depois de "/" ou entre parênteses.
 NUCLEO_INGLES = (rf"(?P<peca>{_PECA_INGLESA})(?:\((?P<origem>{_CASA_INGLESA}|[1-8])\))?"
-                 rf"(?:[-–](?P<casa>{_CASA_INGLESA})|[x:×](?P<tomada>{_PECA_INGLESA})"
+                 rf"(?:(?:--|[-–—])(?P<casa>{_CASA_INGLESA})|[x:×](?P<tomada>{_PECA_INGLESA})"
                  rf"(?:[/(](?P<casa_tomada>{_CASA_INGLESA})\)?)?)"
                  rf"(?:[=(/](?P<promocao>Kt|[QRBN])\)?)?")
 _LANCE_INGLES = re.compile(NUCLEO_INGLES)

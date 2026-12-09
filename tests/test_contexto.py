@@ -298,3 +298,8 @@ def test_o_numero_com_travessao_colado_ao_lance_descritivo():
     """"7—P4TD" (o Fischer em português): o número com travessão também é número do lance."""
     assert _marcados("7—P4TD") == "." * 6
     assert _marcados("10—...CD3B") == "." * 10
+
+
+@pytest.mark.parametrize("palavra", ["Kt--KB3", "N—KB3", "P--K4", "Q--R5ch", "1.P—K4"])
+def test_a_inglesa_com_travessao_passa(palavra):
+    assert _marcados(palavra) == "." * len(palavra)

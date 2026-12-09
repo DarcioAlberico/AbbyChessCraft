@@ -174,3 +174,9 @@ def test_a_inglesa_e_descritiva(san, descritivo):
 ])
 def test_a_peca_que_joga(san, peca):
     assert dsc.peca(san) == peca
+
+
+@pytest.mark.parametrize("lance", ["P—K4", "P--K4", "P–K4"])
+def test_o_travessao_e_o_traco_duplo_da_inglesa(lance):
+    """Os livros antigos imprimem o travessão ("P—K4"), e o OCR do Internet Archive o lê "--"."""
+    assert dsc.jogada(chess.Board(), lance).uci() == "e2e4"

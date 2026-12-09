@@ -267,3 +267,8 @@ def test_o_numero_com_travessao():
     assert _rotulos("10—...CD3B 11—O-O", "pt") == ["10...CD3B", "11.O-O"]
     assert _rotulos("12 — BxP+!, RxB; 13 — C5C+ etc.", "pt") == ["12.BxP+", "12...RxB", "13.C5C+"]
     assert _rotulos("de 1 — a resposta 2 — P4D", "pt") == ["2.P4D"]
+
+
+def test_a_inglesa_com_travessao_e_traco_duplo():
+    assert _rotulos("1. P--K4 P--K4 2. Kt--KB3 Kt—QB3", "en") == [
+        "1.P--K4", "1...P--K4", "2.Kt--KB3", "2...Kt—QB3"]

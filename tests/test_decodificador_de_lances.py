@@ -310,3 +310,9 @@ def test_o_numero_com_travessao_anda_na_fila():
     d = _Diagrama("d", INICIAL + " w - - 0 1")
     assert _estados(d, "1 — P4R P3R 2—P4D P4D", chave="pt") == [
         ("P4R", "legal"), ("P3R", "legal"), ("P4D", "legal"), ("P4D", "legal")]
+
+
+def test_o_en_passant_descritivo_abre_a_fila():
+    """O "PxP a.p." logo depois do diagrama ganha a casa do en passant também na fila."""
+    d = _Diagrama("d", "4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1")
+    assert _estados(d, "1. PxP a.p. R1B", chave="pt") == [("PxP", "legal"), ("R1B", "legal")]

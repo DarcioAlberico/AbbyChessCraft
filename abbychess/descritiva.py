@@ -1,9 +1,13 @@
-"""A notação descritiva dos livros em português, espanhol e francês: o lance como o livro o
-imprime ("P4R", "C3BD", "BxPB", "DxC3T") vira o movimento da posição. Sem Qt.
+"""A notação descritiva dos livros em português, espanhol, francês e inglês: o lance como o
+livro o imprime ("P4R", "C3BD", "BxPB", "DxC3T"; "P-K4", "N-KB3", "QBPxP") vira o movimento da
+posição. Sem Qt.
 
 O lance chega com as letras já em inglês: `lances._em_san` troca cada letra do idioma pela da
 peça (em português R→K, D→Q, T→R, B→B, C→N), e a ordem fica a da descritiva latina, a peça, a
-fileira e a coluna ("P4K" é o "P4R"). Por isso uma regra só vale para os três idiomas.
+fileira e a coluna ("P4K" é o "P4R"). Por isso uma regra só vale para os três idiomas. **A
+descritiva inglesa** põe a coluna antes da fileira e o lado antes do nome ("KB3", a terceira
+do bispo do rei), com hífen entre a peça e a casa ("P-K4") e "Kt" no cavalo dos livros antigos;
+ela é reescrita na ordem latina ("N-KB3" é "N3BK") e segue a mesma regra.
 
 - **A fileira** conta do lado de quem joga: a 4R das brancas é e4; a das pretas, e5.
 - **A coluna** tem o nome da peça que começa nela: T, C e B dizem duas colunas, e o R ou a D
@@ -23,7 +27,7 @@ desempate, `chess.AmbiguousMoveError`: as exceções de `Board.parse_san`, e os 
 from __future__ import annotations
 
 import re
-from typing import Callable, FrozenSet, List
+from typing import Callable, FrozenSet, List, Optional
 
 import chess
 
@@ -32,9 +36,23 @@ _PECA = rf"(?:[KQ]|[RNB][KQ]?|P{_COLUNA}?)"
 _CASA = rf"[1-8]{_COLUNA}"
 #: O lance descritivo, com as letras em inglês e sem xeque nem juízo: `lances` o usa no meio do
 #: padrão dela, que traz o resto.
-NUCLEO = (rf"(?P<peca>{_PECA})(?:\((?P<origem>{_CASA})\))?(?:[-–]?(?P<casa>{_CASA})|"
+NUCLEO = (rf"(?P<peca>{_PECA})(?:\((?P<origem>{_CASA}|[1-8])\))?(?:[-–]?(?P<casa>{_CASA})|"
           rf"[x:×](?P<tomada>{_PECA})(?P<casa_tomada>{_CASA})?)(?:[=(](?P<promocao>[QRBN])\)?)?")
 _LANCE = re.compile(NUCLEO)
+
+_NOME_INGLES = r"(?:Kt|[RNB])"
+_COLUNA_INGLESA = rf"(?:[KQ]?{_NOME_INGLES}|[KQ])"
+_CASA_INGLESA = rf"{_COLUNA_INGLESA}[1-8]"
+_PECA_INGLESA = rf"(?:{_COLUNA_INGLESA}?P|[KQ]?{_NOME_INGLES}|[KQ])"
+#: O lance na descritiva inglesa, sem xeque nem juízo: a coluna antes da fileira ("K4", "KB3"),
+#: o hífen entre a peça e a casa, a casa da tomada depois de "/" ou entre parênteses.
+NUCLEO_INGLES = (rf"(?P<peca>{_PECA_INGLESA})(?:\((?P<origem>{_CASA_INGLESA}|[1-8])\))?"
+                 rf"(?:[-–](?P<casa>{_CASA_INGLESA})|[x:×](?P<tomada>{_PECA_INGLESA})"
+                 rf"(?:[/(](?P<casa_tomada>{_CASA_INGLESA})\)?)?)"
+                 rf"(?:[=(/](?P<promocao>Kt|[QRBN])\)?)?")
+_LANCE_INGLES = re.compile(NUCLEO_INGLES)
+#: O xeque e o mate da descritiva inglesa, por extenso ("ch", "dis.ch", "mate"), ou em sinal.
+MARCA_INGLESA = r"(?:[+#]|(?:dis|dbl)?\.?ch\.?|mate)*"
 
 _TIPO = {"K": chess.KING, "Q": chess.QUEEN, "R": chess.ROOK, "B": chess.BISHOP,
          "N": chess.KNIGHT, "P": chess.PAWN}
@@ -47,12 +65,20 @@ _LADO = {"K": frozenset(range(4, 8)), "Q": frozenset(range(0, 4))}
 
 def e_descritivo(san: str) -> bool:
     """Se o lance (com as letras em inglês) é descritivo, e não SAN."""
-    return _LANCE.fullmatch(san) is not None
+    return _casado(san) is not None
+
+
+def peca(san: str) -> str:
+    """A letra inglesa da peça que joga o lance descritivo ("N", "R"); vazia no peão e no que
+    não é descritivo."""
+    casado = _casado(san)
+    letra = casado["peca"][0] if casado is not None else "P"
+    return "" if letra == "P" else letra
 
 
 def jogada(board: chess.Board, san: str) -> chess.Move:
     """O movimento legal que o lance descritivo diz (o módulo diz as regras)."""
-    casado = _LANCE.fullmatch(san)
+    casado = _casado(san)
     if casado is None:
         raise chess.InvalidMoveError(f"não é lance descritivo: {san!r}")
     candidatos = [m for m in board.legal_moves if _bate(board, m, casado)]
@@ -65,6 +91,49 @@ def jogada(board: chess.Board, san: str) -> chess.Move:
     return candidatos[0]
 
 
+def _casado(san: str) -> Optional[re.Match]:
+    """O lance na ordem latina; o da inglesa, reescrito nela antes."""
+    casado = _LANCE.fullmatch(san)
+    if casado is None:
+        ingles = _LANCE_INGLES.fullmatch(san)
+        if ingles is not None:
+            casado = _LANCE.fullmatch(_na_ordem_latina(ingles))
+    return casado
+
+
+def _na_ordem_latina(ingles: re.Match) -> str:
+    """"N-KB3" -> "N3BK", "QBPxP" -> "PBQxP", "R(QR1)-Q1" -> "R(1RQ)1Q", "P-R8/Kt" -> "P8R=N"."""
+    peca = ingles["peca"]
+    saida = "P" + _coluna_latina(peca[:-1]) if peca.endswith("P") else _coluna_latina(peca)
+    origem = ingles["origem"]
+    if origem:
+        saida += f"({origem if origem.isdigit() else _casa_latina(origem)})"
+    if ingles["casa"]:
+        saida += _casa_latina(ingles["casa"])
+    else:
+        tomada, casa = ingles["tomada"], ingles["casa_tomada"]
+        saida += "x" + ("P" + _coluna_latina(tomada[:-1]) if tomada.endswith("P")
+                        else _coluna_latina(tomada))
+        saida += _casa_latina(casa) if casa else ""
+    promocao = ingles["promocao"]
+    return saida + (f"={_coluna_latina(promocao)}" if promocao else "")
+
+
+def _coluna_latina(nome: str) -> str:
+    """O nome inglês ("KB", "QKt", "R") na ordem latina ("BK", "NQ", "R"): o lado depois."""
+    return nome.replace("Kt", "N")[::-1]
+
+
+def _casa_latina(casa: str) -> str:
+    """"KB3" -> "3BK": a fileira antes da coluna."""
+    return casa[-1] + _coluna_latina(casa[:-1])
+
+
+def _fileira(casa: chess.Square, vez: chess.Color) -> int:
+    """A fileira da casa contada do lado de quem joga."""
+    return chess.square_rank(casa) + 1 if vez == chess.WHITE else 8 - chess.square_rank(casa)
+
+
 def _colunas(nome: str) -> FrozenSet[int]:
     """As colunas do nome ("R", "BK", "Q"): a da peça, e o lado, se ele vem."""
     colunas = _COLUNAS[nome[0]]
@@ -72,9 +141,11 @@ def _colunas(nome: str) -> FrozenSet[int]:
 
 
 def _na_casa(casa: chess.Square, nome: str, vez: chess.Color) -> bool:
-    """Se a casa é a do nome ("4K", "3BQ"), com a fileira contada do lado de quem joga."""
-    fileira = chess.square_rank(casa) + 1 if vez == chess.WHITE else 8 - chess.square_rank(casa)
-    return fileira == int(nome[0]) and chess.square_file(casa) in _colunas(nome[1:])
+    """Se a casa é a do nome ("4K", "3BQ"), com a fileira contada do lado de quem joga; o nome
+    só com a fileira ("1", a origem "T(1)1D") não olha a coluna."""
+    if nome.isdigit():
+        return _fileira(casa, vez) == int(nome)
+    return _fileira(casa, vez) == int(nome[0]) and chess.square_file(casa) in _colunas(nome[1:])
 
 
 def _casa_tomada(board: chess.Board, movimento: chess.Move) -> chess.Square:

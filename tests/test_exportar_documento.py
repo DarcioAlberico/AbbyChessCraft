@@ -307,7 +307,8 @@ def test_ca_12_2_o_pgn_do_diagrama_conferido_com_lances():
     jogo = chess.pgn.read_game(io.StringIO(texto))
     assert jogo.errors == []
     assert jogo.headers["SetUp"] == "1"
-    assert jogo.headers["FEN"] == conferido.fen.replace(" - - 0 1", " - - 0 10")
+    assert jogo.headers["FEN"] == conferido.fen                 # com o número do texto
+    assert conferido.fen.endswith(" - - 0 10")
     assert jogo.headers["Page"] == "25" and jogo.headers["Diagram"] == "1"
     assert jogo.headers["Event"] == "Xadrez Vitorioso"
     assert [m.uci() for m in jogo.mainline_moves()][:2] == ["e8f8", "f3d5"]   # Rf8 Dd5

@@ -257,3 +257,30 @@ def test_o_parentese_que_abre_antes_da_linha_ainda_perde_o_diagrama():
     d = _Diagrama("d", "k7/7q/8/8/8/8/6K1/8 b - - 0 1")
     assert _estados(d, "(veja 1. . . . D6T+!! 2. RxD", chave="RDTBC") == [
         ("D6T", "sem_posicao"), ("RxD", "sem_posicao")]
+
+
+# ----------------------------------------------------------------------
+# A descritiva inglesa
+# ----------------------------------------------------------------------
+
+def test_a_descritiva_inglesa_anda_na_fila():
+    d = _Diagrama("d", INICIAL + " w - - 0 1")
+    assert _estados(d, "1 P-K4 P-K4 2 N-KB3 N-QB3 3 B-N5 P-QR3 4 Castles") == [
+        ("P-K4", "legal"), ("P-K4", "legal"), ("N-KB3", "legal"), ("N-QB3", "legal"),
+        ("B-N5", "legal"), ("P-QR3", "legal"), ("Castles", "legal")]
+
+
+def test_o_numero_sem_ponto_e_o_numero_do_lance():
+    d = _Diagrama("d", INICIAL + " w - - 0 1")
+    documento, diagramas = _documento(d, "1 P-K4 P-K4")
+    [primeiro, _segundo] = dl.decodificar(documento, diagramas, "KQRBN").lances
+    assert "".join(documento.chars[g] for g in primeiro.gids_do_numero) == "1"
+    assert "".join(documento.chars[g] for g in primeiro.gids) == "P-K4"
+
+
+def test_o_xeque_por_extenso_que_nao_e_fica_com_marca():
+    d = _Diagrama("d", INICIAL + " w - - 0 1")
+    documento, diagramas = _documento(d, "1 P-K4 P-K4 2 Q-R5ch")
+    saida = dl.decodificar(documento, diagramas, "KQRBN")
+    assert [t.estado for t in saida.lances] == ["legal", "legal", "ilegal"]
+    assert "não dá xeque aqui" in saida.ilegais[0].motivo

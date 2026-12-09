@@ -84,12 +84,15 @@ def _validar_espaco(dados) -> dict:
 
 
 def _escolhas_do_espaco(dados: dict) -> tuple:
-    """(o editor, a fila, o arranjo), com o padrão de cada um (ValueError se desconhecido)."""
+    """(o editor, a fila, o arranjo), com o padrão de cada um (ValueError se a fila ou o
+    arranjo é desconhecido). O editor é só um nome aqui: quem o confere é o Inspetor, ao
+    restaurar, e um que ele não conhece cai para o Glifo sem levar o resto do espaço."""
     editor, fila, arranjo = dados.get("editor", "glifo"), dados.get("fila", "confianca"), \
         dados.get("arranjo", "lado_a_lado")
-    if editor not in ("glifo", "palavra") or fila not in dict(ControladorDaFila.MODOS) \
-            or arranjo not in ARRANJOS:
-        raise ValueError("editor, fila ou arranjo desconhecido")
+    if not isinstance(editor, str):
+        raise TypeError("editor não é um nome")
+    if fila not in dict(ControladorDaFila.MODOS) or arranjo not in ARRANJOS:
+        raise ValueError("fila ou arranjo desconhecido")
     return editor, fila, arranjo
 
 
@@ -706,7 +709,9 @@ class EspacoDeTrabalho:
         if 0 <= dados["aba"] < self.vista.count():
             self.vista.setCurrentIndex(dados["aba"])
         self.fila.definir(dados["fila"])
-        self.inspetor.mostrar(dados["editor"])
+        editor = dados["editor"]
+        self.inspetor.mostrar(editor if editor in self.inspetor.editores else "glifo")
+        self._editor_de_area_em_dia(self.areas.numeros())   # a Área só no modo de áreas
         if dados["foco"]:
             self.focar(dados["foco"])
         return True

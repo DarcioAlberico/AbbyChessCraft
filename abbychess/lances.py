@@ -88,6 +88,8 @@ _NUMERO_DO_OCR = re.compile(r"^([0-9lI|Oo]{1,3})(\.[.…]+,?|…,?|\.)(.*)$")
 #: dele o das pretas; sem ponto ("1", dos livros ingleses), o lance que o segue faz dele número.
 #: Não começa por 0: não há lance 0, e o "o" do espanhol lido como "0" não é número.
 _NUMERO_QUE_ESPERA = re.compile(r"^[(\[{]?[1-9]\d{0,2}\.?$")
+#: O peão que chega à primeira ou à última fileira sem promover: nunca é lance jogável.
+_PEAO_SEM_PROMOCAO = re.compile(r"^(?:[a-h][x:×])?[a-h][18]$")
 _ALGARISMOS_DO_OCR = str.maketrans("lI|Oo", "11100")
 #: O número separado das reticências da variante ("l ...d3", "1 ...♖e8"; Mirkovic, p. 88): o
 #: lance das pretas sem número continuaria a linha principal. Não começa por O ou o: o
@@ -335,9 +337,11 @@ def _com_o_lado_do_roque(palavras: Iterable[Palavra]) -> Iterator[Tuple[str, Lis
 
 
 def _e_lance(palavra: str, tabela: Dict[str, str]) -> bool:
-    """Se a palavra, sem a pontuação em volta, é um lance."""
+    """Se a palavra, sem a pontuação em volta, é um lance que o número sem ponto leva. O peão
+    na primeira ou na última fileira sem promover não é: o "del 1 al 8" lido "del 1 a1 8"."""
     nucleo = palavra.lstrip("([{").replace(";", "").strip(_BORDA + ")]}")
-    return bool(nucleo) and _em_san(nucleo, tabela) is not None
+    achado = _em_san(nucleo, tabela) if nucleo else None
+    return achado is not None and not _PEAO_SEM_PROMOCAO.match(achado.group("lance"))
 
 
 def _tokens(texto: str, idioma: str):

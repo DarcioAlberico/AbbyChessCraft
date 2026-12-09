@@ -168,8 +168,9 @@ class ControladorDeDiagramas:
             return
         self.eventos.emitir("conferir", indice)
 
-    def aplicar(self, caixa, tabuleiro, tudo: bool) -> bool:
+    def aplicar(self, caixa, tabuleiro, tudo: bool, numero: Optional[int] = None) -> bool:
         """Grava o diagrama conferido, refaz o texto e guarda as amostras no projeto.
+        `numero` é o número do lance informado no Inspetor (`None`: segue o do texto).
 
         O diagrama é achado pela `caixa`, não pelo índice: entre abrir a conferência e
         conferir, um F5, um desfazer ou a edição de áreas podem ter mudado a lista. Devolve
@@ -190,7 +191,7 @@ class ControladorDeDiagramas:
             p._avisar(f"O diagrama {indice + 1} não foi lido: não há posição a conferir.", 6000)
             return False
         antes = p._instantaneo()
-        diagramas[indice] = diagramas[indice].conferir(tabuleiro)
+        diagramas[indice] = diagramas[indice].conferir(tabuleiro, numero=numero)
         p.modelo.diagramas = diagramas
         p._mudou(p.modelo, p.indice, f"Conferir o diagrama {indice + 1}", antes)
         mensagem = f"Diagrama {indice + 1} conferido: {diagramas[indice].fen}"

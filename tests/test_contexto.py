@@ -303,3 +303,32 @@ def test_o_numero_com_travessao_colado_ao_lance_descritivo():
 @pytest.mark.parametrize("palavra", ["Kt--KB3", "N—KB3", "P--K4", "Q--R5ch", "1.P—K4"])
 def test_a_inglesa_com_travessao_passa(palavra):
     assert _marcados(palavra) == "." * len(palavra)
+
+
+@pytest.mark.parametrize("palavra", [
+    "A×C,", "D×A+,", "P×PT;", "PR×A", "C(4)2R;", "TC×P;", "D×C3T+!", "A×P5R", "P—K4", "P--K4",
+])
+def test_o_juizo_conhece_o_x_a_origem_e_a_coluna_da_peca(palavra):
+    """O "×" dos livros, a origem entre parênteses ("C(4)2R") e a peça pela coluna onde está
+    ("TC×P") também são lance descritivo."""
+    assert contexto._e_lance_descritivo(list(palavra))
+    assert _marcados(palavra) == "." * len(palavra)
+
+
+@pytest.mark.parametrize("palavra, sugestoes", [
+    ("R--BI", [None, None, None, None, "1"]),
+    ("N-Bl", [None, None, None, "1"]),
+    ("O--Kt3", ["Q", None, None, None, None, None]),
+    ("Kt--O6", [None, None, None, None, "Q", None]),
+    ("Q-KS", [None, None, None, "5"]),
+    ("Kt--Ktich", [None] * 6 + ["1", None, None]),
+])
+def test_as_trocas_do_ocr_na_descritiva_inglesa(palavra, sugestoes):
+    """O OCR do Internet Archive lê o Q como O, o 1 como I ou l, o 5 como S: na casa da
+    descritiva inglesa a troca é quase certa."""
+    assert contexto.julgar_palavra(list(palavra)) == sugestoes
+
+
+@pytest.mark.parametrize("palavra", ["O-O", "SOS", "ISBN", "OK", "N-B6dis.ch"])
+def test_a_troca_da_inglesa_so_onde_vira_lance(palavra):
+    assert contexto.julgar_palavra(list(palavra)) == [None] * len(palavra)

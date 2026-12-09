@@ -99,14 +99,8 @@ def palavras_de_texto(documento, chave: str):
 
 
 def _palavra_lida(palavra, documento, normal, chave: str) -> PalavraLida:
-    gids: List[int] = []
-    letras: List[str] = []
-    for g in palavra.gids:
-        char = documento.chars.get(g, "")
-        texto = tx.NAO_LIDO if char == tx.NAO_LIDO else (normal(char) or tx.NAO_LIDO)
-        letras.append(texto)
-        gids.extend([g] * len(texto))
-    return PalavraLida(tuple(gids), tk.classificar_token("".join(letras), chave))
+    texto, gids = lc._palavra_impressa(palavra, documento, normal)
+    return PalavraLida(tuple(gids), tk.classificar_token(texto, chave))
 
 
 class _Posicao:
@@ -163,10 +157,15 @@ def _no_diagrama(estado: _Posicao, saida: Decodificada, diagrama) -> None:
 
 
 def _no_bloco(estado: _Posicao, saida: Decodificada, bloco, documento, chave: str) -> None:
+    """As palavras do bloco na ordem, com o número e as reticências soltas juntos
+    (`lances.com_as_reticencias`): o "1." sozinho daria a vez às brancas antes dos pontos."""
     normal = tx.normalizador(tx.IMPRESSO)
-    for linha in bloco.linhas:
-        for palavra in linha.palavras:
-            _na_palavra(estado, saida, _palavra_lida(palavra, documento, normal, chave))
+    impressas = (lc._palavra_impressa(p, documento, normal)
+                 for linha in bloco.linhas for p in linha.palavras)
+    for grupo in lc.com_as_reticencias(impressas, lambda par: par[0]):
+        texto = "".join(impressa for impressa, _gids in grupo)
+        gids = tuple(g for _impressa, gids_da_palavra in grupo for g in gids_da_palavra)
+        _na_palavra(estado, saida, PalavraLida(gids, tk.classificar_token(texto, chave)))
 
 
 def _na_palavra(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:

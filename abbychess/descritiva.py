@@ -10,7 +10,8 @@ fileira e a coluna ("P4K" é o "P4R"). Por isso uma regra só vale para os três
   depois dizem o lado (TR é h, BD é c); D é d, R é e.
 - **A peça** pode vir com o lado ("TR", a torre do rei), e o peão, com a coluna ("PB", o peão
   do bispo). A coluna do peão é a de agora e filtra; o lado da peça diz de onde ela saiu, o que
-  a posição não sabe, e por isso ele só desempata.
+  a posição não sabe, e por isso ele só desempata. A casa de onde a peça sai vem entre
+  parênteses quando duas podem ir ("T(7C)7TR", a torre de 7C), e essa filtra.
 - **A tomada** diz a peça tomada, com a coluna do peão e a casa, se o livro as dá ("BxPB",
   "DxC3T"). A falta do "x" não conta, como no algébrico: o OCR perde mais do que inventa.
 - **A promoção** vem com "=" ou entre parênteses; sem ela, a dama.
@@ -31,8 +32,8 @@ _PECA = rf"(?:[KQ]|[RNB][KQ]?|P{_COLUNA}?)"
 _CASA = rf"[1-8]{_COLUNA}"
 #: O lance descritivo, com as letras em inglês e sem xeque nem juízo: `lances` o usa no meio do
 #: padrão dela, que traz o resto.
-NUCLEO = (rf"(?P<peca>{_PECA})(?:[-–]?(?P<casa>{_CASA})|[x:×](?P<tomada>{_PECA})"
-          rf"(?P<casa_tomada>{_CASA})?)(?:[=(](?P<promocao>[QRBN])\)?)?")
+NUCLEO = (rf"(?P<peca>{_PECA})(?:\((?P<origem>{_CASA})\))?(?:[-–]?(?P<casa>{_CASA})|"
+          rf"[x:×](?P<tomada>{_PECA})(?P<casa_tomada>{_CASA})?)(?:[=(](?P<promocao>[QRBN])\)?)?")
 _LANCE = re.compile(NUCLEO)
 
 _TIPO = {"K": chess.KING, "Q": chess.QUEEN, "R": chess.ROOK, "B": chess.BISHOP,
@@ -94,6 +95,9 @@ def _bate(board: chess.Board, movimento: chess.Move, casado: re.Match) -> bool:
     if board.piece_type_at(movimento.from_square) != _TIPO[peca[0]]:
         return False
     if not _peao_na_coluna(peca, movimento.from_square) or not _promocao(movimento, casado):
+        return False
+    if casado["origem"] is not None and not _na_casa(movimento.from_square, casado["origem"],
+                                                     board.turn):
         return False
     if casado["tomada"] is not None:
         return _tomada(board, movimento, casado)

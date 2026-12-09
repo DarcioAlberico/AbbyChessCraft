@@ -463,3 +463,19 @@ def test_legenda_pelo_lance_que_levou_a_posicao_diz_o_lado():
         assert dg.ler_legenda(texto).lado is None, texto
     # O que o core já lê vale antes: a legenda que diz a vez com todas as letras.
     assert dg.ler_legenda("Juegan las blancas").lado == "w"
+
+
+def test_a_variante_da_prosa_nao_e_legenda_do_lado():
+    """Na prosa, "after 12 PxB, NxB" é uma variante, e não a posição do diagrama (Horowitz e
+    Reinfeld, *Chess Traps*; Eagan, *Chess Strategy*): a legenda diz "Posição", "Position" ou
+    "Diagrama" antes, ou começa pelo "após", e o lance fecha a frase."""
+    for texto in ("After 4 NxQ White is two Pawns up, with a won game.",
+                  "purposes of gaining time for development. Thus, after 1 P—K4,",
+                  "but White’s position is definitely more promising after 2 R—B2.",
+                  "KPxB, N—R4, he loses a piece just the same after 12 PxB, NxB; 13",
+                  "After 1 . . . NxN; 2 PxN, Q—KI Black would find himself in",
+                  "after 10 BPxP etc.",
+                  "o que se joga depois de la jugada 17 de las negras é outra coisa"):
+        assert dg.ler_legenda(texto).lado is None, texto
+    assert dg.ler_legenda("After 1 . . . Q—N4").lado == "w"
+    assert dg.ler_legenda("After 13 B—QN5ch").lado == "b"

@@ -9,6 +9,7 @@ o espaço gravado de forma atômica) e CA-8.2 (o Alt+↓ em cada painel; F7).
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
@@ -479,6 +480,77 @@ def test_reabrir_o_projeto_restaura_o_espaco(app, tmp_path, pdf_de_60_paginas, s
         assert k.vista.currentWidget() is k.padroes
         assert k.fila.modo == "diagramas" and k.inspetor.atual() == "glifo"
         assert _dentro(k.vista)
+    finally:
+        k.close()
+
+
+def _fechar_no_editor(app, projeto, editor):
+    """Abre o projeto, deixa a página 12, o empilhado, o zoom 2 e o `editor` no Inspetor, e
+    fecha (o que grava o `janela.json`)."""
+    j = _abrir(projeto, 1600, 1000)
+    j.ir_para_pagina(12)
+    j.arranjar("empilhado")
+    j.visor.definir_zoom(2.0)
+    j.inspetor.mostrar(editor)
+    app.processEvents()
+    assert j.inspetor.atual() == editor
+    j.close()
+
+
+def _o_resto_do_espaco_voltou(k):
+    assert k.pagina.indice == 12 and k.arranjo == "empilhado"
+    assert abs(k.visor.escala() - 2.0) < 1e-6 and k.visor.modo_zoom is None
+    assert not any("não pôde ser lido" in a.texto for a in k.avisos.itens)
+
+
+def test_reabrir_com_o_editor_diagrama_aberto_restaura_o_espaco(
+        app, tmp_path, pdf_de_60_paginas, sim):  # noqa: F811
+    """Fechar com o editor Diagrama no Inspetor grava `"editor": "diagrama"`; reabrir volta
+    a ele e ao resto do espaço (09/12: o espaço inteiro do projeto se perdia, ilegível)."""
+    projeto = ProjetoDeLivro.criar(tmp_path / "livros", "Diagrama", pdf_de_60_paginas)
+    _fechar_no_editor(app, projeto, "diagrama")
+    gravado = json.loads((Path(projeto.pasta) / espaco.ARQUIVO_DO_ESPACO).read_text(
+        encoding="utf-8"))
+    assert gravado["editor"] == "diagrama"
+    k = _abrir(ProjetoDeLivro.abrir(projeto.pasta), 1600, 1000)
+    try:
+        app.processEvents()
+        assert k.inspetor.atual() == "diagrama"
+        _o_resto_do_espaco_voltou(k)
+    finally:
+        k.close()
+
+
+def test_um_editor_desconhecido_no_espaco_cai_so_o_editor(
+        app, tmp_path, pdf_de_60_paginas, sim):  # noqa: F811
+    """Um nome de editor que o Inspetor não conhece (de outra versão, digamos) volta ao
+    Glifo; a página, o arranjo e o zoom gravados continuam valendo."""
+    projeto = ProjetoDeLivro.criar(tmp_path / "livros", "Futuro", pdf_de_60_paginas)
+    _fechar_no_editor(app, projeto, "palavra")
+    caminho = Path(projeto.pasta) / espaco.ARQUIVO_DO_ESPACO
+    gravado = json.loads(caminho.read_text(encoding="utf-8"))
+    gravado["editor"] = "um_editor_futuro"
+    caminho.write_text(json.dumps(gravado), encoding="utf-8")
+    k = _abrir(ProjetoDeLivro.abrir(projeto.pasta), 1600, 1000)
+    try:
+        app.processEvents()
+        assert k.inspetor.atual() == "glifo"
+        _o_resto_do_espaco_voltou(k)
+    finally:
+        k.close()
+
+
+def test_reabrir_com_o_editor_area_volta_ao_glifo_e_ao_resto_do_espaco(
+        app, tmp_path, pdf_de_60_paginas, sim):  # noqa: F811
+    """O editor Área é do modo de áreas, que não é gravado: reabrir dá o Glifo (a regra da
+    janela fora desse modo), e o resto do espaço vale."""
+    projeto = ProjetoDeLivro.criar(tmp_path / "livros", "Area", pdf_de_60_paginas)
+    _fechar_no_editor(app, projeto, "area")
+    k = _abrir(ProjetoDeLivro.abrir(projeto.pasta), 1600, 1000)
+    try:
+        app.processEvents()
+        assert not k.visor.modo_areas and k.inspetor.atual() == "glifo"
+        _o_resto_do_espaco_voltou(k)
     finally:
         k.close()
 

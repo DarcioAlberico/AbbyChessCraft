@@ -228,3 +228,12 @@ def test_o_zero_nao_e_numero_de_lance():
     texto = "amenazando ...Txe2+ 0 ...Txe2+, especulando. 1.Tf6+ gxf6 2.Af4+"
     assert [lance.rotulo() for lance in lc.primeira_linha(texto, "es")] == [
         "1.Tf6+", "1...gxf6", "2.Af4+"]
+
+
+def test_o_numero_sem_ponto_nao_leva_o_peao_que_nao_promove():
+    """Grau, *Rudimentos*, p. 25: "del 1 al 8", com o "l" lido como "1", seria o lance "1.a1".
+    O peão não chega à primeira nem à última fileira sem promover: não é o lance do número."""
+    texto = "las líneas se numeran del 1 a1 8. Así: 1.e4 e5"
+    assert [lance.rotulo() for lance in lc.primeira_linha(texto, "es")] == ["1.e4", "1...e5"]
+    assert [lance.rotulo() for lance in lc.primeira_linha("7 bxa8=D Txa8", "es")] == [
+        "7.bxa8=D", "7...Txa8"]

@@ -10,6 +10,7 @@ import chess.pgn
 import pytest
 
 from abbychess import lances as lc
+from abbychess import texto as tx
 from abbychess import tokens as tk
 
 from tests.ajudantes import _lido  # noqa: E402,F401,F811
@@ -73,3 +74,51 @@ def test_o_pgn_da_linha_descritiva_sai_em_algebrico():
 def test_a_fila_e_a_medida_veem_o_lance_descritivo(palavra, nucleo, xeque, sinal, peca):
     t = tk.classificar_token(palavra, "pt")
     assert (t.classe, t.nucleo, t.xeque, t.sinal, t.peca) == (tk.LANCE, nucleo, xeque, sinal, peca)
+
+
+# ----------------------------------------------------------------------
+# O lance das pretas com os pontos soltos, e a peça pela casa de onde sai
+# ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("texto, rotulos", [
+    ("1. . . . D6T+!! 2. RxD C6R+desc. 3. R4T", ["1...D6T+", "2.RxD", "2...C6R+", "3.R4T"]),
+    ("Se 1. . . .,T2R; segue", ["1...T2R"]),
+    ("1. P8B! . . . Ameaçando mate. 1. . . . TxB 2. R7B", ["1.P8B", "1...TxB", "2.R7B"]),
+    ("1. .. . TxB 2. R7B", ["1...TxB", "2.R7B"]),       # o OCR juntou dois pontos
+    ("1. ... e5 2.Cf3", ["1...e5", "2.Cf3"]),             # o algébrico também
+    ("1. … e5 2.Cf3", ["1...e5", "2.Cf3"]),
+])
+def test_o_numero_com_os_pontos_soltos_e_o_lance_das_pretas(texto, rotulos):
+    """Xadrez Básico: as pretas jogam depois de "1. . . .", também para voltar à linha depois de
+    um comentário. Sem isso, o lance ia para as brancas e a linha acabava no número seguinte."""
+    assert [lance.rotulo() for lance in lc.primeira_linha(texto, "pt")] == rotulos
+
+
+def test_a_peca_pela_casa_de_onde_sai():
+    """Xadrez Básico, p. 251: "T(7C)7TR+!", a torre de 7C."""
+    fen = "6nk/1R6/4PpP1/8/8/1p6/r5r1/4KR2"
+    v = lc.validar(fen, lc.primeira_linha("1.T1T+ T7T 2. T(7C)7TR+! TxT 3. P7C mate.", "pt"))
+    assert v.confiavel and v.lances == ("Rh1+", "Rh2", "Rh7+", "Rxh7", "g7+")
+
+
+def _documento(diagrama_id: str, texto: str) -> tx.Documento:
+    """O diagrama e uma linha de texto depois dele; cada caractere é um gid."""
+    chars, palavras, gid = {}, [], 0
+    for palavra in texto.split():
+        gids = []
+        for c in palavra:
+            chars[gid] = c
+            gids.append(gid)
+            gid += 1
+        palavras.append(tx.Palavra(tuple(gids)))
+    blocos = (tx.Bloco("b0", None, "diagrama", (), diagrama_id),
+              tx.Bloco("b1", None, "texto", (tx.Linha(tuple(palavras)),)))
+    return tx.Documento(blocos, chars)
+
+
+def test_os_glifos_do_lance_rejeitado_depois_dos_pontos_soltos():
+    """O F-3 acha o lance rejeitado palavra a palavra: os pontos soltos contam lá também."""
+    documento = _documento("d", "1. . . . D6T+!! 2. RxD C6R+desc.")
+    diagrama = type("D", (), {"id": "d", "validacao": lc.Validacao(lc.ILEGAL, 3, 2, "x")})()
+    gids = lc.gids_do_rejeitado(documento, diagrama, "pt")
+    assert "".join(documento.chars[g] for g in gids) == "C6R+"

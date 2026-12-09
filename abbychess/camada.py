@@ -115,7 +115,12 @@ def _conhecida(lex, texto: str) -> bool:
     from abbychess import verificacao as vf
 
     limpa = _limpa(texto)
-    return bool(limpa) and vf.conhecida_pelas_partes(lex, limpa)
+    if not limpa:
+        return False
+    # O livro de antes do Acordo escreve "tranqüilo"; o léxico só conhece "tranquilo".
+    sem_trema = limpa.replace("ü", "u").replace("Ü", "U")
+    return vf.conhecida_pelas_partes(lex, limpa) or (
+        sem_trema != limpa and vf.conhecida_pelas_partes(lex, sem_trema))
 
 
 def sugestao(camada: Sequence[PalavraDaCamada], caixa: Caixa, lido: str, lex) -> str:

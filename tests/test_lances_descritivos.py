@@ -87,6 +87,7 @@ def test_a_fila_e_a_medida_veem_o_lance_descritivo(palavra, nucleo, xeque, sinal
     ("Se 1. . . .,T2R; segue", ["1...T2R"]),
     ("1. P8B! . . . Ameaçando mate. 1. . . . TxB 2. R7B", ["1.P8B", "1...TxB", "2.R7B"]),
     ("1. .. . TxB 2. R7B", ["1...TxB", "2.R7B"]),       # o OCR juntou dois pontos
+    ("1. P8T(C) R2R 2. C6B", ["1.P8T(C)", "1...R2R", "2.C6B"]),   # o parêntese do lance
     ("1. ... e5 2.Cf3", ["1...e5", "2.Cf3"]),             # o algébrico também
     ("1. … e5 2.Cf3", ["1...e5", "2.Cf3"]),
 ])
@@ -159,6 +160,7 @@ def test_o_pgn_da_descritiva_inglesa_sai_em_algebrico():
     ("with 2 rooks after 1 P-K4", ["1.P-K4"]),           # o número antes de prosa é prosa
     ("10 Castles QR K-N1", ["10.Castles QR", "10...K-N1"]),
     ("10 Castles(Q) K-N1 11 O-O", ["10.Castles(Q)", "10...K-N1", "11.O-O"]),
+    ("1 P-R8(Q) K-K2 2 Q-R7", ["1.P-R8(Q)", "1...K-K2", "2.Q-R7"]),   # o parêntese do lance
 ])
 def test_o_numero_sem_ponto_o_xeque_e_o_roque_por_extenso(texto, rotulos):
     assert [lance.rotulo() for lance in lc.primeira_linha(texto, "en")] == rotulos

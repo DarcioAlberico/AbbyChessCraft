@@ -284,3 +284,11 @@ def test_o_xeque_por_extenso_que_nao_e_fica_com_marca():
     saida = dl.decodificar(documento, diagramas, "KQRBN")
     assert [t.estado for t in saida.lances] == ["legal", "legal", "ilegal"]
     assert "não dá xeque aqui" in saida.ilegais[0].motivo
+
+
+@pytest.mark.parametrize("texto, chave", [
+    ("1 P-R8(Q) K-K2 2 Q-R7ch", "KQRBN"), ("1. P8T(D) R2R 2. D7T+", "RDTBC"),
+])
+def test_o_parentese_da_promocao_nao_fecha_variante(texto, chave):
+    d = _Diagrama("d", "4k3/P7/8/8/8/8/8/4K3 w - - 0 1")
+    assert [estado for _impresso, estado in _estados(d, texto, chave=chave)] == ["legal"] * 3

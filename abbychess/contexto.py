@@ -48,6 +48,7 @@ import threading
 from types import MappingProxyType
 from typing import Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
+from abbychess import descritiva as dsc
 from abbychess.modelo import LETRAS_DAS_PECAS
 
 #: Um lance em SAN, com as letras das peças de todos os idiomas (`modelo.LETRAS_DAS_PECAS`, e
@@ -60,18 +61,22 @@ _LANCE = re.compile(rf"^[(\[]?(\d+\.+)?({_PECA}?[a-h]?[1-8]?[x:]?[a-h][1-8](=?{_
                     r"[+#‡†]*[!?]*[)\],.;:]*$")
 
 
-#: Um lance na notação descritiva dos livros em português e espanhol ("P4R", "C3BD", "BxPB",
-#: "DxC3T+!", "R3R+desc.", "C3AR"): a peça, e a casa com a fileira antes da coluna (T, C, e o B
-#: do bispo ou o A do alfil, com o R ou a D do lado; ou D e R sozinhas); na tomada, a peça
-#: tomada e a casa dela, se o livro a dá. A casa sozinha ("4BR.") também, como a "f7" do
-#: algébrico. Basta reconhecer: a legalidade e a fila Lances jogam a descritiva por
-#: `descritiva`, que sabe o idioma; aqui, sem ele, o B e o A valem juntos.
-_COLUNA = r"(?:[TCBA][RD]?|[RD])"
+#: Um lance na notação descritiva dos livros em português, espanhol e francês ("P4R", "C3BD",
+#: "BxPB", "DxC3T+!", "R3R+desc.", "C3AR", "F4D"): a peça, e a casa com a fileira antes da
+#: coluna (T, C, e o B do bispo, o A do alfil ou o F do fou, com o R ou a D do lado; ou D e R
+#: sozinhas); na tomada, a peça tomada e a casa dela, se o livro a dá. A casa sozinha ("4BR.")
+#: também, como a "f7" do algébrico. Basta reconhecer: a legalidade e a fila Lances jogam a
+#: descritiva por `descritiva`, que sabe o idioma; aqui, sem ele, o B, o A e o F valem juntos.
+_COLUNA = r"(?:[TCBAF][RD]?|[RD])"
 _CASA = rf"[1-8]{_COLUNA}"
-_PECA_DESCRITIVA = rf"(?:[TCBA][RD]|[RDTBCA]|P{_COLUNA}?)"
+_PECA_DESCRITIVA = rf"(?:[TCBAF][RD]|[RDTBCAF]|P{_COLUNA}?)"
 _LANCE_DESCRITIVO = re.compile(
     rf"^[(\[]?(\d+\.+)?({_PECA_DESCRITIVA}[-–]?{_CASA}|{_PECA_DESCRITIVA}[x:]"
-    rf"{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBCA])?[+#‡†]*[!?]*(desc\.)?[)\],.;:]*$")
+    rf"{_PECA_DESCRITIVA}(?:{_CASA})?|{_CASA})(=[DTBCAF])?[+#‡†]*[!?]*(desc\.)?[)\],.;:]*$")
+#: O lance na descritiva inglesa ("P-K4", "N-KB3", "Q-R5ch", "QBPxP", "N-B6dis.ch"): a coluna
+#: antes da fileira, o hífen, o "Kt" do cavalo e o xeque por extenso (`descritiva`).
+_LANCE_DESCRITIVO_INGLES = re.compile(
+    rf"^[(\[]?(?:\d+\.*)?{dsc.NUCLEO_INGLES}{dsc.MARCA_INGLESA}[!?]*(?:e\.p\.)?[)\],.;:]*$")
 
 
 def _e_lance(chars: Sequence[str]) -> bool:
@@ -81,7 +86,8 @@ def _e_lance(chars: Sequence[str]) -> bool:
 
 
 def _e_lance_descritivo(chars: Sequence[str]) -> bool:
-    return bool(_LANCE_DESCRITIVO.match("".join(chars)))
+    palavra = "".join(chars)
+    return bool(_LANCE_DESCRITIVO.match(palavra) or _LANCE_DESCRITIVO_INGLES.match(palavra))
 
 
 def _tipo(c: str) -> str:

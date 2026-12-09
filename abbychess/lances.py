@@ -44,15 +44,14 @@ from __future__ import annotations
 import re
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, TypeVar
+from dataclasses import dataclass, replace
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 import chess
 import chess.pgn
 
 from abbychess import descritiva as dsc
 
-T = TypeVar("T")
 
 CONFIAVEL = "confiavel_pelos_lances"
 ILEGAL = "lance_ilegal"
@@ -80,8 +79,9 @@ _NUMERO = re.compile(r"^(\d{1,3})(\.[.…]+,?|…,?|\.)(.*)$")
 #: ou `o` ("l.d6", "l9...♘f2", "l0.f3", "2l.♔f1"; Mirkovic, *Chess School 1*, pp. 10–160).
 #: Sem algarismo de verdade, só vale colado a um lance: "lo." no fim de uma frase é palavra.
 _NUMERO_DO_OCR = re.compile(r"^([0-9lI|Oo]{1,3})(\.[.…]+,?|…,?|\.)(.*)$")
-#: O número com um ponto só, que as reticências soltas seguintes fazem ser o das pretas.
-_NUMERO_COM_UM_PONTO = re.compile(r"^[(\[{]?\d{1,3}\.$")
+#: O número que espera a palavra seguinte: com um ponto ("1."), as reticências soltas fazem
+#: dele o das pretas; sem ponto ("1", dos livros ingleses), o lance que o segue faz dele número.
+_NUMERO_QUE_ESPERA = re.compile(r"^[(\[{]?\d{1,3}\.?$")
 _ALGARISMOS_DO_OCR = str.maketrans("lI|Oo", "11100")
 #: O número separado das reticências da variante ("l ...d3", "1 ...♖e8"; Mirkovic, p. 88): o
 #: lance das pretas sem número continuaria a linha principal. Não começa por O ou o: o
@@ -100,6 +100,19 @@ _LANCE = re.compile(r"^(?P<lance>O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?[x:×]?[a-h][1-8]
 #: descoberto e o en passant ("e.p.", o "a.p." do espanhol) vão com a avaliação: não são lance.
 _DESCRITIVA = re.compile(rf"^(?P<lance>{dsc.NUCLEO})(?P<marca>[+#]*)(?P<juizo>[!?‼⁇⁈⁉]*)"
                          rf"(?P<avaliacao>{_AVALIACAO}(?:desc\.?|[ea]\.?p\.?)?)$")
+#: O lance na descritiva inglesa (`descritiva`), com o xeque e o mate também por extenso
+#: ("Q-R5ch", "N-B6dis.ch", "Q-R7mate"): só nos livros com as letras inglesas.
+_INGLESA = re.compile(rf"^(?P<lance>{dsc.NUCLEO_INGLES})(?P<marca>{dsc.MARCA_INGLESA})"
+                      rf"(?P<juizo>[!?‼⁇⁈⁉]*)(?P<avaliacao>{_AVALIACAO}(?:e\.?p\.?)?)$")
+#: O roque por extenso da descritiva inglesa: "Castles" é o pequeno; "Castles QR", "Castles(Q)",
+#: o grande.
+_ROQUE_POR_EXTENSO = re.compile(r"^Castles(?:\s?\(?(?P<lado>[KQ])R?\)?)?")
+#: O lado do roque na palavra seguinte ("Castles QR").
+_LADO_DO_ROQUE = re.compile(r"^\(?[KQ]R?\)?[,;:.!?+]*$")
+#: O xeque e o mate por extenso, que viram o "+" e o "#" do SAN.
+_XEQUE_POR_EXTENSO = re.compile(r"mate|(?:dis|dbl)?\.?ch\.?")
+#: A palavra só de xeque por extenso ("Q-R5 ch", "N-B6 dis. ch", "Q-R7 mate"): é sinal.
+_XEQUE_SOLTO = re.compile(r"^(?:(?:dis|dbl)\.?(?:ch\.?)?|ch\.?|mate)$")
 #: O roque com qualquer traço e com o zero ou o O ("O–O", "0—0—0").
 _ROQUE_IMPRESSO = re.compile(r"^[O0][-–—][O0](?:[-–—][O0])?")
 #: A captura de peão que só o en passant pode explicar, na casa de destino certa.
@@ -200,17 +213,40 @@ def _tabela(idioma: str) -> Dict[str, str]:
 
 
 def _em_san(nucleo: str, tabela: Dict[str, str]) -> Optional[re.Match]:
-    """O lance do token em SAN inglês, ou `None` se o token não for lance. Nos idiomas em que o
-    rei é R (português, espanhol, francês), também a descritiva: o grupo "lance" sai então com
-    as letras em inglês ("P4K"), e só `jogada` o joga."""
+    """O lance do token em SAN inglês, ou `None` se o token não for lance. Também a descritiva:
+    a latina nos idiomas em que o rei é R (português, espanhol, francês), com o grupo "lance"
+    nas letras inglesas ("P4K"); a inglesa nos livros com as letras inglesas, como o livro a
+    imprime ("P-K4"), com o roque por extenso. Só `jogada` joga a descritiva."""
     convertido = "".join(tabela.get(c, c) for c in nucleo if c not in _PEOES)
     convertido = _ROQUE_IMPRESSO.sub(lambda m: "O-O-O" if len(m[0]) > 3 else "O-O", convertido)
+    inglesa = _e_inglesa(tabela)
+    if inglesa:
+        convertido = _ROQUE_POR_EXTENSO.sub(lambda m: "O-O-O" if m["lado"] == "Q" else "O-O",
+                                            convertido)
     achado = _LANCE.match(convertido)
     if achado is None and (convertido[:1] in _INGLES or "x" in convertido):
         achado = _LANCE.match(_FILEIRA_1_DO_OCR.sub("1", convertido))
     if achado is None and tabela.get("R") == "K":
         achado = _DESCRITIVA.match(convertido)
+    if achado is None and inglesa:
+        achado = _INGLESA.match(convertido)
     return achado
+
+
+def _e_inglesa(tabela: Dict[str, str]) -> bool:
+    """Se as letras das peças são as inglesas, e com elas a descritiva inglesa."""
+    return tabela.get("R") == "R"
+
+
+def _marca(marca: str) -> str:
+    """A marca de xeque como o SAN a escreve: o "ch" e o "dis.ch" da descritiva inglesa são
+    "+", o "mate" é "#"."""
+    return _XEQUE_POR_EXTENSO.sub(lambda m: "#" if m[0] == "mate" else "+", marca)
+
+
+def e_xeque_solto(nucleo: str, tabela: Dict[str, str]) -> bool:
+    """Se a palavra é só o xeque por extenso da descritiva inglesa ("ch", "mate"): um sinal."""
+    return _e_inglesa(tabela) and _XEQUE_SOLTO.match(nucleo) is not None
 
 
 def jogada(board: chess.Board, san: str) -> chess.Move:
@@ -234,54 +270,104 @@ def _numero(nucleo: str) -> Optional[re.Match]:
     return _NUMERO.match(cru.translate(_ALGARISMOS_DO_OCR) + casado.group(2) + resto)
 
 
-def com_as_reticencias(palavras: Iterable[T], texto: Callable[[T], str]) -> Iterator[List[T]]:
-    """As palavras em grupos: o número com um ponto ("1.") leva as reticências soltas que o
-    seguem, como as imprime o Xadrez Básico ("1. . . . D6T+!!", "1. .. . TxB", "1. … e5",
-    "Se 1. . . .,T2R;"), até a que já traz o lance; as outras palavras vão uma a uma. Juntas,
-    a palavra é a do lance das pretas ("1....,T2R;"), e a fila não perde a vez dele."""
-    grupo: List[T] = []
-    for palavra in palavras:
-        impressa = texto(palavra)
-        if grupo and impressa[:1] in ".…":
-            grupo.append(palavra)
-            if impressa.strip(".…,"):
-                yield grupo
-                grupo = []
-            continue
-        if grupo:
-            yield grupo
-            grupo = []
-        if _NUMERO_COM_UM_PONTO.match(impressa):
-            grupo = [palavra]
+Palavra = Tuple[str, Sequence[int]]
+
+
+def juntar_palavras(palavras: Iterable[Palavra], tabela: Dict[str, str]
+                    ) -> Iterator[Tuple[str, List[int]]]:
+    """(texto, gids) das palavras, com as que o livro separou e são um token só:
+
+    - o número e as reticências soltas que o seguem, como as imprime o Xadrez Básico
+      ("1. . . . D6T+!!", "1. .. . TxB", "1. … e5", "Se 1. . . .,T2R;", "12 ... N-B3"), até a
+      que já traz o lance: a palavra do lance das pretas ("1....,T2R;");
+    - o número sem ponto e o lance que o segue ("1 P-K4", dos livros ingleses), com o ponto;
+    - o roque por extenso e o lado dele ("Castles QR").
+
+    Sem isso, a fila daria a vez às brancas no "1." antes dos pontos. O caractere que o livro
+    não imprimiu (o ponto, o espaço) leva o gid do anterior."""
+    numero: Optional[Tuple[str, List[int]]] = None
+    for texto, gids in _com_o_lado_do_roque(palavras):
+        if numero is not None:
+            impresso, gids_do_numero = numero
+            if texto[:1] in ".…":
+                numero = (impresso + texto, gids_do_numero + gids)
+                if texto.strip(".…,"):
+                    yield numero
+                    numero = None
+                continue
+            numero = None
+            if impresso[-1].isdigit() and _e_lance(texto, tabela):
+                yield impresso + "." + texto, gids_do_numero + gids_do_numero[-1:] + gids
+                continue
+            yield impresso, gids_do_numero
+        if _NUMERO_QUE_ESPERA.match(texto):
+            numero = (texto, gids)
         else:
-            yield [palavra]
-    if grupo:
-        yield grupo
+            yield texto, gids
+    if numero is not None:
+        yield numero
+
+
+def _com_o_lado_do_roque(palavras: Iterable[Palavra]) -> Iterator[Tuple[str, List[int]]]:
+    """As palavras, com "Castles" e o lado que o segue ("QR", "(Q)") numa só."""
+    roque: Optional[Tuple[str, List[int]]] = None
+    for texto, gids in palavras:
+        gids = list(gids)
+        if roque is not None:
+            if _LADO_DO_ROQUE.match(texto):
+                yield roque[0] + " " + texto, roque[1] + roque[1][-1:] + gids
+                roque = None
+                continue
+            yield roque
+            roque = None
+        if texto.endswith("Castles"):
+            roque = (texto, gids)
+        else:
+            yield texto, gids
+    if roque is not None:
+        yield roque
+
+
+def _e_lance(palavra: str, tabela: Dict[str, str]) -> bool:
+    """Se a palavra, sem a pontuação em volta, é um lance."""
+    nucleo = palavra.lstrip("([{").replace(";", "").strip(_BORDA + ")]}")
+    return bool(nucleo) and _em_san(nucleo, tabela) is not None
 
 
 def _tokens(texto: str, idioma: str):
     """(tipo, valor) do texto: "numero" (n, pretas), "lance" Lance, "sinal", "prosa",
     "variante" (abre ou fecha) e "fim" (ponto e vírgula)."""
     tabela = _tabela(idioma)
-    palavras = _NUMERO_SEPARADO.sub(r"\1", texto).split()
-    for palavra in ("".join(grupo) for grupo in com_as_reticencias(palavras, str)):
+    palavras = ((p, ()) for p in _NUMERO_SEPARADO.sub(r"\1", texto).split())
+    for palavra, _gids in juntar_palavras(palavras, tabela):
         abre = palavra[:1] in "([{"
         nucleo = palavra.lstrip("([{")
-        fecha = nucleo.rstrip(_BORDA)[-1:] in (")", "]", "}") if nucleo else False
+        fecha = _sem_o_fecho(nucleo.rstrip(_BORDA)) != nucleo.rstrip(_BORDA)
         fim = ";" in nucleo
         # O ponto final fica até o número ser visto: "1." e "1..." soltos são números.
-        nucleo = nucleo.replace(";", "").lstrip(_BORDA).rstrip(",:\"'“”‘’)]}")
+        nucleo = _sem_o_fecho(nucleo.replace(";", "").lstrip(_BORDA), ",:\"'“”‘’")
         if abre:
             yield "variante", None
         numero = _numero(nucleo)
         if numero:
             yield "numero", (int(numero.group(1)), numero.group(2) != ".")
             nucleo = numero.group(3)
-        yield from _token_do_nucleo(nucleo.rstrip(_BORDA + ")]}"), tabela)
+        yield from _token_do_nucleo(_sem_o_fecho(nucleo, _BORDA), tabela)
         if fecha:
             yield "variante", None
         if fim:
             yield "fim", None
+
+
+def _sem_o_fecho(texto: str, borda: str = "") -> str:
+    """O texto sem a `borda` e os fechos de variante do fim. O parêntese que fecha um aberto
+    no próprio lance fica: a promoção "P-R8(Q)" e "P8T(C)", o roque "Castles(Q)"."""
+    while True:
+        antes, texto = texto, texto.rstrip(borda)
+        if texto[-1:] in ("]", "}") or (texto[-1:] == ")" and texto.count(")") > texto.count("(")):
+            texto = texto[:-1]
+        if texto == antes:
+            return texto
 
 
 def _token_do_nucleo(nucleo: str, tabela: Dict[str, str]):
@@ -294,9 +380,9 @@ def _token_do_nucleo(nucleo: str, tabela: Dict[str, str]):
         san = achado.group("lance").replace(":", "x").replace("×", "x")
         sem_avaliacao = nucleo[:len(nucleo) - len(achado.group("avaliacao"))]
         impresso = sem_avaliacao.rstrip("!?‼⁇⁈⁉")
-        yield "lance", Lance(impresso, san, marca=achado.group("marca"),
+        yield "lance", Lance(impresso, san, marca=_marca(achado.group("marca")),
                              juizo=achado.group("juizo"))
-    elif _SINAL.match(nucleo):
+    elif _SINAL.match(nucleo) or e_xeque_solto(nucleo, tabela):
         yield "sinal", nucleo
     else:
         yield "prosa", nucleo
@@ -322,8 +408,11 @@ class _Linha:
         self.colado = False              # o token anterior foi um lance aceito
 
     def outro(self, tipo: str, valor) -> bool:
-        """O token que não é lance; True: ele acaba a linha."""
+        """O token que não é lance; True: ele acaba a linha. O xeque por extenso solto ("Q-R5
+        ch") vale como a marca do lance que ele segue."""
         if tipo == "sinal":
+            if self.colado and _XEQUE_POR_EXTENSO.fullmatch(valor):
+                self.lances[-1] = replace(self.lances[-1], marca=_marca(valor))
             return False
         if self._corta(tipo, valor):
             return True
@@ -594,9 +683,7 @@ def _gids_do_lance_da_linha(documento, diagrama_id: str, k: int, chave: str) -> 
     linha = _Linha()
     impressas = (_palavra_impressa(p, documento)
                  for p in _palavras_depois_do_diagrama(documento, diagrama_id))
-    for grupo in com_as_reticencias(impressas, lambda par: par[0]):
-        impressa = "".join(texto for texto, _gids in grupo)
-        gids = [g for _texto, gids_da_palavra in grupo for g in gids_da_palavra]
+    for impressa, gids in juntar_palavras(impressas, _tabela(chave)):
         for tipo, valor in _tokens(impressa, chave):
             antes = len(linha.lances)
             if linha.lance(valor) if tipo == "lance" else linha.outro(tipo, valor):

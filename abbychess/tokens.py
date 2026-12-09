@@ -19,6 +19,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from abbychess import descritiva as dsc
 from abbychess import lances as lc
 from abbychess.modelo import letras_das_pecas
 
@@ -69,10 +70,12 @@ def classificar_token(token: str, letras: str = "pt") -> Token:
     corpo = resto.rstrip(_FECHA + "…") if not lc._numero(resto.rstrip(",;:\"'”’)]}")) else (
         resto.rstrip(",;:\"'”’)]}"))
     fecha = resto[len(corpo):]
+    while fecha[:1] == ")" and corpo.count("(") > corpo.count(")"):   # "P-R8(Q)": do lance
+        corpo, fecha = corpo + ")", fecha[1:]
     numero = lc._numero(corpo)
     if numero is not None:
         cru = corpo[:len(corpo) - len(numero.group(3))]
-        nucleo = numero.group(3).rstrip(lc._BORDA + ")]}")
+        nucleo = lc._sem_o_fecho(numero.group(3), lc._BORDA)
         fecha = numero.group(3)[len(nucleo):] + fecha
         if not nucleo:
             return Token(miolo, NUMERO, abre=abre, numero=cru, fecha=fecha)
@@ -93,16 +96,20 @@ def _sem_lance(miolo, abre, numero, nucleo, fecha) -> Token:
 
 
 def _do_nucleo(miolo, abre, numero, nucleo, fecha, letras) -> Token:
-    achado = lc._em_san(nucleo, lc._tabela(letras)) if nucleo else None
+    tabela = lc._tabela(letras)
+    achado = lc._em_san(nucleo, tabela) if nucleo else None
     if achado is None:
+        if nucleo and lc.e_xeque_solto(nucleo, tabela):     # o "ch" da descritiva inglesa
+            return Token(miolo, SINAL, abre=abre, numero=numero, sinal=nucleo, fecha=fecha)
         return _sem_lance(miolo, abre, numero, nucleo, fecha)
     san = achado.group("lance").replace(":", "x").replace("×", "x")
     sinal = achado.group("juizo") + achado.group("avaliacao")
     sem_sinal = nucleo[:len(nucleo) - len(sinal)] if sinal else nucleo
-    marca = sem_sinal[len(sem_sinal.rstrip("+#†‡✝")):]
+    # A marca vem do fim, letra por letra: o "ch" e o "mate" por extenso também.
+    marca = sem_sinal[len(sem_sinal) - len(achado.group("marca")):]
+    peca = dsc.peca(san) if dsc.e_descritivo(san) else san[0] if san[0] in _ORDEM_DAS_LETRAS else ""
     return Token(miolo, LANCE, abre=abre, numero=numero, nucleo=sem_sinal[:len(sem_sinal) - len(marca)],
-                 xeque=marca, sinal=sinal, fecha=fecha, san=san,
-                 peca=san[0] if san[0] in _ORDEM_DAS_LETRAS else "")
+                 xeque=marca, sinal=sinal, fecha=fecha, san=san, peca=peca)
 
 
 def normalizar(texto: str, modo: str = LITERAL, letras: str = "pt") -> str:

@@ -127,8 +127,12 @@ class OrdemDeLeitura:
 
     def deteccao_do_trecho(self, indices: Sequence[int], boxes: Sequence[BoxEntry]):
         """A detecção para `palavras_da_pagina` do trecho: a da página, quando o trecho é a
-        página inteira (os mesmos boxes, na mesma ordem); senão, None (o core a faz)."""
-        return self.deteccao if len(indices) == len(boxes) else None
+        página inteira (os mesmos boxes, na mesma ordem); senão, a do trecho, que só fica com
+        as colunas que ela acha nele se cada uma tem `FILAS_DE_COLUNA` filas, como as da
+        página (`_deteccao_do_trecho`)."""
+        if len(indices) == len(boxes):
+            return self.deteccao
+        return _deteccao_do_trecho([boxes[i] for i in indices], boxes)
 
     def linhas_do_trecho(self, indices: Sequence[int], boxes: Sequence[BoxEntry]) -> list:
         """As linhas de palavras do trecho (`palavras_da_pagina` do core, com os índices dos
@@ -147,6 +151,28 @@ def _filas_de_cada_coluna(boxes: Sequence[BoxEntry], colunas, altura: float) -> 
     """Quantas filas de texto (alturas de glifo) tem a coluna que tem menos."""
     return min(_filas_do_lado([b for b in boxes if inicio <= (b.x1 + b.x2) / 2 <= fim], altura)
                for inicio, fim in colunas)
+
+
+#: A detecção de uma coluna só: o core lê os glifos pelas linhas (`sort_boxes_reading_order`).
+UMA_COLUNA: tuple = ((), ())
+
+
+def _deteccao_do_trecho(trecho: Sequence[BoxEntry], pagina: Sequence[BoxEntry]) -> tuple:
+    """A detecção do core no trecho, ou `UMA_COLUNA` quando as colunas que ela acha não têm
+    `FILAS_DE_COLUNA` filas cada uma. O vão que atravessa as poucas linhas de um trecho não é
+    calha: na p. 157 do Seirawan, acima da faixa do lance, "sivamente ou" e "vitorioso." à
+    esquerda de um vão de 24 px viravam coluna, e o core, ao passar do pé dela ao alto da
+    seguinte, juntava "vitorioso." (y 1480) ao cabeçalho (y 160) numa linha só."""
+    from core.services.box_service import BoxService
+
+    deteccao = BoxService.detectar_colunas_e_transversais(list(trecho))
+    colunas = deteccao[0]
+    if len(colunas) < 2:
+        return deteccao
+    altura = statistics.median(b.y2 - b.y1 for b in pagina)
+    if _filas_de_cada_coluna(trecho, colunas, altura) < FILAS_DE_COLUNA:
+        return UMA_COLUNA
+    return deteccao
 
 
 def _coluna_dos_tabuleiros(boxes: Sequence[BoxEntry], tabuleiros: Sequence[Caixa], altura: float

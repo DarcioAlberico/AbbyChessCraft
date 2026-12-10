@@ -150,6 +150,18 @@ def test_fechar_sem_conferir_nao_leva_nada(app, janela):
     assert janela.pagina.diagramas[0].fen == FEN + " w - - 0 1"
 
 
+def test_o_numero_do_lance_conferido_vai_ao_projeto_e_ao_texto(app, janela):
+    dialogo = _clicar_no_diagrama(app, _reconhecida(app, janela))
+    dialogo.numero_do_lance.setValue(23)
+    dialogo.confirmar()
+
+    assert janela.pagina.diagramas[0].fen.endswith(" 0 23")
+    assert janela.projeto.carregar_diagramas(0)[0].numero == 23
+    assert " 0 23" in _texto(janela)
+    janela.ir_para_pagina(0)
+    assert _clicar_no_diagrama(app, janela).numero_do_lance.value() == 23
+
+
 def test_conferencia_sobrevive_a_reabrir_e_a_reconhecer(app, janela):
     dialogo = _clicar_no_diagrama(app, _reconhecida(app, janela))
     dialogo.radio_brancas.click()

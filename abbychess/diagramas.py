@@ -215,6 +215,8 @@ class DiagramaLido:
     #: O que os lances do texto depois dele disseram (`lances.validar_pagina`); `None` sem
     #: lances. Derivada do texto, refeita a cada edição.
     validacao: Optional[Validacao] = None
+    #: O número do lance que quem conferiu informou; `None` segue o do texto.
+    numero: Optional[int] = None
 
     # ------------------------------------------------------------------
     @property
@@ -241,12 +243,18 @@ class DiagramaLido:
         return lances.roque_inferido(self.fen) if self.lido else ""
 
     @property
+    def numero_do_lance(self) -> int:
+        """O número do lance da posição: o informado, ou o do primeiro lance do texto, ou 1."""
+        return self.numero or (self.validacao.numero if self.validacao else 1) or 1
+
+    @property
     def fen(self) -> str:
         """O FEN da posição. Sem lado dito, o campo é `w` por exigência do formato."""
         if not self.lido:
             return ""
         pecas = self.leitura().tabuleiro().board_fen()
-        return f"{pecas} {self.lado or 'w'} {roque_possivel(pecas, self.roque) or '-'} - 0 1"
+        return (f"{pecas} {self.lado or 'w'} {roque_possivel(pecas, self.roque) or '-'} - 0 "
+                f"{self.numero_do_lance}")
 
     def marca_do_lado(self) -> str:
         """`brancas a jogar (assumido: a página não diz)` e as outras procedências."""
@@ -292,8 +300,11 @@ class DiagramaLido:
         tabuleiro._indice = 0
         return tabuleiro
 
-    def conferir(self, tabuleiro: TabuleiroEdicao, *, conferido: bool = True) -> "DiagramaLido":
-        """Este diagrama com a posição, o lado e o roque do tabuleiro conferido."""
+    def conferir(self, tabuleiro: TabuleiroEdicao, *, conferido: bool = True,
+                 numero=...) -> "DiagramaLido":
+        """Este diagrama com a posição, o lado e o roque do tabuleiro conferido. `numero` é o
+        número do lance informado (`None`: seguir o do texto); sem ele, fica o de antes."""
+        numero = self.numero if numero is ... else (numero or None)
         casas = [modelo.Casa(c.linha, c.coluna, c.simbolo, c.confianca, c.arbitrada,
                              c.corrigida, getattr(c, "confianca_ocupacao", 0.0) or 0.0)
                  for c in tabuleiro.casas]
@@ -306,7 +317,7 @@ class DiagramaLido:
                        # ao FEN (ele sairia inválido e cairia do PGN).
                        roque=roque_possivel(tabuleiro.tabuleiro().board_fen(), tabuleiro.roque),
                        roque_informado=bool(tabuleiro.roque_informado or tabuleiro.roque),
-                       conferido=conferido)
+                       conferido=conferido, numero=numero)
 
     # ------------------------------------------------------------------
     def para_json(self) -> dict:
@@ -331,6 +342,7 @@ class DiagramaLido:
             "motivo": self.motivo,
             "erro": self.erro,
             **({"validacao": self.validacao.para_json()} if self.validacao else {}),
+            **({"numero": self.numero} if self.numero else {}),
         }
 
     @classmethod
@@ -356,7 +368,17 @@ class DiagramaLido:
                    conferido=bool(bruto.get("conferido", False)),
                    motivo=bruto.get("motivo", ""), erro=bruto.get("erro", ""),
                    id=str(bruto.get("id") or ""),
-                   validacao=Validacao.de_json(bruto.get("validacao")))
+                   validacao=Validacao.de_json(bruto.get("validacao")),
+                   numero=_numero_gravado(bruto.get("numero")))
+
+
+def _numero_gravado(bruto) -> Optional[int]:
+    """O número do lance gravado; o que não é um inteiro positivo é "seguir o texto"."""
+    try:
+        numero = int(bruto)
+    except (TypeError, ValueError):
+        return None
+    return numero if numero > 0 else None
 
 
 def com_ids(diagramas: Sequence[DiagramaLido]) -> List[DiagramaLido]:

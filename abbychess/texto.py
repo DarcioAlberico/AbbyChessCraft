@@ -35,12 +35,13 @@ import copy
 import re
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from abbychess import tabelas as tb
 from abbychess import zonas as zn
 from abbychess.layout import FIM_DE_FRASE, OrdemDeLeitura, lugares_da_pilha
 from abbychess.modelo import Decisoes, Pagina
@@ -63,6 +64,8 @@ class Palavra:
 @dataclass(frozen=True)
 class Linha:
     palavras: Tuple[Palavra, ...]
+    #: Na linha de uma tabela, a coluna de cada palavra (0, 1…); vazia nas outras.
+    celulas: Tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -124,7 +127,9 @@ def linhas_dos_gids(pagina: Pagina, *, com_os_nao_lidos: bool = True) -> List[Li
     lidos, as do texto e da exportação (`montar`): o glifo que ninguém leu não junta a
     palavra em volta do buraco dele."""
     lidos, entries = _lidos(pagina, com_os_nao_lidos)
-    return _linhas_na_ordem(pagina, lidos, entries, chars_dos_gids(pagina, lidos, entries))[0]
+    linhas, _t, _tr, _o, tabelas = _linhas_na_ordem(pagina, lidos, entries,
+                                                    chars_dos_gids(pagina, lidos, entries))
+    return linhas + [palavras for t in tabelas for palavras, _celulas in t.linhas]
 
 
 def chars_dos_gids(pagina: Pagina, lidos, entries) -> Dict[int, str]:
@@ -183,26 +188,116 @@ def montar(pagina: Pagina, *, com_os_nao_lidos: bool = False) -> Documento:
     ninguém leu, como `NAO_LIDO`, para o realce deles (§6.1)."""
     lidos, entries = _lidos(pagina, com_os_nao_lidos)
     chars = chars_dos_gids(pagina, lidos, entries)
-    linhas, topos, trechos, ordem = _linhas_na_ordem(pagina, lidos, entries, chars)
+    linhas, topos, trechos, ordem, tabelas = _linhas_na_ordem(pagina, lidos, entries, chars)
     por_gid = {b.gid: e for b, e in zip(lidos, entries)}
     if ordem.coluna_da_pilha is None:
         antes_da_linha = _diagramas_antes_da_linha(pagina.diagramas, ordem, linhas, topos, trechos,
                                                    chars, por_gid, entries)
     else:
         antes_da_linha = _diagramas_da_pilha(pagina, ordem, linhas, topos, trechos, chars, entries)
+    _com_as_tabelas(antes_da_linha, tabelas, pagina.diagramas, ordem, linhas, topos, trechos,
+                    chars, por_gid, entries)
     blocos = _blocos(linhas, _zonas_das_linhas(linhas, pagina.zonas, por_gid),
                      _paragrafos_novos(linhas, pagina.decisoes), antes_da_linha)
     return Documento(tuple(_na_ordem_das_zonas(blocos, pagina)), chars,
                      {b.gid: b.estilo for b in lidos})
 
 
+@dataclass
+class _TabelaLida:
+    """Os glifos de uma área de tabela: as linhas dela (as palavras, em gids, e a coluna de cada
+    palavra) e a caixa dos glifos."""
+    zona: object
+    linhas: List[Tuple[List[List[int]], List[int]]]
+    caixa: Tuple[int, int, int, int]
+
+
+def _separar_as_tabelas(pagina: Pagina, lidos, entries) -> tuple:
+    """Os glifos fora das áreas de tabela (`lidos`, `entries`) e, de cada área de tabela, as
+    palavras de cada linha pela grade (`tabelas.grade`), a coluna de cada glifo e a caixa."""
+    de_texto = [z for z in pagina.zonas if z.tipo == zn.TEXTO]
+    if not any(z.funcao == "tabela" for z in de_texto):
+        return lidos, entries, []
+    fora, por_zona = _glifos_das_tabelas(de_texto, entries)
+    tabelas = [_tabela_da_area(zona, por_zona[id(zona)], lidos, entries)
+               for zona in de_texto if id(zona) in por_zona]
+    return [lidos[k] for k in fora], [entries[k] for k in fora], tabelas
+
+
+def _glifos_das_tabelas(de_texto: Sequence, entries) -> tuple:
+    """(os índices fora das áreas de tabela, {id da área de tabela: os índices dela}), pela
+    área que vale no centro de cada glifo."""
+    fora: List[int] = []
+    por_zona: Dict[int, List[int]] = {}
+    for k, e in enumerate(entries):
+        zona = zn.zona_que_vale(de_texto, (e.x1 + e.x2) / 2, (e.y1 + e.y2) / 2)
+        if zona is not None and zona.funcao == "tabela":
+            por_zona.setdefault(id(zona), []).append(k)
+        else:
+            fora.append(k)
+    return fora, por_zona
+
+
+def _tabela_da_area(zona, dela: Sequence[int], lidos, entries) -> tuple:
+    """(a área, as linhas de palavras em gids, a coluna de cada gid, a caixa dos glifos)."""
+    caixas = [entries[k] for k in dela]
+    linhas, coluna_do_gid = _palavras_e_colunas(tb.grade(caixas), [lidos[k].gid for k in dela])
+    return zona, linhas, coluna_do_gid, _caixa_de(caixas)
+
+
+def _palavras_e_colunas(grade, gids: Sequence[int]) -> tuple:
+    """As palavras (em gids) de cada linha da grade e a coluna de cada gid."""
+    linhas: List[List[List[int]]] = []
+    coluna_do_gid: Dict[int, int] = {}
+    for linha in grade:
+        palavras: List[List[int]] = []
+        for coluna, celula in enumerate(linha):
+            for p in celula:
+                palavras.append([gids[i] for i in p])
+                coluna_do_gid.update(dict.fromkeys(palavras[-1], coluna))
+        linhas.append(palavras)
+    return linhas, coluna_do_gid
+
+
+def _caixa_de(caixas) -> Tuple[int, int, int, int]:
+    return (min(c.x1 for c in caixas), min(c.y1 for c in caixas),
+            max(c.x2 for c in caixas), max(c.y2 for c in caixas))
+
+
+def _colunas_das_palavras(linha: List[List[int]], coluna_do_gid: Dict[int, int]) -> List[int]:
+    """A coluna de cada palavra da linha da tabela, depois das decisões: a do primeiro glifo
+    dela com coluna (o virtual não tem); sem nenhum, a da palavra anterior."""
+    colunas, atual = [], 0
+    for p in linha:
+        atual = next((coluna_do_gid[g] for g in p if g in coluna_do_gid), atual)
+        colunas.append(atual)
+    return colunas
+
+
+def _com_as_decisoes(linhas, separadas, chars: Dict[int, str], decisoes: Decisoes) -> tuple:
+    """As linhas do texto e as das tabelas com as decisões da página, aplicadas juntas (a
+    âncora de um virtual pode estar numa ou noutra): (as linhas do texto, as `_TabelaLida`)."""
+    das_tabelas = [linha for _z, linhas_t, _c, _cx in separadas for linha in linhas_t]
+    todas = _aplicar_decisoes(partir_lances_colados(linhas, chars) + das_tabelas, decisoes)
+    corte = len(todas) - len(das_tabelas)
+    linhas, das_tabelas = todas[:corte], todas[corte:]
+    tabelas = []
+    for zona, linhas_t, coluna_do_gid, caixa in separadas:
+        dela, das_tabelas = das_tabelas[:len(linhas_t)], das_tabelas[len(linhas_t):]
+        tabelas.append(_TabelaLida(zona, [(ln, _colunas_das_palavras(ln, coluna_do_gid))
+                                          for ln in dela], caixa))
+    return linhas, tabelas
+
+
 def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> tuple:
-    """As linhas com as decisões da página, o topo e o trecho de cada uma, e a ordem de leitura;
-    a legenda lida na coluna só de tabuleiros, junto do tabuleiro dela."""
+    """As linhas com as decisões da página, o topo e o trecho de cada uma, a ordem de leitura e
+    as tabelas (`_TabelaLida`, à parte: a ordem de leitura as lia coluna a coluna); a legenda
+    lida na coluna só de tabuleiros, junto do tabuleiro dela."""
+    lidos, entries, separadas = _separar_as_tabelas(pagina, lidos, entries)
     linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, _caixas_dos_diagramas(pagina))
-    linhas = _aplicar_decisoes(partir_lances_colados(linhas, chars), pagina.decisoes)
+    linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, pagina.decisoes)
     if ordem.coluna_da_pilha is None:
-        return linhas, topos, trechos, ordem
+        return linhas, topos, trechos, ordem, tabelas
     _, legendas = _lugares_da_pilha(pagina, ordem, linhas, topos, trechos, chars, entries)
     posicao = {lugar: j for j, lugar in reversed(list(enumerate(zip(trechos, topos))))}
 
@@ -212,7 +307,29 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
 
     novos = sorted(range(len(linhas)), key=chave)
     return ([linhas[j] for j in novos], [topos[j] for j in novos], [trechos[j] for j in novos],
-            ordem)
+            ordem, tabelas)
+
+
+def _com_as_tabelas(antes_da_linha: Dict[int, list], tabelas: Sequence[_TabelaLida], diagramas,
+                    ordem: OrdemDeLeitura, linhas, topos, trechos, chars: Dict[int, str],
+                    por_gid, entries) -> None:
+    """Cada tabela como bloco no lugar dela entre as linhas, pela regra do diagrama
+    (`_lugar_do_diagrama`, pela caixa dos glifos dela); no mesmo lugar, de cima para baixo."""
+    if not tabelas:
+        return
+    texto_das_linhas = _textos_das_linhas(linhas, chars)
+    altura = _altura_mediana(entries)
+    topo = {d.id: d.caixa[1] for d in diagramas}
+    for t in tabelas:
+        bloco = Bloco("", getattr(t.zona, "id", None) or None, "tabela",
+                      tuple(Linha(tuple(Palavra(tuple(p)) for p in ln), tuple(colunas))
+                            for ln, colunas in t.linhas))
+        topo[id(bloco)] = t.caixa[1]
+        lugar = _lugar_do_diagrama(t.caixa, ordem, linhas, topos, trechos, texto_das_linhas,
+                                   por_gid, altura)
+        antes_da_linha.setdefault(lugar, []).append(bloco)
+    for itens in antes_da_linha.values():
+        itens.sort(key=lambda item: topo.get(id(item) if isinstance(item, Bloco) else item, 0))
 
 
 def _lugares_da_pilha(pagina: Pagina, ordem: OrdemDeLeitura, linhas, topos, trechos,
@@ -304,10 +421,13 @@ def _blocos(linhas, zona_da_linha: list, novo_paragrafo: List[bool],
     return blocos
 
 
-def _com_os_diagramas(blocos: List[Bloco], dids: Sequence[str]) -> None:
-    """Um bloco de diagrama para cada id, no fim dos blocos."""
-    for did in dids:
-        blocos.append(Bloco(f"b{len(blocos)}", None, "diagrama", diagrama_id=did))
+def _com_os_diagramas(blocos: List[Bloco], itens: Sequence) -> None:
+    """No fim dos blocos, um bloco de diagrama para cada id e os blocos de tabela (`Bloco`)."""
+    for item in itens:
+        if isinstance(item, Bloco):
+            blocos.append(replace(item, id=f"b{len(blocos)}"))
+        else:
+            blocos.append(Bloco(f"b{len(blocos)}", None, "diagrama", diagrama_id=item))
 
 
 def _lugar_do_diagrama(caixa, ordem: OrdemDeLeitura, linhas, topos, trechos,
@@ -636,6 +756,22 @@ def normalizador(modo: str):
     raise ValueError(f"modo desconhecido {modo!r}")
 
 
+def separador_da_palavra(linha: Linha, n: int) -> str:
+    """O que vem antes da palavra `n` da linha: um espaço entre palavras; na linha de tabela,
+    uma tabulação por coluna que muda (também antes da primeira, se ela não está na primeira
+    coluna), e o espaço dentro da célula."""
+    if not linha.celulas:
+        return " " if n else ""
+    saltos = linha.celulas[n] - (linha.celulas[n - 1] if n else 0)
+    return "\t" * saltos if saltos > 0 else (" " if n else "")
+
+
+def texto_da_linha(linha: Linha, chars: Dict[int, str], normal) -> str:
+    """A linha impressa: as palavras com o `separador_da_palavra` de cada uma."""
+    return "".join(separador_da_palavra(linha, n) + "".join(normal(chars[g]) for g in p.gids)
+                   for n, p in enumerate(linha.palavras))
+
+
 def texto(documento: Documento, diagramas: Sequence = (), modo: str = IMPRESSO) -> str:
     """O texto do documento: uma linha impressa por linha, e uma linha por diagrama."""
     normal = normalizador(modo)
@@ -649,8 +785,7 @@ def texto(documento: Documento, diagramas: Sequence = (), modo: str = IMPRESSO) 
                 saida.append(d.linha_de_texto(numero[bloco.diagrama_id]))
             continue
         for linha in bloco.linhas:
-            saida.append(" ".join("".join(normal(documento.chars[g]) for g in p.gids)
-                                  for p in linha.palavras))
+            saida.append(texto_da_linha(linha, documento.chars, normal))
     return "\n".join(saida)
 
 
@@ -668,8 +803,7 @@ def numeros_dos_diagramas(documento: Documento, diagramas: Sequence) -> Dict[str
 def texto_do_bloco(documento: Documento, bloco: Bloco, modo: str = IMPRESSO) -> str:
     """O texto de um bloco de texto: uma linha impressa por linha."""
     normal = normalizador(modo)
-    return "\n".join(" ".join("".join(normal(documento.chars[g]) for g in p.gids)
-                              for p in linha.palavras) for linha in bloco.linhas)
+    return "\n".join(texto_da_linha(linha, documento.chars, normal) for linha in bloco.linhas)
 
 
 def pagina_avulsa(entries, diagramas=(), zonas=()) -> Pagina:

@@ -55,10 +55,11 @@ NOMES_DAS_FUNCOES = {
     "numero_de_pagina": "Nº de página", "nota": "Nota", "legenda": "Legenda",
     "diagrama": "Diagrama", "figura": "Imagem", "tabela": "Tabela", "ignorar": "Ignorar",
 }
-#: O tipo que cada função dá à área.
+#: O tipo que cada função dá à área. A tabela é lida como texto, sem as réguas
+#: (`pagina.apagar_reguas`), e montada em linhas e colunas à parte (`tabelas`).
 TIPO_DA_FUNCAO = {"texto": TEXTO, "titulo": TEXTO, "cabecalho": TEXTO, "rodape": TEXTO,
                   "numero_de_pagina": TEXTO, "nota": TEXTO, "legenda": TEXTO,
-                  "diagrama": DIAGRAMA, "figura": IMAGEM, "tabela": IMAGEM, "ignorar": IGNORAR}
+                  "diagrama": DIAGRAMA, "figura": IMAGEM, "tabela": TEXTO, "ignorar": IGNORAR}
 #: A função que escolher um tipo dá (até o passo F trazer a tabela como tipo próprio).
 FUNCAO_DO_TIPO = {TEXTO: "texto", DIAGRAMA: "diagrama", IMAGEM: "figura", IGNORAR: "ignorar"}
 
@@ -174,14 +175,17 @@ class Zona:
 
     @classmethod
     def de_dict(cls, dados: dict) -> "Zona":
-        """Também lê o formato v1 (só `tipo` e `caixa`)."""
+        """Também lê o formato v1 (só `tipo` e `caixa`) e a tabela gravada com o tipo imagem."""
         tipo = dados.get("tipo", TEXTO)
         if tipo not in TIPOS:
             raise ValueError(f"Tipo de área desconhecido: {tipo!r}")
         x1, y1, x2, y2 = (int(v) for v in dados["caixa"])
         ordem = dados.get("ordem")
+        funcao = str(dados.get("funcao") or "")
+        if funcao == "tabela":          # gravada quando a tabela era do tipo imagem (não lida)
+            tipo = TIPO_DA_FUNCAO[funcao]
         return cls(tipo, x1, y1, x2, y2, id=str(dados.get("id") or ""),
-                   funcao=str(dados.get("funcao") or ""),
+                   funcao=funcao,
                    ordem=None if ordem is None else int(ordem),
                    automatica=bool(dados.get("automatica", False)),
                    diagrama_id=str(dados.get("diagrama_id") or "") or None)

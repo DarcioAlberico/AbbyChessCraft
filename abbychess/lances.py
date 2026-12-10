@@ -908,16 +908,20 @@ def _roque_usado(pecas: str, vez: str, numero: int, sans: Sequence[str]) -> str:
     return usados
 
 
-def pgn_do_diagrama(diagrama, cabecalhos: Optional[Dict[str, str]] = None) -> str:
+def pgn_do_diagrama(diagrama, cabecalhos: Optional[Dict[str, str]] = None,
+                    numero: Optional[int] = None) -> str:
     """O PGN da posição do diagrama e dos lances validados que a seguem (SetUp/FEN).
 
     O FEN do PGN usa o lado do texto e o roque conferido mais o que a linha jogou; o
-    inferido sozinho nunca entra (CA-10.3). Sem validação, só a posição; sem leitura, vazio."""
+    inferido sozinho nunca entra (CA-10.3). `numero` é o número do lance que o Inspetor
+    informou; sem ele, o gravado no diagrama ou o do texto. Sem validação, só a posição;
+    sem leitura, vazio."""
     if not diagrama.lido:
         return ""
     validacao = diagrama.validacao
     pecas = diagrama.fen.split()[0]
-    vez_dos_lances, numero, sans, juizos = _do_texto(validacao)
+    vez_dos_lances, do_texto, sans, juizos = _do_texto(validacao)
+    numero = numero or getattr(diagrama, "numero", None) or do_texto
     vez = vez_dos_lances or diagrama.lado or "w"
     conferido = set(diagrama.roque) & set(roque_inferido(pecas))
     roque = "".join(sorted(conferido | set(_roque_usado(pecas, vez, numero, sans)),

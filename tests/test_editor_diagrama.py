@@ -119,3 +119,81 @@ def test_sem_a_fonte_de_diagrama_o_tabuleiro_sai_com_as_figurinas(app, monkeypat
     rei = cores(0, 4)                                                 # e8: o ♚ por cima
     assert dd.CASA_CLARA.name() in rei and estilo.TINTA.name() in rei
     assert estilo.TINTA.name() in cores(7, 4)                         # e1: o ♔
+
+
+def test_o_numero_do_lance_vem_do_texto_e_o_campo_o_muda_no_fen_e_no_pgn(app):
+    from abbychess import lances
+
+    editor = dd.EditorDeDiagrama()
+    try:
+        editor.abrir([_lido(), _lido(caixa=(10, 10, 200, 200))], 0, pid=3,
+                     linhas=[[lances.Lance("Ne5", "Ne5", numero=12)], []])
+        assert editor.fen.text().endswith(" 0 12")                  # o do texto
+        assert editor.origem_do_numero.text() == "do texto"
+        editor.numero_do_lance.setValue(30)
+        assert editor.fen.text().endswith(" 0 30")
+        assert editor.origem_do_numero.text() == "informado por você"
+        assert '[FEN "' + FEN + ' w - - 0 30"]' in editor.pgn()
+        assert "30. Ne5" in editor.pgn()
+        editor.ir(+1)                                                # o outro não tem número
+        assert editor.fen.text().endswith(" 0 1")
+        assert editor.origem_do_numero.text() == "o texto não diz"
+        editor.ir(-1)                                                # o informado ficou
+        assert editor.numero_do_lance.value() == 30
+        editor.numero_do_lance.setValue(12)                          # igual ao do texto: segue-o
+        assert editor.origem_do_numero.text() == "do texto"
+        editor.fechar()
+        assert not editor.numero_do_lance.isEnabled()
+    finally:
+        editor.close()
+
+
+def test_conferir_grava_o_numero_informado_e_ele_volta_do_diagrama(app):
+    from abbychess import lances
+
+    gravados = []
+    editor = dd.EditorDeDiagrama()
+    editor.aplicar = lambda caixa, tabuleiro, tudo, numero: gravados.append(numero) or True
+    try:
+        linha = [lances.Lance("Ne5", "Ne5", numero=12)]
+        editor.abrir([_lido()], 0, pid=3, linhas=[linha])
+        editor.numero_do_lance.setValue(30)
+        editor.confirmar()
+        assert gravados == [30]
+        assert editor.diagramas[0].numero == 30
+        assert editor.diagramas[0].fen.endswith(" 0 30")
+
+        editor.fechar()                                  # outra página e de volta
+        gravado = _lido(numero=30)
+        editor.abrir([gravado], 0, pid=3, linhas=[linha])
+        assert editor.numero_do_lance.value() == 30
+        assert editor.origem_do_numero.text() == "informado por você"
+        editor.numero_do_lance.setValue(12)              # o do texto: deixa de ser informado
+        assert editor.origem_do_numero.text() == "do texto"
+        editor.confirmar()
+        assert gravados == [30, None] and editor.diagramas[0].numero is None
+        assert gravado.numero == 30                      # o de antes não muda
+    finally:
+        editor.close()
+
+
+def test_a_edicao_guardada_nao_se_perde_quando_so_o_numero_do_texto_muda(app):
+    from abbychess import lances
+
+    editor = dd.EditorDeDiagrama()
+    try:
+        editor.abrir([_lido()], 0, pid=3)
+        editor.show()
+        _teclas(editor.posicao, Tecla.Key_Up, Tecla.Key_Delete)   # a8 esvazia, sem gravar
+        editor.fechar()
+        validacao = lances.Validacao(lances.CONFIAVEL, 1, 1, "", "w", 12, ("Ne5",), ("",))
+        editor.abrir([_lido(validacao=validacao)], 0, pid=3)
+        assert _pecas(editor).startswith("4k2r/")       # a torre de a8 continua fora
+    finally:
+        editor.close()
+
+
+def test_com_numero_poe_o_numero_no_sexto_campo_do_fen():
+    assert dd.com_numero(FEN + " b KQ - 0 1", 23) == FEN + " b KQ - 0 23"
+    assert dd.com_numero(FEN, 5) == FEN + " w - - 0 5"
+    assert dd.com_numero(FEN + " w - - 0 1", 0) == FEN + " w - - 0 1"

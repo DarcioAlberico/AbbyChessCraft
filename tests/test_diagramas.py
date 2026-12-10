@@ -135,6 +135,26 @@ def test_json_vai_e_volta():
     assert volta.fen == d.fen and not volta.confiavel
 
 
+def test_o_numero_do_lance_vai_ao_fen_ao_json_e_ao_pgn():
+    from abbychess import lances as lc
+
+    validacao = lc.Validacao(lc.CONFIAVEL, 1, 1, "", "w", 12, ("Ne5",), ("",))
+    pelo_texto = _lido(validacao=validacao)
+    assert pelo_texto.fen == FEN + " w - - 0 12"                 # o do texto
+    assert _lido().fen == FEN + " w - - 0 1"                     # sem texto, 1
+
+    informado = pelo_texto.conferir(pelo_texto.edicao(), numero=30)
+    assert informado.numero == 30 and informado.fen.endswith(" 0 30")
+    assert "30. Ne5" in lc.pgn_do_diagrama(informado)
+    volta = dg.DiagramaLido.de_json(json.loads(json.dumps(informado.para_json())))
+    assert volta.numero == 30 and volta.fen == informado.fen
+
+    assert informado.conferir(informado.edicao()).numero == 30   # sem dizer, fica
+    assert informado.conferir(informado.edicao(), numero=None).fen.endswith(" 0 12")
+    assert "numero" not in pelo_texto.para_json()
+    assert dg.DiagramaLido.de_json({**pelo_texto.para_json(), "numero": "x"}).numero is None
+
+
 def test_releitura_mantem_o_diagrama_conferido():
     conferido = _lido(caixa=(100, 100, 500, 500)).conferir(_lido().edicao())
     relido = _lido("8/8/8/8/8/8/8/K6k", caixa=(102, 98, 503, 499))

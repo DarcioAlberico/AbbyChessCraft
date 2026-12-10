@@ -374,12 +374,13 @@ class VistaDoDocumento(QTextEdit):
                 corrida.clear()
 
         for n_palavra, palavra in enumerate(linha.palavras):
-            if n_palavra:
+            separador = tx.separador_da_palavra(linha, n_palavra)
+            if separador:
                 if formato_da_corrida is not base:
                     escrever()
                     formato_da_corrida = base
-                corrida.append(" ")
-                gids.append(-1)
+                corrida.append(separador)
+                gids.extend([-1] * len(separador))
             for g in palavra.gids:
                 self._linha_do_gid[g] = gids_da_linha
                 self._palavra_do_gid[g] = list(palavra.gids)
@@ -926,8 +927,9 @@ class VistaDoDocumento(QTextEdit):
 # As partes da vista (funções: a classe não cresce)
 # ----------------------------------------------------------------------
 def _texto_da_linha(linha, documento, normal) -> str:
-    return " ".join("".join(normal(documento.chars.get(g, "")) or tx.NAO_LIDO for g in p.gids)
-                    for p in linha.palavras)
+    return "".join(tx.separador_da_palavra(linha, n)
+                   + "".join(normal(documento.chars.get(g, "")) or tx.NAO_LIDO for g in p.gids)
+                   for n, p in enumerate(linha.palavras))
 
 
 def _unidades_do_bloco(unidades: list, texto: str, mapa, virtuais) -> None:

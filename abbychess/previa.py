@@ -16,7 +16,7 @@ import base64
 import html
 from typing import Sequence
 
-from core.pagina import Figura, PaginaExtraida, Paragrafo
+from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import epub
 from abbychess import links_de_analise
@@ -68,6 +68,8 @@ def html_do_livro(paginas: Sequence[PaginaExtraida], linhas_do_relatorio: Sequen
         for bloco in pagina.blocos:
             if isinstance(bloco, Figura):
                 partes.append(_html_da_figura(bloco, msg, idioma, analise))
+            elif isinstance(bloco, Tabela):
+                partes.append(epub.xhtml_da_tabela(bloco))
             elif isinstance(bloco, Paragrafo) and bloco.texto.strip():
                 partes.append(_html_do_paragrafo(bloco, quebras, realce))
     if len(paginas) > limite:

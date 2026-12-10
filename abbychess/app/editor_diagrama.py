@@ -30,7 +30,7 @@ from PySide6.QtCore import QPoint, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QFont, QPainter, QPen, QPixmap, QPolygon
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton,
-                               QSizePolicy, QToolButton, QVBoxLayout, QWidget)
+                               QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
 from core.tabuleiro_edicao import AVISO_CONVENCAO, SIMBOLOS, TabuleiroEdicao
 
@@ -258,6 +258,8 @@ class EditorDeDiagrama(QWidget):
         self.atual = 0
         #: Um tabuleiro por diagrama, criado na primeira visita: ir e voltar não perde edição.
         self.tabuleiros: Dict[int, TabuleiroEdicao] = {}
+        #: O número do lance que você informou, por (pid, caixa); sem ele, o do texto.
+        self._numeros: Dict[tuple, int] = {}
         #: Quem grava: `(caixa, tabuleiro, tudo) -> bool` (`ControladorDeDiagramas.aplicar`).
         #: Falso, e o editor não marca nada como conferido.
         self.aplicar = None
@@ -332,6 +334,7 @@ class EditorDeDiagrama(QWidget):
     def esquecer(self) -> None:
         """O projeto fechou: as edições guardadas eram dele."""
         self._guardados.clear()
+        self._numeros.clear()
         self.tabuleiros = {}
 
     def tabuleiro(self, indice: Optional[int] = None) -> TabuleiroEdicao:
@@ -347,7 +350,8 @@ class EditorDeDiagrama(QWidget):
         fen_base, tabuleiro = self._guardados.pop((self.pid, tuple(diagrama.caixa)), (None, None))
         if tabuleiro is None:
             return None
-        if fen_base != diagrama.fen:
+        # O número do lance não conta: ele muda com o texto, e a posição continua a mesma.
+        if fen_base.rsplit(" ", 1)[0] != diagrama.fen.rsplit(" ", 1)[0]:
             self.edicao_descartada.emit()
             return None
         return tabuleiro
@@ -485,6 +489,23 @@ class EditorDeDiagrama(QWidget):
         self.origem_do_lado = QLabel()
         self.origem_do_lado.setWordWrap(True)
         coluna_lado.addWidget(self.origem_do_lado)
+        # O número do lance vai ao FEN (o último campo) e ao PGN; começa pelo do texto.
+        linha_numero = QHBoxLayout()
+        self.numero_do_lance = QSpinBox()
+        self.numero_do_lance.setRange(1, 999)
+        self.numero_do_lance.setAccessibleName("Número do lance no FEN")
+        self.numero_do_lance.setToolTip("O número do lance da posição: vai ao FEN e ao PGN. "
+                                        "Começa pelo do primeiro lance do texto depois do "
+                                        "diagrama; sem ele, 1.")
+        self.numero_do_lance.valueChanged.connect(self._mudar_numero)
+        rotulo_numero = QLabel("Lance nº")
+        rotulo_numero.setBuddy(self.numero_do_lance)
+        self.origem_do_numero = QLabel()
+        estilo.papel(self.origem_do_numero, "dica")
+        linha_numero.addWidget(rotulo_numero)
+        linha_numero.addWidget(self.numero_do_lance)
+        linha_numero.addWidget(self.origem_do_numero, 1)
+        coluna_lado.addLayout(linha_numero)
         self.grupo_do_lado = lado
 
         roque = QGroupBox("Roque")
@@ -528,6 +549,40 @@ class EditorDeDiagrama(QWidget):
     def definir_lado(self, lado: str) -> None:
         """Ctrl+W e Ctrl+B: o lado a jogar, sem passar pelos rádios (X-3)."""
         self._mudar_lado(lado)
+
+    def _mudar_numero(self, numero: int) -> None:
+        """O número do lance escolhido no campo; o igual ao do texto volta a segui-lo."""
+        if not self.aberto or self.numero_do_lance.signalsBlocked():
+            return
+        # None: seguir o texto, mesmo que o diagrama tenha um número gravado.
+        self._numeros[self._chave()] = None if numero == (self.numero_do_texto() or 1) else numero
+        self._mostrar()
+
+    def _chave(self) -> tuple:
+        return (self.pid, tuple(self.diagrama.caixa))
+
+    def numero_do_texto(self) -> Optional[int]:
+        """O número do primeiro lance do texto depois do diagrama, se ele tem número."""
+        linha = self.linhas[self.atual] if self.atual < len(self.linhas) else []
+        return linha[0].numero if linha else None
+
+    def numero_informado(self) -> Optional[int]:
+        """O número do lance que você informou: o do campo ainda sem gravar, ou o gravado no
+        diagrama; `None` segue o do texto."""
+        if not self.aberto:
+            return None
+        chave = self._chave()
+        return self._numeros[chave] if chave in self._numeros else self.diagrama.numero
+
+    def numero(self) -> int:
+        """O número do lance que vai ao FEN: o que você informou, ou o do texto, ou 1."""
+        if not self.aberto:
+            return 1
+        return self.numero_informado() or self.numero_do_texto() or 1
+
+    def fen_da_posicao(self) -> str:
+        """O FEN do editor com o número do lance no último campo."""
+        return com_numero(self.tabuleiro().fen(), self.numero())
 
     def _mudar_roque(self, letra: str) -> None:
         if self.aberto:
@@ -580,10 +635,13 @@ class EditorDeDiagrama(QWidget):
         if not self.aberto:
             return
         tabuleiro, tudo = self.tabuleiro(), self.check_inteiro.isChecked()
-        if self.aplicar is not None and not self.aplicar(self.diagrama.caixa, tabuleiro, tudo):
+        numero = self.numero_informado()
+        if self.aplicar is not None and not self.aplicar(self.diagrama.caixa, tabuleiro, tudo,
+                                                         numero):
             return                              # não gravou: o aviso já foi
         self.conferido.emit(self.diagrama.caixa, tabuleiro, tudo)
-        self.diagramas[self.atual] = self.diagrama.conferir(tabuleiro)
+        self._numeros.pop(self._chave(), None)      # gravado: agora vem do diagrama
+        self.diagramas[self.atual] = self.diagrama.conferir(tabuleiro, numero=numero)
         self.tabuleiros[self.atual] = self.diagramas[self.atual].edicao()
         proximo = _proximo_por_conferir(self.diagramas, self.atual)
         if proximo is None:
@@ -607,14 +665,15 @@ class EditorDeDiagrama(QWidget):
         """O PGN da posição do editor e dos lances validados (`lances.pgn_do_diagrama`)."""
         if not self.aberto:
             return ""
-        d = self.diagrama.conferir(self.tabuleiro(), conferido=self.diagrama.conferido)
+        d = self.diagrama.conferir(self.tabuleiro(), conferido=self.diagrama.conferido,
+                                   numero=self.numero_informado())
         return lances.pgn_do_diagrama(replace(d, validacao=self.validacao()))
 
     def _mostrar(self) -> None:
         aberto = self.aberto
         for w in (self.posicao, self.btn_conferido, self.btn_anterior, self.btn_seguinte,
                   self.check_inteiro, self.radio_brancas, self.radio_pretas,
-                  self.btn_vazia, *self.botoes_paleta.values()):
+                  self.numero_do_lance, self.btn_vazia, *self.botoes_paleta.values()):
             w.setEnabled(aberto)
         if not aberto:
             self._mostrar_sem_diagrama()
@@ -628,9 +687,10 @@ class EditorDeDiagrama(QWidget):
         if tabuleiro.lado_origem == "convencao" or not tabuleiro.lado_origem:
             partes.append("lado não dito")
         self.cabecalho.setText("  —  ".join(partes))
-        self.fen.setText(tabuleiro.fen())
+        self.fen.setText(self.fen_da_posicao())
         self.avisos.setText("\n".join(self.avisos_do_diagrama()))
         self._mostrar_o_lado(d, tabuleiro)
+        self._mostrar_o_numero()
         self._mostrar_o_roque(tabuleiro)
         for simbolo, botao in self.botoes_paleta.items():
             botao.setChecked(self.posicao.pincel == simbolo)
@@ -646,6 +706,10 @@ class EditorDeDiagrama(QWidget):
         self.fen.clear()
         self.avisos.clear()
         self.origem_do_lado.clear()
+        self.origem_do_numero.clear()
+        self.numero_do_lance.blockSignals(True)
+        self.numero_do_lance.setValue(1)
+        self.numero_do_lance.blockSignals(False)
         self.roque_inferido.clear()
         self.btn_roque_inferido.setEnabled(False)
         self.btn_desfazer.setEnabled(False)
@@ -676,6 +740,18 @@ class EditorDeDiagrama(QWidget):
             trecho = f" ({d.lado_trecho})" if d.lado_trecho else ""
             return f"Pelo número do lance do texto{trecho}. Confira.", "aviso"
         return "Informado por você.", ""
+
+    def _mostrar_o_numero(self) -> None:
+        """O campo do número do lance e de onde ele veio."""
+        self.numero_do_lance.blockSignals(True)
+        self.numero_do_lance.setValue(self.numero())
+        self.numero_do_lance.blockSignals(False)
+        if self.numero_informado():
+            self.origem_do_numero.setText("informado por você")
+        elif self.numero_do_texto():
+            self.origem_do_numero.setText("do texto")
+        else:
+            self.origem_do_numero.setText("o texto não diz")
 
     def _dica_da_vez(self) -> str:
         """Com quem os lances do texto começam, quando a página não diz o lado."""
@@ -746,6 +822,15 @@ def _avisos_do_core(tabuleiro: TabuleiroEdicao) -> List[str]:
         # está com o lado do número do lance, que o grupo do lado já mostra.
         do_core = [a for a in do_core if a != AVISO_CONVENCAO]
     return do_core
+
+
+def com_numero(fen: str, numero: int) -> str:
+    """O FEN com `numero` no campo do número do lance (o sexto); o FEN curto ganha os que
+    faltam."""
+    campos = fen.split()
+    campos += ["w", "-", "-", "0", "1"][len(campos) - 1:]
+    campos[5] = str(max(1, numero))
+    return " ".join(campos)
 
 
 def _proximo_por_conferir(diagramas: List[DiagramaLido], atual: int) -> Optional[int]:

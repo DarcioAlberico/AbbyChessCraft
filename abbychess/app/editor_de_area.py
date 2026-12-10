@@ -12,8 +12,7 @@ from PySide6.QtWidgets import QComboBox, QFormLayout, QLabel, QSpinBox, QVBoxLay
 from abbychess import zonas as zn
 from abbychess.app import estilo, teclado
 
-#: As funções do editor, na ordem do menu da área. A `tabela` não é lida (o tipo dela é o da
-#: imagem até a fase das tabelas, §5.1): marcá-la tira o miolo dela do texto.
+#: As funções do editor, na ordem do menu da área.
 FUNCOES = ("texto", "titulo", "cabecalho", "rodape", "numero_de_pagina", "nota", "legenda",
            "diagrama", "figura", "tabela", "ignorar")
 

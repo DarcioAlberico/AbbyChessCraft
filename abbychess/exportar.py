@@ -40,9 +40,10 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 from PIL import Image
 
 from core.box_model import BoxEntry
-from core.pagina import Figura, PaginaExtraida, Paragrafo
+from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import gravacao as gv
+from abbychess import tabelas as tb
 from abbychess import links_de_analise
 from abbychess import pagina as pg
 from abbychess import sequencia as sq
@@ -657,7 +658,8 @@ def _linha_do_diagrama(figura: Figura) -> str:
 def texto_do_livro(paginas: Sequence[PaginaExtraida], *, marcas_de_pagina: bool = False) -> str:
     """O TXT (§12.1): um parágrafo por bloco, linha em branco entre eles, o título como
     está, o diagrama numa linha com o FEN. Cabeçalho corrido nunca entra por acidente: o
-    texto é o mesmo das páginas exportadas, que já saíram sem as margens."""
+    texto é o mesmo das páginas exportadas, que já saíram sem as margens. A tabela sai uma
+    fila por linha, as células separadas por tabulação."""
     blocos = []
     for pagina in paginas:
         if marcas_de_pagina:
@@ -665,9 +667,18 @@ def texto_do_livro(paginas: Sequence[PaginaExtraida], *, marcas_de_pagina: bool 
         for bloco in pagina.blocos:
             if isinstance(bloco, Figura):
                 blocos.append(_linha_do_diagrama(bloco))
-            elif isinstance(bloco, Paragrafo) and bloco.texto.strip():
-                blocos.append(bloco.texto.strip())
-    return "\n\n".join(blocos) + ("\n" if blocos else "")
+            elif isinstance(bloco, (Tabela, Paragrafo)):
+                blocos.append(_texto_do_bloco(bloco))
+    return "\n\n".join(b for b in blocos if b) + ("\n" if any(blocos) else "")
+
+
+def _texto_do_bloco(bloco) -> str:
+    """O parágrafo sem os brancos das pontas; a tabela, uma fila por linha e as células
+    separadas por tabulação (vazio: nada a escrever)."""
+    if isinstance(bloco, Paragrafo):
+        return bloco.texto.strip()
+    return "\n".join("\t".join(c.replace("\n", " ") for c in fila)
+                     for fila in tb.filas_retangulares(bloco))
 
 
 def pgn_do_livro(projeto: ProjetoDeLivro, indices: Optional[Iterable[int]] = None,

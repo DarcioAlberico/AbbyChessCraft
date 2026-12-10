@@ -54,8 +54,11 @@ Caixa = Tuple[float, float, float, float]
 
 #: O motivo das palavras que só o Gemma pôs na verificação.
 MOTIVO = "gemma"
-#: O modelo do Ollama: o E4B quantizado com treino (Q4_0, 6,1 GB), o maior que cabe na RAM.
-MODELO = os.environ.get("ABBY_GEMMA_MODELO", "gemma4:e4b-it-qat")
+#: O modelo do Ollama: o E2B quantizado com treino (Q4_0, 4,3 GB). Nas p. 22 a 27 do Seirawan
+#: ele acerta o mesmo que o E4B (128 opiniões certas cada, 11 erradas contra 10), em menos da
+#: metade do tempo e com ~3 GB de RAM, contra os ~9 GB livres que o E4B pede (decisão do
+#: usuário, 10/12/2026). O E4B fica a um `ABBY_GEMMA_MODELO=gemma4:e4b-it-qat` de distância.
+MODELO = os.environ.get("ABBY_GEMMA_MODELO", "gemma4:e2b-it-qat")
 ENDERECO = os.environ.get("ABBY_OLLAMA", "http://127.0.0.1:11434")
 #: Quanto o Ollama mantém o modelo carregado depois do último pedido: pouco, porque são
 #: gigabytes de RAM que o resto da máquina precisa.

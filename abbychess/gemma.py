@@ -178,6 +178,19 @@ def _linhas(boxes: Sequence[BoxEntry]) -> List[Linha]:
     return [linha for linha in saida if linha]
 
 
+def _faixas(linha: Linha) -> List[Linha]:
+    """A linha partida onde a palavra não se sobrepõe à anterior na vertical. Seirawan,
+    p. 157: o Documento pôs o "vitorioso." do pé de um parágrafo na linha do cabeçalho da
+    página, o recorte teve 1359 px de altura, e ler a imagem esgotou a RAM."""
+    faixas = [[linha[0]]]
+    for palavra in linha[1:]:
+        if _na_mesma_linha([faixas[-1][-1], palavra]):
+            faixas[-1].append(palavra)
+        else:
+            faixas.append([palavra])
+    return faixas
+
+
 def _caixa_da_linha(linha: Linha) -> Caixa:
     return _caixa_de([p.caixa for p in linha])
 
@@ -201,7 +214,7 @@ def recortes(boxes: Sequence[BoxEntry], por_recorte: int = LINHAS_POR_RECORTE) -
     só de lances não vai, e fecha o grupo: ali o Gemma não tem o que dizer que a legalidade
     não diga melhor."""
     grupos: List[List[Linha]] = [[]]
-    for linha in _linhas(boxes):
+    for linha in (faixa for linha in _linhas(boxes) for faixa in _faixas(linha)):
         if not any(_de_prosa(p.texto) for p in linha):
             grupos.append([])
         elif _cabe(grupos[-1], linha, por_recorte):

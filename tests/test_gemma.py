@@ -62,6 +62,21 @@ def test_os_recortes_param_no_limite_de_linhas_e_na_outra_coluna():
     assert len(gemma.recortes(duas)) == 2
 
 
+def test_a_linha_que_junta_o_pe_do_paragrafo_ao_cabecalho_parte(monkeypatch):
+    """Seirawan, p. 157: o Documento pôs o "vitorioso." do pé de um parágrafo (y 1480) na
+    linha do cabeçalho (y 160); o recorte tinha 1853 x 1359 px, e ler a imagem levou a RAM
+    livre de 11,9 GB a 0,8 GB. Onde a palavra não se sobrepõe à anterior na vertical, a
+    linha parte."""
+    rodape = gemma.PalavraDoOcr("vitorioso.", (464, 1480, 682, 1519))
+    cabecalho = [gemma.PalavraDoOcr("XADREZ", (1640, 183, 1761, 216)),
+                 gemma.PalavraDoOcr("VITORIOSO:", (1773, 182, 1949, 217))]
+    monkeypatch.setattr(gemma, "_linhas", lambda boxes: [[rodape, *cabecalho]])
+    recortes = gemma.recortes([])
+    assert [[p.texto for p in r.palavras] for r in recortes] == [
+        ["vitorioso."], ["XADREZ", "VITORIOSO:"]]
+    assert max(r.caixa[3] - r.caixa[1] for r in recortes) < 50
+
+
 def test_o_recorte_sai_em_png_com_folga_e_a_chave_depende_do_modelo():
     from PIL import Image
     import io

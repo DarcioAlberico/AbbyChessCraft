@@ -249,8 +249,12 @@ def chave(png: bytes, modelo: str = MODELO) -> str:
 # O alinhamento
 # ----------------------------------------------------------------------
 
-#: Quantas palavras uma só pode virar (ou quantas viram uma) no alinhamento.
+#: Quantas palavras do OCR viram uma no alinhamento.
 _JUNTAS = 3
+#: Quantas palavras lidas uma do OCR pode virar: o OCR cola mais que o Gemma parte
+#: ("apartidaparanã0ver27...Re7" é "a partida para não ver 27...Re7", Seirawan, p. 159; com
+#: 3, o "a" ia para "abandonam", e a caixa partida o punha em cima do "m").
+_PARTIDAS = 8
 
 
 #: As trocas do OCR que o alinhamento não conta: com o "0" de "impede 0 ataque" diferente do
@@ -321,17 +325,29 @@ Passo = Tuple[int, int]
 def _partir_ou_juntar(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],
                       i: int, j: int) -> List[Tuple[float, Passo]]:
     """(custo do passo, passo) de partir a palavra `i - 1` do OCR nas `k` lidas antes de `j`,
-    e de juntar as `k` do OCR antes de `i` na lida `j - 1`, para `k` de 2 a `_JUNTAS`: só
-    entre grafias quase iguais, e juntar só na mesma linha."""
-    saida = []
+    para `k` de 2 a `_PARTIDAS`, e de juntar as `k` do OCR antes de `i` na lida `j - 1`, para
+    `k` de 2 a `_JUNTAS`: só entre grafias quase iguais, e juntar só na mesma linha."""
+    saida = _partidas(a[i - 1], b, j) if i >= 1 else []
     for k in range(2, _JUNTAS + 1):
-        if i >= 1 and j >= k:
-            saida.append((_distancia(a[i - 1], "".join(b[j - k:j])), (1, k), PARTIR))
         if i >= k and j >= 1 and _na_mesma_linha(ocr[i - k:i]):
             saida.append((_distancia("".join(a[i - k:i]), b[j - 1]), (k, 1),
                           _limiar_de_juntar(a[i - k:i], b[j - 1])))
     saida = [(d + _PRECO_DE_PARTIR, p) for d, p, limiar in saida if 1 - d >= limiar]
     return saida + _quebras(ocr, a, b, i, j)
+
+
+def _partidas(do_ocr: str, b: Sequence[str], j: int) -> List[Tuple[float, Passo, float]]:
+    """(distância, passo, limiar) de partir a palavra do OCR nas `k` lidas antes de `j`, só
+    onde o tamanho deixa a semelhança chegar a `PARTIR` (ela não passa de 2·menor/soma): com
+    oito, a conta de todas dobrava o tempo do alinhamento."""
+    saida = []
+    for k in range(2, min(_PARTIDAS, j) + 1):
+        lida = "".join(b[j - k:j])
+        if 2 * min(len(lida), len(do_ocr)) >= PARTIR * (len(lida) + len(do_ocr)):
+            saida.append((_distancia(do_ocr, lida), (1, k), PARTIR))
+        elif len(lida) > len(do_ocr):
+            break
+    return saida
 
 
 def _limiar_de_juntar(do_ocr: Sequence[str], lida: str) -> float:
@@ -470,7 +486,7 @@ def alinhar(ocr: Sequence[PalavraDoOcr], leitura: str) -> List[camada.PalavraDaC
 
     Alinhamento global (Needleman-Wunsch) das duas listas de palavras, com o custo pela
     grafia: o par igual não custa, a troca custa a distância das letras, e a palavra sem par
-    custa `_SOBRA`. Uma palavra pode virar até três, e três uma, só entre grafias quase iguais
+    custa `_SOBRA`. Uma palavra pode virar até oito, e três uma, só entre grafias quase iguais
     (`PARTIR`, `JUNTAR`). A troca de uma por uma vale qualquer que seja a grafia: o lugar,
     entre as vizinhas, é que a garante ("am" e "and"; "rook" e "bishop" é discordância que o
     usuário tem de ver). A palavra sem par fica de fora: não há onde pôr a opinião dela."""

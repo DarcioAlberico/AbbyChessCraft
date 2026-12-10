@@ -26,6 +26,7 @@ from abbychess import verificacao as vf
 from abbychess.controlador import AVISO_LONGO_MS, ControladorDePagina
 from abbychess.controlador_de_diagramas import ControladorDeDiagramas
 from abbychess.fila_de_lances import FilaDeLances
+from abbychess.gemma_na_verificacao import OpiniaoDoGemma
 
 log = logging.getLogger(__name__)
 
@@ -49,15 +50,18 @@ class ControladorDeVerificacao:
         #: Os gids da página quando as palavras foram contadas (os índices delas são desta
         #: lista): uma edição depois disso não troca o glifo de uma correção.
         self._gids: List[int] = []
-        #: As palavras do Gemma por página (índice), nesta sessão (`perguntar_ao_gemma`).
-        self.do_gemma: dict = {}
-        #: Os recortes que o Gemma já leu, do `gemma.json` do projeto (lido no primeiro pedido).
-        self._leituras_do_gemma: Optional[dict] = None
+        #: A opinião do Gemma: as palavras dele por página e a pergunta em curso.
+        self.o_gemma = OpiniaoDoGemma(self)
         pagina.eventos.ligar("pagina_trocou", self._pagina_trocou)
 
     def esquecer_projeto(self) -> None:
+        """Outro projeto: a pergunta em curso para e não grava nem mostra nada (CA-G1.6)."""
         self.lexico, self.ignoradas, self._idioma_avisado = None, set(), set()
-        self.do_gemma, self._leituras_do_gemma = {}, None
+        self.o_gemma.esquecer()
+
+    def largar_gemma(self) -> None:
+        """Fechar ou trocar de projeto: a pergunta em curso não grava nem mostra mais nada."""
+        self.o_gemma.largar()
 
     def _pagina_trocou(self) -> None:
         self.desconhecidas, self.posicao, self._gids = [], 0, []
@@ -107,7 +111,7 @@ class ControladorDeVerificacao:
         A do Gemma, se a página já tem, vem antes: na mesma palavra, a sugestão da camada
         (tipográfica) fica por cima da dele."""
         p = self.pagina
-        self._opinar(self.do_gemma.get(p.indice), gemma.MOTIVO)
+        self._opinar(self.o_gemma.palavras(), gemma.MOTIVO)
         try:
             self._opinar(camada.da_pagina(p.projeto, getattr(p, "fonte", None), p.indice),
                          camada.MOTIVO)
@@ -123,49 +127,16 @@ class ControladorDeVerificacao:
                                                          palavras, self.lexico, motivo)
                               if d.palavra.lower() not in fora]
 
+    @property
+    def gemma_rodando(self) -> bool:
+        return self.o_gemma.rodando
+
+    def cancelar_gemma(self) -> None:
+        self.o_gemma.cancelar()
+
     def perguntar_ao_gemma(self) -> None:
-        """A segunda opinião do Gemma 4 na página aberta (`gemma.py`), em segundo plano: só os
-        recortes que ele ainda não leu vão ao Ollama. Depois, a verificação é recontada com
-        as palavras dele."""
-        p = self.pagina
-        if p.projeto is None or p.matriz is None or not p.boxes:
-            return
-        if self.lexico is None:
-            p._avisar("Abra a verificação (F7) antes de perguntar ao Gemma: ele opina com o "
-                      "léxico do livro.", AVISO_LONGO_MS)
-            return
-        indice, projeto = p.indice, p.projeto
-        imagem, boxes = p.matriz, list(p.boxes)
-        if self._leituras_do_gemma is None:
-            self._leituras_do_gemma = gemma.carregar(projeto.pasta)
-        guardadas = dict(self._leituras_do_gemma)
-
-        def preparar():
-            def trabalho(progresso):
-                cliente = gemma.ClienteDoOllama()
-                cliente.conferir()
-                palavras, lidos = gemma.ler_a_pagina(imagem, boxes, cliente, guardadas,
-                                                     progresso)
-                if lidos:
-                    gemma.gravar(projeto, guardadas)
-                return palavras, lidos
-
-            def pronto(resultado):
-                palavras, lidos = resultado
-                self._leituras_do_gemma = guardadas
-                self.do_gemma[indice] = palavras
-                if p.indice != indice:
-                    return
-                self.recontar(self.posicao)
-                novas = sum(1 for d in self.desconhecidas if d.motivo == gemma.MOTIVO)
-                sugere = sum(1 for d in self.desconhecidas
-                             if d.quem_sugere == gemma.MOTIVO and d.motivo != gemma.MOTIVO)
-                p._avisar(f"O Gemma leu a página ({lidos} recorte(s) novo(s)): discorda em "
-                          f"{novas} palavra(s) aceita(s) e sugere em {sugere} das marcadas.",
-                          AVISO_LONGO_MS)
-            return trabalho, pronto
-
-        p.tarefa("Perguntando ao Gemma", preparar, falhou=p._falhou("Gemma"))
+        """A segunda opinião do Gemma 4 na página aberta (`gemma_na_verificacao`)."""
+        self.o_gemma.perguntar()
 
     def _conferir_o_idioma(self) -> None:
         """O texto da página noutro idioma que o do projeto: as palavras que o léxico marca

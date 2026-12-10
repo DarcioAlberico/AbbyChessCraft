@@ -315,9 +315,26 @@ def _partir_ou_juntar(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence
         if i >= 1 and j >= k:
             saida.append((_distancia(a[i - 1], "".join(b[j - k:j])), (1, k), PARTIR))
         if i >= k and j >= 1 and _na_mesma_linha(ocr[i - k:i]):
-            saida.append((_distancia("".join(a[i - k:i]), b[j - 1]), (k, 1), JUNTAR))
+            saida.append((_distancia("".join(a[i - k:i]), b[j - 1]), (k, 1),
+                          _limiar_de_juntar(a[i - k:i], b[j - 1])))
     saida = [(d + _PRECO_DE_PARTIR, p) for d, p, limiar in saida if 1 - d >= limiar]
     return saida + _quebras(ocr, a, b, i, j)
+
+
+def _limiar_de_juntar(do_ocr: Sequence[str], lida: str) -> float:
+    """`JUNTAR`, ou nenhum quando as duas do OCR são pedaços da lida (`_pedacos`)."""
+    return 0.0 if len(do_ocr) == 2 and _pedacos(do_ocr[0], do_ocr[1], lida) else JUNTAR
+
+
+def _pedacos(antes: str, depois: str, lida: str) -> bool:
+    """Se `antes` e `depois` cabem em `lida`, nessa ordem, um deles numa ponta, e cobrem ao
+    menos metade dela: o OCR partiu a palavra e perdeu letras ("Jo" e "am" de "Jogam", "acr"
+    e "ícios" de "sacrifícios", Seirawan, p. 25 e 26). Juntos ficam abaixo de `JUNTAR`, e a
+    palavra inteira ia para um dos pedaços, com o outro sem par."""
+    if not antes or not depois or 2 * (len(antes) + len(depois)) < len(lida):
+        return False
+    inicio, fim = lida.find(antes), lida.rfind(depois)
+    return 0 <= inicio <= fim - len(antes) and (inicio == 0 or fim + len(depois) == len(lida))
 
 
 def _quebras(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],

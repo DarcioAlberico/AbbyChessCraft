@@ -189,6 +189,30 @@ def test_sem_o_hifen_a_linha_de_baixo_nao_junta():
         ("depois", ocr[0].caixa), ("deDc5", ocr[2].caixa)]
 
 
+def test_os_pedacos_da_palavra_partida_juntam_mesmo_com_letra_perdida():
+    """Seirawan, p. 25, 26 e 34: o OCR partiu a palavra e perdeu letras ("Jo am" de "Jogam",
+    "acr ícios" de "sacrifícios", "e dente," de "evidente,"); juntos ficam abaixo de JUNTAR, e a
+    palavra inteira ia para um dos pedaços, com o outro sem par ("Jo Jogam" ao aceitar)."""
+    for pedacos, lida in ((["Jo", "am"], "Jogam"), (["acr", "ícios"], "sacrifícios"),
+                          (["e", "dente,"], "evidente,")):
+        ocr = _ocr("as", *pedacos, "brancas")
+        lidas = gemma.alinhar(ocr, f"as {lida} brancas")
+        assert [(p.texto, p.caixa) for p in lidas] == [
+            ("as", ocr[0].caixa), (lida, (100, 0, 290, 20)), ("brancas", ocr[3].caixa)]
+
+
+def test_a_palavra_inteira_seguida_de_outra_nao_vira_pedaco():
+    """Os pedaços têm de caber em ordem na palavra lida: "vantagem e" não é "vantagem" (o "e"
+    não cabe depois), nem "porque s" é "porque"."""
+    ocr = _ocr("vantagem", "e", "dente,")
+    lidas = gemma.alinhar(ocr, "vantagem evidente,")
+    assert [p.texto for p in lidas] == ["vantagem", "evidente,"]
+    assert lidas[0].caixa == ocr[0].caixa
+    assert not gemma._pedacos("porque", "s", "porque")
+    # Pedaços curtos demais para a palavra: "a" e "o" não são "amigo".
+    assert not gemma._pedacos("a", "o", "amigo")
+
+
 def test_o_trema_que_o_gemma_tira_volta():
     """O livro é de antes do Acordo: o Gemma escreve "tranquilo" onde se lê "tranqüilo"."""
     lidas = gemma.alinhar(_ocr("muito", "tranqüi1o", "tranqüilo"), "muito tranquilo tranquilo")

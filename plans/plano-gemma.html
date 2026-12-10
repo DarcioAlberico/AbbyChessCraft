@@ -358,7 +358,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <li><input type="checkbox" id="CA-G1.4"><label for="CA-G1.4"><span class="id">CA-G1.4</span> Com o vigia disparado no 2.º recorte de 5, o <code>gemma.json</code> tem o 1.º e o 2.º, e o pedido de descarregar foi feito.</label></li>
   <li><input type="checkbox" id="CA-G1.5"><label for="CA-G1.5"><span class="id">CA-G1.5</span> Um F5 pedido durante a pergunta começa depois do recorte em curso, nunca junto (ordem registrada pelos falsos).</label></li>
   <li><input type="checkbox" id="CA-G1.6"><label for="CA-G1.6"><span class="id">CA-G1.6</span> Trocar de projeto com a pergunta em curso não grava nem mostra nada dela no novo (como CA-L2.8).</label></li>
-  <li><input type="checkbox" id="CA-G1.7"><label for="CA-G1.7"><span class="id">CA-G1.7</span> Medido na máquina: 10 páginas seguidas do Seirawan num processo só, RAM livre mínima ≥ 1,5 GB, nenhuma parada do vigia.</label></li>
+  <li><input type="checkbox" id="CA-G1.7"><label for="CA-G1.7"><span class="id">CA-G1.7</span> Medido na máquina: 10 páginas seguidas do Seirawan num processo só, RAM livre mínima ≥ 1 GB (era 1,5 GB; decisão do usuário em 10/12/2026, por ser o que a folga de 1.024 MB garante), nenhuma parada do vigia.</label></li>
 </ul>
 <dl class="ficha">
   <dt>Depende de</dt><dd>—</dd>
@@ -366,6 +366,19 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <dt>Carga</dt><dd>Suíte rápida com falsos; CA-G1.7 sozinho, com <code>ollama stop</code> antes.</dd>
   <dt>Pronto quando</dt><dd>Os CA passam e as 684 opiniões da régua não mudam.</dd>
 </dl>
+<p class="registro"><b>Registro (G-1, 10/12/2026): como ficou.</b> A pergunta saiu da fila de tarefas e corre numa thread dela (<code>abbychess/pergunta_ao_gemma.py</code>); a verificação fala com ela por <code>abbychess/gemma_na_verificacao.py</code>. A régua segue em 684 opiniões e 620 certas. Três desvios do texto acima:
+<b>(1) A guarda de altura é por linha do recorte, não do recorte.</b> Um recorte de 4 linhas chega a 6,7 alturas medianas nas 32 páginas da régua; as "6 alturas" do recorte cortariam esses. A guarda ficou em <code>ALTURA_POR_LINHA = 6</code> alturas por linha. O maior caso legítimo medido foi 3,0, um título de 158 px numa linha na p. 41. O primeiro corte, 3,0, tirou esse título e uma certa da régua. A p. 157 antes de <code>_faixas</code> dava 26.
+<b>(2) A exclusão mútua é uma vez de leitores e escritor (<code>abbychess/carga.py</code>), por ordem de chegada.</b> As leituras ao servidor (F5, reler, lote, áreas, diagramas) seguem juntas entre si, e o F5 continua passando na frente do lote (CA-11.8). Cada recorte do Gemma roda sozinho. O F5 pedido durante um recorte entra antes do recorte seguinte, e o recorte pedido durante uma página do lote entra antes da página seguinte. A vez só vale no processo da interface.
+<b>(3) O orçamento vem antes de qualquer pedido.</b> Nem o <code>conferir()</code> sai com RAM de menos.
+O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o relógio (CA-Q-T2). Ele vem de não haver pedido nem modelo, e o teste afirma isso pelo cliente que falha a qualquer HTTP.</p>
+<p class="registro"><b>CA-G1.7, medida em 10/12/2026:</b> as p. 22–29, 31 e 32 do Seirawan rodaram num processo só, com o Ollama parado antes e o orçamento fora da frente para medir o pico. O vigia de 0,8 GB seguiu valendo.</p>
+<ul>
+<li>As 10 páginas leram 103 recortes em 10 min 4 s, sem parada do vigia. O modelo foi descarregado no fim de cada página.</li>
+<li>A RAM livre foi de 5,2 GB a <b>1,22 GB</b> no mínimo, já na 1.ª página. Isso ficou abaixo do 1,5 GB do critério original.</li>
+<li>A queda foi de 4.001 MB, mais que a memória do processo do Ollama (2,9 GB). O pico do E2B virou 4.100 MB. O E4B segue em 8.000 MB, do estudo, sem medida nova.</li>
+<li>A causa é a folga: o orçamento (pico + 1.024 MB) só garante cerca de 1 GB livre. Os 1,5 GB pedem uma folga de 1.536 MB, e com ela esta máquina, com 5,2 GB livres hoje, não pergunta.</li>
+<li><b>Decisão do usuário (10/12/2026): aceitar 1 GB no critério.</b> A folga segue em 1.024 MB, e com isso a CA-G1.7 passa (1,22 GB ≥ 1 GB, sem parada do vigia).</li>
+</ul>
 </div>
 </details>
 

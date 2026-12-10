@@ -17,6 +17,7 @@ from typing import Callable, Dict, Optional, Sequence, Tuple
 from core.box_model import BoxEntry
 
 from abbychess import arrumacao
+from abbychess import carga
 from abbychess.avisos import AVISO_LONGO_MS
 from abbychess import contexto
 from abbychess import edicao as ed
@@ -127,9 +128,10 @@ class PonteDeLeitura:
         regua = self._p.projeto.resumo.regua_do_negrito(sem_o_pid=pagina.pid)
 
         def trabalho(progresso):
-            if servidor is None:
-                return sl.ler_pagina(imagem, zonas, marcados, leitor, regua_do_livro=regua,
-                                     progresso=progresso)
+            if servidor is None:                # sem servidor: a vez da carga é aqui (G1-f5)
+                with carga.VEZ.leitura():
+                    return sl.ler_pagina(imagem, zonas, marcados, leitor,
+                                         regua_do_livro=regua, progresso=progresso)
             try:
                 lida = servidor.chamar("ler_pagina", (imagem, zonas, marcados, regua),
                                        timeout=sl.TEMPO_DO_PEDIDO)
@@ -194,8 +196,10 @@ class PonteDeLeitura:
 
         def trabalho(progresso):
             if servidor is None:
-                resumo = pg.ler_boxes(imagem, lidos, leitor, so_pendentes=not tudo,
-                                      progresso=progresso, pendentes=pendentes, nao_ler=nao_ler)
+                with carga.VEZ.leitura():
+                    resumo = pg.ler_boxes(imagem, lidos, leitor, so_pendentes=not tudo,
+                                          progresso=progresso, pendentes=pendentes,
+                                          nao_ler=nao_ler)
                 return lidos, resumo
             try:
                 relidos, amostras, resumo = servidor.chamar(

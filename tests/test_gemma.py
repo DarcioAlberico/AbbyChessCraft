@@ -216,6 +216,17 @@ def test_os_pedacos_da_palavra_partida_juntam_mesmo_com_letra_perdida():
             ("as", ocr[0].caixa), (lida, (100, 0, 290, 20)), ("brancas", ocr[3].caixa)]
 
 
+def test_a_palavra_colada_de_muitas_parte_em_todas():
+    """Seirawan, p. 159: "apartidaparanã0ver27...Re7" é "a partida para não ver 27...Re7".
+    Partindo em até 3, o "a" ia para "abandonam" ("abandonam a"), e a caixa partida punha o
+    "a" em cima do "m"."""
+    ocr = _ocr("pretas", "abandonam", "apartidaparanã0ver27...Re7", "28.Cxd5+")
+    lidas = gemma.alinhar(ocr, "pretas abandonam a partida para não ver 27...Re7 28.Cxd5+")
+    assert [p.texto for p in lidas] == [
+        "pretas", "abandonam", "a", "partida", "para", "não", "ver", "27...Re7", "28.Cxd5+"]
+    assert lidas[1].caixa == ocr[1].caixa
+
+
 def test_a_palavra_inteira_seguida_de_outra_nao_vira_pedaco():
     """Os pedaços têm de caber em ordem na palavra lida: "vantagem e" não é "vantagem" (o "e"
     não cabe depois), nem "porque s" é "porque"."""

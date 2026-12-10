@@ -9,9 +9,12 @@ import pytest
 from core.box_model import BoxEntry
 
 from abbychess import contexto
+from abbychess import resumo_do_livro as rl
 from abbychess import pagina as pg
 from abbychess.leitor import FONTE_LIVRO, FONTE_MANUAL, FONTE_NATIVA
 from abbychess.projeto import Limiares, pendentes_pelo_histograma, resumo_das_confiancas
+from tests.formas_do_l_e_1 import (_FORMA_DO_GRAU, _L_COMO_UM, _REFERENCIAS, _UM_COMO_L,
+                                   _linha_de_formas)
 
 
 def _marcados(palavra: str) -> str:
@@ -253,10 +256,11 @@ def _linha_medida(texto: str, x0: int = 40, altos=(), baixos=()):
     return boxes
 
 
-def _sugestoes_da_linha(boxes):
+def _sugestoes_da_linha(boxes, forma_do_livro=None):
     from abbychess import texto as tx
 
     pagina = tx.pagina_avulsa(boxes)
+    pagina.forma_do_livro = forma_do_livro
     sugestoes = contexto.sugestoes(pagina)
     return {k: sugestoes[b.gid] for k, b in enumerate(pagina.boxes) if b.gid in sugestoes}
 
@@ -343,3 +347,226 @@ def test_a_casa_solta_da_inglesa_e_provavel(palavra):
 
 def test_a_casa_inglesa_lida_com_o_por_q_pede_a_troca():
     assert contexto.julgar_palavra(list("OB4")) == ["Q", None, None]
+
+
+# ----------------------------------------------------------------------
+# O l e o 1 que a palavra sozinha não decide: "el" é e1, "al" é a1, "Tel" é Te1
+# ----------------------------------------------------------------------
+
+def _trocadas(texto: str) -> list:
+    """As palavras da linha que a página desmente: (lida, com as sugestões)."""
+    sugestoes = _sugestoes_da_linha(_linha(texto))
+    saida, k = [], 0
+    for palavra in texto.split():
+        trocada = "".join(sugestoes.get(k + j, c) for j, c in enumerate(palavra))
+        if trocada != palavra:
+            saida.append((palavra, trocada))
+        k += len(palavra)
+    return saida
+
+
+@pytest.mark.parametrize("texto, trocadas", [
+    ("las blancas juegan con e1 alfil y las negras", [("e1", "el")]),
+    ("las negras llevan a1 rey y su torre al flanco", [("a1", "al")]),
+    ("las blancas y las negras luchan por e1 control de1 centro",
+     [("e1", "el"), ("de1", "del")]),
+    ("De1 mismo modo las blancas y las negras", [("De1", "Del")]),
+])
+def test_o_artigo_do_espanhol_lido_como_casa(texto, trocadas):
+    """No espanhol as palavras mais comuns também são casas: "e1 alfil" é "el alfil". A prosa
+    em volta decide, e só na página em espanhol."""
+    assert _trocadas(texto) == trocadas
+
+
+@pytest.mark.parametrize("texto, trocadas", [
+    # A seguinte também lida com algarismo (Grau, Rudimentos: "e1 b1anco", "e1 a1fi1").
+    ("las blancas y las negras con e1 caba11o", [("e1", "el"), ("caba11o", "caballo")]),
+    # "el que", "el de": o artigo do relativo (Grau, p. 35 e 158).
+    ("las blancas y las negras: e1 que juega gana", [("e1", "el")]),
+    ("las blancas y las negras pierden e1 de su rey", [("e1", "el")]),
+    # A palavra partida no fim da linha não é o "es" nem o "se" (Grau: "e1 es-", "e1 se-").
+    ("las blancas y las negras: e1 es- tudio", [("e1", "el")]),
+])
+def test_o_artigo_do_espanhol_com_a_seguinte_lida_errada(texto, trocadas):
+    assert _trocadas(texto) == trocadas
+
+
+def test_o_artigo_do_espanhol_no_fim_da_linha():
+    """O artigo no fim da linha tem a seguinte na linha de baixo (Grau: "jugadas e1 / ca-")."""
+    char, linhas = {}, []
+    for texto in ("las blancas y las negras juegan con e1", "alfil y su torre", "a1"):
+        linha = []
+        for palavra in texto.split():
+            linha.append(list(range(len(char), len(char) + len(palavra))))
+            char.update(zip(linha[-1], palavra))
+        linhas.append(linha)
+    um_do_e1 = linhas[0][-1][1]
+    assert contexto._artigos_do_espanhol(linhas, char) == {um_do_e1: "l"}   # o último fica
+
+
+@pytest.mark.parametrize("texto", [
+    "las blancas y las negras: las torres en a1 c1 y su rey",  # a seguinte é casa
+    "las blancas llevan la torre de a1 a e1 y las negras",   # "de el" e "a el" não existem
+    "las blancas y las negras: la casilla e1 es débil",
+    "las blancas juegan con la torre en e1, y las negras",    # a pontuação colada
+    "las blancas y las negras con a1 y e1 libres",            # duas casas ligadas
+    "las blancas juegan 1.e4 e5 2.Cf3 Cc6 3.Te1 y las negras",
+])
+def test_a_casa_na_prosa_do_espanhol_fica(texto):
+    assert _trocadas(texto) == []
+
+
+@pytest.mark.parametrize("texto", [
+    "the white rook goes from a1 to e1 rook and the bishop",
+    "as brancas jogam com a torre em e1 contra o rei",
+])
+def test_a_casa_fora_do_espanhol_fica(texto):
+    assert _trocadas(texto) == []
+
+
+@pytest.mark.parametrize("texto, trocadas", [
+    ("15.Tf1 Tel 16.Cf3 Cc6", [("Tel", "Te1")]),
+    ("15.Tf1 Del 16.Cf3", [("Del", "De1")]),
+    ("15.Rf1 Rel 16.Nf3", [("Rel", "Re1")]),
+])
+def test_a_letra_entre_dois_lances_e_o_algarismo(texto, trocadas):
+    """"Tel" sozinho é palavra; entre dois lances, é o Te1 com o 1 lido l."""
+    assert _trocadas(texto) == trocadas
+
+
+@pytest.mark.parametrize("texto", ["15.Tf1 Del mismo modo", "Del 16.Cf3", "15.Tf1 y 16.Cf3"])
+def test_a_palavra_ao_lado_de_um_lance_so_fica(texto):
+    assert _trocadas(texto) == []
+
+
+@pytest.mark.parametrize("texto, trocadas", [
+    # Grau, Rudimentos: o número do lance partido pelo segmentador, com o 1 lido l.
+    ("podría seguir l 8.Cg5+ Rg8", [("l", "1")]),
+    ("seguiría l 5.♘xd4 ♘xd4", [("l", "1")]),
+    ("si l 7...Rd7, Cf3", [("l", "1")]),
+    ("así, a l .Ae3, el alfil", [("l", "1")]),
+    ("en la posición l 1. Ad7", [("l", "1")]),
+])
+def test_o_numero_do_lance_partido(texto, trocadas):
+    """"l 8.Cg5+" é o 18.Cg5+ que o segmentador partiu, com o 1 lido l: o lance logo depois
+    decide, como o "l ...d3" das pretas."""
+    assert _trocadas(texto) == trocadas
+
+
+@pytest.mark.parametrize("texto", [
+    "las blancas o 15.Cf3 y las negras",   # "o" é a conjunção: o 0 não começa o número
+    "la casilla l 6 casillas más",         # sem o ponto do número do lance
+    "veamos l .y las negras",              # depois do ponto não há lance
+    "veamos l 6. y las negras",            # o número sem lance depois
+])
+def test_a_letra_antes_de_numero_sem_lance_fica(texto):
+    assert _trocadas(texto) == []
+
+
+# ----------------------------------------------------------------------
+# A forma do l e do 1: a altura e a largura que a página mede
+# ----------------------------------------------------------------------
+
+def _trocadas_pela_forma(texto: str, forma_do_livro=None, **formas) -> list:
+    lido = texto.replace(_UM_COMO_L, "1").replace(_L_COMO_UM, "l")
+    sugestoes = _sugestoes_da_linha(_linha_de_formas(texto, **formas), forma_do_livro)
+    saida, k = [], 0
+    for palavra in lido.split():
+        trocada = "".join(sugestoes.get(k + j, c) for j, c in enumerate(palavra))
+        if trocada != palavra:
+            saida.append((palavra, trocada))
+        k += len(palavra)
+    return saida
+
+
+@pytest.mark.parametrize("texto, trocadas", [
+    # O 1 com a forma do l, onde a troca faz palavra (Grau: "1a", "10s", "materia1,").
+    (f"{_REFERENCIAS} y ¹a casa", [("1a", "la")]),
+    (f"{_REFERENCIAS} todos ¹0s peones", [("10s", "los")]),
+    (f"{_REFERENCIAS} su materia¹, y", [("materia1,", "material,")]),
+    # O l com a forma do 1, onde a troca faz número ao lado de um número ou lance (Grau:
+    # "9 l," é "91,", "l 5.♕g5+" é "15.", e "''gl").
+    (f"{_REFERENCIAS} 87, 9 ł, 12", [("l,", "1,")]),
+    (f"{_REFERENCIAS} en ''gł'' y", [("''gl''", "''g1''")]),
+    # O 1 no começo antes de consoante é o I (Aagaard, p. 94: "It is not possible").
+    (f"{_REFERENCIAS} so ¹t is", [("1t", "It")]),
+])
+def test_a_forma_decide_o_l_e_o_1(texto, trocadas):
+    assert _trocadas_pela_forma(texto) == trocadas
+
+
+@pytest.mark.parametrize("texto", [
+    f"{_REFERENCIAS} y 1a casa",          # o ordinal com a forma do 1 fica
+    f"{_REFERENCIAS} todo eł peón",       # palavra de letras: "el" não vira casa pela forma
+    f"{_REFERENCIAS} y ¹. casa",          # o número com a forma do l: a palavra decide
+    "las blancas llegan 1. y 10. y ¹a",   # dois 1 de referência só: a página não mede
+    f"{_REFERENCIAS} as black ł would",   # o I do inglês sem número ao lado (Aagaard)
+    f"{_REFERENCIAS} g5-pawn. ł am",      # a vizinha tem algarismo, mas é prosa (p. 507)
+])
+def test_a_forma_nao_decide(texto):
+    assert _trocadas_pela_forma(texto) == []
+
+
+def test_a_forma_nao_faz_maiuscula_depois_de_minuscula():
+    """Grau, p. 134: "11," lido "11S"; o "llS" da troca não é palavra. (O S baixo vira s pela
+    altura, `_pela_linha`: outra regra.)"""
+    trocadas = _trocadas_pela_forma(f"{_REFERENCIAS} núms. ¹1S 12")
+    assert [t for t in trocadas if t[1].startswith("l")] == []
+
+
+def test_a_pagina_sem_diferenca_entre_o_l_e_o_1_nao_decide():
+    """Mirkovic, *Chess School 1*: o l e o 1 da fonte têm a mesma caixa."""
+    assert _trocadas_pela_forma(f"{_REFERENCIAS} y ¹a casa", forma_do_um=(29, 7)) == []
+
+
+def test_a_pagina_que_nao_mede_usa_a_forma_do_livro():
+    """Grau: 87 das 203 páginas não têm três l e três 1 de referência; a forma do livro (os
+    rótulos do contexto das outras páginas) decide nelas."""
+    assert _trocadas_pela_forma("las negras y ¹a casa") == []
+    assert _trocadas_pela_forma("las negras y ¹a casa", _FORMA_DO_GRAU) == [("1a", "la")]
+
+
+def test_a_pagina_que_mede_decide_sem_o_livro():
+    """A página com referências que mostram o l e o 1 iguais não usa a forma do livro."""
+    assert _trocadas_pela_forma(f"{_REFERENCIAS} y ¹a casa", _FORMA_DO_GRAU,
+                                forma_do_um=(29, 7)) == []
+
+
+#: Os artigos lidos como casa, com o l de 29×7: a regra do artigo os marca.
+_ARTIGOS = "e¹ alfil, e¹ rey, de¹ centro, a¹ flanco"
+
+
+def test_o_glifo_ja_julgado_nao_e_referencia_da_forma():
+    """Grau, p. 136 e 190: o "e1" do artigo conta como lance, e o l dele entrava nas
+    referências do 1 (13 de 16 na p. 136); com elas, a página media o l e o 1 iguais."""
+    assert ("1a", "la") in _trocadas_pela_forma(f"{_REFERENCIAS} {_ARTIGOS} y ¹a casa")
+
+
+def test_as_amostras_da_forma_sao_o_l_das_palavras_e_o_1_dos_numeros():
+    from abbychess import texto as tx
+
+    pagina = tx.pagina_avulsa(_linha_de_formas(f"{_REFERENCIAS} y ¹a casa"))
+    assert rl.amostras_da_forma(pagina) == {"l": {"29x7": 4}, "1": {"28x9": 3}}
+    # Os artigos lidos como casa, que o juízo marca, não são rótulos do 1.
+    pagina = tx.pagina_avulsa(_linha_de_formas(f"{_REFERENCIAS} {_ARTIGOS}"))
+    assert rl.amostras_da_forma(pagina) == {"l": {"29x7": 5}, "1": {"28x9": 3}}
+
+
+@pytest.mark.parametrize("amostras, forma", [
+    ([{"l": {"29x7": 2}, "1": {"28x9": 1}},
+      {"l": {"29x7": 1, "30x7": 1}, "1": {"28x9": 1, "28x12": 1}}], _FORMA_DO_GRAU),
+    ([{"l": {"29x7": 2}, "1": {"28x9": 5}}], None),         # dois l só
+    ([{"l": {"29x7": 3}, "1": {"29x7": 3}}], None),         # o Mirkovic: a mesma forma
+    ([None, {}], None),                                     # páginas sem amostras
+])
+def test_a_forma_do_livro_junta_as_paginas(amostras, forma):
+    assert rl.forma_do_livro(amostras) == forma
+
+
+def test_o_glifo_fora_das_duas_formas_nao_vota():
+    """Um 1 de 28×12 (o 1 largo do Grau) não está entre o l de 7 e o 1 de 9: a largura não
+    vota, e só a altura não basta quando as duas separam."""
+    boxes = _linha_de_formas(f"{_REFERENCIAS} y 1a casa")
+    k = len(f"{_REFERENCIAS}y".replace(" ", ""))
+    boxes[k] = replace(boxes[k], y1=120 - 29, x2=boxes[k].x1 + 12)
+    assert _sugestoes_da_linha(boxes) == {}

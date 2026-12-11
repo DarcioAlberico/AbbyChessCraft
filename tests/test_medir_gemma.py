@@ -31,6 +31,7 @@ def _opiniao(lido, sugestao, recorte=0):
 
 class _Falso:
     modelo = "falso"
+    versao = "v1"
 
     def __init__(self, *leituras):
         self.leituras = list(leituras)

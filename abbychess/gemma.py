@@ -72,10 +72,53 @@ PEDIDO = ("Transcribe the printed text in this image exactly as printed, line by
           "Keep the original spelling, punctuation, capitals and hyphens, even if they look "
           "wrong. Do not correct, translate, explain or add anything. Output only the text.")
 #: A versão do pedido entra na chave do recorte (G1-f1): mudar o pedido não reaproveita a
-#: leitura do outro. A "v1" é o pedido de antes da versão, com a chave de antes: os
-#: `gemma.json` que existem continuam valendo.
+#: leitura do outro. A "v1" é o pedido de antes da versão, com a chave de antes: as leituras
+#: dela ficam no `gemma.json` (CA-G7.1). Desde o G-7 o programa pergunta com o v2 da língua
+#: do projeto (`versao_do_projeto`); a "v1" fica de padrão só das funções que não recebem o
+#: projeto, como as dos testes.
 VERSAO_DO_PEDIDO = "v1"
 PEDIDOS = {"v1": PEDIDO}
+
+#: O pedido v2 (G-7) diz a língua do livro e, se o projeto pede, a grafia de antes do Acordo
+#: de 1990: o v1 não diz nada, e o E2B moderniza ("idéia" → "ideia") e tira acento. As
+#: instruções seguem em inglês, a língua em que o modelo as segue melhor; só o nome da
+#: língua muda. A versão leva a língua e a grafia ("v2-pt-antiga"), porque cada combinação é
+#: outro pedido e outra chave.
+LINGUAS = {"pt": "Brazilian Portuguese", "en": "English", "es": "Spanish", "de": "German",
+           "fr": "French", "it": "Italian", "nl": "Dutch", "ru": "Russian"}
+_GRAFIA_ANTIGA = ("The book uses the spelling from before the 1990 Portuguese Orthographic "
+                  "Agreement: keep every accent, diaeresis and hyphen exactly as printed (for "
+                  "example idéia, tranqüilo, vôo), even if it looks old-fashioned. ")
+
+
+def versao_v2(idioma: str, ortografia_antiga: bool = False) -> str:
+    """A versão do pedido v2 para a língua do projeto: "v2-pt", "v2-pt-antiga", "v2-en"."""
+    return f"v2-{idioma}" + ("-antiga" if ortografia_antiga else "")
+
+
+def versao_do_projeto(dados) -> str:
+    """A versão do pedido do projeto (decisão do usuário, 10/12/2026, G-7): o v2 da língua
+    dele, com a grafia de antes do Acordo se ele a pede. Nas 32 páginas do Seirawan, o
+    "v2-pt-antiga" deu 641 certas e 34 erradas, contra 620 e 41 do v1, no mesmo tempo."""
+    if dados is None:
+        return versao_v2("pt")
+    return versao_v2(getattr(dados, "idioma", "pt") or "pt",
+                     bool(getattr(dados, "ortografia_antiga", False)))
+
+
+def texto_do_pedido(versao: str) -> str:
+    """O texto do pedido de uma versão: o v1 de sempre, ou o v2 da língua e da grafia dela."""
+    if versao in PEDIDOS:
+        return PEDIDOS[versao]
+    partes = versao.split("-")
+    if partes[0] != "v2" or len(partes) < 2:
+        raise ValueError(f"versão de pedido desconhecida: {versao!r}")
+    lingua = LINGUAS.get(partes[1], partes[1])
+    antiga = _GRAFIA_ANTIGA if "antiga" in partes[2:] else ""
+    return (f"Transcribe the printed {lingua} text in this image exactly as printed, line by "
+            f"line. {antiga}Keep the original spelling, accents, punctuation, capitals and "
+            "hyphens, even if they look wrong or old-fashioned. Do not modernize, correct, "
+            "translate, explain or add anything. Output only the text.")
 
 #: O pico de RAM do Ollama com cada modelo, em MB (G1-f3): o maior medido, não a média.
 #: A queda da RAM livre com o modelo carregado, que é mais que a memória do processo do
@@ -157,7 +200,7 @@ class ClienteDoOllama:
         """O texto que o Gemma lê na imagem PNG. `caracteres` é quanto o OCR leu ali: a
         resposta não passa de uns dois tokens por caractere. O laço de repetição (o modo de
         falha próprio dos VLMs, que o Ollama aborta) é uma leitura vazia: sem opinião."""
-        dados = {"model": self.modelo, "prompt": PEDIDOS[self.versao], "stream": False,
+        dados = {"model": self.modelo, "prompt": texto_do_pedido(self.versao), "stream": False,
                  "think": False,
                  "images": [base64.b64encode(png).decode("ascii")], "keep_alive": MANTER,
                  "options": {"temperature": 0, "num_ctx": 4096,
@@ -629,7 +672,7 @@ def ler_a_pagina(imagem: np.ndarray, boxes: Sequence[BoxEntry], cliente: Cliente
         if progresso is not None:
             progresso(k, len(todos))
         png = png_do_recorte(imagem, recorte.caixa)
-        ch = chave(png, cliente.modelo)
+        ch = chave(png, cliente.modelo, cliente.versao)
         if ch not in guardadas:
             guardadas[ch] = cliente.ler(png, sum(len(p.texto) + 1 for p in recorte.palavras))
             lidos += 1
@@ -685,12 +728,13 @@ def gravar(projeto, guardadas: Dict[str, str],
 
 
 def palavras_guardadas(imagem: np.ndarray, boxes: Sequence[BoxEntry], guardadas: Dict[str, str],
-                       modelo: str = MODELO) -> Optional[List[camada.PalavraDaCamada]]:
+                       modelo: str = MODELO, versao: str = VERSAO_DO_PEDIDO,
+                       ) -> Optional[List[camada.PalavraDaCamada]]:
     """As palavras do Gemma na página só com as leituras guardadas, sem o Ollama (G1-f2);
     None se algum recorte dela ainda não foi lido."""
     saida: List[camada.PalavraDaCamada] = []
     for recorte in recortes(boxes):
-        leitura = guardadas.get(chave(png_do_recorte(imagem, recorte.caixa), modelo))
+        leitura = guardadas.get(chave(png_do_recorte(imagem, recorte.caixa), modelo, versao))
         if leitura is None:
             return None
         saida += alinhar(recorte.palavras, leitura)

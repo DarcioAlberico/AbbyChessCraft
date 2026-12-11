@@ -1,0 +1,418 @@
+{
+ "medida": "gemma-base",
+ "data": "2026-12-10",
+ "git": {
+  "commit": "1da8e35",
+  "arvore_suja": true,
+  "arquivos_sujos": [
+   "M abbychess/app/janela.py",
+   "M abbychess/app/opcoes.py",
+   "M abbychess/dados_do_projeto.py",
+   "M abbychess/gemma.py",
+   "M abbychess/gemma_na_verificacao.py",
+   "M abbychess/padroes_do_livro.py",
+   "M ferramentas/medir_gemma.py",
+   "M tests/test_documento_edicao.py",
+   "M tests/test_gemma.py",
+   "M tests/test_medir_gemma.py",
+   "M tests/test_pergunta_ao_gemma.py"
+  ]
+ },
+ "modelo": "gemma4:e2b-it-qat",
+ "segundos": 26.0,
+ "versao_do_pedido": "v2-pt-antiga",
+ "paginas": {
+  "22": {
+   "opinioes": 11,
+   "certa": 10,
+   "meio": 0,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 12,
+   "sem_leitura": 0,
+   "recortes_com_marca": 8,
+   "certas_fora_das_marcas": 0
+  },
+  "23": {
+   "opinioes": 23,
+   "certa": 23,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 9,
+   "sem_leitura": 0,
+   "recortes_com_marca": 9,
+   "certas_fora_das_marcas": 0
+  },
+  "24": {
+   "opinioes": 28,
+   "certa": 26,
+   "meio": 0,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 11,
+   "sem_leitura": 0,
+   "recortes_com_marca": 10,
+   "certas_fora_das_marcas": 0
+  },
+  "25": {
+   "opinioes": 27,
+   "certa": 25,
+   "meio": 0,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 10,
+   "sem_leitura": 0,
+   "recortes_com_marca": 9,
+   "certas_fora_das_marcas": 0
+  },
+  "26": {
+   "opinioes": 21,
+   "certa": 19,
+   "meio": 1,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 11,
+   "sem_leitura": 0,
+   "recortes_com_marca": 8,
+   "certas_fora_das_marcas": 0
+  },
+  "27": {
+   "opinioes": 38,
+   "certa": 37,
+   "meio": 0,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 11,
+   "sem_leitura": 0,
+   "recortes_com_marca": 10,
+   "certas_fora_das_marcas": 0
+  },
+  "28": {
+   "opinioes": 31,
+   "certa": 29,
+   "meio": 0,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 11,
+   "sem_leitura": 0,
+   "recortes_com_marca": 10,
+   "certas_fora_das_marcas": 0
+  },
+  "29": {
+   "opinioes": 22,
+   "certa": 19,
+   "meio": 1,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 8,
+   "sem_leitura": 0,
+   "recortes_com_marca": 8,
+   "certas_fora_das_marcas": 0
+  },
+  "30": {
+   "opinioes": 0,
+   "certa": 0,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 0,
+   "sem_leitura": 0,
+   "recortes_com_marca": 0,
+   "certas_fora_das_marcas": 0
+  },
+  "31": {
+   "opinioes": 12,
+   "certa": 10,
+   "meio": 0,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 7,
+   "sem_leitura": 0,
+   "recortes_com_marca": 7,
+   "certas_fora_das_marcas": 0
+  },
+  "32": {
+   "opinioes": 33,
+   "certa": 31,
+   "meio": 0,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 13,
+   "sem_leitura": 0,
+   "recortes_com_marca": 11,
+   "certas_fora_das_marcas": 0
+  },
+  "33": {
+   "opinioes": 23,
+   "certa": 21,
+   "meio": 0,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 9,
+   "sem_leitura": 0,
+   "recortes_com_marca": 9,
+   "certas_fora_das_marcas": 0
+  },
+  "34": {
+   "opinioes": 11,
+   "certa": 11,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 8,
+   "sem_leitura": 0,
+   "recortes_com_marca": 6,
+   "certas_fora_das_marcas": 0
+  },
+  "35": {
+   "opinioes": 23,
+   "certa": 21,
+   "meio": 1,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 9,
+   "sem_leitura": 0,
+   "recortes_com_marca": 8,
+   "certas_fora_das_marcas": 0
+  },
+  "36": {
+   "opinioes": 24,
+   "certa": 23,
+   "meio": 0,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 14,
+   "sem_leitura": 0,
+   "recortes_com_marca": 11,
+   "certas_fora_das_marcas": 0
+  },
+  "37": {
+   "opinioes": 18,
+   "certa": 18,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 10,
+   "sem_leitura": 0,
+   "recortes_com_marca": 8,
+   "certas_fora_das_marcas": 1
+  },
+  "38": {
+   "opinioes": 15,
+   "certa": 14,
+   "meio": 1,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 10,
+   "sem_leitura": 0,
+   "recortes_com_marca": 8,
+   "certas_fora_das_marcas": 0
+  },
+  "39": {
+   "opinioes": 22,
+   "certa": 21,
+   "meio": 1,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 11,
+   "sem_leitura": 0,
+   "recortes_com_marca": 7,
+   "certas_fora_das_marcas": 1
+  },
+  "40": {
+   "opinioes": 15,
+   "certa": 13,
+   "meio": 1,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 12,
+   "sem_leitura": 0,
+   "recortes_com_marca": 9,
+   "certas_fora_das_marcas": 0
+  },
+  "41": {
+   "opinioes": 25,
+   "certa": 25,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 9,
+   "sem_leitura": 0,
+   "recortes_com_marca": 9,
+   "certas_fora_das_marcas": 0
+  },
+  "42": {
+   "opinioes": 36,
+   "certa": 36,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 12,
+   "sem_leitura": 0,
+   "recortes_com_marca": 10,
+   "certas_fora_das_marcas": 1
+  },
+  "150": {
+   "opinioes": 37,
+   "certa": 35,
+   "meio": 1,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 14,
+   "sem_leitura": 0,
+   "recortes_com_marca": 13,
+   "certas_fora_das_marcas": 0
+  },
+  "151": {
+   "opinioes": 12,
+   "certa": 12,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 14,
+   "sem_leitura": 0,
+   "recortes_com_marca": 7,
+   "certas_fora_das_marcas": 0
+  },
+  "152": {
+   "opinioes": 28,
+   "certa": 26,
+   "meio": 0,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 12,
+   "sem_leitura": 0,
+   "recortes_com_marca": 8,
+   "certas_fora_das_marcas": 0
+  },
+  "153": {
+   "opinioes": 10,
+   "certa": 10,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 9,
+   "sem_leitura": 0,
+   "recortes_com_marca": 7,
+   "certas_fora_das_marcas": 0
+  },
+  "154": {
+   "opinioes": 0,
+   "certa": 0,
+   "meio": 0,
+   "errada": 0,
+   "a_conferir": 0,
+   "recortes": 1,
+   "sem_leitura": 0,
+   "recortes_com_marca": 0,
+   "certas_fora_das_marcas": 0
+  },
+  "155": {
+   "opinioes": 27,
+   "certa": 24,
+   "meio": 1,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 9,
+   "sem_leitura": 0,
+   "recortes_com_marca": 8,
+   "certas_fora_das_marcas": 1
+  },
+  "156": {
+   "opinioes": 29,
+   "certa": 26,
+   "meio": 1,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 15,
+   "sem_leitura": 0,
+   "recortes_com_marca": 13,
+   "certas_fora_das_marcas": 0
+  },
+  "157": {
+   "opinioes": 14,
+   "certa": 10,
+   "meio": 1,
+   "errada": 3,
+   "a_conferir": 0,
+   "recortes": 10,
+   "sem_leitura": 0,
+   "recortes_com_marca": 6,
+   "certas_fora_das_marcas": 0
+  },
+  "158": {
+   "opinioes": 26,
+   "certa": 25,
+   "meio": 0,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 13,
+   "sem_leitura": 0,
+   "recortes_com_marca": 11,
+   "certas_fora_das_marcas": 0
+  },
+  "159": {
+   "opinioes": 30,
+   "certa": 27,
+   "meio": 1,
+   "errada": 2,
+   "a_conferir": 0,
+   "recortes": 13,
+   "sem_leitura": 0,
+   "recortes_com_marca": 13,
+   "certas_fora_das_marcas": 0
+  },
+  "160": {
+   "opinioes": 15,
+   "certa": 14,
+   "meio": 0,
+   "errada": 1,
+   "a_conferir": 0,
+   "recortes": 7,
+   "sem_leitura": 0,
+   "recortes_com_marca": 6,
+   "certas_fora_das_marcas": 0
+  }
+ },
+ "blocos": {
+  "ajuste": "22-42",
+  "validacao": "150-160"
+ },
+ "contas": {
+  "ajuste": {
+   "opinioes": 458,
+   "certa": 432,
+   "meio": 6,
+   "errada": 20,
+   "a_conferir": 0,
+   "recortes": 207,
+   "sem_leitura": 0,
+   "recortes_com_marca": 175,
+   "certas_fora_das_marcas": 3
+  },
+  "validacao": {
+   "opinioes": 228,
+   "certa": 209,
+   "meio": 5,
+   "errada": 14,
+   "a_conferir": 0,
+   "recortes": 117,
+   "sem_leitura": 0,
+   "recortes_com_marca": 92,
+   "certas_fora_das_marcas": 1
+  },
+  "total": {
+   "opinioes": 686,
+   "certa": 641,
+   "meio": 11,
+   "errada": 34,
+   "a_conferir": 0,
+   "recortes": 324,
+   "sem_leitura": 0,
+   "recortes_com_marca": 267,
+   "certas_fora_das_marcas": 4
+  }
+ },
+ "sumidas": 33
+}

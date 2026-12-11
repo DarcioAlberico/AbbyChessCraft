@@ -267,6 +267,24 @@ def test_o_modo_das_pecas_fica_nas_opcoes_do_livro(j):
     assert bruto["notacao"] == "letras"
 
 
+def test_a_grafia_antiga_fica_nas_opcoes_e_muda_o_pedido_do_gemma(j):
+    """G-7: a opção vai ao projeto.json, e o pedido do Gemma passa a dizer a grafia."""
+    import json
+
+    from abbychess import gemma
+    from abbychess.app.opcoes import DialogoDeOpcoes
+
+    assert gemma.versao_do_projeto(j.projeto.dados) == "v2-pt"
+    dialogo = DialogoDeOpcoes(j.projeto.dados.limiares, j, ortografia_antiga=True)
+    assert dialogo.ortografia_antiga()
+    assert j.pagina.padroes_do_livro.definir_ortografia_antiga(True)
+    assert not j.pagina.padroes_do_livro.definir_ortografia_antiga(True)
+    j.pagina.padroes_do_livro._aplicar_limiares(j.projeto.dados.limiares)  # grava o projeto
+    bruto = json.loads((j.projeto.pasta / "projeto.json").read_text(encoding="utf-8"))
+    assert bruto["ortografia_antiga"] is True
+    assert gemma.versao_do_projeto(j.projeto.dados) == "v2-pt-antiga"
+
+
 def test_a_letra_que_faltou_sobre_tinta_sem_box_oferece_o_ctrl_m(j):
     import numpy as np
 

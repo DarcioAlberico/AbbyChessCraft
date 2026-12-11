@@ -356,10 +356,11 @@ def test_a_camada_do_pdf_sugere_no_campo(app, janela, monkeypatch):  # noqa: F81
 
 
 def test_o_gemma_relê_a_pagina_e_so_aponta(app, janela, monkeypatch):  # noqa: F811
-    """O botão do F7 manda a prosa ao Gemma (de mentira) em segundo plano: ele sugere na palavra
-    marcada e desmente uma aceita, e nenhum glifo muda. O recorte lido fica no projeto e não
-    volta ao Ollama."""
+    """O botão do F7 manda a prosa ao Gemma (de mentira) numa thread dele (G-1): ele sugere na
+    palavra marcada e desmente uma aceita, e nenhum glifo muda. O recorte lido fica no projeto
+    e não volta ao Ollama, e o modelo é descarregado no fim da página."""
     from abbychess import gemma
+    from tests.ajudantes import esperar
 
     pedidos = []
 
@@ -371,14 +372,21 @@ def test_o_gemma_relê_a_pagina_e_so_aponta(app, janela, monkeypatch):  # noqa: 
             pedidos.append(png)
             return "abc abc cab cab cab"
 
+        def descarregar(self):
+            descarregados.append(1)
+
+    descarregados = []
     monkeypatch.setattr(gemma, "ClienteDoOllama", _Falso)
+    monkeypatch.setattr(gemma, "ram_livre_mb", lambda: 64_000.0)    # o orçamento não é o teste
     _ler_a_mao(app, janela)
     antes = [b.char for b in boxes(janela)]
     janela.verificador.lexico = lexico.Lexico(palavras={"abc", "cab"})
     janela.verificar_texto()
     assert [d.palavra for d in janela.verificador.desconhecidas] == ["bca"]
     janela.verificacao.botao_gemma.click()
+    assert esperar(lambda: janela.verificador.o_gemma.pergunta is None)
     _esperar(app, janela)
+    assert descarregados == [1]
     assert [(d.palavra, d.motivo, d.sugestao) for d in janela.verificador.desconhecidas] == [
         ("abc", "gemma", "cab"), ("bca", "fora-do-dicionario", "cab")]
     assert "o Gemma lê" in janela.verificacao.lido.text()
@@ -389,5 +397,6 @@ def test_o_gemma_relê_a_pagina_e_so_aponta(app, janela, monkeypatch):  # noqa: 
     janela.verificador.esquecer_projeto()
     janela.verificador.lexico = lexico.Lexico(palavras={"abc", "cab"})
     janela.verificacao.botao_gemma.click()
+    assert esperar(lambda: janela.verificador.o_gemma.pergunta is None)
     _esperar(app, janela)
     assert len(pedidos) == n and len(janela.verificador.desconhecidas) == 2

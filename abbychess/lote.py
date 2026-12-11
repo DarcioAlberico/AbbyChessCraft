@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Deque, Dict, List, Optional, Sequence
 
 from abbychess import arrumacao
+from abbychess import carga
 from abbychess import pagina as pg
 from abbychess import editar_boxes as eb
 from abbychess import servidor_de_leitura as sl
@@ -370,7 +371,8 @@ class CondutorDoLote:
         def preparar():
             def trabalho(_progresso):
                 try:
-                    return ler(lambda: self.cancelado)
+                    with carga.VEZ.leitura(interativa=False):    # G1-f5: nunca com o Gemma
+                        return ler(lambda: self.cancelado)
                 except (sl.Cancelado, OSError, ValueError, IndexError) as erro:
                     return erro
             return trabalho, voltou

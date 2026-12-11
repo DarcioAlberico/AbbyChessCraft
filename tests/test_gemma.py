@@ -204,6 +204,26 @@ def test_sem_o_hifen_a_linha_de_baixo_nao_junta():
         ("depois", ocr[0].caixa), ("deDc5", ocr[2].caixa)]
 
 
+def test_a_palavra_partida_sem_o_hifen_fica_partida():
+    """CA-G4.1, Seirawan, p. 33: o OCR não leu o hífen de "joga-" / "dora", e o Gemma leu
+    "jogadora"; cada metade fica na caixa da sua, e nenhuma ganha a palavra inteira."""
+    ocr = _duas_linhas(["a", "joga"], ["dora", "perdeu"])
+    lidas = gemma.alinhar(ocr, "a jogadora perdeu")
+    assert [(p.texto, p.caixa) for p in lidas] == [
+        (t, o.caixa) for t, o in zip(["a", "joga", "dora", "perdeu"], ocr)]
+
+
+def test_sem_o_hifen_so_junta_quando_o_gemma_junta():
+    """CA-G4.2, Seirawan, p. 17: com o "de" e o "17...Dc5" lidos separados, cada palavra casa
+    com a sua; e uma metade que sozinha já é a lida ("pode" / "ria" com "pode") não junta."""
+    ocr = _duas_linhas(["depois", "de"], ["17...Dc5", "não"])
+    lidas = gemma.alinhar(ocr, "depois de 17...Dc5 não")
+    assert [(p.texto, p.caixa) for p in lidas] == [
+        (t, o.caixa) for t, o in zip(["depois", "de", "17...Dc5", "não"], ocr)]
+    perto = gemma.alinhar(_duas_linhas(["ele", "pode"], ["ria"]), "ele pode.")
+    assert [(p.texto, p.caixa[1]) for p in perto] == [("ele", 0), ("pode.", 0)]
+
+
 def test_os_pedacos_da_palavra_partida_juntam_mesmo_com_letra_perdida():
     """Seirawan, p. 25, 26 e 34: o OCR partiu a palavra e perdeu letras ("Jo am" de "Jogam",
     "acr ícios" de "sacrifícios", "e dente," de "evidente,"); juntos ficam abaixo de JUNTAR, e a

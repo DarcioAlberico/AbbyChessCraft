@@ -448,6 +448,13 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <dt>Risco</dt><dd>Baixo e local: só o par de linhas diferentes sem hífen muda.</dd>
   <dt>Carga</dt><dd>Leve.</dd>
 </dl>
+<p class="registro"><b>Registro (G-4, 10/12/2026): entra, com uma condição a mais.</b> <code>gemma._sem_hifen_na_quebra</code> só vale com o Gemma juntando as duas numa palavra (passo 2→1). Para isso, a junção sem espaço precisa dar ≥ <code>QUEBRA</code>, e cada metade sozinha precisa ficar abaixo dele. O passo 2→2 (o Gemma partindo em outro lugar) segue só com o hífen.</p>
+<ul>
+<li><b>A condição a mais:</b> as duas metades são só letras. O teste que já existia, "de" / "Dc5" com "deDc5" lido, passa pela junção, mas é lance, e lance não se junta. A palavra partida no fim da linha é de prosa.</li>
+<li><b>O preço</b> (<code>_PRECO_DA_QUEBRA_SEM_HIFEN = 0,3</code>, acima dos 0,1 da quebra com hífen) não muda nada entre 0,1 e 0,9 nas p. 22–42.</li>
+<li><b>Na régua</b>, só a meio certa "dora" → "jogadora" da p. 33 sai, porque as metades agora ficam iguais ao OCR. Nenhuma certa se perdeu nas p. 22–42 nem nas 150–160, e nenhuma opinião nova apareceu. A base vai de 672/620/11/41 para <b>671/620/10/41</b> (<code>docs/medidas/2026-12-10-gemma-base-220225.json</code>).</li>
+<li><b>O alinhamento</b> dos 324 recortes levou 17,1 s, dentro dos 20 s.</li>
+</ul>
 </div>
 </details>
 

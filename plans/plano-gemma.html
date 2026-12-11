@@ -483,6 +483,15 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <dt>Carga</dt><dd>Pesada: ~32 min de Ollama, sozinho, sem suíte nem outra sessão medindo.</dd>
   <dt>Ponto de parada</dt><dd>Sim: o usuário vê os números e diz se o v2 entra.</dd>
 </dl>
+<p class="registro"><b>Registro (G-7, 10/12/2026): o v2 vira padrão por decisão do usuário, sem passar a CA-G7.2 à letra.</b> As 32 páginas foram relidas com o "v2-pt-antiga" em 31,7 min, sem parada, com a RAM livre mínima em 1.237 MB. As 35 opiniões novas foram conferidas na imagem.</p>
+<ul>
+<li><b>Validação:</b> as certas foram de 192 a 209, e as erradas de 17 a 14, uma queda de 17,6 %, abaixo dos 20 % da CA-G7.2. Parte das certas novas vem de 9 recortes que o v1 deixou vazios (p. 150, 152, 153 e 157). Sem eles, as erradas vão de 17 a 13, uma queda de 23,5 %.</li>
+<li><b>Ajuste:</b> 428 → 432 certas e 24 → 20 erradas. <b>Total:</b> 620/41 → 641/34, de 92,4 % a 93,4 % de certas.</li>
+<li><b>Tempo:</b> nas mesmas 10 páginas da CA-G1.7, 604 s → 615 s, +1,7 %.</li>
+<li><b>Sumiram:</b> os três "idéia → ideia" e trocas por palavra parecida. <b>Apareceram:</b> "VITORIOSO → VITÓRIO" (2, no cabeçalho) e "estratégia → estrategia" (1).</li>
+<li><b>No programa:</b> a pergunta e as palavras guardadas usam <code>gemma.versao_do_projeto</code>: o v2 do idioma do projeto, com a frase da grafia se o projeto marca "Grafia de antes do Acordo de 1990" nas Opções do livro (<code>ortografia_antiga</code>). O projeto já lido com o v1 é perguntado de novo; as leituras v1 ficam no <code>gemma.json</code>.</li>
+<li><b>A régua</b> mede com a versão do projeto; <code>--versao v1</code> mede a de antes. A base nova é 686/641/11/34 (<code>docs/medidas/2026-12-10-gemma-base-231943.json</code>), e a comparação está em <code>docs/medidas/2026-12-10-gemma-pedido.json</code>.</li>
+</ul>
 </div>
 </details>
 

@@ -1,5 +1,6 @@
-"""As opções do livro: os limiares da leitura e da revisão, como ele escreve as peças e o
-idioma da prosa (o dicionário da verificação de texto).
+"""As opções do livro: os limiares da leitura e da revisão, como ele escreve as peças, o
+idioma da prosa (o dicionário da verificação de texto) e se a grafia é de antes do Acordo
+de 1990 (o pedido do Gemma).
 
 Ficam no `projeto.json` do livro, e não no aplicativo: um livro bem impresso
 aguenta uma revisão mais frouxa, uma fotocópia gasta pede outra.
@@ -42,7 +43,8 @@ def registro_ligado(config) -> bool:
 
 class DialogoDeOpcoes(QDialog):
     def __init__(self, limiares: Limiares, parent=None, notacao: str = "livro",
-                 idioma: str = "pt", letras: str = "", registro: bool = True):
+                 idioma: str = "pt", letras: str = "", registro: bool = True,
+                 ortografia_antiga: bool = False):
         super().__init__(parent)
         self.setWindowTitle("Opções do livro")
         formulario = QFormLayout(self)
@@ -77,6 +79,12 @@ class DialogoDeOpcoes(QDialog):
         self.campo_idioma.setToolTip("O idioma da prosa: o dicionário da verificação de texto "
                                      "(F7) e as letras das peças nos lances.")
         formulario.addRow("Idioma do livro", self.campo_idioma)
+        self.campo_ortografia = QCheckBox("Grafia de antes do Acordo de 1990 (idéia, tranqüilo)")
+        self.campo_ortografia.setChecked(ortografia_antiga)
+        self.campo_ortografia.setToolTip("O Gemma é avisado para não modernizar a grafia nem "
+                                         "tirar acento ou trema. Mudar isto faz o Gemma ler as "
+                                         "páginas de novo quando você perguntar.")
+        formulario.addRow(self.campo_ortografia)
         self.campo_registro = QCheckBox("Registrar o tempo por página")
         self.campo_registro.setChecked(registro)
         self.campo_registro.setToolTip("Só instantes e tipos de gesto, sem texto de livro, em "
@@ -93,6 +101,9 @@ class DialogoDeOpcoes(QDialog):
 
     def idioma(self) -> str:
         return self.campo_idioma.currentData()
+
+    def ortografia_antiga(self) -> bool:
+        return self.campo_ortografia.isChecked()
 
     def letras(self) -> str:
         """As 5 letras em maiúsculas; o resto vale vazio (as do idioma)."""

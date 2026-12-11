@@ -79,7 +79,8 @@ class OpiniaoDoGemma:
                 or not p.boxes):
             return None
         try:
-            palavras = gemma.palavras_guardadas(p.matriz, list(p.boxes), self.leituras())
+            palavras = gemma.palavras_guardadas(p.matriz, list(p.boxes), self.leituras(),
+                                                versao=gemma.versao_do_projeto(p.projeto.dados))
         except Exception:                       # a opinião guardada não para a verificação
             log.exception("as leituras guardadas do Gemma não abriram")
             palavras = None
@@ -133,7 +134,8 @@ class OpiniaoDoGemma:
         pergunta = pa.PerguntaAoGemma(p.matriz, list(p.boxes), dict(self.leituras()),
                                       ao_fim=ao_fim, ao_progresso=ao_progresso,
                                       ao_gravar=ao_gravar,
-                                      digest_guardado=digests.get(gemma.MODELO))
+                                      digest_guardado=digests.get(gemma.MODELO),
+                                      versao=gemma.versao_do_projeto(projeto.dados))
         self.pergunta = pergunta
         self.v.eventos.emitir("gemma_mudou")
         if self.em_thread:

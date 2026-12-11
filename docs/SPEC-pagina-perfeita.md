@@ -300,6 +300,10 @@ A certa do Gemma em palavra aceita é quase sempre a letra que o OCR não leu, c
 
 **Letras tiradas**, achada nos dados e fora do plano (a leitura é o OCR com letras a menos: Veremos → Vemos), dá 0 certas e 7 erradas: 29 % das 24 erradas, ou 37 % das 19 que um filtro alcança. **Ela entrou por decisão do usuário (10/12/2026)** e é a única em `ATIVAS` (`abbychess/filtro_do_gemma.py`). Com ela, a régua dá 672 opiniões: 620 certas, 11 meio e 41 erradas, ou 92,3 % certas, contra 90,6 % antes.
 
+**A quebra de linha sem hífen (G-4, 10/12/2026).** Quando o OCR não lê o hífen ("joga" / "dora", p. 33), as duas palavras de linhas vizinhas viram uma partida se três condições valem: o Gemma as lê como uma palavra; a junção sem espaço dá ≥ `QUEBRA` com ela; e cada metade sozinha fica abaixo disso (`gemma._sem_hifen_na_quebra`). Também as duas precisam ser só letras, porque lance não se junta ("de" / "Dc5"). Medido com as leituras guardadas: só a meio certa "dora" → "jogadora" sai, sem certa perdida e sem opinião nova, e a régua fica em 671/620/10/41. O alinhamento dos 324 recortes levou 17,1 s.
+
+**O pedido com a língua e a grafia do livro (G-7, 10/12/2026): o v2 é o padrão, por decisão do usuário.** O pedido v1 não diz a língua, e o E2B moderniza ("idéia" → "ideia"). O v2 diz a língua do projeto e, com "Grafia de antes do Acordo de 1990" marcada nas Opções do livro, manda manter acentos e tremas (`gemma.versao_do_projeto`). Nas 32 páginas do Seirawan, com o "v2-pt-antiga", as certas foram de 620 a 641 e as erradas de 41 a 34, no mesmo tempo (+1,7 %). Na validação, as erradas caíram 17,6 % (17 → 14), abaixo dos 20 % da CA-G7.2; sem os 9 recortes que o v1 deixou vazios, a queda é de 23,5 %. As leituras v1 ficam no `gemma.json`, mas a página lida com elas é perguntada de novo com o v2.
+
 ### 4.3 L-3. Qual motor (P2, Medido; Dec-2)
 
 | Motor | A favor | Contra | Papel proposto |

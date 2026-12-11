@@ -226,6 +226,9 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
                              ("acoes_mudaram", self._acoes_mudaram),
                              ("lote_mudou", self._acoes_mudaram),
                              ("lote_mudou", self._lote_na_barra),
+                             ("gemma_mudou", self._acoes_mudaram),
+                             ("gemma_mudou", self._lote_na_barra),
+                             ("gemma_progresso", self._gemma_progrediu),
                              ("modo_da_fila_mudou", self._modo_da_fila_mudou),
                              ("palavra_mudou", self.atualizar_fila),
                              ("mensagem", self._mensagem),
@@ -338,8 +341,10 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
 
     def _parar_tarefas(self) -> None:
         """Cancela o lote, tira da fila o que não começou e espera a tarefa em andamento
-        (o resultado dela ainda entra, antes de o projeto fechar)."""
+        (o resultado dela ainda entra, antes de o projeto fechar). A pergunta ao Gemma para no
+        fim do recorte em curso, sem gravar mais nada (CA-G1.6)."""
         self.livro.cancelar()
+        self.verificador.largar_gemma()
         if self.pagina.servidor is not None:
             # A tarefa em curso que espera o servidor termina já ("cancelado"), sem a janela
             # ficar congelada esperando uma leitura que não vai entrar.

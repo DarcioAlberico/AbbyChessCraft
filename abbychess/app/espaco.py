@@ -58,6 +58,9 @@ LARGURA_DO_EMPILHADO = 1280
 LARGURA_DA_GAVETA = 1600
 #: As larguras padrão (§3.1, com as alças): (Páginas, Imagem, vista direita, Inspetor).
 TAMANHOS = {1366: (0, 556, 500, 296), 1920: (150, 760, 680, 320)}
+#: A dica do ✕ da barra por (lote rodando, Gemma rodando) (G1-f7).
+_DICA_DO_CANCELAR = {(True, True): "Cancelar o lote e o Gemma", (False, True): "Cancelar o Gemma",
+                     (True, False): "Cancelar o lote", (False, False): "Cancelar o lote"}
 
 def _b64(dados: QByteArray) -> str:
     return base64.b64encode(bytes(dados)).decode("ascii")
@@ -235,7 +238,7 @@ class EspacoDeTrabalho:
         self.botao_cancelar.setText("✕")
         self.botao_cancelar.setToolTip("Cancelar o lote")
         self.botao_cancelar.setAccessibleName("Cancelar o lote")
-        self.botao_cancelar.clicked.connect(self.livro.cancelar)
+        self.botao_cancelar.clicked.connect(self.cancelar_o_que_roda)
         self.botao_cancelar.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.progresso = QProgressBar()
         self.progresso.setMaximumWidth(200)
@@ -653,10 +656,28 @@ class EspacoDeTrabalho:
         self.atualizar_avisos()
 
     def _lote_na_barra(self) -> None:
-        rodando = self.livro.lote_rodando
-        self.rotulo_do_lote.setVisible(rodando)
-        self.botao_cancelar.setVisible(rodando)
+        """O rótulo e o ✕ do lote, que servem também à pergunta ao Gemma (G1-f7)."""
+        lote, gemma = self.livro.lote_rodando, self.verificador.gemma_rodando
+        self.rotulo_do_lote.setVisible(lote or gemma)
+        self.botao_cancelar.setVisible(lote or gemma)
+        dica = _DICA_DO_CANCELAR[(lote, gemma)]
+        self.botao_cancelar.setToolTip(dica)
+        self.botao_cancelar.setAccessibleName(dica)
+        do_gemma = self.rotulo_do_lote.text().startswith("Gemma")
+        if gemma and not lote and not do_gemma:
+            self.rotulo_do_lote.setText("Gemma: começando…")
+        elif not gemma and do_gemma:
+            self.rotulo_do_lote.setText("")
         self.relogio_das_paginas.start()        # o lote grava páginas em rajada
+
+    def _gemma_progrediu(self, feitos: int, total: int) -> None:
+        if not self.livro.lote_rodando:         # o rótulo do lote, quando ele roda, fica
+            self.rotulo_do_lote.setText(f"Gemma: {feitos} de {total} recorte(s)")
+
+    def cancelar_o_que_roda(self) -> None:
+        """O ✕ da barra: o lote e a pergunta ao Gemma, o que estiver rodando."""
+        self.livro.cancelar()
+        self.verificador.cancelar_gemma()
 
     # ------------------------------------------------------------------
     # O espaço por projeto (CA-3.1, CA-4.2)

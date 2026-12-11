@@ -53,7 +53,11 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
+from abbychess import carga
+
 log = logging.getLogger(__name__)
+#: Soltar a vez de um pedido é uma vez só, mesmo concluído por duas threads.
+_TRAVA_DA_VEZ = threading.Lock()
 
 FABRICA_PADRAO = "abbychess.servidor_de_leitura:leitor_global"
 INTERATIVO, LOTE = 0, 1
@@ -72,6 +76,9 @@ PRAZO_SEM_SINAL = 60.0
 VOLTA_DO_VIGIA = 0.3
 #: Quantas quedas com um pedido em curso fazem dele uma falha, e não um reenvio (CA-C4).
 QUEDAS_POR_PEDIDO = 2
+#: Os pedidos que pegam a vez da carga pesada (`carga.VEZ`, G1-f5): do envio à resposta,
+#: nenhum recorte do Gemma roda junto.
+PESADAS = frozenset({"ler_pagina", "reler_boxes", "ler_diagramas", "automaticas"})
 
 
 class Cancelado(Exception):
@@ -489,6 +496,8 @@ class Pedido:
     em_curso: bool = False
     #: As quedas do filho com este pedido em curso; com `QUEDAS_POR_PEDIDO`, ele falha.
     quedas: int = 0
+    #: O pedido pegou a vez da carga (`PESADAS`) e a solta ao terminar, uma vez só.
+    vez: bool = False
 
     @property
     def cancelado(self) -> bool:
@@ -558,6 +567,9 @@ class ServidorDeLeitura:
         id_ = next(self._ids)
         mensagem = ("pedido", id_, prioridade, operacao, argumentos)
         pedido = Pedido(id_, operacao, prioridade, mensagem, ao_terminar)
+        if operacao in PESADAS:                 # espera o recorte do Gemma em curso
+            carga.VEZ.pegar_leitura(interativa=prioridade == INTERATIVO)
+            pedido.vez = True
         with self._trava:
             if self.desistiu:
                 self._concluir(pedido, False, "o servidor de leitura caiu duas vezes")
@@ -687,6 +699,10 @@ class ServidorDeLeitura:
                 log.exception("o aviso de servidor pronto falhou")
 
     def _concluir(self, pedido: Pedido, ok: bool, resultado) -> None:
+        with _TRAVA_DA_VEZ:
+            soltar, pedido.vez = pedido.vez, False
+        if soltar:
+            carga.VEZ.soltar_leitura()
         pedido.ok, pedido.resultado = ok, resultado
         pedido.feito.set()
         if pedido.ao_terminar is not None:

@@ -185,6 +185,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <tr><th>150 a 160</th><th>validação</th><th class="num">237</th><th class="num">207</th><th class="num">87,3 %</th><th class="num">—</th></tr>
   <tr><th>Total</th><th></th><th class="num">695</th><th class="num">620</th><th class="num">89,2 %</th><th class="num"></th></tr>
 </table></div>
+<p class="registro"><b>Registro (G-0, 10/12/2026): a base corrigida.</b> A régua (<code>ferramentas/medir_gemma.py</code>, leituras guardadas, sem Ollama, 26 s) tira do código de hoje <b>684 opiniões, 620 certas, 11 meio e 53 erradas (90,6 %)</b>: ajuste 463/428 (92,4 %), validação 221/192 (86,9 %). As 695 somavam rodadas de versões diferentes do código; as 191 opiniões sem julgamento direto foram conferidas na imagem (127 certas, 11 meio, 53 erradas). Certa é o Gemma dizer a palavra impressa ali, mesmo com o box só com parte dela (a regra das certas já julgadas); meio, a palavra quase certa (acento, trema, duas palavras) ou juntada através da quebra de linha. Dos 324 recortes, 9 não têm leitura guardada e 57 não têm palavra marcada; só 4 certas caem nesses 57 (0,6 %). Linha de base: <code>docs/medidas/2026-12-10-gemma-base.json</code>.</p>
 <table>
   <tr><th>Grandeza</th><th>Hoje</th><th>Evidência</th></tr>
   <tr><td>Tempo por recorte</td><td>~6 s (325 recortes em 32 páginas, ~10 por página, ~1 min por página)</td><td>Inferido</td></tr>
@@ -214,7 +215,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
 <div class="tabela-larga"><table>
   <tr><th>#</th><th>Onde</th><th>Ponto</th><th>RAM</th><th>Tempo por página</th><th>Risco</th><th>Como medir contra a imagem</th><th>Veredito</th></tr>
   <tr><td>1</td><td>Extração</td><td>Sugerir a correção da linha na hora da leitura (no F5)</td><td>+3 GB (pico 5,9) junto do servidor de leitura (~0,7 GB) e da janela</td><td>+45 a 70 s em cada F5, que é interativo</td><td>Alto: duas cargas pesadas juntas, contra o princípio 7 da SPEC; a máquina já travou assim (p. 35)</td><td>RAM livre mínima e o atraso do F5</td><td><span class="veredito nao">Não no F5.</span> Vira <b>G-2</b>: depois do lote, com a máquina parada</td></tr>
-  <tr><td>2</td><td>Extração</td><td>Ler o recorte que o OCR leu mal (só os recortes com palavra marcada)</td><td>a mesma</td><td>Inferido: 1/3 a 1/2 dos recortes, 20 a 35 s</td><td>Médio: perde as discordâncias em palavra aceita ("am" → "and"), que são parte das certas</td><td>Em G-0: quantas das 620 certas caem em recorte sem marca</td><td><span class="veredito medir">Medir em G-0;</span> opção da <b>Dec-G1</b></td></tr>
+  <tr><td>2</td><td>Extração</td><td>Ler o recorte que o OCR leu mal (só os recortes com palavra marcada)</td><td>a mesma</td><td>Medido (G-0): 267 de 324 recortes têm marca, poupa só 18 %; perde 4 de 620 certas</td><td>Médio: perde as discordâncias em palavra aceita ("am" → "and"), que são parte das certas</td><td>Em G-0: quantas das 620 certas caem em recorte sem marca</td><td><span class="veredito medir">Medir em G-0;</span> opção da <b>Dec-G1</b></td></tr>
   <tr><td>3</td><td>Extração</td><td>Separar a palavra colada ou partida</td><td>0 (é o alinhamento)</td><td>~54 ms por recorte</td><td>Baixo; o caso do "de" e "17...Dc5" (p. 17) é a armadilha</td><td>Offline, com as leituras guardadas, na régua de G-0</td><td><span class="veredito sim">Fazer:</span> <b>G-4</b> (a quebra sem hífen; colada e pedaços já estão nos PRs #27 e #30)</td></tr>
   <tr><td>4</td><td>Extração</td><td>Detectar o itálico e o negrito</td><td>a mesma</td><td>+45 a 70 s (um pedido a mais por recorte: o estilo não pode entrar no pedido da transcrição sem mexer nela)</td><td>Alto: VLM é fraco em estilo; <code>efeitos.py</code> já mede pela projeção e pela régua do livro</td><td><code>ferramentas/medir_italico.py</code> como régua, nas mesmas palavras</td><td><span class="veredito medir">Só medir:</span> <b>G-8</b>, opcional</td></tr>
   <tr><td>5</td><td>Extração</td><td>Achar o cabeçalho e o rodapé</td><td>a mesma</td><td>+6 a 10 s (uma faixa por página)</td><td>Baixo valor: <code>margens.py</code> já acha pela repetição entre páginas, sem modelo; o defeito da p. 157 era a ordem de leitura (PR #29), não a classificação</td><td>—</td><td><span class="veredito nao">Não fazer agora</span> (§11)</td></tr>
@@ -317,7 +318,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
 </ul>
 <div class="grupo-titulo">Critérios de aceitação</div>
 <ul class="caixas">
-  <li><input type="checkbox" id="CA-G0.1"><label for="CA-G0.1"><span class="id">CA-G0.1</span> Com as leituras guardadas, a régua reproduz 695 opiniões e 620 certas (458/413 e 237/207), sem diferença.</label></li>
+  <li><input type="checkbox" id="CA-G0.1"><label for="CA-G0.1"><span class="id">CA-G0.1</span> Com as leituras guardadas, a régua reproduz 695 opiniões e 620 certas (458/413 e 237/207), sem diferença. <i>Registro: o código de hoje dá 684 opiniões e 620 certas (463/428 e 221/192); a base foi corrigida para esses números.</i></label></li>
   <li><input type="checkbox" id="CA-G0.2"><label for="CA-G0.2"><span class="id">CA-G0.2</span> Roda sem o Ollama (teste com <code>ABBY_OLLAMA</code> num endereço morto) em menos de 60 s.</label></li>
   <li><input type="checkbox" id="CA-G0.3"><label for="CA-G0.3"><span class="id">CA-G0.3</span> Opinião sem julgamento nunca conta como certa: sai na lista "a conferir".</label></li>
   <li><input type="checkbox" id="CA-G0.4"><label for="CA-G0.4"><span class="id">CA-G0.4</span> Nenhum texto de livro no repositório: o JSON de <code>docs/medidas</code> só tem números.</label></li>
@@ -363,7 +364,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <dt>Depende de</dt><dd>—</dd>
   <dt>Risco</dt><dd>O pico do <code>llama-server.exe</code> varia com o tamanho da imagem: o orçamento usa o maior medido, não a média. <code>psutil</code> passa a dependência (já previsto em E-6).</dd>
   <dt>Carga</dt><dd>Suíte rápida com falsos; CA-G1.7 sozinho, com <code>ollama stop</code> antes.</dd>
-  <dt>Pronto quando</dt><dd>Os CA passam e as 695 opiniões da régua não mudam.</dd>
+  <dt>Pronto quando</dt><dd>Os CA passam e as 684 opiniões da régua não mudam.</dd>
 </dl>
 </div>
 </details>
@@ -591,6 +592,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <label><input type="radio" name="Dec-G2" value="b"> <b>b)</b> Equilibrado: tira ≥ 30 % das erradas e perde no máximo 1 % das certas (~6 de 620).</label>
   <label><input type="radio" name="Dec-G2" value="c"> <b>c)</b> Nenhum filtro: fica como hoje.</label>
   <div class="padrao">Sem resposta: <b>a</b>. Recomendo: <b>b</b> — a opinião errada aceita com Enter custa mais que a certa que não aparece, que o léxico ainda pode marcar.</div>
+  <p><b>Decidida em 10/12/2026: b.</b> Na validação, a regra do G-3 entra se tira ≥ 30 % das erradas (≥ 8 de 24) e perde no máximo 1 % das certas (≤ 1 de 192); no total, ≤ 6 de 620.</p>
 </div>
 
 <div class="decisao">
@@ -619,7 +621,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
 <!-- ================================================================== -->
 <h2 id="medidas">9. O método das medidas</h2>
 <ol>
-  <li><b>A régua é G-0.</b> Toda mudança de alinhamento ou de filtro se mede offline, com as leituras guardadas, nas 695 opiniões. Opinião nova sem julgamento é conferida contra a imagem antes de entrar no número.</li>
+  <li><b>A régua é G-0.</b> Toda mudança de alinhamento ou de filtro se mede offline, com as leituras guardadas, nas 684 opiniões. Opinião nova sem julgamento é conferida contra a imagem antes de entrar no número.</li>
   <li><b>Ajuste e validação.</b> Limiar e regra se ajustam nas p. 22–42; entram pelo que fazem nas p. 150–160. A página 157 conta na validação.</li>
   <li><b>Três números por rodada:</b> certas, meio certas e erradas; o tempo do Gemma por página; a RAM livre mínima.</li>
   <li><b>Releitura é carga.</b> Uma por vez, sem suíte e sem outra sessão medindo; no máximo 5 páginas por processo; <code>ollama stop</code> entre as páginas; para se a RAM livre cair abaixo de 0,8 GB.</li>

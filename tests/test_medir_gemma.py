@@ -56,6 +56,22 @@ def test_veredito_desconhecido_para_a_regua():
         mg.julgar([], [{"lido": "a", "gemma": "b", "veredito": "talvez"}])
 
 
+def test_o_filtro_entra_pela_validacao_com_a_dec_g2_b():
+    """CA-G3.2: a regra entra se, na validação, tira ≥ 30 % das erradas e perde ≤ 1 % das
+    certas da régua; o ajuste não decide."""
+    julgadas = ([(150, _opiniao("Veremos", "Vemos"), "errada")] * 3
+                + [(150, _opiniao("Joam", "Jogam"), "certa")]
+                + [(22, _opiniao("volver", "ver"), "errada")])
+    base = {"validacao": {"certa": 100, "errada": 10}}
+    efeito = mg.efeito_do_filtro(julgadas, [22], [150], base)
+    letras, silaba = efeito["regras"]["letras"], efeito["regras"]["silaba"]
+    assert letras["validacao"]["errada"] == 3 and letras["ajuste"]["errada"] == 1
+    assert letras["entra"]                                   # 3 de 10, nenhuma certa
+    assert silaba["validacao"]["certa"] == 1 and not silaba["entra"]   # 1 > 1 % de 100
+    assert efeito["discordancias"]["validacao"]["errada"] == 3
+    assert not mg.entra({"errada": 2, "certa": 0}, {"errada": 10, "certa": 100})
+
+
 def test_as_faixas_e_a_soma_dos_blocos():
     assert mg.faixas("22-24, 150,160-161") == [22, 23, 24, 150, 160, 161]
     assert mg.somar([{"certa": 2, "opinioes": 3}, {"certa": 1, "errada": 1}]) == {

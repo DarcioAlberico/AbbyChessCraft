@@ -408,6 +408,20 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <dt>Carga</dt><dd>Leve.</dd>
   <dt>Pronto quando</dt><dd>Cada regra entrou ou saiu por CA-G3.2, com registro.</dd>
 </dl>
+<p class="registro"><b>Registro (G-3, 10/12/2026): nenhuma das três entra, e a hipótese cai.</b> A régua <code>ferramentas/medir_gemma.py --filtro</code> mede cada regra sozinha, sobre as mesmas 684 opiniões. As regras ficam em <code>abbychess/filtro_do_gemma.py</code>, com <code>ATIVAS</code> vazio; o F7 e a régua passam pelo mesmo <code>filtrar</code>. Os números estão em <code>docs/medidas/2026-12-10-gemma-filtro.json</code>.</p>
+<p>As regras só valem para a discordância em palavra aceita: no ajuste, 61 certas, 2 meio e 23 erradas; na validação, 35 certas e 19 erradas. Pela Dec-G2 b, uma regra precisa tirar, na validação, ≥ 30 % das 24 erradas (7,2) e perder ≤ 1 % das 192 certas (1,9). Contagens em certas, meio e erradas caladas:</p>
+<ul>
+<li><b>(a) Acento tirado:</b> ajuste 0 / 0 / 1; validação 0 / 0 / 0. Na validação não há erro desse tipo. O "idéia" e o "ESTRATÉGIAS" do estudo não estão mais entre as discordâncias.</li>
+<li><b>(b) Glifos firmes:</b> nenhum corte passa nem no ajuste. Com o corte de 0,99: ajuste 16 / 0 / 8, validação 9 / 0 / 6. Com 0,5: validação 30 / 0 / 16. A certa do Gemma em palavra aceita é quase sempre a letra que o OCR <i>não</i> leu (maio → maior, eu → seu), e os glifos que ficaram estão firmes.</li>
+<li><b>(c) Sílaba inserida:</b> ajuste 16 / 0 / 2; validação 7 / 0 / 0. É o mesmo motivo: Joam → Jogam, TETE → TESTE e Esa → Essa são certas.</li>
+<li><b>As três juntas:</b> validação 15 / 0 / 11.</li>
+</ul>
+<p><b>Uma quarta, achada nos dados: (d) letras tiradas</b> (a leitura é o OCR com letras a menos: Veremos → Vemos, Mais → Mas, Reis → Rei). Ela dá ajuste 0 / 0 / 5 e validação 0 / 0 / 7. Tira 7 erradas sem perder nenhuma certa, mas fica a 0,2 dos 30 %: 7 de 24 são 29 %. Contando só as 19 erradas que um filtro pode alcançar (as discordâncias), são 37 %. Dois cuidados:</p>
+<ul>
+<li>ela foi achada depois de olhar a lista da validação, embora o ajuste sozinho já mostre o padrão (5 erradas, nenhuma certa);</li>
+<li>ela não está entre as regras do plano.</li>
+</ul>
+<p><b>Decisão do usuário (10/12/2026): a (d) entra.</b> Ela é a única em <code>ATIVAS</code>. A régua com o filtro, em <code>docs/medidas/2026-12-10-gemma-base-211113.json</code>, dá 672 opiniões: 620 certas, 11 meio e 41 erradas, com 92,3 % certas contra 90,6 % antes. Nenhuma certa se perdeu. As 12 erradas caladas são as 5 do ajuste e as 7 da validação. A partir daqui, a base dos passos seguintes é 672/620. Com <code>--filtro</code>, a régua mede as regras sobre as opiniões sem filtro, e a (d) aparece marcada como ativa.</p>
 </div>
 </details>
 

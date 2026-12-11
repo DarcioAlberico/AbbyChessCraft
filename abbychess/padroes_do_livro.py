@@ -218,6 +218,14 @@ class ControladorDosPadroes:
         self._p.projeto.dados.idioma = idioma
         return True
 
+    def definir_ortografia_antiga(self, antiga: bool) -> bool:
+        """Se o livro é de antes do Acordo de 1990 (o pedido do Gemma, G-7), gravado junto com
+        os limiares; devolve se mudou."""
+        if self._p.projeto is None or self._p.projeto.dados.ortografia_antiga == antiga:
+            return False
+        self._p.projeto.dados.ortografia_antiga = antiga
+        return True
+
     def _aplicar_limiares(self, limiares) -> None:
         projeto = self._p.projeto
         projeto.dados.limiares = limiares

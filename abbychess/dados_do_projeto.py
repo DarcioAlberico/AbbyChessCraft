@@ -87,6 +87,9 @@ class Projeto:
     #: As letras das peças nos lances, na ordem rei, dama, torre, bispo, cavalo; vazio são as do
     #: idioma. Um livro em português com notação inglesa (`Rf1` é torre) precisa disto.
     letras_das_pecas: str = ""
+    #: O livro é de antes do Acordo Ortográfico de 1990 (idéia, tranqüilo): o pedido do Gemma
+    #: diz isso, para ele não modernizar a grafia (G-7 do `plans/plano-gemma.html`).
+    ortografia_antiga: bool = False
 
     @property
     def chave_das_pecas(self) -> str:
@@ -102,6 +105,7 @@ TIPOS_DO_PROJETO = {
     "notacao": str, "versao": int, "fonte_sha256": str, "fonte_tamanho": int,
     "proximo_pid": int, "extras": (dict, _NADA), "endireitar": bool, "sequencia": (dict, _NADA),
     "gids_movidos": dict, "campos_do_box": int, "letras_das_pecas": str,
+    "ortografia_antiga": bool,
 }
 TIPOS_DOS_LIMIARES = {f.name: (int, float) for f in fields(Limiares)}
 #: Os campos de texto que só aceitam alguns valores.

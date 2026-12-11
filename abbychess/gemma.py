@@ -382,6 +382,9 @@ _PRECO_DA_QUEBRA = 0.1
 #: E a grafia pode estar mais longe que no juntar da mesma linha: "estraté—" e "a" (o "gia"
 #: mal lido) com "estratégia" dão 0,89 (Seirawan, p. 27).
 QUEBRA = 0.85
+#: A quebra sem o hífen (o OCR não o leu: "joga" / "dora" com "jogadora", Seirawan, p. 33)
+#: custa mais que a com ele: só o Gemma juntando as duas numa palavra a sustenta (G-4).
+_PRECO_DA_QUEBRA_SEM_HIFEN = 0.3
 
 
 def _na_mesma_linha(palavras: Sequence[PalavraDoOcr]) -> bool:
@@ -447,10 +450,11 @@ def _quebras(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],
     o hífen, ou o que o OCR leu no lugar dele: "superi," na p. 26) e a do começo da outra,
     como uma palavra partida: igual à lida `j - 1` (o Gemma juntou) ou às duas antes de `j`
     juntas (o Gemma partiu em outro lugar). Sem o hífen, o "de" do fim da linha e o
-    "17...Dc5" da outra (p. 17) davam 0,89 com o "17...Dc5" lido."""
-    if (i < 2 or _na_mesma_linha(ocr[i - 2:i])
-            or not ocr[i - 2].texto.endswith(tuple(_HIFENS + ","))):
+    "17...Dc5" da outra (p. 17) davam 0,89 com o "17...Dc5" lido: aí vale só `_sem_hifen`."""
+    if i < 2 or _na_mesma_linha(ocr[i - 2:i]):
         return []
+    if not ocr[i - 2].texto.endswith(tuple(_HIFENS + ",")):
+        return _sem_hifen_na_quebra(ocr, a, b, i, j)
     partida = _sem_hifen(a[i - 2]) + a[i - 1]
     saida = []
     for k in (1, 2):
@@ -460,6 +464,24 @@ def _quebras(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],
             if 1 - d >= QUEBRA:
                 saida.append((d + _PRECO_DA_QUEBRA, (2, k)))
     return saida
+
+
+def _sem_hifen_na_quebra(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],
+                         i: int, j: int) -> List[Tuple[float, Passo]]:
+    """A quebra sem hífen (G-4): as duas do OCR, em linhas diferentes, são uma palavra partida
+    quando a junção delas é quase a lida `j - 1` (≥ `QUEBRA`) e cada uma sozinha fica longe
+    dela. O léxico não decide (ele conhece "joga" e "de"); o critério é a junção. Só o Gemma
+    juntando sustenta a quebra: com ele partindo (o "de" e o "17...Dc5" lidos), cada palavra
+    casa com a sua, e o par 1 a 1 é melhor. E as duas são só letras: a palavra partida no fim
+    da linha é de prosa, e o lance ("de" e "Dc5" com "deDc5" lido) nunca junta."""
+    if j < 1 or not all(camada._limpa(p.texto).isalpha() for p in ocr[i - 2:i]):
+        return []
+    lida, partida = b[j - 1], a[i - 2] + a[i - 1]
+    d = _distancia(partida, lida)
+    if (1 - d < QUEBRA or 1 - _distancia(a[i - 2], lida) >= QUEBRA
+            or 1 - _distancia(a[i - 1], lida) >= QUEBRA):
+        return []
+    return [(d + _PRECO_DA_QUEBRA_SEM_HIFEN, (2, 1))]
 
 
 def _passos(ocr, a, b, i: int, j: int) -> List[Tuple[float, Passo]]:

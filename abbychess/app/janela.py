@@ -428,14 +428,18 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
                                   notacao=self.projeto.dados.notacao,
                                   idioma=self.projeto.dados.idioma,
                                   letras=self.projeto.dados.letras_das_pecas,
-                                  registro=opcoes.registro_ligado(self.config))
+                                  registro=opcoes.registro_ligado(self.config),
+                                  ortografia_antiga=self.projeto.dados.ortografia_antiga)
         if dialogo.exec() == DialogoDeOpcoes.DialogCode.Accepted:
             self.pagina.padroes_do_livro.definir_notacao(dialogo.notacao())
             self.pagina.padroes_do_livro.definir_letras(dialogo.letras())
             self.config.setValue(opcoes.CHAVE_DO_REGISTRO,
                                  "sim" if dialogo.campo_registro.isChecked() else "nao")
-            if self.pagina.padroes_do_livro.definir_idioma(dialogo.idioma()):
-                self.verificador.esquecer_projeto()     # o léxico do idioma novo, no próximo F7
+            padroes = self.pagina.padroes_do_livro
+            mudou = padroes.definir_idioma(dialogo.idioma())
+            mudou = padroes.definir_ortografia_antiga(dialogo.ortografia_antiga()) or mudou
+            if mudou:       # o léxico do idioma novo e o pedido novo do Gemma, no próximo F7
+                self.verificador.esquecer_projeto()
             self.pagina.padroes_do_livro.aplicar_limiares(dialogo.limiares())
 
     def reconhecer_livro(self) -> None:

@@ -4,6 +4,7 @@ das leituras guardadas, contra os julgamentos feitos na imagem.
     .venv\Scripts\python.exe ferramentas\medir_gemma.py --projeto <pasta do projeto>
         [--paginas 22-42,150-160] [--ajuste 22-42] [--validacao 150-160]
         [--julgamentos <json>] [--folhas <pasta>] [--lista <json>] [--gravar]
+        [--filtro] [--versao v2-pt-antiga]
 
 **Sem o Ollama.** A imagem de cada página é renderizada aqui, os recortes saem de
 `gemma.recortes` e a leitura de cada um vem do `gemma.json` do projeto, pela chave do recorte.
@@ -95,17 +96,21 @@ def _recorte_de(indices: Sequence[int], boxes, caixas: Sequence[Tuple[float, ...
 
 def opinioes_da_pagina(matriz, boxes, lexico, guardadas: Dict[str, str],
                        quebras: Iterable[int] = (), modelo: Optional[str] = None,
-                       ativas: Optional[Iterable[str]] = None) -> DaPagina:
+                       ativas: Optional[Iterable[str]] = None,
+                       versao: Optional[str] = None) -> DaPagina:
     """As opiniões do Gemma na página, como o F7 as mostra, com as leituras de `guardadas`
-    (nunca o Ollama). `ativas`: as regras do filtro (as do F7, se None)."""
+    (nunca o Ollama). `ativas`: as regras do filtro (as do F7, se None); `versao`: a do
+    pedido cujas leituras valem (a padrão, se None; G-7)."""
     from abbychess import camada, filtro_do_gemma, gemma
     from abbychess import verificacao as vf
 
     modelo = modelo or gemma.MODELO
+    versao = versao or gemma.VERSAO_DO_PEDIDO
     recortes = gemma.recortes(boxes)
     palavras, sem_leitura = [], 0
     for recorte in recortes:
-        leitura = guardadas.get(gemma.chave(gemma.png_do_recorte(matriz, recorte.caixa), modelo))
+        leitura = guardadas.get(gemma.chave(gemma.png_do_recorte(matriz, recorte.caixa), modelo,
+                                            versao))
         if leitura is None:
             sem_leitura += 1
             continue
@@ -311,7 +316,8 @@ def _da_janela(projeto, indice: int):
 
 
 def medir(pasta: Path, paginas: Sequence[int], julgamentos: Dict[int, List[dict]],
-          folhas: Optional[Path] = None, ativas: Optional[Iterable[str]] = None) -> dict:
+          folhas: Optional[Path] = None, ativas: Optional[Iterable[str]] = None,
+          versao: Optional[str] = None) -> dict:
     """As contas por página (impressa, a partir de 1) e o que falta conferir."""
     from abbychess import gemma
     from abbychess import pagina as pg
@@ -322,7 +328,9 @@ def medir(pasta: Path, paginas: Sequence[int], julgamentos: Dict[int, List[dict]
         cache = pg.CacheDePaginas(pg.fonte_do_projeto(projeto))
         lexico = _lexico(projeto)
         guardadas = gemma.carregar(projeto.pasta)
-        resultado: dict = {"paginas": {}, "a_conferir": [], "sumidas": [], "julgadas": []}
+        versao = versao or gemma.versao_do_projeto(projeto.dados)
+        resultado: dict = {"paginas": {}, "a_conferir": [], "sumidas": [], "julgadas": [],
+                           "versao": versao}
         for numero in paginas:
             indice = numero - 1
             boxes, quebras = _da_janela(projeto, indice)
@@ -331,7 +339,7 @@ def medir(pasta: Path, paginas: Sequence[int], julgamentos: Dict[int, List[dict]
                 continue
             _, matriz = cache.pagina(indice)
             da = opinioes_da_pagina(matriz, boxes, lexico, guardadas, quebras,
-                                    ativas=ativas)
+                                    ativas=ativas, versao=versao)
             julgadas, sobras = julgar(da.opinioes, julgamentos.get(numero, []))
             resultado["julgadas"] += [(numero, o, v) for o, v in julgadas]
             conta = contar(julgadas)
@@ -375,6 +383,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--folhas", type=Path, help="pasta (fora do git) das folhas a conferir")
     ap.add_argument("--lista", type=Path, help="grava aqui (fora do git) as opiniões a conferir")
     ap.add_argument("--gravar", action="store_true", help="grava a medida em docs/medidas")
+    ap.add_argument("--versao", help="a versão do pedido cujas leituras medir (G-7), como "
+                                     "v1; sem ela, a do projeto")
     ap.add_argument("--filtro", action="store_true",
                     help="mede as regras do filtro do Gemma (G-3), cada uma e todas juntas")
     args = ap.parse_args(argv)
@@ -382,7 +392,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     inicio = time.perf_counter()
     paginas = faixas(args.paginas)
     resultado = medir(args.projeto, paginas, carregar_julgamentos(args.julgamentos), args.folhas,
-                      ativas=() if args.filtro else None)
+                      ativas=() if args.filtro else None, versao=args.versao)
     segundos = round(time.perf_counter() - inicio, 1)
 
     print(f"{'página':>10} {'opin.':>5} {'certas':>6} {'meio':>5} {'erradas':>7} "
@@ -419,10 +429,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         hoje = datetime.date.today().isoformat()
         medida = {"medida": "gemma-base", "data": hoje, "git": estado_do_git(),
                   "modelo": gemma.MODELO, "segundos": segundos,
+                  "versao_do_pedido": resultado["versao"],
                   "paginas": {str(n): resultado["paginas"][n] for n in paginas},
                   "blocos": {"ajuste": args.ajuste, "validacao": args.validacao},
                   "contas": blocos, "sumidas": len(resultado["sumidas"])}
-        nome = "gemma-base"
+        nome = "gemma-base" if not args.versao else f"gemma-{args.versao}"
         if filtro is not None:
             from abbychess import filtro_do_gemma
 

@@ -20,7 +20,7 @@ import threading
 from concurrent.futures import CancelledError
 from typing import List, Optional
 
-from abbychess import camada, gemma
+from abbychess import camada, filtro_do_gemma, gemma
 from abbychess import edicao as ed
 from abbychess import verificacao as vf
 from abbychess.controlador import AVISO_LONGO_MS, ControladorDePagina
@@ -112,6 +112,7 @@ class ControladorDeVerificacao:
         (tipográfica) fica por cima da dele."""
         p = self.pagina
         self._opinar(self.o_gemma.palavras(), gemma.MOTIVO)
+        self.desconhecidas = filtro_do_gemma.filtrar(self.desconhecidas, p.boxes, gemma.MOTIVO)
         try:
             self._opinar(camada.da_pagina(p.projeto, getattr(p, "fonte", None), p.indice),
                          camada.MOTIVO)

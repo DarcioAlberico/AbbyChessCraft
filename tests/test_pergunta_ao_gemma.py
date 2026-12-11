@@ -86,6 +86,56 @@ def test_a_chave_do_pedido_v1_e_a_de_antes_e_outro_pedido_muda():
         "d2a73de008281e56fed9fa774ee3dec986a7aa3f"
 
 
+@pytest.mark.parametrize("idioma, lingua", [("pt", "Brazilian Portuguese"), ("en", "English"),
+                                            ("es", "Spanish")])
+def test_o_pedido_v2_leva_a_lingua_do_projeto(monkeypatch, idioma, lingua):
+    """CA-G7.3: o projeto em inglês ou espanhol recebe o pedido da língua dele; a grafia de
+    antes do Acordo só entra quando o projeto a pede."""
+    enviados = []
+    cliente = gemma.ClienteDoOllama("http://127.0.0.1:9", versao=gemma.versao_v2(idioma))
+    monkeypatch.setattr(cliente, "_pedir", lambda caminho, dados=None, tempo=None:
+                        enviados.append(dados["prompt"]) or {"response": "x"})
+    cliente.ler(b"png")
+    cliente.versao = gemma.versao_v2(idioma, ortografia_antiga=True)
+    cliente.ler(b"png")
+    assert f"printed {lingua} text" in enviados[0] and "1990" not in enviados[0]
+    assert "1990" in enviados[1] and "tranqüilo" in enviados[1]
+
+
+def test_as_leituras_v1_ficam_e_voltar_ao_v1_nao_pede_nada():
+    """CA-G7.1: o v2 tem outra chave; as leituras do v1 seguem no gemma.json, e a pergunta
+    com o v1 de novo não vai ao Ollama."""
+    imagem, boxes = _cinco_recortes()
+    guardadas = {}
+    pergunta, falso, _ = _pergunta(imagem, boxes, guardadas)
+    pergunta.rodar()
+    v1 = dict(guardadas)
+    pergunta, falso, _ = _pergunta(imagem, boxes, guardadas, versao="v2-pt-antiga")
+    pergunta.rodar()
+    assert falso.pedidos.count("ler") == 5 and len(guardadas) == 10
+    assert all(guardadas[k] == v for k, v in v1.items())
+    pergunta, falso, fins = _pergunta(imagem, boxes, guardadas)
+    pergunta.rodar()
+    assert falso.pedidos == [] and fins[0].palavras
+
+
+def test_o_padrao_e_o_v2_da_lingua_do_projeto():
+    """A decisão do G-7: o programa pergunta com o v2 do idioma do projeto, e as palavras
+    guardadas do v1 não valem por ele."""
+    from types import SimpleNamespace
+
+    assert gemma.versao_do_projeto(SimpleNamespace(idioma="en")) == "v2-en"
+    assert gemma.versao_do_projeto(SimpleNamespace(idioma="pt", ortografia_antiga=True)) == \
+        "v2-pt-antiga"
+    assert gemma.versao_do_projeto(None) == "v2-pt"
+    imagem, boxes = _cinco_recortes()
+    guardadas = {}
+    pergunta, _, _ = _pergunta(imagem, boxes, guardadas)
+    pergunta.rodar()
+    assert gemma.palavras_guardadas(imagem, boxes, guardadas) is not None
+    assert gemma.palavras_guardadas(imagem, boxes, guardadas, versao="v2-pt") is None
+
+
 def test_o_pedido_vai_pela_versao(monkeypatch):
     enviados = []
     cliente = gemma.ClienteDoOllama("http://127.0.0.1:9", versao="v1")
@@ -293,7 +343,9 @@ def test_com_a_pagina_no_gemma_json_o_f7_mostra_a_opiniao_sem_ollama(tmp_path, m
     boxes = _linha("the king am", 40, 100)
     imagem = np.full((300, 600), 255, np.uint8)
     guardadas = {}
-    gemma.ler_a_pagina(imagem, boxes, _Falso(["the king and"]), guardadas)
+    falso = _Falso(["the king and"])
+    falso.versao = "v2-en"           # o pedido do projeto em inglês
+    gemma.ler_a_pagina(imagem, boxes, falso, guardadas)
     gemma.gravar(SimpleNamespace(pasta=tmp_path, somente_leitura=False), guardadas)
 
     def _sem_ollama(*_a, **_k):

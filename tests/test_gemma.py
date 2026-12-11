@@ -31,6 +31,7 @@ class _Falso:
     """O Gemma de mentira: devolve as leituras em ordem e conta os pedidos."""
 
     modelo = "falso"
+    versao = gemma.VERSAO_DO_PEDIDO
 
     def __init__(self, *leituras):
         self.leituras = list(leituras)

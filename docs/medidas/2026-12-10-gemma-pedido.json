@@ -1,0 +1,78 @@
+{
+ "medida": "gemma-pedido",
+ "data": "2026-12-10",
+ "passo": "G-7",
+ "modelo": "gemma4:e2b-it-qat",
+ "pedidos": {
+  "antes": "v1",
+  "depois": "v2-pt-antiga"
+ },
+ "releitura": {
+  "paginas": 32,
+  "recortes": 324,
+  "segundos": 1903.7,
+  "paradas": 0,
+  "min_livre_mb": 1237,
+  "blocos_de_paginas": 5
+ },
+ "contas": {
+  "v1": {
+   "ajuste": {
+    "opinioes": 457,
+    "certa": 428,
+    "meio": 5,
+    "errada": 24
+   },
+   "validacao": {
+    "opinioes": 214,
+    "certa": 192,
+    "meio": 5,
+    "errada": 17,
+    "recortes_sem_leitura": 9
+   },
+   "total": {
+    "opinioes": 671,
+    "certa": 620,
+    "meio": 10,
+    "errada": 41
+   }
+  },
+  "v2-pt-antiga": {
+   "ajuste": {
+    "opinioes": 458,
+    "certa": 432,
+    "meio": 6,
+    "errada": 20
+   },
+   "validacao": {
+    "opinioes": 228,
+    "certa": 209,
+    "meio": 5,
+    "errada": 14,
+    "recortes_sem_leitura": 0
+   },
+   "total": {
+    "opinioes": 686,
+    "certa": 641,
+    "meio": 11,
+    "errada": 34
+   }
+  }
+ },
+ "opinioes_novas_conferidas": 35,
+ "tempo_nas_10_paginas_da_ca_g1_7": {
+  "v1": 604.3,
+  "v2-pt-antiga": 614.8
+ },
+ "criterio": {
+  "erradas_caem": 0.2,
+  "certas_caem_no_maximo": 0.01,
+  "tempo_sobe_no_maximo": 0.15,
+  "queda_das_erradas": 0.176,
+  "queda_das_erradas_sem_os_recortes_vazios_do_v1": 0.235,
+  "certas_caem": 0.0,
+  "tempo_sobe": 0.017,
+  "passa": false
+ },
+ "decisao": "v2 como padrão (decisão do usuário, 10/12/2026)"
+}

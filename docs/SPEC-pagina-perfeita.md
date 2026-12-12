@@ -306,6 +306,8 @@ A certa do Gemma em palavra aceita é quase sempre a letra que o OCR não leu, c
 
 **O Gemma depois do lote (G-2, 11/12/2026; Dec-G1 b).** Com "O Gemma lê as páginas depois do lote" marcada nas Opções do livro, as páginas que o lote e o F5 leem entram numa fila (`gemma_depois_do_lote.FilaDoGemma`). A fila anda só com o lote parado, com a página aberta na frente, e pausa antes do recorte seguinte quando um F5 ou um lote começam. O modelo fica carregado entre as páginas e sai a cada 5. A opinião guardada vale por recorte, e some só das palavras editadas depois dela, pelos gids. Nas p. 21 a 40 do Seirawan foram 47,4 s por página, sem parada, com a RAM livre mínima em 2.111 MB (`docs/medidas/2026-12-12-gemma-g2.json`, com a máquina livre).
 
+**A opinião no Documento (G-5, 12/12/2026).** Com o F7 contado, o cursor do Documento numa palavra com a sugestão do Gemma ou da camada do PDF faz a Linha dizer quem lê o quê ("o Gemma lê: abc · Ctrl+Shift+S aceita"). Ctrl+Shift+S, ou o menu de contexto, aceita pela mesma correção do F7, com a sessão aberta confirmada antes: um passo do desfazer. A palavra que mudou desde a contagem, ou que tem glifo de lance, não mostra nem aceita. A palavra que o léxico aceita e o Gemma lê diferente leva o realce forte de F-2 (`abbychess/opiniao_no_documento.py`; a Dec-G4 pedia Ctrl+Alt+Enter, que a regra do AltGr recusa).
+
 ### 4.3 L-3. Qual motor (P2, Medido; Dec-2)
 
 | Motor | A favor | Contra | Papel proposto |

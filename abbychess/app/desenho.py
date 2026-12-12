@@ -170,6 +170,8 @@ class DesenhoDaJanela:
         aviso = _aviso_do_documento(p)
         # A palavra fora do léxico que o usuário aceitou (Enter: revisada) não é mais duvidosa.
         revisados = {b.gid for b in p.modelo.boxes if b.revisado} if p.modelo is not None else set()
+        # A aceita pelo léxico que o Gemma lê diferente: o realce forte de F-2 (G-5).
+        estados.update(dict.fromkeys(v.no_documento.gids_desmentidos() - revisados, gd.FORTE))
         margens = p.fila_da_pagina.gids_de_margem()
         self.texto.montar(p.documento(), p.diagramas, estados, v.gids_desconhecidos() - revisados,
                           p.gids_virtuais(), p.matriz, margens, aviso)

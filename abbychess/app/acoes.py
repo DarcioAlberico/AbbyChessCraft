@@ -306,6 +306,10 @@ def _documento(j) -> None:
                                        lambda: j.confirmar_no_documento(ensinar=True),
                                        widgets=[d])
     j.acao_novo_paragrafo = acao(j, "novo_paragrafo", j.novo_paragrafo, widgets=[d])
+    j.acao_aceitar_sugestao = acao(j, "aceitar_sugestao", j.aceitar_sugestao_no_documento,
+                                   widgets=[d])
+    d.acoes_do_menu = [j.acao_aceitar_sugestao]
+    d.antes_do_menu = j._sugestao_no_menu
     j.acao_negrito = acao(j, "negrito", lambda: j.alternar_estilo("negrito"), widgets=[d])
     j.acao_italico = acao(j, "italico", lambda: j.alternar_estilo("italico"), widgets=[d])
     j.acao_sublinhado = acao(j, "sublinhado", lambda: j.alternar_estilo("sublinhado"),
@@ -342,6 +346,7 @@ def _menus(j) -> None:
                    j.acao_galeria,
                    None,                        # a sessão do Documento (§6.3)
                    j.acao_confirmar, j.acao_confirmar_sem_avancar, j.acao_ensinar_no_documento,
+                   j.acao_aceitar_sugestao,
                    j.acao_novo_paragrafo, j.acao_negrito, j.acao_italico,
                    j.acao_sublinhado,
                    None,

@@ -564,6 +564,17 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <dt>Risco</dt><dd>O erro plausível aceito depressa. O ponto de parada de MG4 conta, em 10 páginas, as sugestões do Gemma aceitas e depois desfeitas ou corrigidas.</dd>
   <dt>Carga</dt><dd>Suíte rápida.</dd>
 </dl>
+<p class="registro"><b>Registro (G-5, 12/12/2026): feito; a tecla é Ctrl+Shift+S, não o Ctrl+Alt+Enter da Dec-G4.</b> A regra 4 de <code>abbychess/atalhos.py</code> recusa todo Ctrl+Alt (é o AltGr nos teclados ABNT2 e PT), e o Ctrl+Shift+Enter já é "Novo parágrafo". A ação <code>aceitar_sugestao</code> está também no menu de contexto do Documento e no menu Editar.</p>
+<ul>
+<li><b>Onde:</b> <code>abbychess/opiniao_no_documento.py</code> (<code>OpiniaoNoDocumento</code>, colaborador do <code>ControladorDeVerificacao</code> em <code>no_documento</code>). A opinião é a da última contagem do F7: a Linha mostra "o Gemma lê: <i>X</i> · Ctrl+Shift+S aceita" (ou "a camada do PDF lê") na palavra do glifo dela.</li>
+<li><b>CA-G5.1:</b> sem opinião, o Documento sai com o mesmo texto e os mesmos formatos, e a Linha não diz nada.</li>
+<li><b>CA-G5.2:</b> a tecla chama a mesma <code>_corrigir</code> do F7, com a sessão aberta confirmada antes: os mesmos boxes, e um Ctrl+Z desfaz tudo.</li>
+<li><b>CA-G5.3:</b> a contagem guarda as letras da página; a palavra com um glifo que mudou ou saiu não mostra a sugestão, e a tecla avisa e conta de novo. Na sessão, as palavras do Gemma que cobrem um glifo editado somem (comparadas com a página de quando foram vistas: desfeita a edição, a opinião volta).</li>
+<li><b>CA-G5.4:</b> a palavra com figurina ou dígito, nos glifos ou na sugestão, não mostra nem aceita.</li>
+<li><b>G5-f3:</b> a aceita pelo léxico que o Gemma lê diferente leva o realce forte de F-2 no Documento.</li>
+<li><b>CA-G5.5:</b> p95 de 1,7 ms (alvo 50), numa página de 1.880 glifos com 120 sugestões, em <code>tests/desempenho/test_gemma_no_documento.py</code> (<code>docs/medidas/2026-12-12-gemma-g5.json</code>).</li>
+<li><b>Falta:</b> o ponto de parada de MG4 (as sugestões aceitas e depois desfeitas, em 10 páginas), que pede o uso num livro de verdade.</li>
+</ul>
 </div>
 </details>
 

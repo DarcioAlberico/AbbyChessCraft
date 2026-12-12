@@ -32,6 +32,9 @@ class OpiniaoDoGemma:
         #: As palavras do Gemma por página (índice), nesta sessão: as da pergunta, ou as
         #: guardadas da página toda, ao abri-la.
         self.do_gemma: dict = {}
+        #: Os glifos da página quando as palavras dela foram vistas ({índice: {gid: (letra,
+        #: cx, cy)}}): a palavra editada depois perde a opinião (CA-G2.4 na sessão, CA-G5.3).
+        self._vistos: dict = {}
         #: Os recortes que o Gemma já leu, do `gemma.json` do projeto (lido na primeira vez).
         self._leituras: Optional[dict] = None
         #: As assinaturas dos recortes lidos e as páginas lidas inteiras ({pid: versão}), do
@@ -51,7 +54,7 @@ class OpiniaoDoGemma:
 
     # ------------------------------------------------------------------
     def esquecer(self) -> None:
-        self.do_gemma, self._leituras = {}, None
+        self.do_gemma, self._leituras, self._vistos = {}, None, {}
         self._assinaturas = self._paginas = None
         self._sem_guardado, self._digest_avisado = set(), False
         self.largar()
@@ -120,6 +123,7 @@ class OpiniaoDoGemma:
         self._leituras = pergunta.guardadas
         self._assinaturas = pergunta.assinaturas
         self._sem_guardado.discard(indice)
+        self._vistos.pop(indice, None)
         if palavras is None:
             self.do_gemma.pop(indice, None)
         else:
@@ -140,7 +144,7 @@ class OpiniaoDoGemma:
         dela no `gemma.json`, as guardadas, sem o Ollama (G1-f2, CA-G1.2)."""
         p = self.v.pagina
         if p.indice in self.do_gemma:
-            return self.do_gemma[p.indice]
+            return self._sem_as_editadas(p)
         if (p.indice in self._sem_guardado or p.projeto is None or p.matriz is None
                 or not p.boxes):
             return None
@@ -156,7 +160,21 @@ class OpiniaoDoGemma:
             self._sem_guardado.add(p.indice)
         else:
             self.do_gemma[p.indice] = palavras
+            self._vistos[p.indice] = _glifos(p)
         return palavras
+
+    def _sem_as_editadas(self, p):
+        """As palavras do Gemma da página aberta sem as que cobrem um glifo editado, tirado ou
+        posto desde que elas foram vistas (pelo gid e a letra, não pelo índice). A comparação
+        é sempre com a página de quando foram vistas: desfeita a edição, a opinião volta."""
+        palavras = self.do_gemma[p.indice]
+        agora = _glifos(p)
+        vistos = self._vistos.setdefault(p.indice, agora)
+        if vistos == agora:
+            return palavras
+        centros = [c[1:] for g, c in vistos.items() if agora.get(g, (None,))[0] != c[0]]
+        centros += [c[1:] for g, c in agora.items() if g not in vistos]
+        return [w for w in palavras if not any(_dentro(w.caixa, c) for c in centros)]
 
     # ------------------------------------------------------------------
     def perguntar(self) -> None:
@@ -240,6 +258,15 @@ class OpiniaoDoGemma:
                          palavras=fim.palavras)
         self.v.pagina._avisar(resumo(fim, self.v.desconhecidas), AVISO_LONGO_MS)
         self.fila.andar()                       # a fila esperava o botão
+
+
+def _glifos(p) -> dict:
+    """{gid: (letra, cx, cy)} dos glifos da página aberta."""
+    return {g: (b.char, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2) for g, b in zip(p.gids, p.boxes)}
+
+
+def _dentro(caixa, centro) -> bool:
+    return caixa[0] <= centro[0] <= caixa[2] and caixa[1] <= centro[1] <= caixa[3]
 
 
 def avisos(fim: pa.FimDaPergunta, indice: int, avisar_o_digest: bool = True) -> List[str]:

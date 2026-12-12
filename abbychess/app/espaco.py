@@ -445,6 +445,7 @@ class EspacoDeTrabalho:
         gid = p.atual if gid is None else gid
         if not self.linha.isVisible() or gid is None or p.matriz is None:
             self.linha.limpar()
+            self.linha.sugerir("")
             return
         indice = self._indice_por_gid()
         linha = _linha_do_glifo(self, gid, indice)
@@ -454,6 +455,15 @@ class EspacoDeTrabalho:
         boxes = p.boxes
         self.linha.mostrar(p.matriz, [boxes[indice[g]] for g in linha],
                            linha.index(gid) if gid in linha else None)
+        self.linha.sugerir(self.texto_da_sugestao(gid))
+
+    def texto_da_sugestao(self, gid) -> str:
+        """"o Gemma lê: abc · Ctrl+Shift+S aceita" na palavra do glifo, ou vazio (G-5)."""
+        palavra = self.verificador.no_documento.no_gid(gid)
+        if palavra is None:
+            return ""
+        quem = vf.QUEM_SUGERE.get(palavra.quem_sugere, palavra.quem_sugere)
+        return teclado.com_teclas(f"{quem} lê: {palavra.sugestao} · {{aceitar_sugestao}} aceita")
 
     def boxes_da_linha(self, gid) -> list:
         """Os boxes da linha do glifo `gid` (a do Documento, ou a da geometria), da esquerda

@@ -37,7 +37,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 from PIL import Image
@@ -62,7 +62,11 @@ MODELO = os.environ.get("ABBY_GEMMA_MODELO", "gemma4:e2b-it-qat")
 ENDERECO = os.environ.get("ABBY_OLLAMA", "http://127.0.0.1:11434")
 #: Quanto o Ollama mantém o modelo carregado depois do último pedido: pouco, porque são
 #: gigabytes de RAM que o resto da máquina precisa.
-MANTER = "2m"
+MANTER_S = 120
+MANTER = f"{MANTER_S}s"
+#: Quanto antes do fim de `MANTER_S` a janela conta o modelo como já fora: o relógio dela
+#: começa no fim da pergunta, um pouco depois do último pedido, que é o do Ollama.
+MARGEM_DO_MANTER_S = 10
 #: Os recortes já lidos, na pasta do projeto: {chave do recorte: leitura}.
 ARQUIVO = "gemma.json"
 #: Linhas por recorte: uma linha solta é uma tira fina demais para o codificador de imagem.
@@ -304,12 +308,24 @@ def _cabe(grupo: List[Linha], linha: Linha, por_recorte: int) -> bool:
 
 
 def recortes(boxes: Sequence[BoxEntry], por_recorte: int = LINHAS_POR_RECORTE,
-             altos: Optional[List[Recorte]] = None) -> List[Recorte]:
+             altos: Optional[List[Recorte]] = None, *, selecao: Optional[Set[int]] = None,
+             gids: Sequence[int] = ()) -> List[Recorte]:
     """As linhas com prosa, em grupos de até `por_recorte` vizinhas da mesma coluna. A linha
     só de lances não vai, e fecha o grupo: ali o Gemma não tem o que dizer que a legalidade
     não diga melhor. O recorte alto demais para as linhas dele (`ALTURA_POR_LINHA`) também
-    não vai: entra em `altos`, para o aviso dizer qual (G1-f6)."""
+    não vai: entra em `altos`, para o aviso dizer qual (G1-f6).
+
+    Com `selecao` (gids, com `gids` os dos boxes), só os recortes que tocam um glifo dela
+    (G-6): os mesmos da página inteira, para a chave de cada um no `gemma.json` ser a mesma."""
     faixas = [faixa for linha in _linhas(boxes) for faixa in _faixas(linha)]
+    todos = [_recorte(g) for g in _grupos(faixas, por_recorte) if g]
+    if selecao is None:
+        return _sem_os_altos(todos, faixas, altos)
+    return _da_selecao(todos, faixas, altos, {i for i, g in enumerate(gids) if g in selecao})
+
+
+def _grupos(faixas: List[Linha], por_recorte: int) -> List[List[Linha]]:
+    """As faixas em grupos de vizinhas com prosa; a faixa só de lances fecha o grupo."""
     grupos: List[List[Linha]] = [[]]
     for linha in faixas:
         if not any(_de_prosa(p.texto) for p in linha):
@@ -318,8 +334,22 @@ def recortes(boxes: Sequence[BoxEntry], por_recorte: int = LINHAS_POR_RECORTE,
             grupos[-1].append(linha)
         else:
             grupos.append([linha])
-    todos = [_recorte(g) for g in grupos if g]
-    return _sem_os_altos(todos, faixas, altos)
+    return grupos
+
+
+def _da_selecao(todos: List[Recorte], faixas: List[Linha], altos: Optional[List[Recorte]],
+                indices: Set[int]) -> List[Recorte]:
+    """Os recortes (e os altos) que tocam um glifo de `indices` (G-6). A guarda de altura
+    olha a página inteira: a mediana é a mesma que sem a seleção."""
+    fora: List[Recorte] = []
+    saida = [r for r in _sem_os_altos(todos, faixas, fora) if _toca(r, indices)]
+    if altos is not None:
+        altos += [r for r in fora if _toca(r, indices)]
+    return saida
+
+
+def _toca(recorte: Recorte, indices: Set[int]) -> bool:
+    return any(i in indices for p in recorte.palavras for i in p.indices)
 
 
 def _sem_os_altos(todos: List[Recorte], faixas: List[Linha],

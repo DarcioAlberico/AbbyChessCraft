@@ -594,12 +594,23 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <li><input type="checkbox" id="CA-G6.1"><label for="CA-G6.1"><span class="id">CA-G6.1</span> Só os recortes que tocam a seleção vão ao Ollama (o falso conta os pedidos).</label></li>
   <li><input type="checkbox" id="CA-G6.2"><label for="CA-G6.2"><span class="id">CA-G6.2</span> Seleção só de lances: nenhum pedido, e a barra diz por quê.</label></li>
   <li><input type="checkbox" id="CA-G6.3"><label for="CA-G6.3"><span class="id">CA-G6.3</span> Todo pedido leva a imagem (o teste lê <code>images</code> no corpo).</label></li>
-  <li><input type="checkbox" id="CA-G6.4"><label for="CA-G6.4"><span class="id">CA-G6.4</span> Medido: um parágrafo de 8 linhas (2 recortes) responde em ≤ 20 s na máquina, com o modelo frio.</label></li>
+  <li><input type="checkbox" id="CA-G6.4"><label for="CA-G6.4"><span class="id">CA-G6.4</span> Medido: um parágrafo de 8 linhas (2 recortes) responde em ≤ 30 s na máquina com o modelo frio, e em ≤ 20 s na pergunta seguinte, com o modelo na memória (era ≤ 20 s frio; ver o registro).</label></li>
 </ul>
 <dl class="ficha">
   <dt>Depende de</dt><dd>G-1</dd>
   <dt>Risco</dt><dd>Recorte de uma linha só é fino demais para o codificador (o motivo dos 4 por recorte): a seleção pequena leva as vizinhas no recorte, e só as palavras da seleção recebem opinião.</dd>
 </dl>
+<p class="registro"><b>Registro (G-6, 12/12/2026): feito; o modelo fica 2 minutos na memória depois da pergunta pela seleção (decisão do usuário).</b> Com o modelo frio, os 2 recortes levaram de 21 a 27 s: a carga sozinha leva uns 7 s, e cada recorte de 4 linhas, uns 7 s (o plano contava 6). O alvo de 20 s frio não cabia. Com o modelo deixado na memória, a pergunta seguinte leva de 14 a 16 s.</p>
+<ul>
+<li><b>Onde:</b> <code>gemma.recortes(…, selecao=, gids=)</code> devolve os mesmos recortes da página que tocam a seleção (a mesma chave no <code>gemma.json</code>, e a guarda de altura com a mediana da página); <code>PerguntaAoGemma(selecao=)</code> lê o recorte inteiro e só dá opinião às palavras com o centro de um glifo da seleção; <code>OpiniaoDoGemma.perguntar(selecao)</code> soma o resultado ao que a página já tinha.</li>
+<li><b>As ações:</b> "Perguntar ao Gemma sobre a seleção" no menu de contexto do Documento (o trecho selecionado, ou a palavra do cursor) e no menu do glifo na Imagem (os glifos selecionados do modo de treino). Sem atalho.</li>
+<li><b>CA-G6.1:</b> só os recortes que tocam a seleção vão ao Ollama; a página inteira depois não pede de novo o que a seleção leu.</li>
+<li><b>CA-G6.2:</b> a seleção só de lances (ou vazia) não pede nada, e a barra diz por quê.</li>
+<li><b>CA-G6.3:</b> o teste lê o corpo de cada pedido ao Ollama: um PNG em <code>images</code>.</li>
+<li><b>CA-G6.4:</b> <code>docs/medidas/2026-12-12-gemma-g6.json</code>: frio de 21 a 27 s (alvo 30), com o modelo na memória de 14 a 16 s (alvo 20).</li>
+<li><b>Os 2 minutos:</b> a pergunta pela seleção não descarrega o modelo no fim; <code>OpiniaoDoGemma.modelo_na_memoria()</code> o conta presente por <code>gemma.MANTER_S</code> menos 10 s (o <code>keep_alive</code> do Ollama é o mesmo). Nessa janela, a pergunta seguinte não confere o orçamento de RAM (o modelo ocupa a RAM que ele conferiria); a página inteira o aproveita e o tira no fim; a fila depois do lote o toma para ela; trocar de projeto o tira na hora.</li>
+<li><b>Falta:</b> usar num livro de verdade, junto do ponto de parada de MG4.</li>
+</ul>
 </div>
 </details>
 

@@ -29,7 +29,7 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Set
 
 import numpy as np
 from core.box_model import BoxEntry
@@ -109,7 +109,8 @@ class PerguntaAoGemma:
                  gids: Sequence[int] = (), assinaturas: Optional[Dict[str, list]] = None,
                  descarregar_no_fim: bool = True, carregado: bool = False,
                  pausar: Optional[Callable[[], bool]] = None,
-                 volta_da_pausa: float = VOLTA_DA_PAUSA):
+                 volta_da_pausa: float = VOLTA_DA_PAUSA,
+                 selecao: Optional[Set[int]] = None):
         self.imagem, self.boxes = imagem, list(boxes)
         #: As leituras: as guardadas e, ao longo da pergunta, as novas (só esta thread mexe).
         self.guardadas = guardadas
@@ -131,6 +132,9 @@ class PerguntaAoGemma:
         self.carregado = carregado
         self._pausar = pausar
         self._volta_da_pausa = volta_da_pausa
+        #: Os gids do trecho selecionado (G-6): só os recortes que o tocam vão ao Ollama, e
+        #: só as palavras dele recebem a opinião. None: a página inteira.
+        self.selecao = selecao
         self._cancelar = threading.Event()
         self.thread: Optional[threading.Thread] = None
 
@@ -149,7 +153,7 @@ class PerguntaAoGemma:
     # ------------------------------------------------------------------
     def rodar(self) -> None:
         altos: List[gemma.Recorte] = []
-        todos = gemma.recortes(self.boxes, altos=altos)
+        todos = gemma.recortes(self.boxes, altos=altos, selecao=self.selecao, gids=self.gids)
         pngs = [gemma.png_do_recorte(self.imagem, r.caixa) for r in todos]
         fim = FimDaPergunta([], 0, 0, altos=altos)
         try:
@@ -258,4 +262,14 @@ class PerguntaAoGemma:
             if leitura is not None:
                 saida += gemma.opiniao_do_recorte(recorte, leitura, self.gids,
                                                   self.assinaturas.get(ch))
-        return saida
+        return saida if self.selecao is None else self._so_da_selecao(saida)
+
+    def _so_da_selecao(self, palavras: List[camada.PalavraDaCamada]
+                       ) -> List[camada.PalavraDaCamada]:
+        """As palavras do Gemma cuja caixa tem o centro de um glifo da seleção (G-6): o
+        recorte inteiro foi lido, para o contexto, mas só o trecho recebe a opinião."""
+        centros = [((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2)
+                   for b, g in zip(self.boxes, self.gids) if g in self.selecao]
+        return [w for w in palavras if any(w.caixa[0] <= x <= w.caixa[2]
+                                           and w.caixa[1] <= y <= w.caixa[3]
+                                           for x, y in centros)]

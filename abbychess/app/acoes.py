@@ -308,7 +308,12 @@ def _documento(j) -> None:
     j.acao_novo_paragrafo = acao(j, "novo_paragrafo", j.novo_paragrafo, widgets=[d])
     j.acao_aceitar_sugestao = acao(j, "aceitar_sugestao", j.aceitar_sugestao_no_documento,
                                    widgets=[d])
-    d.acoes_do_menu = [j.acao_aceitar_sugestao]
+    j.acao_gemma_no_documento = teclado.sem_atalho(
+        j, "Perguntar ao Gemma sobre a seleção", lambda: j.perguntar_ao_gemma_pela_selecao(True))
+    j.acao_gemma_na_imagem = teclado.sem_atalho(
+        j, "Perguntar ao Gemma sobre a seleção", lambda: j.perguntar_ao_gemma_pela_selecao(False))
+    d.acoes_do_menu = [j.acao_aceitar_sugestao, j.acao_gemma_no_documento]
+    j.visor.acoes_do_menu_do_box = [j.acao_gemma_na_imagem]
     d.antes_do_menu = j._sugestao_no_menu
     j.acao_negrito = acao(j, "negrito", lambda: j.alternar_estilo("negrito"), widgets=[d])
     j.acao_italico = acao(j, "italico", lambda: j.alternar_estilo("italico"), widgets=[d])

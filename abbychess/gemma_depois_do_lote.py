@@ -184,6 +184,9 @@ class FilaDoGemma:
         dados_da_aberta = (p.matriz, list(p.boxes), list(p.gids)) if aberta else None
         cache = p.cache
         digests = gemma.carregar_digests(projeto.pasta)
+        if o.modelo_na_memoria():               # a seleção o deixou (G-6): agora é da fila
+            o.modelo_ficou(False)
+            self._carregado = True
         self._desde_a_carga = self._desde_a_carga + 1 if self._carregado else 1
         ultima = not self.pendentes or self._desde_a_carga >= PAGINAS_POR_CARGA
 

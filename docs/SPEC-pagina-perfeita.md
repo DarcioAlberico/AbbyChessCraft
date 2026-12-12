@@ -308,6 +308,8 @@ A certa do Gemma em palavra aceita é quase sempre a letra que o OCR não leu, c
 
 **A opinião no Documento (G-5, 12/12/2026).** Com o F7 contado, o cursor do Documento numa palavra com a sugestão do Gemma ou da camada do PDF faz a Linha dizer quem lê o quê ("o Gemma lê: abc · Ctrl+Shift+S aceita"). Ctrl+Shift+S, ou o menu de contexto, aceita pela mesma correção do F7, com a sessão aberta confirmada antes: um passo do desfazer. A palavra que mudou desde a contagem, ou que tem glifo de lance, não mostra nem aceita. A palavra que o léxico aceita e o Gemma lê diferente leva o realce forte de F-2 (`abbychess/opiniao_no_documento.py`; a Dec-G4 pedia Ctrl+Alt+Enter, que a regra do AltGr recusa).
 
+**A pergunta pela seleção (G-6, 12/12/2026).** "Perguntar ao Gemma sobre a seleção", no menu de contexto do Documento (o trecho, ou a palavra do cursor) e no do glifo na Imagem (os glifos selecionados), leva ao Ollama só os recortes que tocam a seleção. São os mesmos da página, sempre com a imagem, e só as palavras da seleção recebem a opinião, que se soma à que a página já tinha. A seleção só de lances não pergunta, e a barra diz por quê. O modelo fica 2 minutos na memória depois dela (decisão do usuário): a primeira pergunta leva de 21 a 27 s com o modelo frio, e a seguinte, de 14 a 16 s.
+
 ### 4.3 L-3. Qual motor (P2, Medido; Dec-2)
 
 | Motor | A favor | Contra | Papel proposto |

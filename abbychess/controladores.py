@@ -161,9 +161,9 @@ class ControladorDeVerificacao:
             if rodava:
                 self.eventos.emitir("gemma_mudou")
 
-    def perguntar_ao_gemma(self) -> None:
-        """A segunda opinião do Gemma 4 na página aberta (`gemma_na_verificacao`)."""
-        self.o_gemma.perguntar()
+    def perguntar_ao_gemma(self, selecao: Optional[set] = None) -> None:
+        """A segunda opinião do Gemma 4 na página aberta, ou só no trecho `selecao` (gids, G-6)."""
+        self.o_gemma.perguntar(selecao)
 
     def _conferir_o_idioma(self) -> None:
         """O texto da página noutro idioma que o do projeto: as palavras que o léxico marca

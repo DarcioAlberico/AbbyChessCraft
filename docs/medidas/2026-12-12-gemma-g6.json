@@ -1,0 +1,99 @@
+{
+ "passo": "G-6, CA-G6.4",
+ "data": "2026-12-12",
+ "modelo": "gemma4:e2b-it-qat",
+ "livro": "Seirawan, Xadrez Vitorioso (cópia do projeto sem gemma.json)",
+ "selecao": "2 recortes vizinhos de 4 linhas cada (8 linhas de prosa)",
+ "alvo": "frio <= 30 s; a seguinte, com o modelo na memória, <= 20 s (o alvo era <= 20 s frio; decisão do usuário, 12/12: manter o modelo 2 min)",
+ "frio": {
+  "maximo_s": 26.6,
+  "medidas": [
+   {
+    "pagina": 21,
+    "s": 26.6,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 104
+   },
+   {
+    "pagina": 23,
+    "s": 24.4,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 85
+   },
+   {
+    "pagina": 24,
+    "s": 23.1,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 92
+   }
+  ]
+ },
+ "carregado_antes": {
+  "maximo_s": 16.3,
+  "medidas": [
+   {
+    "pagina": 21,
+    "s": 14.2,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 104
+   },
+   {
+    "pagina": 23,
+    "s": 16.3,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 85
+   },
+   {
+    "pagina": 24,
+    "s": 14.9,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 92
+   }
+  ]
+ },
+ "seguida": {
+  "medidas": [
+   {
+    "pagina": 21,
+    "modelo_carregado": false,
+    "s": 21.2,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 104
+   },
+   {
+    "pagina": 23,
+    "modelo_carregado": true,
+    "s": 16.4,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 85
+   },
+   {
+    "pagina": 24,
+    "modelo_carregado": true,
+    "s": 15.3,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 92
+   },
+   {
+    "pagina": 25,
+    "modelo_carregado": true,
+    "s": 14.2,
+    "recortes_lidos": 2,
+    "parou": null,
+    "palavras": 75
+   }
+  ],
+  "nota": "a primeira fria; as outras com o modelo que a anterior deixou"
+ },
+ "carga_do_modelo_s": 6.9,
+ "veredito": "passa: frio 21-27 s (<= 30), com o modelo na memória 14-16 s (<= 20)"
+}

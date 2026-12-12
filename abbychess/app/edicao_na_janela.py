@@ -121,6 +121,16 @@ class EdicaoNoDocumento:
         self.confirmar_a_sessao_aberta()
         self.verificador.no_documento.aceitar(gid)
 
+    def perguntar_ao_gemma_pela_selecao(self, no_documento: bool) -> None:
+        """Os menus de contexto (G-6): o trecho selecionado no Documento (ou a palavra do
+        cursor), ou os glifos selecionados na Imagem, vão ao Gemma sem a página inteira."""
+        if no_documento:
+            gids = self.texto.gids_selecionados()
+            self.confirmar_a_sessao_aberta()
+        else:
+            gids = self.pagina.alvos()
+        self.verificador.perguntar_ao_gemma(selecao=set(gids))
+
     def _sugestao_no_menu(self) -> None:
         """Antes do menu de contexto do Documento: a ação diz a sugestão da palavra."""
         palavra = self.verificador.no_documento.no_gid(self.texto.gid_no_cursor())

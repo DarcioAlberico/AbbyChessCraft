@@ -613,10 +613,19 @@ class EspacoDeTrabalho:
                 p.projeto.resumo.do_livro_com_a_aberta(p.indice, p.modelo), p.fonte.total))
         if not self.doca_paginas.isVisible() or p.projeto is None or p.fonte is None:
             return
-        self.paginas.mostrar(p.fonte.total, p.projeto.resumo.do_livro(),
+        self.paginas.mostrar(p.fonte.total, self._resumo_com_o_gemma(),
                              p.indice if seguir else None)
         self.paginas.mostrar_saude(
             lv.saude(p.projeto, p.leitor.arquivos_de_padrao() if p.leitor else 0))
+
+    def _resumo_com_o_gemma(self) -> dict:
+        """O resumo do livro para a gaveta, com as páginas que o Gemma leu inteiras (G-2)."""
+        projeto = self.pagina.projeto
+        resumo = projeto.resumo.do_livro()
+        lidas = self.verificador.o_gemma.paginas_lidas_pelo_gemma()
+        for indice, r in resumo.items():
+            r["gemma"] = bool(lidas) and projeto.ordem.pid_em(indice) in lidas
+        return resumo
 
     def atualizar_barra(self) -> None:
         p = self.pagina
@@ -671,8 +680,16 @@ class EspacoDeTrabalho:
         self.relogio_das_paginas.start()        # o lote grava páginas em rajada
 
     def _gemma_progrediu(self, feitos: int, total: int) -> None:
-        if not self.livro.lote_rodando:         # o rótulo do lote, quando ele roda, fica
-            self.rotulo_do_lote.setText(f"Gemma: {feitos} de {total} recorte(s)")
+        if self.livro.lote_rodando:             # o rótulo do lote, quando ele roda, fica
+            return
+        texto = f"Gemma: {feitos} de {total} recorte(s)"
+        fila = self.verificador.o_gemma.fila
+        if fila.rodando and fila.pid_em_curso is not None:          # G-2
+            indice = self.projeto.ordem.posicao_de(fila.pid_em_curso) if self.projeto else None
+            pagina = f"p. {indice + 1}, " if indice is not None else ""
+            mais = f", mais {len(fila.pendentes)} página(s)" if fila.pendentes else ""
+            texto = f"Gemma depois do lote: {pagina}{feitos} de {total} recorte(s){mais}"
+        self.rotulo_do_lote.setText(texto)
 
     def cancelar_o_que_roda(self) -> None:
         """O ✕ da barra: o lote e a pergunta ao Gemma, o que estiver rodando."""

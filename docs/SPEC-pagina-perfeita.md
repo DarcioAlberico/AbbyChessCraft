@@ -304,6 +304,8 @@ A certa do Gemma em palavra aceita é quase sempre a letra que o OCR não leu, c
 
 **O pedido com a língua e a grafia do livro (G-7, 10/12/2026): o v2 é o padrão, por decisão do usuário.** O pedido v1 não diz a língua, e o E2B moderniza ("idéia" → "ideia"). O v2 diz a língua do projeto e, com "Grafia de antes do Acordo de 1990" marcada nas Opções do livro, manda manter acentos e tremas (`gemma.versao_do_projeto`). Nas 32 páginas do Seirawan, com o "v2-pt-antiga", as certas foram de 620 a 641 e as erradas de 41 a 34, no mesmo tempo (+1,7 %). Na validação, as erradas caíram 17,6 % (17 → 14), abaixo dos 20 % da CA-G7.2; sem os 9 recortes que o v1 deixou vazios, a queda é de 23,5 %. As leituras v1 ficam no `gemma.json`, mas a página lida com elas é perguntada de novo com o v2.
 
+**O Gemma depois do lote (G-2, 11/12/2026; Dec-G1 b).** Com "O Gemma lê as páginas depois do lote" marcada nas Opções do livro, as páginas que o lote e o F5 leem entram numa fila (`gemma_depois_do_lote.FilaDoGemma`). A fila anda só com o lote parado, com a página aberta na frente, e pausa antes do recorte seguinte quando um F5 ou um lote começam. O modelo fica carregado entre as páginas e sai a cada 5. A opinião guardada vale por recorte, e some só das palavras editadas depois dela, pelos gids. Nas p. 21 a 40 do Seirawan foram 47,4 s por página, sem parada, com a RAM livre mínima em 2.111 MB (`docs/medidas/2026-12-12-gemma-g2.json`, com a máquina livre).
+
 ### 4.3 L-3. Qual motor (P2, Medido; Dec-2)
 
 | Motor | A favor | Contra | Papel proposto |

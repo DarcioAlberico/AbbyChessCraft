@@ -90,6 +90,9 @@ class Projeto:
     #: O livro é de antes do Acordo Ortográfico de 1990 (idéia, tranqüilo): o pedido do Gemma
     #: diz isso, para ele não modernizar a grafia (G-7 do `plans/plano-gemma.html`).
     ortografia_antiga: bool = False
+    #: O Gemma lê sozinho as páginas que o lote e o F5 leem, com a máquina parada (G-2 do
+    #: `plans/plano-gemma.html`, Dec-G1 b); desligado por padrão.
+    gemma_depois_do_lote: bool = False
 
     @property
     def chave_das_pecas(self) -> str:
@@ -105,7 +108,7 @@ TIPOS_DO_PROJETO = {
     "notacao": str, "versao": int, "fonte_sha256": str, "fonte_tamanho": int,
     "proximo_pid": int, "extras": (dict, _NADA), "endireitar": bool, "sequencia": (dict, _NADA),
     "gids_movidos": dict, "campos_do_box": int, "letras_das_pecas": str,
-    "ortografia_antiga": bool,
+    "ortografia_antiga": bool, "gemma_depois_do_lote": bool,
 }
 TIPOS_DOS_LIMIARES = {f.name: (int, float) for f in fields(Limiares)}
 #: Os campos de texto que só aceitam alguns valores.

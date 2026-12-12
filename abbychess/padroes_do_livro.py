@@ -226,6 +226,14 @@ class ControladorDosPadroes:
         self._p.projeto.dados.ortografia_antiga = antiga
         return True
 
+    def definir_gemma_depois_do_lote(self, ligado: bool) -> bool:
+        """Se o Gemma lê as páginas depois do lote (G-2), gravado junto com os limiares;
+        devolve se mudou."""
+        if self._p.projeto is None or self._p.projeto.dados.gemma_depois_do_lote == ligado:
+            return False
+        self._p.projeto.dados.gemma_depois_do_lote = ligado
+        return True
+
     def _aplicar_limiares(self, limiares) -> None:
         projeto = self._p.projeto
         projeto.dados.limiares = limiares

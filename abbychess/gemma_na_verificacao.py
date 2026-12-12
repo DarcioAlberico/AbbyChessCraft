@@ -7,6 +7,8 @@
   o botão (G1-f2).
 - A pergunta roda numa thread; o progresso, o fim e os avisos vêm à thread da interface pelo
   executor, e só valem no projeto e na pergunta de quando ela começou (CA-G1.6).
+- A fila depois do lote (`gemma_depois_do_lote.FilaDoGemma`, G-2) é dela: as duas usam as
+  mesmas leituras guardadas e nunca rodam juntas.
 
 Sem Qt.
 """
@@ -19,6 +21,7 @@ from typing import List, Optional
 from abbychess import gemma
 from abbychess import pergunta_ao_gemma as pa
 from abbychess.controlador import AVISO_LONGO_MS
+from abbychess.gemma_depois_do_lote import FilaDoGemma
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +34,10 @@ class OpiniaoDoGemma:
         self.do_gemma: dict = {}
         #: Os recortes que o Gemma já leu, do `gemma.json` do projeto (lido na primeira vez).
         self._leituras: Optional[dict] = None
+        #: As assinaturas dos recortes lidos e as páginas lidas inteiras ({pid: versão}), do
+        #: mesmo arquivo (G-2).
+        self._assinaturas: Optional[dict] = None
+        self._paginas: Optional[dict] = None
         #: As páginas a que falta algum recorte no `gemma.json`: não se olha de novo a cada
         #: recontagem (a pergunta as completa).
         self._sem_guardado: set = set()
@@ -39,10 +46,13 @@ class OpiniaoDoGemma:
         self._digest_avisado = False
         #: Os testes rodam a pergunta na hora, sem a thread.
         self.em_thread = True
+        #: As páginas lidas à espera do Gemma, com a máquina parada (G-2).
+        self.fila = FilaDoGemma(self)
 
     # ------------------------------------------------------------------
     def esquecer(self) -> None:
         self.do_gemma, self._leituras = {}, None
+        self._assinaturas = self._paginas = None
         self._sem_guardado, self._digest_avisado = set(), False
         self.largar()
 
@@ -50,24 +60,80 @@ class OpiniaoDoGemma:
         """A pergunta em curso para no fim do recorte e o que vier dela não entra (fechar ou
         trocar de projeto, CA-G1.6)."""
         pergunta, self.pergunta = self.pergunta, None
+        rodava = pergunta is not None or self.fila.rodando
+        self.fila.largar()
         if pergunta is not None:
             pergunta.cancelar()
+        if rodava:
             self.v.eventos.emitir("gemma_mudou")
 
     def cancelar(self) -> None:
         """O ✕ da barra: para no fim do recorte em curso, com o que já foi lido gravado."""
-        if self.pergunta is not None:
-            self.pergunta.cancelar()
+        if self.pergunta is not None or self.fila.rodando:
+            if self.pergunta is not None:
+                self.pergunta.cancelar()
+            self.fila.cancelar()
             self.v.pagina._avisar("Cancelando o Gemma: ele para no fim do recorte em curso…", 0)
 
     @property
     def rodando(self) -> bool:
-        return self.pergunta is not None
+        return self.pergunta is not None or self.fila.rodando
 
     def leituras(self) -> dict:
         if self._leituras is None:
             self._leituras = gemma.carregar(self.v.pagina.projeto.pasta)
         return self._leituras
+
+    def assinaturas(self) -> dict:
+        if self._assinaturas is None:
+            self._assinaturas = gemma.carregar_assinaturas(self.v.pagina.projeto.pasta)
+        return self._assinaturas
+
+    def _marcas(self) -> dict:
+        if self._paginas is None:
+            projeto = self.v.pagina.projeto
+            self._paginas = gemma.carregar_paginas(projeto.pasta) if projeto is not None else {}
+        return self._paginas
+
+    def paginas_lidas_pelo_gemma(self) -> set:
+        """Os pids das páginas que o Gemma leu inteiras com o pedido do projeto (a gaveta)."""
+        projeto = self.v.pagina.projeto
+        if projeto is None:
+            return set()
+        versao = gemma.versao_do_projeto(projeto.dados)
+        return {int(pid) for pid, v in self._marcas().items() if v == versao}
+
+    def desmarcar(self, pid: int) -> None:
+        """A página lida de novo: ela deixa de estar lida inteira pelo Gemma."""
+        if self._marcas().pop(str(pid), None) is not None:
+            self._gravar_as_marcas()
+
+    def _gravar_as_marcas(self) -> None:
+        gemma.gravar(self.v.pagina.projeto, self.leituras(), assinaturas=self.assinaturas(),
+                     paginas=self._marcas())
+
+    def pagina_lida(self, indice: int, pid: Optional[int], pergunta, fim, *,
+                    inteira: bool, palavras=None) -> None:
+        """Na thread da interface, no fim de uma pergunta (do botão ou da fila): as leituras
+        dela passam a ser as guardadas, a página inteira ganha a marca, e a opinião da página
+        é `palavras` ou, sem elas, a refeita das guardadas na próxima recontagem."""
+        self._leituras = pergunta.guardadas
+        self._assinaturas = pergunta.assinaturas
+        self._sem_guardado.discard(indice)
+        if palavras is None:
+            self.do_gemma.pop(indice, None)
+        else:
+            self.do_gemma[indice] = palavras
+        p = self.v.pagina
+        if inteira and pid is not None and p.projeto is not None:
+            self._marcas()[str(pid)] = gemma.versao_do_projeto(p.projeto.dados)
+            self._gravar_as_marcas()
+        for texto in avisos(fim, indice, avisar_o_digest=not self._digest_avisado):
+            self.v.eventos.emitir("aviso", "Gemma", texto)
+        self._digest_avisado = self._digest_avisado or fim.digest_trocou
+        self.v.eventos.emitir("gemma_pagina", indice)
+        if p.indice == indice and self.v.lexico is not None:
+            self.v.recontar(self.v.posicao)
 
     def palavras(self):
         """As palavras do Gemma na página aberta: as desta sessão, ou, com todos os recortes
@@ -80,7 +146,9 @@ class OpiniaoDoGemma:
             return None
         try:
             palavras = gemma.palavras_guardadas(p.matriz, list(p.boxes), self.leituras(),
-                                                versao=gemma.versao_do_projeto(p.projeto.dados))
+                                                versao=gemma.versao_do_projeto(p.projeto.dados),
+                                                gids=list(p.gids),
+                                                assinaturas=self.assinaturas())
         except Exception:                       # a opinião guardada não para a verificação
             log.exception("as leituras guardadas do Gemma não abriram")
             palavras = None
@@ -105,7 +173,11 @@ class OpiniaoDoGemma:
             p._avisar("O Gemma já está lendo uma página. Espere, ou cancele no ✕ da barra.",
                       AVISO_LONGO_MS)
             return
+        if self.fila.rodando:
+            self._na_frente_da_fila()
+            return
         indice, projeto, geracao = p.indice, p.projeto, p.geracao
+        pid = projeto.ordem.pid_em(indice) if getattr(projeto, "ordem", None) else None
         digests = gemma.carregar_digests(projeto.pasta)
 
         def valendo() -> bool:
@@ -122,20 +194,21 @@ class OpiniaoDoGemma:
                 return
             if digest:
                 digests[gemma.MODELO] = digest
-            gemma.gravar(projeto, leituras, digests)
+            gemma.gravar(projeto, leituras, digests, assinaturas=pergunta.assinaturas)
 
         def ao_progresso(feitos: int, total: int) -> None:
             na_interface(lambda: valendo() and self.v.eventos.emitir("gemma_progresso", feitos,
                                                                      total))
 
         def ao_fim(fim) -> None:
-            na_interface(lambda: self._fim(pergunta, valendo(), indice, fim))
+            na_interface(lambda: self._fim(pergunta, valendo(), indice, pid, fim))
 
         pergunta = pa.PerguntaAoGemma(p.matriz, list(p.boxes), dict(self.leituras()),
                                       ao_fim=ao_fim, ao_progresso=ao_progresso,
                                       ao_gravar=ao_gravar,
                                       digest_guardado=digests.get(gemma.MODELO),
-                                      versao=gemma.versao_do_projeto(projeto.dados))
+                                      versao=gemma.versao_do_projeto(projeto.dados),
+                                      gids=list(p.gids), assinaturas=dict(self.assinaturas()))
         self.pergunta = pergunta
         self.v.eventos.emitir("gemma_mudou")
         if self.em_thread:
@@ -143,21 +216,30 @@ class OpiniaoDoGemma:
         else:
             pergunta.rodar()
 
-    def _fim(self, pergunta, valendo: bool, indice: int, fim: pa.FimDaPergunta) -> None:
+    def _na_frente_da_fila(self) -> None:
+        """O botão com a fila rodando: a página aberta vai na frente dela."""
+        p, fila = self.v.pagina, self.fila
+        pid = p.projeto.ordem.pid_em(p.indice)
+        if pid == fila.pid_em_curso:
+            p._avisar("O Gemma já está lendo esta página, na fila depois do lote.",
+                      AVISO_LONGO_MS)
+            return
+        if pid in fila.pendentes:
+            fila.pendentes.remove(pid)
+        fila.pendentes.insert(0, pid)
+        p._avisar("O Gemma está lendo a fila depois do lote: esta página vai na frente, logo "
+                  "depois da que ele está lendo.", AVISO_LONGO_MS)
+
+    def _fim(self, pergunta, valendo: bool, indice: int, pid, fim: pa.FimDaPergunta) -> None:
         """Na thread da interface: as palavras na página e o aviso de como foi."""
         if not valendo:
             return
         self.pergunta = None
         self.v.eventos.emitir("gemma_mudou")
-        self._leituras = pergunta.guardadas
-        self._sem_guardado.discard(indice)
-        self.do_gemma[indice] = fim.palavras
-        for texto in avisos(fim, indice, avisar_o_digest=not self._digest_avisado):
-            self.v.eventos.emitir("aviso", "Gemma", texto)
-        self._digest_avisado = self._digest_avisado or fim.digest_trocou
-        if self.v.pagina.indice == indice:
-            self.v.recontar(self.v.posicao)
+        self.pagina_lida(indice, pid, pergunta, fim, inteira=fim.parou is None,
+                         palavras=fim.palavras)
         self.v.pagina._avisar(resumo(fim, self.v.desconhecidas), AVISO_LONGO_MS)
+        self.fila.andar()                       # a fila esperava o botão
 
 
 def avisos(fim: pa.FimDaPergunta, indice: int, avisar_o_digest: bool = True) -> List[str]:

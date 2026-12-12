@@ -85,6 +85,11 @@ class VezDaCarga:
         finally:
             self.soltar_leitura()
 
+    def ha_leitura(self) -> bool:
+        """Uma leitura rodando ou esperando a vez: a fila do Gemma pausa (G-2, CA-G2.2)."""
+        with self._cond:
+            return self.leituras > 0 or bool(self._esperando_leitura)
+
     # O Gemma -----------------------------------------------------------
     def _gemma_pode(self, senha: int) -> bool:
         return (not self.gemma and not self.leituras

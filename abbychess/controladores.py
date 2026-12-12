@@ -53,6 +53,11 @@ class ControladorDeVerificacao:
         #: A opinião do Gemma: as palavras dele por página e a pergunta em curso.
         self.o_gemma = OpiniaoDoGemma(self)
         pagina.eventos.ligar("pagina_trocou", self._pagina_trocou)
+        # A fila do Gemma depois do lote (G-2): as páginas lidas entram, e o fim do lote a
+        # faz andar.
+        pagina.eventos.ligar("pagina_do_lote", self.o_gemma.fila.entrar)
+        pagina.eventos.ligar("pagina_reconhecida", self.o_gemma.fila.entrar)
+        pagina.eventos.ligar("lote_mudou", self.o_gemma.fila.andar)
 
     def esquecer_projeto(self) -> None:
         """Outro projeto: a pergunta em curso para e não grava nem mostra nada (CA-G1.6)."""
@@ -134,6 +139,21 @@ class ControladorDeVerificacao:
 
     def cancelar_gemma(self) -> None:
         self.o_gemma.cancelar()
+
+    def gemma_depois_do_lote_mudou(self) -> None:
+        """A opção mudou nas Opções do livro: ligada, as páginas lidas sem opinião entram na
+        fila; desligada, a fila para no fim do recorte em curso e se esvazia."""
+        fila = self.o_gemma.fila
+        if fila.ligada:
+            n = fila.entrar_o_livro()
+            self.pagina._avisar(f"O Gemma vai ler {n} página(s) lida(s), uma por vez, com o "
+                                "lote parado." if n else "Todas as páginas lidas já têm a "
+                                "opinião do Gemma.", AVISO_LONGO_MS)
+        else:
+            rodava = fila.rodando
+            fila.largar()
+            if rodava:
+                self.eventos.emitir("gemma_mudou")
 
     def perguntar_ao_gemma(self) -> None:
         """A segunda opinião do Gemma 4 na página aberta (`gemma_na_verificacao`)."""

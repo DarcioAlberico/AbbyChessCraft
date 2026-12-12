@@ -34,7 +34,7 @@ import logging
 import os
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
@@ -225,6 +225,8 @@ class ClienteDoOllama:
 class PalavraDoOcr:
     texto: str
     caixa: Caixa
+    #: Os índices dos boxes dela na página (a assinatura do recorte, G-2); fora da igualdade.
+    indices: Tuple[int, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -251,7 +253,8 @@ Linha = List[PalavraDoOcr]
 def _palavra_do_ocr(boxes: Sequence[BoxEntry], indices: Sequence[int]) -> PalavraDoOcr:
     escolhidos = [boxes[i] for i in indices]
     return PalavraDoOcr("".join(b.char for b in escolhidos),
-                        _caixa_de([(b.x1, b.y1, b.x2, b.y2) for b in escolhidos]))
+                        _caixa_de([(b.x1, b.y1, b.x2, b.y2) for b in escolhidos]),
+                        tuple(indices))
 
 
 def _palavras_da_linha(boxes: Sequence[BoxEntry], linha, posicao: Dict[int, int]) -> Linha:
@@ -712,30 +715,100 @@ def carregar_digests(pasta: Optional[Path]) -> Dict[str, str]:
     return _de_textos(_ler_o_arquivo(pasta).get("digests"))
 
 
+def carregar_assinaturas(pasta: Optional[Path]) -> Dict[str, list]:
+    """As palavras do OCR de cada recorte quando o Gemma o leu (G-2, CA-G2.4):
+    {chave do recorte: [[gids, texto], ...]}."""
+    dados = _ler_o_arquivo(pasta).get("palavras")
+    return {str(k): v for k, v in dados.items() if isinstance(v, list)} \
+        if isinstance(dados, dict) else {}
+
+
+def carregar_paginas(pasta: Optional[Path]) -> Dict[str, str]:
+    """As páginas que o Gemma leu inteiras (G-2, a gaveta): {pid: versão do pedido}."""
+    return _de_textos(_ler_o_arquivo(pasta).get("paginas"))
+
+
 def gravar(projeto, guardadas: Dict[str, str],
-           digests: Optional[Dict[str, str]] = None) -> None:
-    """Grava as leituras (e os *digests*; sem eles, ficam os do arquivo) no projeto; num
-    projeto só de leitura, ficam só na memória."""
+           digests: Optional[Dict[str, str]] = None, *,
+           assinaturas: Optional[Dict[str, list]] = None,
+           paginas: Optional[Dict[str, str]] = None) -> None:
+    """Grava as leituras no projeto, com os *digests*, as assinaturas e as páginas inteiras
+    (o que vier None fica como está no arquivo); num projeto só de leitura, ficam só na
+    memória."""
     if projeto is None or getattr(projeto, "somente_leitura", False):
         return
+    antes = _ler_o_arquivo(projeto.pasta)
     if digests is None:
-        digests = carregar_digests(projeto.pasta)
+        digests = _de_textos(antes.get("digests"))
+    if assinaturas is None:
+        assinaturas = carregar_assinaturas(projeto.pasta)
+    if paginas is None:
+        paginas = _de_textos(antes.get("paginas"))
     try:
         gv.gravar_json(Path(projeto.pasta) / ARQUIVO,
-                       {"versao": 2, "digests": dict(digests), "leituras": dict(guardadas)})
+                       {"versao": 2, "digests": dict(digests), "leituras": dict(guardadas),
+                        "palavras": dict(assinaturas), "paginas": dict(paginas)})
     except OSError:
         log.exception("as leituras do Gemma não foram gravadas")
 
 
+# ----------------------------------------------------------------------
+# A assinatura do recorte (G-2, CA-G2.4)
+# ----------------------------------------------------------------------
+
+def assinatura(recorte: Recorte, gids: Sequence[int]) -> list:
+    """As palavras do OCR do recorte agora, como [[gids, texto], ...]: o que o Gemma leu
+    junto com a imagem. Sem os gids (`gids` vazio), vazia."""
+    if not gids:
+        return []
+    return [[[int(gids[i]) for i in p.indices if i < len(gids)], p.texto]
+            for p in recorte.palavras]
+
+
+def _mudadas(recorte: Recorte, gids: Sequence[int], guardada: Optional[list]) -> List[Caixa]:
+    """As caixas das palavras do recorte que não estão como o Gemma as viu: outro texto ou
+    outros gids. Sem assinatura guardada (a leitura de antes do G-2), nenhuma."""
+    if not guardada or not gids:
+        return []
+    vistas = {(tuple(g), t) for g, t in guardada}
+    return [p.caixa for p, (g, t) in zip(recorte.palavras, assinatura(recorte, gids))
+            if (tuple(g), t) not in vistas]
+
+
+def _cobre(caixa: Caixa, outra: Caixa) -> bool:
+    """`outra` cobre mais da metade de `caixa`."""
+    largura = min(caixa[2], outra[2]) - max(caixa[0], outra[0])
+    altura = min(caixa[3], outra[3]) - max(caixa[1], outra[1])
+    area = max((caixa[2] - caixa[0]) * (caixa[3] - caixa[1]), 1e-9)
+    return largura > 0 and altura > 0 and largura * altura > 0.5 * area
+
+
+def opiniao_do_recorte(recorte: Recorte, leitura: str, gids: Sequence[int] = (),
+                       guardada: Optional[list] = None) -> List[camada.PalavraDaCamada]:
+    """As palavras do Gemma no recorte, sem as que caem em palavra editada depois da leitura
+    (pelos gids e o texto, não pelos índices: CA-G2.4)."""
+    palavras = alinhar(recorte.palavras, leitura)
+    mudadas = _mudadas(recorte, gids, guardada)
+    if not mudadas:
+        return palavras
+    return [p for p in palavras if not any(_cobre(p.caixa, m) for m in mudadas)]
+
+
 def palavras_guardadas(imagem: np.ndarray, boxes: Sequence[BoxEntry], guardadas: Dict[str, str],
-                       modelo: str = MODELO, versao: str = VERSAO_DO_PEDIDO,
+                       modelo: str = MODELO, versao: str = VERSAO_DO_PEDIDO, *,
+                       gids: Sequence[int] = (),
+                       assinaturas: Optional[Dict[str, list]] = None,
                        ) -> Optional[List[camada.PalavraDaCamada]]:
-    """As palavras do Gemma na página só com as leituras guardadas, sem o Ollama (G1-f2);
-    None se algum recorte dela ainda não foi lido."""
+    """As palavras do Gemma na página só com as leituras guardadas, sem o Ollama (G1-f2):
+    as dos recortes que ele já leu (a página editada depois perde só os recortes cuja
+    imagem mudou, e as palavras editadas, CA-G2.4); None se nenhum foi lido."""
     saida: List[camada.PalavraDaCamada] = []
+    algum = False
     for recorte in recortes(boxes):
-        leitura = guardadas.get(chave(png_do_recorte(imagem, recorte.caixa), modelo, versao))
+        ch = chave(png_do_recorte(imagem, recorte.caixa), modelo, versao)
+        leitura = guardadas.get(ch)
         if leitura is None:
-            return None
-        saida += alinhar(recorte.palavras, leitura)
-    return saida
+            continue
+        algum = True
+        saida += opiniao_do_recorte(recorte, leitura, gids, (assinaturas or {}).get(ch))
+    return saida if algum else None

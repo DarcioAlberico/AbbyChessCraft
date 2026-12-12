@@ -44,7 +44,7 @@ def registro_ligado(config) -> bool:
 class DialogoDeOpcoes(QDialog):
     def __init__(self, limiares: Limiares, parent=None, notacao: str = "livro",
                  idioma: str = "pt", letras: str = "", registro: bool = True,
-                 ortografia_antiga: bool = False):
+                 ortografia_antiga: bool = False, gemma_depois_do_lote: bool = False):
         super().__init__(parent)
         self.setWindowTitle("Opções do livro")
         formulario = QFormLayout(self)
@@ -85,6 +85,12 @@ class DialogoDeOpcoes(QDialog):
                                          "tirar acento ou trema. Mudar isto faz o Gemma ler as "
                                          "páginas de novo quando você perguntar.")
         formulario.addRow(self.campo_ortografia)
+        self.campo_gemma = QCheckBox("O Gemma lê as páginas depois do lote")
+        self.campo_gemma.setChecked(gemma_depois_do_lote)
+        self.campo_gemma.setToolTip("Com o lote parado, o Gemma lê as páginas lidas que ainda "
+                                    "não têm a opinião dele, uma por vez (cerca de 1 min por "
+                                    "página). Um F5 ou um lote o pausam; o ✕ da barra o para.")
+        formulario.addRow(self.campo_gemma)
         self.campo_registro = QCheckBox("Registrar o tempo por página")
         self.campo_registro.setChecked(registro)
         self.campo_registro.setToolTip("Só instantes e tipos de gesto, sem texto de livro, em "
@@ -104,6 +110,9 @@ class DialogoDeOpcoes(QDialog):
 
     def ortografia_antiga(self) -> bool:
         return self.campo_ortografia.isChecked()
+
+    def gemma_depois_do_lote(self) -> bool:
+        return self.campo_gemma.isChecked()
 
     def letras(self) -> str:
         """As 5 letras em maiúsculas; o resto vale vazio (as do idioma)."""

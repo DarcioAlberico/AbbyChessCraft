@@ -13,8 +13,12 @@ fila, recorte a recorte:
 - **o vigia** (G1-f4): a RAM livre abaixo de `gemma.RAM_MINIMA_MB` durante um recorte faz
   parar depois dele;
 - **cancelar** (G1-f7) para no fim do recorte em curso;
-- cada leitura nova é **gravada** na hora (`ao_gravar`), e no fim, de qualquer jeito, o modelo
-  é **descarregado** (`keep_alive: 0`).
+- cada leitura nova é **gravada** na hora (`ao_gravar`), com a assinatura do recorte (as
+  palavras do OCR, pelos gids: G-2, CA-G2.4), e no fim, de qualquer jeito, o modelo é
+  **descarregado** (`keep_alive: 0`), a não ser que quem pergunta o queira carregado para a
+  página seguinte (`descarregar_no_fim`, a fila depois do lote, G-2);
+- **a pausa** (G-2, CA-G2.2): antes de cada recorte, `pausar()` verdadeiro descarrega o modelo e
+  espera; ela acaba sozinha, e o recorte seguinte começa com o orçamento conferido de novo.
 
 Sem Qt e sem a janela: quem pergunta (`ControladorDeVerificacao`) passa as funções de volta e
 as leva à thread da interface.
@@ -37,6 +41,9 @@ log = logging.getLogger(__name__)
 #: De quanto em quanto tempo o vigia olha a RAM livre durante um recorte, em segundos.
 VOLTA_DO_VIGIA = 0.5
 
+#: De quanto em quanto tempo a pausa olha se já pode seguir, em segundos.
+VOLTA_DA_PAUSA = 0.5
+
 #: Os motivos de parar antes do fim.
 CANCELADA, SEM_RAM, VIGIA, INDISPONIVEL = "cancelada", "sem-ram", "vigia", "indisponivel"
 
@@ -56,6 +63,10 @@ class FimDaPergunta:
     #: O *digest* do modelo agora, e se ele mudou desde a última leitura (G1-f8).
     digest: Optional[str] = None
     digest_trocou: bool = False
+    #: O modelo ficou carregado no fim (`descarregar_no_fim` falso e nada o tirou).
+    carregado: bool = False
+    #: Quantas vezes a pergunta pausou (G-2).
+    pausas: int = 0
 
 
 class _Vigia:
@@ -94,7 +105,11 @@ class PerguntaAoGemma:
                  modelo: str = gemma.MODELO, versao: str = gemma.VERSAO_DO_PEDIDO,
                  cliente: Optional[Callable[[], gemma.ClienteDoOllama]] = None,
                  ram_livre: Optional[Callable[[], float]] = None,
-                 vez: Optional[carga.VezDaCarga] = None, volta_do_vigia: float = VOLTA_DO_VIGIA):
+                 vez: Optional[carga.VezDaCarga] = None, volta_do_vigia: float = VOLTA_DO_VIGIA,
+                 gids: Sequence[int] = (), assinaturas: Optional[Dict[str, list]] = None,
+                 descarregar_no_fim: bool = True, carregado: bool = False,
+                 pausar: Optional[Callable[[], bool]] = None,
+                 volta_da_pausa: float = VOLTA_DA_PAUSA):
         self.imagem, self.boxes = imagem, list(boxes)
         #: As leituras: as guardadas e, ao longo da pergunta, as novas (só esta thread mexe).
         self.guardadas = guardadas
@@ -107,6 +122,15 @@ class PerguntaAoGemma:
         self._ram_livre = ram_livre or (lambda: gemma.ram_livre_mb())
         self._vez = vez or carga.VEZ
         self._volta = volta_do_vigia
+        #: Os gids dos boxes (a assinatura de cada recorte lido) e as assinaturas guardadas,
+        #: que ganham as novas como `guardadas` (CA-G2.4).
+        self.gids = list(gids)
+        self.assinaturas = {} if assinaturas is None else assinaturas
+        self.descarregar_no_fim = descarregar_no_fim
+        #: O modelo já está na memória (a página anterior da fila): o orçamento não se confere.
+        self.carregado = carregado
+        self._pausar = pausar
+        self._volta_da_pausa = volta_da_pausa
         self._cancelar = threading.Event()
         self.thread: Optional[threading.Thread] = None
 
@@ -137,6 +161,7 @@ class PerguntaAoGemma:
             log.exception("a pergunta ao Gemma falhou")
             fim.parou, fim.detalhe = INDISPONIVEL, str(erro)
         fim.palavras = self._palavras(todos, pngs)
+        fim.carregado = self.carregado              # a página toda guardada não o tira
         self.ao_fim(fim)
 
     def _chave(self, png: bytes) -> str:
@@ -146,13 +171,7 @@ class PerguntaAoGemma:
         return [k for k, png in enumerate(pngs) if self._chave(png) not in self.guardadas]
 
     def _perguntar(self, todos, pngs, faltam: List[int], fim: FimDaPergunta) -> None:
-        livre, precisa = self._ram_livre(), gemma.pico(self.modelo) + gemma.FOLGA_MB
-        if livre < precisa:                          # antes de qualquer pedido (CA-G1.3)
-            fim.parou = SEM_RAM
-            fim.detalhe = (f"há {livre / 1024:.1f} GB de RAM livres, e o {self.modelo} precisa "
-                           f"de {precisa / 1024:.1f} GB (o pico dele, {gemma.pico(self.modelo)} "
-                           f"MB, e mais {gemma.FOLGA_MB} MB de folga). Feche outros programas e "
-                           "pergunte de novo.")
+        if not self.carregado and not self._cabe(fim):    # antes de qualquer pedido (CA-G1.3)
             return
         cliente = self._cliente()
         try:
@@ -162,13 +181,57 @@ class PerguntaAoGemma:
             return
         fim.digest_trocou = bool(self.digest_guardado and fim.digest
                                  and fim.digest != self.digest_guardado)
+        self.carregado = True
+        leu = False
         try:
             self._ler(cliente, todos, pngs, faltam, fim)
+            leu = True
         finally:
-            cliente.descarregar()                    # o fim da página, o ✕ ou o vigia
+            if self.carregado and self._tirar_no_fim(fim, leu):
+                cliente.descarregar()                # o fim da página, o ✕ ou o vigia
+                self.carregado = False
+            fim.carregado = self.carregado
+
+    def _tirar_no_fim(self, fim: FimDaPergunta, leu: bool) -> bool:
+        """O modelo sai no fim: quem pergunta não o quer para a página seguinte, a pergunta
+        parou ou falhou, ou há um F5 esperando (pedido durante o último recorte)."""
+        return (self.descarregar_no_fim or fim.parou is not None or not leu
+                or (self._pausar is not None and self._pausar()))
+
+    def _cabe(self, fim: FimDaPergunta) -> bool:
+        """O orçamento: a RAM livre é o pico do modelo mais a folga."""
+        livre, precisa = self._ram_livre(), gemma.pico(self.modelo) + gemma.FOLGA_MB
+        if livre >= precisa:
+            return True
+        fim.parou = SEM_RAM
+        fim.detalhe = (f"há {livre / 1024:.1f} GB de RAM livres, e o {self.modelo} precisa "
+                       f"de {precisa / 1024:.1f} GB (o pico dele, {gemma.pico(self.modelo)} "
+                       f"MB, e mais {gemma.FOLGA_MB} MB de folga). Feche outros programas e "
+                       "pergunte de novo.")
+        return False
+
+    def _pausa(self, cliente, fim: FimDaPergunta) -> bool:
+        """Antes de um recorte: com `pausar()` verdadeiro, o modelo sai da memória e a
+        pergunta espera; devolve se pode seguir (não foi cancelada e o orçamento cabe)."""
+        if self._pausar is None or not self._pausar():
+            return True
+        fim.pausas += 1
+        if self.carregado:
+            cliente.descarregar()
+            self.carregado = False
+        while self._pausar() and not self.cancelada:
+            self._cancelar.wait(self._volta_da_pausa)
+        if self.cancelada:
+            return True                              # `_ler` diz que foi cancelada
+        if not self._cabe(fim):
+            return False
+        self.carregado = True
+        return True
 
     def _ler(self, cliente, todos, pngs, faltam: List[int], fim: FimDaPergunta) -> None:
         for k in faltam:
+            if not self._pausa(cliente, fim):
+                return
             if self.cancelada:
                 fim.parou, fim.detalhe = CANCELADA, "cancelada no ✕"
                 return
@@ -176,6 +239,7 @@ class PerguntaAoGemma:
             with self._vez.do_gemma(), _Vigia(self._ram_livre, self._volta) as vigia:
                 leitura = cliente.ler(pngs[k], sum(len(p.texto) + 1 for p in recorte.palavras))
             self.guardadas[self._chave(pngs[k])] = leitura
+            self.assinaturas[self._chave(pngs[k])] = gemma.assinatura(recorte, self.gids)
             fim.lidos += 1
             self.ao_gravar(self.guardadas, fim.digest)
             self.ao_progresso(fim.lidos, fim.faltavam)
@@ -189,7 +253,9 @@ class PerguntaAoGemma:
     def _palavras(self, todos, pngs) -> List[camada.PalavraDaCamada]:
         saida: List[camada.PalavraDaCamada] = []
         for recorte, png in zip(todos, pngs):
-            leitura = self.guardadas.get(self._chave(png))
+            ch = self._chave(png)
+            leitura = self.guardadas.get(ch)
             if leitura is not None:
-                saida += gemma.alinhar(recorte.palavras, leitura)
+                saida += gemma.opiniao_do_recorte(recorte, leitura, self.gids,
+                                                  self.assinaturas.get(ch))
         return saida

@@ -1,0 +1,139 @@
+{
+ "passo": "G-2 do plans/plano-gemma.html (o Gemma depois do lote), CA-G2.5 medida de novo",
+ "data": "2026-12-12",
+ "maquina": "DESKTOP-E025G20",
+ "CA-G2.5": {
+  "modelo": "gemma4:e2b-it-qat",
+  "versao_do_pedido": "v2-pt-antiga",
+  "paginas": 20,
+  "total_s": 947.8,
+  "s_por_pagina": 47.4,
+  "ram_livre_minima_mb": 2111,
+  "paradas": 0,
+  "alvo_ram_livre_minima_mb": 1536,
+  "paginas_por_carga": 5,
+  "por_pagina": [
+   {
+    "pagina": 21,
+    "s": 56.6,
+    "recortes": 10,
+    "ram_min_mb_livre_ao_fim": 3977
+   },
+   {
+    "pagina": 22,
+    "s": 53.6,
+    "recortes": 12,
+    "ram_min_mb_livre_ao_fim": 3876
+   },
+   {
+    "pagina": 23,
+    "s": 40.6,
+    "recortes": 9,
+    "ram_min_mb_livre_ao_fim": 3753
+   },
+   {
+    "pagina": 24,
+    "s": 55.0,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 3777
+   },
+   {
+    "pagina": 25,
+    "s": 43.9,
+    "recortes": 10,
+    "ram_min_mb_livre_ao_fim": 6868
+   },
+   {
+    "pagina": 26,
+    "s": 48.6,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 4015
+   },
+   {
+    "pagina": 27,
+    "s": 63.0,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 3871
+   },
+   {
+    "pagina": 28,
+    "s": 57.7,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 3772
+   },
+   {
+    "pagina": 29,
+    "s": 31.5,
+    "recortes": 8,
+    "ram_min_mb_livre_ao_fim": 3711
+   },
+   {
+    "pagina": 30,
+    "s": 0.1,
+    "recortes": 0,
+    "ram_min_mb_livre_ao_fim": 3698
+   },
+   {
+    "pagina": 31,
+    "s": 23.8,
+    "recortes": 7,
+    "ram_min_mb_livre_ao_fim": 5842
+   },
+   {
+    "pagina": 32,
+    "s": 92.9,
+    "recortes": 13,
+    "ram_min_mb_livre_ao_fim": 3864
+   },
+   {
+    "pagina": 33,
+    "s": 50.6,
+    "recortes": 9,
+    "ram_min_mb_livre_ao_fim": 3828
+   },
+   {
+    "pagina": 34,
+    "s": 35.5,
+    "recortes": 8,
+    "ram_min_mb_livre_ao_fim": 3752
+   },
+   {
+    "pagina": 35,
+    "s": 36.5,
+    "recortes": 9,
+    "ram_min_mb_livre_ao_fim": 3637
+   },
+   {
+    "pagina": 36,
+    "s": 55.7,
+    "recortes": 14,
+    "ram_min_mb_livre_ao_fim": 6775
+   },
+   {
+    "pagina": 37,
+    "s": 47.8,
+    "recortes": 10,
+    "ram_min_mb_livre_ao_fim": 3905
+   },
+   {
+    "pagina": 38,
+    "s": 45.0,
+    "recortes": 10,
+    "ram_min_mb_livre_ao_fim": 3804
+   },
+   {
+    "pagina": 39,
+    "s": 46.9,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 3546
+   },
+   {
+    "pagina": 40,
+    "s": 62.4,
+    "recortes": 12,
+    "ram_min_mb_livre_ao_fim": 6577
+   }
+  ],
+  "como": "o mesmo de 2026-12-11-gemma-g2.json (Seirawan, p. 21 a 40, cópia sem gemma.json, FilaDoGemma com o Ollama real, RAM livre amostrada a cada 0,5 s), agora com a máquina livre: em 11/12 outras sessões rodavam o Ruru Chess e o Tradutor_PGN"
+ }
+}

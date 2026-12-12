@@ -310,6 +310,13 @@ def _criar_as_linhas(lista: QTreeWidget, total: int) -> None:
     lista.addTopLevelItems(itens)
 
 
+def _com_o_gemma(simbolo: str, dica: str, r: dict) -> tuple:
+    """A página que o Gemma leu inteira (G-2): o "G" ao lado do símbolo, e a dica diz."""
+    if not r.get("gemma"):
+        return simbolo, dica
+    return simbolo + "G", dica + ", com a opinião do Gemma"
+
+
 def _atualizar_a_linha(item: QTreeWidgetItem, i: int, r: dict) -> None:
     """A linha da página `i` com o resumo dela; só o que mudou é escrito (a cor e a dica do
     estado, só quando o estado muda)."""
@@ -318,15 +325,17 @@ def _atualizar_a_linha(item: QTreeWidgetItem, i: int, r: dict) -> None:
     diagramas = r.get("diagramas_por_conferir", 0)
     simbolo, cor = SIMBOLOS_DOS_ESTADOS.get(estado, ("?", estilo.CINZA))
     cor = estilo.na_interface(cor)
+    simbolo, dica = _com_o_gemma(simbolo, NOMES_DOS_ESTADOS.get(estado, estado), r)
     for coluna, texto in enumerate((str(i + 1), simbolo,
                                     "" if pendentes is None else str(pendentes),
                                     str(diagramas) if diagramas else "")):
         if item.text(coluna) != texto:
             item.setText(coluna, texto)
     item.setData(2, Qt.ItemDataRole.UserRole, bool(r.get("imagem")))
+    if item.toolTip(1) != dica:
+        item.setToolTip(1, dica)
     if item.data(1, Qt.ItemDataRole.UserRole) != estado:
         item.setData(1, Qt.ItemDataRole.UserRole, estado)
-        item.setToolTip(1, NOMES_DOS_ESTADOS.get(estado, estado))
         item.setForeground(1, cor)
         apagada = estado == md.NAO_RECONHECIDA      # o que ainda não foi lido, atenuado
         if apagada:

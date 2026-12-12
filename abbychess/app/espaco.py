@@ -58,6 +58,9 @@ LARGURA_DO_EMPILHADO = 1280
 LARGURA_DA_GAVETA = 1600
 #: As larguras padrão (§3.1, com as alças): (Páginas, Imagem, vista direita, Inspetor).
 TAMANHOS = {1366: (0, 556, 500, 296), 1920: (150, 760, 680, 320)}
+#: A dica do ✕ da barra por (lote rodando, Gemma rodando) (G1-f7).
+_DICA_DO_CANCELAR = {(True, True): "Cancelar o lote e o Gemma", (False, True): "Cancelar o Gemma",
+                     (True, False): "Cancelar o lote", (False, False): "Cancelar o lote"}
 
 def _b64(dados: QByteArray) -> str:
     return base64.b64encode(bytes(dados)).decode("ascii")
@@ -235,7 +238,7 @@ class EspacoDeTrabalho:
         self.botao_cancelar.setText("✕")
         self.botao_cancelar.setToolTip("Cancelar o lote")
         self.botao_cancelar.setAccessibleName("Cancelar o lote")
-        self.botao_cancelar.clicked.connect(self.livro.cancelar)
+        self.botao_cancelar.clicked.connect(self.cancelar_o_que_roda)
         self.botao_cancelar.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.progresso = QProgressBar()
         self.progresso.setMaximumWidth(200)
@@ -442,6 +445,7 @@ class EspacoDeTrabalho:
         gid = p.atual if gid is None else gid
         if not self.linha.isVisible() or gid is None or p.matriz is None:
             self.linha.limpar()
+            self.linha.sugerir("")
             return
         indice = self._indice_por_gid()
         linha = _linha_do_glifo(self, gid, indice)
@@ -451,6 +455,15 @@ class EspacoDeTrabalho:
         boxes = p.boxes
         self.linha.mostrar(p.matriz, [boxes[indice[g]] for g in linha],
                            linha.index(gid) if gid in linha else None)
+        self.linha.sugerir(self.texto_da_sugestao(gid))
+
+    def texto_da_sugestao(self, gid) -> str:
+        """"o Gemma lê: abc · Ctrl+Shift+S aceita" na palavra do glifo, ou vazio (G-5)."""
+        palavra = self.verificador.no_documento.no_gid(gid)
+        if palavra is None:
+            return ""
+        quem = vf.QUEM_SUGERE.get(palavra.quem_sugere, palavra.quem_sugere)
+        return teclado.com_teclas(f"{quem} lê: {palavra.sugestao} · {{aceitar_sugestao}} aceita")
 
     def boxes_da_linha(self, gid) -> list:
         """Os boxes da linha do glifo `gid` (a do Documento, ou a da geometria), da esquerda
@@ -610,10 +623,19 @@ class EspacoDeTrabalho:
                 p.projeto.resumo.do_livro_com_a_aberta(p.indice, p.modelo), p.fonte.total))
         if not self.doca_paginas.isVisible() or p.projeto is None or p.fonte is None:
             return
-        self.paginas.mostrar(p.fonte.total, p.projeto.resumo.do_livro(),
+        self.paginas.mostrar(p.fonte.total, self._resumo_com_o_gemma(),
                              p.indice if seguir else None)
         self.paginas.mostrar_saude(
             lv.saude(p.projeto, p.leitor.arquivos_de_padrao() if p.leitor else 0))
+
+    def _resumo_com_o_gemma(self) -> dict:
+        """O resumo do livro para a gaveta, com as páginas que o Gemma leu inteiras (G-2)."""
+        projeto = self.pagina.projeto
+        resumo = projeto.resumo.do_livro()
+        lidas = self.verificador.o_gemma.paginas_lidas_pelo_gemma()
+        for indice, r in resumo.items():
+            r["gemma"] = bool(lidas) and projeto.ordem.pid_em(indice) in lidas
+        return resumo
 
     def atualizar_barra(self) -> None:
         p = self.pagina
@@ -653,10 +675,36 @@ class EspacoDeTrabalho:
         self.atualizar_avisos()
 
     def _lote_na_barra(self) -> None:
-        rodando = self.livro.lote_rodando
-        self.rotulo_do_lote.setVisible(rodando)
-        self.botao_cancelar.setVisible(rodando)
+        """O rótulo e o ✕ do lote, que servem também à pergunta ao Gemma (G1-f7)."""
+        lote, gemma = self.livro.lote_rodando, self.verificador.gemma_rodando
+        self.rotulo_do_lote.setVisible(lote or gemma)
+        self.botao_cancelar.setVisible(lote or gemma)
+        dica = _DICA_DO_CANCELAR[(lote, gemma)]
+        self.botao_cancelar.setToolTip(dica)
+        self.botao_cancelar.setAccessibleName(dica)
+        do_gemma = self.rotulo_do_lote.text().startswith("Gemma")
+        if gemma and not lote and not do_gemma:
+            self.rotulo_do_lote.setText("Gemma: começando…")
+        elif not gemma and do_gemma:
+            self.rotulo_do_lote.setText("")
         self.relogio_das_paginas.start()        # o lote grava páginas em rajada
+
+    def _gemma_progrediu(self, feitos: int, total: int) -> None:
+        if self.livro.lote_rodando:             # o rótulo do lote, quando ele roda, fica
+            return
+        texto = f"Gemma: {feitos} de {total} recorte(s)"
+        fila = self.verificador.o_gemma.fila
+        if fila.rodando and fila.pid_em_curso is not None:          # G-2
+            indice = self.projeto.ordem.posicao_de(fila.pid_em_curso) if self.projeto else None
+            pagina = f"p. {indice + 1}, " if indice is not None else ""
+            mais = f", mais {len(fila.pendentes)} página(s)" if fila.pendentes else ""
+            texto = f"Gemma depois do lote: {pagina}{feitos} de {total} recorte(s){mais}"
+        self.rotulo_do_lote.setText(texto)
+
+    def cancelar_o_que_roda(self) -> None:
+        """O ✕ da barra: o lote e a pergunta ao Gemma, o que estiver rodando."""
+        self.livro.cancelar()
+        self.verificador.cancelar_gemma()
 
     # ------------------------------------------------------------------
     # O espaço por projeto (CA-3.1, CA-4.2)

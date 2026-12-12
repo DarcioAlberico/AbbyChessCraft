@@ -20,7 +20,7 @@
 
 versao: 1
 perfis: [padrao, finereader]
-passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT]
+passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5]
 
 escopos:
   global:       {widgets: [], editavel: false}
@@ -344,6 +344,8 @@ acoes:
     excecoes:
       - {tecla: Shift+Enter, widget: textedit, tipo: redireciona, motivo: "a sessão de edição trata o Shift+Enter (§6.3)"}
   - {id: ensinar_no_documento, descricao: Confirmar e ensinar o glifo sob o cursor, escopo: [documento], padrao: Ctrl+Enter, desde_passo: D1}
+  # G-5 do plano do Gemma: a Dec-G4 pedia Ctrl+Alt+Enter, que a regra 4 recusa (Ctrl+Alt é AltGr).
+  - {id: aceitar_sugestao, descricao: Aceitar a sugestão do Gemma ou da camada na palavra, escopo: [documento], padrao: Ctrl+Shift+S, desde_passo: G5}
   - id: novo_paragrafo
     descricao: Novo parágrafo antes da palavra
     escopo: [documento]

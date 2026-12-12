@@ -20,12 +20,14 @@ import threading
 from concurrent.futures import CancelledError
 from typing import List, Optional
 
-from abbychess import camada, gemma
+from abbychess import camada, filtro_do_gemma, gemma
 from abbychess import edicao as ed
 from abbychess import verificacao as vf
 from abbychess.controlador import AVISO_LONGO_MS, ControladorDePagina
 from abbychess.controlador_de_diagramas import ControladorDeDiagramas
 from abbychess.fila_de_lances import FilaDeLances
+from abbychess.gemma_na_verificacao import OpiniaoDoGemma
+from abbychess.opiniao_no_documento import OpiniaoNoDocumento
 
 log = logging.getLogger(__name__)
 
@@ -49,18 +51,29 @@ class ControladorDeVerificacao:
         #: Os gids da página quando as palavras foram contadas (os índices delas são desta
         #: lista): uma edição depois disso não troca o glifo de uma correção.
         self._gids: List[int] = []
-        #: As palavras do Gemma por página (índice), nesta sessão (`perguntar_ao_gemma`).
-        self.do_gemma: dict = {}
-        #: Os recortes que o Gemma já leu, do `gemma.json` do projeto (lido no primeiro pedido).
-        self._leituras_do_gemma: Optional[dict] = None
+        #: A opinião do Gemma: as palavras dele por página e a pergunta em curso.
+        self.o_gemma = OpiniaoDoGemma(self)
+        #: A opinião do Gemma e a da camada no Documento (G-5).
+        self.no_documento = OpiniaoNoDocumento(self)
         pagina.eventos.ligar("pagina_trocou", self._pagina_trocou)
+        # A fila do Gemma depois do lote (G-2): as páginas lidas entram, e o fim do lote a
+        # faz andar.
+        pagina.eventos.ligar("pagina_do_lote", self.o_gemma.fila.entrar)
+        pagina.eventos.ligar("pagina_reconhecida", self.o_gemma.fila.entrar)
+        pagina.eventos.ligar("lote_mudou", self.o_gemma.fila.andar)
 
     def esquecer_projeto(self) -> None:
+        """Outro projeto: a pergunta em curso para e não grava nem mostra nada (CA-G1.6)."""
         self.lexico, self.ignoradas, self._idioma_avisado = None, set(), set()
-        self.do_gemma, self._leituras_do_gemma = {}, None
+        self.o_gemma.esquecer()
+
+    def largar_gemma(self) -> None:
+        """Fechar ou trocar de projeto: a pergunta em curso não grava nem mostra mais nada."""
+        self.o_gemma.largar()
 
     def _pagina_trocou(self) -> None:
         self.desconhecidas, self.posicao, self._gids = [], 0, []
+        self.no_documento.esquecer()
 
     def verificar(self) -> bool:
         """F7: carrega o léxico (fora da interface, na primeira vez) e conta as palavras.
@@ -96,7 +109,9 @@ class ControladorDeVerificacao:
         self._gids = p.gids
         decididas = p.modelo.decisoes.quebras if p.modelo is not None else frozenset()
         quebras = [i for i, g in enumerate(self._gids) if g in decididas]
-        self.desconhecidas = vf.desconhecidas(p.boxes, self.lexico, self.ignoradas, quebras)
+        boxes = p.boxes
+        self.desconhecidas = vf.desconhecidas(boxes, self.lexico, self.ignoradas, quebras)
+        self.no_documento.contou(self._gids, boxes)
         self._com_a_camada()
         self._conferir_o_idioma()
         self.mostrar(self.posicao if posicao is None else posicao)
@@ -107,7 +122,8 @@ class ControladorDeVerificacao:
         A do Gemma, se a página já tem, vem antes: na mesma palavra, a sugestão da camada
         (tipográfica) fica por cima da dele."""
         p = self.pagina
-        self._opinar(self.do_gemma.get(p.indice), gemma.MOTIVO)
+        self._opinar(self.o_gemma.palavras(), gemma.MOTIVO)
+        self.desconhecidas = filtro_do_gemma.filtrar(self.desconhecidas, p.boxes, gemma.MOTIVO)
         try:
             self._opinar(camada.da_pagina(p.projeto, getattr(p, "fonte", None), p.indice),
                          camada.MOTIVO)
@@ -123,49 +139,31 @@ class ControladorDeVerificacao:
                                                          palavras, self.lexico, motivo)
                               if d.palavra.lower() not in fora]
 
-    def perguntar_ao_gemma(self) -> None:
-        """A segunda opinião do Gemma 4 na página aberta (`gemma.py`), em segundo plano: só os
-        recortes que ele ainda não leu vão ao Ollama. Depois, a verificação é recontada com
-        as palavras dele."""
-        p = self.pagina
-        if p.projeto is None or p.matriz is None or not p.boxes:
-            return
-        if self.lexico is None:
-            p._avisar("Abra a verificação (F7) antes de perguntar ao Gemma: ele opina com o "
-                      "léxico do livro.", AVISO_LONGO_MS)
-            return
-        indice, projeto = p.indice, p.projeto
-        imagem, boxes = p.matriz, list(p.boxes)
-        if self._leituras_do_gemma is None:
-            self._leituras_do_gemma = gemma.carregar(projeto.pasta)
-        guardadas = dict(self._leituras_do_gemma)
+    @property
+    def gemma_rodando(self) -> bool:
+        return self.o_gemma.rodando
 
-        def preparar():
-            def trabalho(progresso):
-                cliente = gemma.ClienteDoOllama()
-                cliente.conferir()
-                palavras, lidos = gemma.ler_a_pagina(imagem, boxes, cliente, guardadas,
-                                                     progresso)
-                if lidos:
-                    gemma.gravar(projeto, guardadas)
-                return palavras, lidos
+    def cancelar_gemma(self) -> None:
+        self.o_gemma.cancelar()
 
-            def pronto(resultado):
-                palavras, lidos = resultado
-                self._leituras_do_gemma = guardadas
-                self.do_gemma[indice] = palavras
-                if p.indice != indice:
-                    return
-                self.recontar(self.posicao)
-                novas = sum(1 for d in self.desconhecidas if d.motivo == gemma.MOTIVO)
-                sugere = sum(1 for d in self.desconhecidas
-                             if d.quem_sugere == gemma.MOTIVO and d.motivo != gemma.MOTIVO)
-                p._avisar(f"O Gemma leu a página ({lidos} recorte(s) novo(s)): discorda em "
-                          f"{novas} palavra(s) aceita(s) e sugere em {sugere} das marcadas.",
-                          AVISO_LONGO_MS)
-            return trabalho, pronto
+    def gemma_depois_do_lote_mudou(self) -> None:
+        """A opção mudou nas Opções do livro: ligada, as páginas lidas sem opinião entram na
+        fila; desligada, a fila para no fim do recorte em curso e se esvazia."""
+        fila = self.o_gemma.fila
+        if fila.ligada:
+            n = fila.entrar_o_livro()
+            self.pagina._avisar(f"O Gemma vai ler {n} página(s) lida(s), uma por vez, com o "
+                                "lote parado." if n else "Todas as páginas lidas já têm a "
+                                "opinião do Gemma.", AVISO_LONGO_MS)
+        else:
+            rodava = fila.rodando
+            fila.largar()
+            if rodava:
+                self.eventos.emitir("gemma_mudou")
 
-        p.tarefa("Perguntando ao Gemma", preparar, falhou=p._falhou("Gemma"))
+    def perguntar_ao_gemma(self, selecao: Optional[set] = None) -> None:
+        """A segunda opinião do Gemma 4 na página aberta, ou só no trecho `selecao` (gids, G-6)."""
+        self.o_gemma.perguntar(selecao)
 
     def _conferir_o_idioma(self) -> None:
         """O texto da página noutro idioma que o do projeto: as palavras que o léxico marca
@@ -208,6 +206,18 @@ class ControladorDeVerificacao:
             return set()
         return {self._gids[i] for d in self.desconhecidas for i in d.indices
                 if i < len(self._gids)}
+
+    @property
+    def gids_da_contagem(self) -> List[int]:
+        """Os gids da página na última contagem: os índices das palavras são desta lista."""
+        return self._gids
+
+    def corrigir_a_palavra(self, palavra: vf.Desconhecida, texto: str) -> None:
+        """A correção do F7 numa palavra da contagem que não é a mostrada (a sugestão aceita
+        pelo Documento, G-5): um passo do desfazer, os glifos que mudaram ficam `manual`."""
+        gids, posicao = self.gids_da_palavra(palavra), self.desconhecidas.index(palavra)
+        self.pagina._editar("Aceitando a sugestão",
+                            lambda: self._corrigir(gids, posicao, texto, False))
 
     def gids_da_palavra(self, palavra: vf.Desconhecida) -> Optional[List[int]]:
         """Os gids da palavra, ou None se algum glifo dela saiu desde a contagem."""

@@ -548,7 +548,8 @@ def test_o_botao_direito_num_box_o_escolhe_e_junta_com_o_seguinte(app, janela):
     total = len(boxes(janela))
     textos = _botao_direito(app, janela.visor, (primeiro.x1 + primeiro.x2) / 2,
                             (primeiro.y1 + primeiro.y2) / 2, escolher="Juntar com o seguinte")
-    assert textos == ["Dividir aqui", "Juntar com o anterior", "Juntar com o seguinte"]
+    assert textos == ["Dividir aqui", "Juntar com o anterior", "Juntar com o seguinte",
+                      "Perguntar ao Gemma sobre a seleção"]
     assert len(boxes(janela)) == total - 1
     junto = boxes(janela)[3]
     assert (junto.x1, junto.x2) == (primeiro.x1, segundo.x2)
@@ -606,7 +607,8 @@ def test_o_menu_pelo_teclado_no_visor_e_o_do_box_atual(app, janela):
     app.processEvents()
     mostrar(janela, 2)
     textos = _botao_direito(app, janela.visor, 5, 5, razao=QContextMenuEvent.Reason.Keyboard)
-    assert textos == ["Dividir aqui", "Juntar com o anterior", "Juntar com o seguinte"]
+    assert textos == ["Dividir aqui", "Juntar com o anterior", "Juntar com o seguinte",
+                      "Perguntar ao Gemma sobre a seleção"]
 
 
 def test_paint_desenha_o_traco_do_box_logo_fora_do_retangulo_exposto(app):

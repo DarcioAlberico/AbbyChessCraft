@@ -150,6 +150,8 @@ class VisorDePagina(QGraphicsView):
         #: O contorno da palavra sob o cursor do Documento (§6.2): outro item, para não
         #: apagar o da palavra em verificação.
         self._palavra_do_documento: Optional[QGraphicsRectItem] = None
+        #: As ações da janela no fim do menu do glifo (a pergunta ao Gemma, G-6).
+        self.acoes_do_menu_do_box: list = []
 
     # ------------------------------------------------------------------
     def definir_vazio(self, mensagem: str) -> None:
@@ -548,6 +550,9 @@ class VisorDePagina(QGraphicsView):
             lambda: self.juntar_com.emit(indice, -1))
         menu.addAction("Juntar com o seguinte").triggered.connect(
             lambda: self.juntar_com.emit(indice, +1))
+        if self.acoes_do_menu_do_box:           # as da janela (a pergunta ao Gemma, G-6)
+            menu.addSeparator()
+            menu.addActions(self.acoes_do_menu_do_box)
         return menu
 
     # ------------------------------------------------------------------

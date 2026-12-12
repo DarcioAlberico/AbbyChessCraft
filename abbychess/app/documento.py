@@ -43,7 +43,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QFont, QFontMetrics, QFontMetricsF, QGuiApplication, QTextBlockFormat,
                            QTextBlockUserData, QTextCharFormat, QTextCursor, QTextDocument,
                            QTextImageFormat)
-from PySide6.QtWidgets import QStyle, QTextEdit
+from PySide6.QtWidgets import QMenu, QStyle, QTextEdit
 
 from abbychess import grade as gd
 from abbychess import sessao as ss
@@ -184,6 +184,9 @@ class VistaDoDocumento(QTextEdit):
         #: espaço?): o texto montado de novo é o digitado, mas com os espaços e as linhas
         #: da página, e a contagem de letras não muda com eles.
         self.marca_ao_confirmar = (0, False)
+        #: As ações da janela no menu de contexto, e quem as põe em dia antes de ele abrir.
+        self.acoes_do_menu: List = []
+        self.antes_do_menu = None
         self.cursorPositionChanged.connect(self._cursor_mudou)
 
     # ------------------------------------------------------------------
@@ -606,6 +609,23 @@ class VistaDoDocumento(QTextEdit):
         gid = self.gid_no_cursor()
         if gid is not None:
             self.cursor_na_palavra.emit(self.palavra_de(gid))
+
+    def menu_de_contexto(self) -> QMenu:
+        """O menu do Qt (copiar, colar) com as ações da janela em cima: aceitar a sugestão do
+        Gemma ou da camada na palavra do cursor (G-5). `antes_do_menu` as põe em dia."""
+        if self.antes_do_menu is not None:
+            self.antes_do_menu()
+        menu = self.createStandardContextMenu()
+        if self.acoes_do_menu:
+            primeira = menu.actions()[0] if menu.actions() else None
+            menu.insertActions(primeira, self.acoes_do_menu)
+            menu.insertSeparator(primeira)
+        return menu
+
+    def contextMenuEvent(self, evento):
+        if not self.textCursor().hasSelection():   # o clique direito leva o cursor à palavra
+            self.setTextCursor(self.cursorForPosition(evento.pos()))
+        self.menu_de_contexto().exec(evento.globalPos())
 
     def mousePressEvent(self, evento):
         self._clicando = evento.button() == Qt.MouseButton.LeftButton

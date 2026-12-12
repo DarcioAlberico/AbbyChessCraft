@@ -114,6 +114,30 @@ class EdicaoNoDocumento:
         else:
             self.texto.inserir_figurina(figurina)
 
+    def aceitar_sugestao_no_documento(self) -> None:
+        """A tecla (e o menu de contexto) do Documento: a sugestão do Gemma ou da camada entra
+        na palavra do cursor, com a sessão aberta confirmada antes (G-5)."""
+        gid = self.texto.gid_no_cursor()
+        self.confirmar_a_sessao_aberta()
+        self.verificador.no_documento.aceitar(gid)
+
+    def perguntar_ao_gemma_pela_selecao(self, no_documento: bool) -> None:
+        """Os menus de contexto (G-6): o trecho selecionado no Documento (ou a palavra do
+        cursor), ou os glifos selecionados na Imagem, vão ao Gemma sem a página inteira."""
+        if no_documento:
+            gids = self.texto.gids_selecionados()
+            self.confirmar_a_sessao_aberta()
+        else:
+            gids = self.pagina.alvos()
+        self.verificador.perguntar_ao_gemma(selecao=set(gids))
+
+    def _sugestao_no_menu(self) -> None:
+        """Antes do menu de contexto do Documento: a ação diz a sugestão da palavra."""
+        palavra = self.verificador.no_documento.no_gid(self.texto.gid_no_cursor())
+        self.acao_aceitar_sugestao.setText(
+            f"Aceitar a sugestão: {palavra.sugestao}" if palavra is not None
+            else teclado.tabela().da_acao("aceitar_sugestao").descricao)
+
     def novo_paragrafo(self) -> None:
         gid = self.texto.primeiro_gid_da_palavra()
         self.confirmar_a_sessao_aberta()

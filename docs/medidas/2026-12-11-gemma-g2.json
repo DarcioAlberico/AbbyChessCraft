@@ -1,0 +1,149 @@
+{
+ "passo": "G-2 do plans/plano-gemma.html (o Gemma depois do lote)",
+ "data": "2026-12-11",
+ "maquina": "DESKTOP-E025G20",
+ "CA-G2.3": {
+  "p99_ms": 1.6,
+  "p95_ms": 1.5,
+  "max_ms": 26.8,
+  "disparos": 874,
+  "recortes": 3,
+  "duracao_s": 14.0,
+  "alvo_p99_ms": 50,
+  "como": "tests/desempenho/test_gemma_fila.py: Ollama falso de 6 s por recorte, páginas A4 a 300 dpi com 40 linhas"
+ },
+ "CA-G2.5": {
+  "modelo": "gemma4:e2b-it-qat",
+  "versao_do_pedido": "v2-pt-antiga",
+  "paginas": 20,
+  "total_s": 1369.0,
+  "s_por_pagina": 68.4,
+  "ram_livre_minima_mb": 1140,
+  "paradas": 0,
+  "alvo_ram_livre_minima_mb": 1536,
+  "paginas_por_carga": 5,
+  "por_pagina": [
+   {
+    "pagina": 21,
+    "s": 84.0,
+    "recortes": 10,
+    "ram_min_mb_livre_ao_fim": 4103
+   },
+   {
+    "pagina": 22,
+    "s": 69.5,
+    "recortes": 12,
+    "ram_min_mb_livre_ao_fim": 4367
+   },
+   {
+    "pagina": 23,
+    "s": 58.4,
+    "recortes": 9,
+    "ram_min_mb_livre_ao_fim": 3062
+   },
+   {
+    "pagina": 24,
+    "s": 83.0,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 3842
+   },
+   {
+    "pagina": 25,
+    "s": 66.2,
+    "recortes": 10,
+    "ram_min_mb_livre_ao_fim": 6834
+   },
+   {
+    "pagina": 26,
+    "s": 67.5,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 4004
+   },
+   {
+    "pagina": 27,
+    "s": 95.7,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 3939
+   },
+   {
+    "pagina": 28,
+    "s": 87.4,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 3770
+   },
+   {
+    "pagina": 29,
+    "s": 47.4,
+    "recortes": 8,
+    "ram_min_mb_livre_ao_fim": 3710
+   },
+   {
+    "pagina": 30,
+    "s": 0.1,
+    "recortes": 0,
+    "ram_min_mb_livre_ao_fim": 3709
+   },
+   {
+    "pagina": 31,
+    "s": 34.4,
+    "recortes": 7,
+    "ram_min_mb_livre_ao_fim": 5831
+   },
+   {
+    "pagina": 32,
+    "s": 125.2,
+    "recortes": 13,
+    "ram_min_mb_livre_ao_fim": 3962
+   },
+   {
+    "pagina": 33,
+    "s": 70.2,
+    "recortes": 9,
+    "ram_min_mb_livre_ao_fim": 3819
+   },
+   {
+    "pagina": 34,
+    "s": 49.5,
+    "recortes": 8,
+    "ram_min_mb_livre_ao_fim": 3470
+   },
+   {
+    "pagina": 35,
+    "s": 52.5,
+    "recortes": 9,
+    "ram_min_mb_livre_ao_fim": 3406
+   },
+   {
+    "pagina": 36,
+    "s": 84.1,
+    "recortes": 14,
+    "ram_min_mb_livre_ao_fim": 6782
+   },
+   {
+    "pagina": 37,
+    "s": 69.1,
+    "recortes": 10,
+    "ram_min_mb_livre_ao_fim": 4269
+   },
+   {
+    "pagina": 38,
+    "s": 65.0,
+    "recortes": 10,
+    "ram_min_mb_livre_ao_fim": 2495
+   },
+   {
+    "pagina": 39,
+    "s": 69.4,
+    "recortes": 11,
+    "ram_min_mb_livre_ao_fim": 2521
+   },
+   {
+    "pagina": 40,
+    "s": 90.3,
+    "recortes": 12,
+    "ram_min_mb_livre_ao_fim": 6864
+   }
+  ],
+  "como": "Seirawan, as 20 primeiras páginas lidas do projeto de teste (p. 21 a 40), cópia sem gemma.json, pela FilaDoGemma com o Ollama real, sozinha na máquina; RAM livre amostrada a cada 0,5 s"
+ }
+}

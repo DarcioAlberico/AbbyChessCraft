@@ -27,6 +27,7 @@ from abbychess.controlador import AVISO_LONGO_MS, ControladorDePagina
 from abbychess.controlador_de_diagramas import ControladorDeDiagramas
 from abbychess.fila_de_lances import FilaDeLances
 from abbychess.gemma_na_verificacao import OpiniaoDoGemma
+from abbychess.opiniao_no_documento import OpiniaoNoDocumento
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +53,14 @@ class ControladorDeVerificacao:
         self._gids: List[int] = []
         #: A opinião do Gemma: as palavras dele por página e a pergunta em curso.
         self.o_gemma = OpiniaoDoGemma(self)
+        #: A opinião do Gemma e a da camada no Documento (G-5).
+        self.no_documento = OpiniaoNoDocumento(self)
         pagina.eventos.ligar("pagina_trocou", self._pagina_trocou)
+        # A fila do Gemma depois do lote (G-2): as páginas lidas entram, e o fim do lote a
+        # faz andar.
+        pagina.eventos.ligar("pagina_do_lote", self.o_gemma.fila.entrar)
+        pagina.eventos.ligar("pagina_reconhecida", self.o_gemma.fila.entrar)
+        pagina.eventos.ligar("lote_mudou", self.o_gemma.fila.andar)
 
     def esquecer_projeto(self) -> None:
         """Outro projeto: a pergunta em curso para e não grava nem mostra nada (CA-G1.6)."""
@@ -65,6 +73,7 @@ class ControladorDeVerificacao:
 
     def _pagina_trocou(self) -> None:
         self.desconhecidas, self.posicao, self._gids = [], 0, []
+        self.no_documento.esquecer()
 
     def verificar(self) -> bool:
         """F7: carrega o léxico (fora da interface, na primeira vez) e conta as palavras.
@@ -100,7 +109,9 @@ class ControladorDeVerificacao:
         self._gids = p.gids
         decididas = p.modelo.decisoes.quebras if p.modelo is not None else frozenset()
         quebras = [i for i, g in enumerate(self._gids) if g in decididas]
-        self.desconhecidas = vf.desconhecidas(p.boxes, self.lexico, self.ignoradas, quebras)
+        boxes = p.boxes
+        self.desconhecidas = vf.desconhecidas(boxes, self.lexico, self.ignoradas, quebras)
+        self.no_documento.contou(self._gids, boxes)
         self._com_a_camada()
         self._conferir_o_idioma()
         self.mostrar(self.posicao if posicao is None else posicao)
@@ -135,9 +146,24 @@ class ControladorDeVerificacao:
     def cancelar_gemma(self) -> None:
         self.o_gemma.cancelar()
 
-    def perguntar_ao_gemma(self) -> None:
-        """A segunda opinião do Gemma 4 na página aberta (`gemma_na_verificacao`)."""
-        self.o_gemma.perguntar()
+    def gemma_depois_do_lote_mudou(self) -> None:
+        """A opção mudou nas Opções do livro: ligada, as páginas lidas sem opinião entram na
+        fila; desligada, a fila para no fim do recorte em curso e se esvazia."""
+        fila = self.o_gemma.fila
+        if fila.ligada:
+            n = fila.entrar_o_livro()
+            self.pagina._avisar(f"O Gemma vai ler {n} página(s) lida(s), uma por vez, com o "
+                                "lote parado." if n else "Todas as páginas lidas já têm a "
+                                "opinião do Gemma.", AVISO_LONGO_MS)
+        else:
+            rodava = fila.rodando
+            fila.largar()
+            if rodava:
+                self.eventos.emitir("gemma_mudou")
+
+    def perguntar_ao_gemma(self, selecao: Optional[set] = None) -> None:
+        """A segunda opinião do Gemma 4 na página aberta, ou só no trecho `selecao` (gids, G-6)."""
+        self.o_gemma.perguntar(selecao)
 
     def _conferir_o_idioma(self) -> None:
         """O texto da página noutro idioma que o do projeto: as palavras que o léxico marca
@@ -180,6 +206,18 @@ class ControladorDeVerificacao:
             return set()
         return {self._gids[i] for d in self.desconhecidas for i in d.indices
                 if i < len(self._gids)}
+
+    @property
+    def gids_da_contagem(self) -> List[int]:
+        """Os gids da página na última contagem: os índices das palavras são desta lista."""
+        return self._gids
+
+    def corrigir_a_palavra(self, palavra: vf.Desconhecida, texto: str) -> None:
+        """A correção do F7 numa palavra da contagem que não é a mostrada (a sugestão aceita
+        pelo Documento, G-5): um passo do desfazer, os glifos que mudaram ficam `manual`."""
+        gids, posicao = self.gids_da_palavra(palavra), self.desconhecidas.index(palavra)
+        self.pagina._editar("Aceitando a sugestão",
+                            lambda: self._corrigir(gids, posicao, texto, False))
 
     def gids_da_palavra(self, palavra: vf.Desconhecida) -> Optional[List[int]]:
         """Os gids da palavra, ou None se algum glifo dela saiu desde a contagem."""

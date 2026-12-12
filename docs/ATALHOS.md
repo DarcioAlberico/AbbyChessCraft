@@ -118,6 +118,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 
 | Ação | Padrão | FineReader | Escopo | Desde |
 |---|---|---|---|---|
+| Aceitar a sugestão do Gemma ou da camada na palavra | Ctrl+Shift+S | Ctrl+Shift+S | documento | G5 |
 | Confirmar a palavra e ir à próxima duvidosa | Enter | Enter | documento | D1 |
 | Confirmar a palavra sem avançar | Shift+Enter | Shift+Enter | documento | D1 |
 | Confirmar e ensinar o glifo sob o cursor | Ctrl+Enter | Ctrl+Enter | documento | D1 |

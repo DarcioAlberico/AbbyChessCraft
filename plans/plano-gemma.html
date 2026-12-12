@@ -524,6 +524,17 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <dt>Carga</dt><dd>CA-G2.5 sozinho, ~20 min.</dd>
   <dt>Ponto de parada</dt><dd>Antes de começar: a Dec-G1.</dd>
 </dl>
+<p class="registro"><b>Registro (G-2, 11/12/2026): feito com a Dec-G1 b; a CA-G2.5 passa nos 1,5 GB escritos aqui, medida de novo em 12/12 com a máquina livre.</b> A fila é <code>abbychess/gemma_depois_do_lote.py</code> (<code>FilaDoGemma</code>), dona da <code>OpiniaoDoGemma</code>; a opção é "O Gemma lê as páginas depois do lote" nas Opções do livro (<code>gemma_depois_do_lote</code> no <code>projeto.json</code>).</p>
+<ul>
+<li><b>Entram:</b> as páginas do lote e do F5, e, ao ligar a opção, as lidas e não verificadas sem opinião inteira. A página lida de novo perde a marca e volta à fila; os recortes cuja imagem não mudou não vão ao Ollama.</li>
+<li><b>A pausa</b> é da <code>PerguntaAoGemma</code>: antes de cada recorte, uma leitura na vez da carga (<code>VezDaCarga.ha_leitura</code>) ou o lote tiram o modelo e esperam. Um F5 pedido durante o último recorte também o tira no fim da página.</li>
+<li><b>A RAM:</b> o modelo fica carregado entre as páginas e sai a cada 5 e no fim da fila; o orçamento só se confere com ele fora.</li>
+<li><b>CA-G2.4:</b> o <code>gemma.json</code> guarda a assinatura de cada recorte (os gids e o texto das palavras do OCR quando o Gemma leu). A palavra que mudou perde a opinião; as outras ficam. A página com um recorte de imagem nova mostra os outros: a opinião guardada vale por recorte, e não mais só com a página inteira.</li>
+<li><b>A gaveta:</b> "G" ao lado do símbolo do estado, e a dica diz "com a opinião do Gemma" (as páginas lidas inteiras, <code>paginas</code> no <code>gemma.json</code>, por pid e versão do pedido).</li>
+<li><b>CA-G2.3:</b> p99 de 1,6 ms (alvo 50), em <code>tests/desempenho/test_gemma_fila.py</code>.</li>
+<li><b>CA-G2.5:</b> 20 páginas (p. 21 a 40) em 15,8 min, 47,4 s por página, nenhuma parada, RAM livre mínima de 2.111 MB (alvo 1.536). Os números estão em <code>docs/medidas/2026-12-12-gemma-g2.json</code>. A primeira medida, de 11/12, deu 68,4 s por página e 1.140 MB, mas outras sessões rodavam programas pesados ao mesmo tempo (<code>docs/medidas/2026-12-11-gemma-g2.json</code>).</li>
+<li><b>CA-G2.6:</b> não se aplica (sem o modo "só com marca").</li>
+</ul>
 </div>
 </details>
 
@@ -553,6 +564,17 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <dt>Risco</dt><dd>O erro plausível aceito depressa. O ponto de parada de MG4 conta, em 10 páginas, as sugestões do Gemma aceitas e depois desfeitas ou corrigidas.</dd>
   <dt>Carga</dt><dd>Suíte rápida.</dd>
 </dl>
+<p class="registro"><b>Registro (G-5, 12/12/2026): feito; a tecla é Ctrl+Shift+S, não o Ctrl+Alt+Enter da Dec-G4.</b> A regra 4 de <code>abbychess/atalhos.py</code> recusa todo Ctrl+Alt (é o AltGr nos teclados ABNT2 e PT), e o Ctrl+Shift+Enter já é "Novo parágrafo". A ação <code>aceitar_sugestao</code> está também no menu de contexto do Documento e no menu Editar.</p>
+<ul>
+<li><b>Onde:</b> <code>abbychess/opiniao_no_documento.py</code> (<code>OpiniaoNoDocumento</code>, colaborador do <code>ControladorDeVerificacao</code> em <code>no_documento</code>). A opinião é a da última contagem do F7: a Linha mostra "o Gemma lê: <i>X</i> · Ctrl+Shift+S aceita" (ou "a camada do PDF lê") na palavra do glifo dela.</li>
+<li><b>CA-G5.1:</b> sem opinião, o Documento sai com o mesmo texto e os mesmos formatos, e a Linha não diz nada.</li>
+<li><b>CA-G5.2:</b> a tecla chama a mesma <code>_corrigir</code> do F7, com a sessão aberta confirmada antes: os mesmos boxes, e um Ctrl+Z desfaz tudo.</li>
+<li><b>CA-G5.3:</b> a contagem guarda as letras da página; a palavra com um glifo que mudou ou saiu não mostra a sugestão, e a tecla avisa e conta de novo. Na sessão, as palavras do Gemma que cobrem um glifo editado somem (comparadas com a página de quando foram vistas: desfeita a edição, a opinião volta).</li>
+<li><b>CA-G5.4:</b> a palavra com figurina ou dígito, nos glifos ou na sugestão, não mostra nem aceita.</li>
+<li><b>G5-f3:</b> a aceita pelo léxico que o Gemma lê diferente leva o realce forte de F-2 no Documento.</li>
+<li><b>CA-G5.5:</b> p95 de 1,7 ms (alvo 50), numa página de 1.880 glifos com 120 sugestões, em <code>tests/desempenho/test_gemma_no_documento.py</code> (<code>docs/medidas/2026-12-12-gemma-g5.json</code>).</li>
+<li><b>Falta:</b> o ponto de parada de MG4 (as sugestões aceitas e depois desfeitas, em 10 páginas), que pede o uso num livro de verdade.</li>
+</ul>
 </div>
 </details>
 
@@ -572,12 +594,23 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <li><input type="checkbox" id="CA-G6.1"><label for="CA-G6.1"><span class="id">CA-G6.1</span> Só os recortes que tocam a seleção vão ao Ollama (o falso conta os pedidos).</label></li>
   <li><input type="checkbox" id="CA-G6.2"><label for="CA-G6.2"><span class="id">CA-G6.2</span> Seleção só de lances: nenhum pedido, e a barra diz por quê.</label></li>
   <li><input type="checkbox" id="CA-G6.3"><label for="CA-G6.3"><span class="id">CA-G6.3</span> Todo pedido leva a imagem (o teste lê <code>images</code> no corpo).</label></li>
-  <li><input type="checkbox" id="CA-G6.4"><label for="CA-G6.4"><span class="id">CA-G6.4</span> Medido: um parágrafo de 8 linhas (2 recortes) responde em ≤ 20 s na máquina, com o modelo frio.</label></li>
+  <li><input type="checkbox" id="CA-G6.4"><label for="CA-G6.4"><span class="id">CA-G6.4</span> Medido: um parágrafo de 8 linhas (2 recortes) responde em ≤ 30 s na máquina com o modelo frio, e em ≤ 20 s na pergunta seguinte, com o modelo na memória (era ≤ 20 s frio; ver o registro).</label></li>
 </ul>
 <dl class="ficha">
   <dt>Depende de</dt><dd>G-1</dd>
   <dt>Risco</dt><dd>Recorte de uma linha só é fino demais para o codificador (o motivo dos 4 por recorte): a seleção pequena leva as vizinhas no recorte, e só as palavras da seleção recebem opinião.</dd>
 </dl>
+<p class="registro"><b>Registro (G-6, 12/12/2026): feito; o modelo fica 2 minutos na memória depois da pergunta pela seleção (decisão do usuário).</b> Com o modelo frio, os 2 recortes levaram de 21 a 27 s: a carga sozinha leva uns 7 s, e cada recorte de 4 linhas, uns 7 s (o plano contava 6). O alvo de 20 s frio não cabia. Com o modelo deixado na memória, a pergunta seguinte leva de 14 a 16 s.</p>
+<ul>
+<li><b>Onde:</b> <code>gemma.recortes(…, selecao=, gids=)</code> devolve os mesmos recortes da página que tocam a seleção (a mesma chave no <code>gemma.json</code>, e a guarda de altura com a mediana da página); <code>PerguntaAoGemma(selecao=)</code> lê o recorte inteiro e só dá opinião às palavras com o centro de um glifo da seleção; <code>OpiniaoDoGemma.perguntar(selecao)</code> soma o resultado ao que a página já tinha.</li>
+<li><b>As ações:</b> "Perguntar ao Gemma sobre a seleção" no menu de contexto do Documento (o trecho selecionado, ou a palavra do cursor) e no menu do glifo na Imagem (os glifos selecionados do modo de treino). Sem atalho.</li>
+<li><b>CA-G6.1:</b> só os recortes que tocam a seleção vão ao Ollama; a página inteira depois não pede de novo o que a seleção leu.</li>
+<li><b>CA-G6.2:</b> a seleção só de lances (ou vazia) não pede nada, e a barra diz por quê.</li>
+<li><b>CA-G6.3:</b> o teste lê o corpo de cada pedido ao Ollama: um PNG em <code>images</code>.</li>
+<li><b>CA-G6.4:</b> <code>docs/medidas/2026-12-12-gemma-g6.json</code>: frio de 21 a 27 s (alvo 30), com o modelo na memória de 14 a 16 s (alvo 20).</li>
+<li><b>Os 2 minutos:</b> a pergunta pela seleção não descarrega o modelo no fim; <code>OpiniaoDoGemma.modelo_na_memoria()</code> o conta presente por <code>gemma.MANTER_S</code> menos 10 s (o <code>keep_alive</code> do Ollama é o mesmo). Nessa janela, a pergunta seguinte não confere o orçamento de RAM (o modelo ocupa a RAM que ele conferiria); a página inteira o aproveita e o tira no fim; a fila depois do lote o toma para ela; trocar de projeto o tira na hora.</li>
+<li><b>Falta:</b> usar num livro de verdade, junto do ponto de parada de MG4.</li>
+</ul>
 </div>
 </details>
 
@@ -627,6 +660,7 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <label><input type="radio" name="Dec-G1" value="b"> <b>b)</b> Sim, todos os recortes, com a máquina parada: ~1 min por página, ~5 h num livro de 300.</label>
   <label><input type="radio" name="Dec-G1" value="c"> <b>c)</b> Sim, só os recortes com palavra marcada: menos tempo (G-0 diz quanto), perde a discordância em palavra aceita.</label>
   <div class="padrao">Sem resposta: <b>a</b>. Recomendo: <b>b</b>, se G-1 passar em CA-G1.7; <b>c</b>, se G-0 mostrar que ela mantém ≥ 80 % das certas.</div>
+  <p><b>Decidida em 11/12/2026: b.</b> Todos os recortes, com a máquina parada; a opção do projeto é ligada ou desligada (desligada por padrão), sem o modo "só com marca", e a CA-G2.6 não se aplica.</p>
 </div>
 
 <div class="decisao">
@@ -650,6 +684,7 @@ O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o rel
   <label><input type="radio" name="Dec-G4" value="a"> <b>a)</b> Ctrl+Alt+Enter (livre hoje em <code>abbychess/atalhos.yaml</code>; Alt+Enter já é "Todas as ocorrências em Resultados").</label>
   <label><input type="radio" name="Dec-G4" value="b"> <b>b)</b> Só pelo menu de contexto, sem tecla.</label>
   <div class="padrao">Sem resposta: <b>b</b>. Recomendo: <b>a</b>, se estiver livre.</div>
+  <p><b>Decidida em 11/12/2026: a.</b> Ctrl+Alt+Enter, se continuar livre em <code>abbychess/atalhos.yaml</code>, além do menu de contexto.</p>
 </div>
 
 <div class="decisao">

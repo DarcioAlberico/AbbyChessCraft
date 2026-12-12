@@ -44,6 +44,8 @@ class FaixaDaLinha(QWidget):
         self.escala = 0.0
         #: O aviso não modal de uma edição que mudou a estrutura (§6.3), por alguns segundos.
         self.aviso = ""
+        #: Quem lê outra coisa na palavra do cursor ("o Gemma lê: X", G-5), enquanto ela vale.
+        self.sugestao = ""
         self._relogio_do_aviso = QTimer(self)
         self._relogio_do_aviso.setSingleShot(True)
         self._relogio_do_aviso.timeout.connect(lambda: self.avisar(""))
@@ -62,6 +64,12 @@ class FaixaDaLinha(QWidget):
         if texto:
             self._relogio_do_aviso.start(ms)
         self.update()
+
+    def sugerir(self, texto: str) -> None:
+        """"o Gemma lê: abc · Ctrl+Shift+S aceita", à esquerda da faixa de cima; vazio apaga."""
+        if texto != self.sugestao:
+            self.sugestao = texto
+            self.update()
 
     def mostrar(self, matriz: Optional[np.ndarray], boxes: Sequence, atual: Optional[int], *,
                 sublinhados=frozenset(), fortes=frozenset()) -> None:
@@ -126,7 +134,7 @@ class FaixaDaLinha(QWidget):
             pintor.end()
             return
         # O aviso tem uma faixa própria em cima: por cima da imagem, ele cobria as letras.
-        topo = MARGEM + (ALTURA_DO_AVISO if self.aviso else 0)
+        topo = MARGEM + (ALTURA_DO_AVISO if self.aviso or self.sugestao else 0)
         altura_util = self.height() - ALTURA_DO_TEXTO - MARGEM - topo
         largura_util = self.width() - 2 * MARGEM
         self.escala = min(altura_util / max(self._recorte.height(), 1),
@@ -149,7 +157,8 @@ class FaixaDaLinha(QWidget):
                     pintor.setPen(caneta)
                     pintor.drawRect(retangulo)
             self._pintar_a_letra(pintor, n, b, gx1, gx2, base)
-        self._pintar_o_aviso(pintor)
+        largura_do_aviso = self._pintar_o_aviso(pintor)
+        self._pintar_a_sugestao(pintor, largura_do_aviso)
         pintor.end()
 
     def _pintar_a_letra(self, pintor, n: int, b, gx1: float, gx2: float, base: float) -> None:
@@ -165,9 +174,22 @@ class FaixaDaLinha(QWidget):
             pintor.drawLine(QPointF(gx1, base + ALTURA_DO_TEXTO - 3),
                             QPointF(gx2, base + ALTURA_DO_TEXTO - 3))
 
-    def _pintar_o_aviso(self, pintor) -> None:
-        if not self.aviso:
+    def _pintar_a_sugestao(self, pintor, largura_do_aviso: float) -> None:
+        """A sugestão de outra leitura, à esquerda da faixa de cima (o aviso fica à direita)."""
+        if not self.sugestao:
             return
+        pintor.setFont(QFont(FONTE, 9))
+        metricas = pintor.fontMetrics()
+        livre = self.width() - 2 * MARGEM - largura_do_aviso - 16
+        texto = metricas.elidedText(self.sugestao, Qt.TextElideMode.ElideRight, max(int(livre), 0))
+        pintor.setPen(estilo.TINTA)
+        pintor.drawText(QRectF(MARGEM + 4, MARGEM / 2, max(livre, 0), ALTURA_DO_AVISO - 2),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, texto)
+
+    def _pintar_o_aviso(self, pintor) -> float:
+        """O aviso no canto direito da faixa de cima; devolve a largura que ele tomou."""
+        if not self.aviso:
+            return 0.0
         pintor.setFont(QFont(FONTE, 9))
         metricas = pintor.fontMetrics()
         texto = metricas.elidedText(self.aviso, Qt.TextElideMode.ElideRight,
@@ -177,3 +199,4 @@ class FaixaDaLinha(QWidget):
         pintor.fillRect(caixa, estilo.FUNDO_DO_GLIFO_DA_LINHA)
         pintor.setPen(estilo.TINTA_DO_GLIFO_DA_LINHA)
         pintor.drawText(caixa, Qt.AlignmentFlag.AlignCenter, texto)
+        return largura

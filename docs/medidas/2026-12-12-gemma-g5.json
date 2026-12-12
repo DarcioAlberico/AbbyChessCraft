@@ -1,0 +1,15 @@
+{
+ "passo": "G-5 do plans/plano-gemma.html (a opinião no Documento)",
+ "data": "2026-12-12",
+ "maquina": "DESKTOP-E025G20",
+ "CA-G5.5": {
+  "p50_ms": 1.53,
+  "p95_ms": 1.74,
+  "max_ms": 1.79,
+  "n": 30,
+  "alvo_p95_ms": 50,
+  "glifos": 1880,
+  "sugestoes": 120,
+  "como": "tests/desempenho/test_gemma_no_documento.py: o cursor do Documento posto em cada palavra de uma página de 40 linhas de 10 palavras, com o F7 contado e as palavras do Gemma carregadas; o tratamento do cursor (a Imagem, a Linha com a sugestão) na thread da interface"
+ }
+}

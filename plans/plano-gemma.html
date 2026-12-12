@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano G — o Gemma na extração e na edição</title>
+<style>
+:root {
+  --fundo: #fbfaf7; --papel: #ffffff; --tinta: #1f2328; --apagada: #5b6470; --linha: #d9dde3;
+  --realce: #f3f1ea; --azul: #1f5fae; --verde: #1d7a46; --ambar: #a06200; --vermelho: #b3261e;
+  --cinza: #6b7280; --m1: #1f5fae; --m2: #1d7a46; --m3: #7a4fb0; --m4: #a06200; --m5: #6b7280;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #16181c; --papel: #1d2026; --tinta: #e6e8eb; --apagada: #9aa3ae; --linha: #343a44;
+    --realce: #252932; --azul: #7fb0f0; --verde: #6cc493; --ambar: #e0a54a; --vermelho: #f08a80;
+    --cinza: #9aa3ae; --m1: #7fb0f0; --m2: #6cc493; --m3: #b893e6; --m4: #e0a54a; --m5: #9aa3ae;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--fundo); color: var(--tinta);
+  font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+.casca { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; gap: 32px; padding: 0 24px; }
+@media (max-width: 900px) { .casca { grid-template-columns: 1fr; } nav.lado { position: static !important; max-height: none !important; } }
+nav.lado { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 24px 0; font-size: 13.5px; }
+nav.lado h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--apagada); margin: 18px 0 6px; }
+nav.lado a { color: var(--tinta); text-decoration: none; display: block; padding: 2px 0; }
+nav.lado a:hover { color: var(--azul); }
+nav.lado .barra { margin: 2px 0 8px; }
+main { padding: 24px 0 80px; min-width: 0; }
+h1 { font-size: 26px; line-height: 1.25; margin: 0 0 4px; }
+h2 { font-size: 20px; margin: 40px 0 10px; padding-top: 8px; border-top: 1px solid var(--linha); }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+p { margin: 8px 0; }
+code { font: 13px/1.4 Consolas, "Cascadia Mono", monospace; background: var(--realce); padding: 1px 4px; border-radius: 3px; }
+.sub { color: var(--apagada); margin: 0 0 16px; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0 14px; font-size: 13.5px; }
+th, td { border: 1px solid var(--linha); padding: 6px 8px; vertical-align: top; text-align: left; }
+th { background: var(--realce); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabela-larga { overflow-x: auto; }
+.nota { border-left: 3px solid var(--azul); background: var(--papel); padding: 8px 12px; margin: 12px 0; }
+.nota.perigo { border-left-color: var(--vermelho); }
+.ferramentas { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+button, label.botao {
+  font: inherit; font-size: 13px; border: 1px solid var(--linha); background: var(--papel); color: var(--tinta);
+  padding: 5px 10px; border-radius: 5px; cursor: pointer;
+}
+button:hover, label.botao:hover { border-color: var(--azul); }
+.barra { height: 7px; background: var(--realce); border-radius: 4px; overflow: hidden; border: 1px solid var(--linha); }
+.barra > span { display: block; height: 100%; width: 0; background: var(--verde); transition: width .2s; }
+.conta { font-variant-numeric: tabular-nums; color: var(--apagada); font-size: 12.5px; }
+.marcos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 12px 0; }
+.marco-cartao { background: var(--papel); border: 1px solid var(--linha); border-top: 4px solid var(--cor); border-radius: 6px; padding: 10px 12px; }
+.marco-cartao b { display: block; font-size: 14px; }
+.marco-cartao small { color: var(--apagada); display: block; margin: 2px 0 8px; }
+.passo { background: var(--papel); border: 1px solid var(--linha); border-left: 4px solid var(--cor); border-radius: 6px; margin: 16px 0; }
+.passo > summary { cursor: pointer; padding: 12px 14px; list-style: none; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.passo > summary::-webkit-details-marker { display: none; }
+.passo > summary::before { content: "▸"; color: var(--apagada); }
+.passo[open] > summary::before { content: "▾"; }
+.passo > summary h3 { margin: 0; font-size: 16px; flex: 1 1 auto; }
+.passo > summary .conta { flex: 0 0 auto; }
+.passo .corpo { padding: 0 16px 14px 34px; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.etq { font-size: 12px; border: 1px solid var(--linha); border-radius: 10px; padding: 1px 8px; color: var(--apagada); background: var(--fundo); }
+.etq.fazer { color: var(--verde); border-color: var(--verde); }
+.etq.medir { color: var(--ambar); border-color: var(--ambar); }
+dl.ficha { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; margin: 10px 0; font-size: 14px; }
+dl.ficha dt { color: var(--apagada); }
+dl.ficha dd { margin: 0; }
+ul.caixas { list-style: none; padding: 0; margin: 6px 0 12px; }
+ul.caixas li { display: grid; grid-template-columns: 22px 1fr; gap: 4px; padding: 3px 0; }
+ul.caixas li input { margin: 4px 0 0; width: 15px; height: 15px; accent-color: var(--verde); }
+ul.caixas li label { cursor: pointer; }
+ul.caixas li.feito label { color: var(--apagada); text-decoration: line-through; text-decoration-color: var(--linha); }
+ul.caixas li .id { font-weight: 600; font-variant-numeric: tabular-nums; }
+body.so-falta ul.caixas li.feito { display: none; }
+.grupo-titulo { font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--apagada); margin: 14px 0 2px; }
+.decisao { background: var(--papel); border: 1px solid var(--linha); border-radius: 6px; padding: 10px 14px; margin: 12px 0; }
+.decisao h3 { margin: 0 0 4px; }
+.decisao label { display: block; padding: 3px 0 3px 24px; text-indent: -22px; cursor: pointer; }
+.decisao label input { margin-right: 6px; accent-color: var(--azul); }
+.decisao .padrao { font-size: 13px; color: var(--apagada); margin-top: 6px; }
+svg.grafo { width: 100%; height: auto; max-width: 760px; display: block; margin: 8px 0; }
+svg.grafo .no rect { fill: var(--papel); stroke-width: 2; }
+svg.grafo .no text { fill: var(--tinta); font: 12px "Segoe UI", system-ui, sans-serif; }
+svg.grafo .no text.id { font-weight: 700; font-size: 13px; }
+svg.grafo .seta { fill: none; stroke: var(--apagada); stroke-width: 1.5; }
+svg.grafo .opcional rect { stroke-dasharray: 5 4; }
+svg.grafo .moldura { fill: none; stroke: var(--linha); stroke-dasharray: 4 4; }
+svg.grafo .legenda { fill: var(--apagada); font: 11.5px "Segoe UI", system-ui, sans-serif; }
+ol.ordem { padding-left: 22px; }
+ol.ordem li { margin: 3px 0; }
+.veredito { font-weight: 600; white-space: nowrap; }
+.veredito.sim { color: var(--verde); }
+.veredito.medir { color: var(--ambar); }
+.veredito.nao { color: var(--vermelho); }
+footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1px solid var(--linha); padding-top: 12px; }
+@media print {
+  nav.lado, .ferramentas { display: none; }
+  .casca { display: block; }
+  .passo { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="casca">
+
+<nav class="lado" aria-label="Sumário">
+  <h2>Progresso</h2>
+  <div class="conta" id="conta-total">—</div>
+  <div class="barra"><span id="barra-total"></span></div>
+  <div id="lado-marcos"></div>
+  <h2>Seções</h2>
+  <a href="#como-ler">0. Como ler</a>
+  <a href="#hoje">1. O que existe hoje</a>
+  <a href="#base">2. A linha de base</a>
+  <a href="#levantamento">3. Onde o Gemma ajuda</a>
+  <a href="#principios">4. Princípios</a>
+  <a href="#marcos">5. Marcos e ordem</a>
+  <a href="#dependencias">6. O que depende do quê</a>
+  <a href="#passos">7. Os passos</a>
+  <a href="#decisoes">8. Decisões do usuário</a>
+  <a href="#medidas">9. O método das medidas</a>
+  <a href="#riscos">10. Riscos</a>
+  <a href="#nao-fazer">11. O que não fazer</a>
+  <a href="#contrato">12. O contrato de cada passo</a>
+</nav>
+
+<main>
+<h1>Plano G — o Gemma na extração e na edição</h1>
+<p class="sub">Versão 0.1, 2026-12-10, sobre a <code>main</code> em <code>4d844a6</code>. Complementa a <code>docs/SPEC-pagina-perfeita.md</code> (§4.2, o parágrafo do Gemma) e segue a forma de <code>plans/roadmap-pagina-perfeita.md</code>. <b>Nada aqui está feito:</b> é a proposta, para o usuário aprovar.</p>
+
+<div class="ferramentas">
+  <button type="button" id="so-falta" aria-pressed="false">Mostrar só o que falta</button>
+  <button type="button" id="abrir-todos">Abrir todos os passos</button>
+  <button type="button" id="fechar-todos">Fechar todos os passos</button>
+  <button type="button" id="exportar">Exportar o estado (JSON)</button>
+  <label class="botao">Importar o estado<input type="file" id="importar" accept="application/json" hidden></label>
+  <button type="button" id="limpar">Desmarcar tudo</button>
+</div>
+
+<!-- ================================================================== -->
+<h2 id="como-ler">0. Como ler</h2>
+<ul>
+  <li><b>Ids:</b> <code>G-0</code> a <code>G-9</code> são os passos; <code>CA-G…</code> são os critérios de aceitação de cada um, que viram teste antes do código; <code>Dec-G…</code> são as decisões do usuário. Os ids não colidem com os da SPEC (<code>CA-F</code>, <code>CA-L</code>, <code>Dec-1</code> a <code>Dec-7</code>…).</li>
+  <li><b>Evidência:</b> <b>Medido</b> (número de uma rodada conferida contra a imagem), <b>Confirmado</b> (lido no código), <b>Inferido</b> (conta sobre números medidos), <b>Hipótese</b> (com o que a derruba).</li>
+  <li><b>As caixas</b> guardam o estado só neste navegador (<code>localStorage</code>). O registro que vale é a linha <b>Feito</b> de cada passo, no repositório, como no roadmap da página perfeita. Use <i>Exportar</i> para levar o estado a outra máquina.</li>
+  <li><b>O progresso</b> conta as caixas de "Fazer" e de "CA" de cada marco.</li>
+</ul>
+
+<!-- ================================================================== -->
+<h2 id="hoje">1. O que existe hoje (Confirmado)</h2>
+<p>O Gemma 4 é a <b>segunda opinião</b> do F7, no molde da camada do PDF (<code>camada.py</code>). Ele <b>nunca troca texto</b>: sugere na palavra que o léxico marcou e marca, com o motivo <code>gemma</code>, a palavra aceita que ele lê como outra conhecida.</p>
+<table>
+  <tr><th>Peça</th><th>Onde</th><th>O que faz</th></tr>
+  <tr><td>Botão "Perguntar ao Gemma"</td><td><code>app/painel_verificacao.py</code>, sinal <code>perguntar_ao_gemma</code></td><td>Só com o léxico carregado (F7). Em segundo plano, pela fila de tarefas da janela.</td></tr>
+  <tr><td>Controlador</td><td><code>controladores.py</code>, <code>perguntar_ao_gemma</code> e <code>_com_a_camada</code></td><td>Chama <code>gemma.ler_a_pagina</code>; guarda as palavras por página em <code>do_gemma</code>, <b>só na memória da sessão</b>; reconta a verificação. Na mesma palavra, a sugestão da camada do PDF fica por cima.</td></tr>
+  <tr><td>Recortes</td><td><code>gemma.recortes</code>, <code>_faixas</code></td><td>As linhas do Documento (<code>tx.linhas_dos_gids</code>) com prosa, em grupos de até 4 vizinhas da mesma coluna; a linha só de lances fecha o grupo; a linha sem sobreposição vertical é partida.</td></tr>
+  <tr><td>Leitura</td><td><code>ClienteDoOllama.ler</code></td><td>HTTP ao Ollama em <code>127.0.0.1:11434</code>; temperatura 0; <code>keep_alive</code> de 2 min; laço de repetição vira leitura vazia.</td></tr>
+  <tr><td>Alinhamento</td><td><code>gemma.alinhar</code></td><td>Needleman-Wunsch por palavra; partir até 8 (<code>PARTIR</code> 0,8), juntar até 3 (<code>JUNTAR</code> 0,9) na mesma linha; pedaços (<code>_pedacos</code>); hífen do fim da linha (<code>QUEBRA</code> 0,85); 0/o e 1/l não contam; o trema volta.</td></tr>
+  <tr><td>Guarda</td><td><code>&lt;projeto&gt;/gemma.json</code></td><td>Chave <code>sha1(modelo + PNG do recorte)</code>.</td></tr>
+  <tr><td>Modelo</td><td><code>MODELO</code></td><td><code>gemma4:e2b-it-qat</code> (4,3 GB); <code>ABBY_GEMMA_MODELO</code> troca.</td></tr>
+</table>
+<div class="nota perigo"><b>Dois achados do estudo, que entram em G-1:</b>
+<ol>
+  <li><b>A chave do recorte não leva o pedido.</b> <code>chave()</code> é <code>sha1(modelo + PNG)</code>: mudar o <code>PEDIDO</code> (G-7) reaproveitaria em silêncio as leituras do pedido antigo, e a medida sairia falsa.</li>
+  <li><b>O botão exige o Ollama de pé mesmo com tudo guardado.</b> <code>trabalho()</code> chama <code>cliente.conferir()</code> antes de olhar o <code>gemma.json</code>: sem o Ollama, a página já lida não mostra a opinião que está no disco. E <code>do_gemma</code> some ao fechar o projeto.</li>
+</ol></div>
+
+<!-- ================================================================== -->
+<h2 id="base">2. A linha de base (Medido, 10/12/2026)</h2>
+<p>E2B, código da <code>main</code> com os PRs #24, #27, #28 e #30; cada opinião conferida contra a imagem. <b>Certas</b> não inclui as meio certas.</p>
+<div class="tabela-larga"><table>
+  <tr><th>Páginas do Seirawan</th><th>Papel na medida</th><th class="num">Opiniões</th><th class="num">Certas</th><th class="num">%</th><th class="num">Tempo do Gemma</th></tr>
+  <tr><td>22 a 27</td><td rowspan="4">ajuste</td><td class="num">144</td><td class="num">128</td><td class="num">88,9 %</td><td class="num">360 s (60 s/pág.)</td></tr>
+  <tr><td>28 a 32</td><td class="num">99</td><td class="num">85</td><td class="num">85,9 %</td><td class="num">220 s (44 s/pág.)</td></tr>
+  <tr><td>33 a 37</td><td class="num">100</td><td class="num">91</td><td class="num">91,0 %</td><td class="num">313 s (63 s/pág.)</td></tr>
+  <tr><td>38 a 42</td><td class="num">115</td><td class="num">109</td><td class="num">94,8 %</td><td class="num">341 s (68 s/pág.)</td></tr>
+  <tr><th>22 a 42</th><th>ajuste</th><th class="num">458</th><th class="num">413</th><th class="num">90,2 %</th><th class="num">~1 min/pág.</th></tr>
+  <tr><th>150 a 160</th><th>validação</th><th class="num">237</th><th class="num">207</th><th class="num">87,3 %</th><th class="num">—</th></tr>
+  <tr><th>Total</th><th></th><th class="num">695</th><th class="num">620</th><th class="num">89,2 %</th><th class="num"></th></tr>
+</table></div>
+<table>
+  <tr><th>Grandeza</th><th>Hoje</th><th>Evidência</th></tr>
+  <tr><td>Tempo por recorte</td><td>~6 s (325 recortes em 32 páginas, ~10 por página, ~1 min por página)</td><td>Inferido</td></tr>
+  <tr><td>Livro de 300 páginas</td><td>~5 h de Gemma</td><td>Inferido</td></tr>
+  <tr><td>Alinhamento, sem o Ollama</td><td>17,5 s para os 325 recortes (~54 ms cada)</td><td>Medido</td></tr>
+  <tr><td>RAM com o E2B carregado</td><td>~3 GB; o <code>llama-server.exe</code> chegou a ~5,9 GB com imagem grande</td><td>Medido</td></tr>
+  <tr><td>RAM livre mínima numa rodada</td><td>1,8 GB (p. 22–27); 2,8 GB partindo de 7,5 (p. 28–32); p. 157: 0,8 GB antes de <code>_faixas</code>, 5,5 GB depois</td><td>Medido</td></tr>
+  <tr><td>Máquina</td><td>GTX 750 de 4 GB (~3,3 GB já do desktop), ~12 GB de RAM livres; o Ollama roda quase todo na CPU</td><td>Medido</td></tr>
+</table>
+<h3>Os erros que sobram</h3>
+<table>
+  <tr><th>De quem</th><th>Classe</th><th>Exemplos</th></tr>
+  <tr><td rowspan="5">do Gemma</td><td>Palavra comum trocada por outra</td><td>Mais → Mas (2×), Reis → Rei, trocas → pretas, peões → pés</td></tr>
+  <tr><td>Tempo verbal</td><td>resolveram → resolveriam, poriam → piorariam</td></tr>
+  <tr><td>Ortografia de depois do Acordo</td><td>idéia → ideia (2×)</td></tr>
+  <tr><td>Acento tirado ou posto</td><td>ESTRATÉGIAS sem acento; o ć de Gligorić; têm ↔ tem</td></tr>
+  <tr><td>Paráfrase e "correção"</td><td>perdedora → perdida, lance → lança, Leningrado → Leningrad</td></tr>
+  <tr><td rowspan="3">do alinhamento</td><td>Pedaço pequeno recebe a vizinha</td><td>"m" → "a" (resolvido no PR #30); outros ~7 nas p. 150–160</td></tr>
+  <tr><td>Quebra de linha sem hífen</td><td>"joga" / "dora" (p. 33)</td></tr>
+  <tr><td>Pedaço sem o outro</td><td>"s" de "Às", "sim" de "Assim": a palavra inteira é a melhor sugestão possível</td></tr>
+</table>
+<p>Os julgamentos opinião a opinião (certa, meio certa, errada) estão em arquivos das sessões anteriores, fora do git. <b>G-0 os junta num só arquivo, fora do repositório</b>, porque são texto de livro (a regra da história reescrita em 07/11).</p>
+
+<!-- ================================================================== -->
+<h2 id="levantamento">3. Onde o Gemma pode ajudar</h2>
+<p>Cada ponto pedido, com o custo sobre a linha de base. "Tempo" é o que se soma ao que o usuário espera por página.</p>
+<div class="tabela-larga"><table>
+  <tr><th>#</th><th>Onde</th><th>Ponto</th><th>RAM</th><th>Tempo por página</th><th>Risco</th><th>Como medir contra a imagem</th><th>Veredito</th></tr>
+  <tr><td>1</td><td>Extração</td><td>Sugerir a correção da linha na hora da leitura (no F5)</td><td>+3 GB (pico 5,9) junto do servidor de leitura (~0,7 GB) e da janela</td><td>+45 a 70 s em cada F5, que é interativo</td><td>Alto: duas cargas pesadas juntas, contra o princípio 7 da SPEC; a máquina já travou assim (p. 35)</td><td>RAM livre mínima e o atraso do F5</td><td><span class="veredito nao">Não no F5.</span> Vira <b>G-2</b>: depois do lote, com a máquina parada</td></tr>
+  <tr><td>2</td><td>Extração</td><td>Ler o recorte que o OCR leu mal (só os recortes com palavra marcada)</td><td>a mesma</td><td>Inferido: 1/3 a 1/2 dos recortes, 20 a 35 s</td><td>Médio: perde as discordâncias em palavra aceita ("am" → "and"), que são parte das certas</td><td>Em G-0: quantas das 620 certas caem em recorte sem marca</td><td><span class="veredito medir">Medir em G-0;</span> opção da <b>Dec-G1</b></td></tr>
+  <tr><td>3</td><td>Extração</td><td>Separar a palavra colada ou partida</td><td>0 (é o alinhamento)</td><td>~54 ms por recorte</td><td>Baixo; o caso do "de" e "17...Dc5" (p. 17) é a armadilha</td><td>Offline, com as leituras guardadas, na régua de G-0</td><td><span class="veredito sim">Fazer:</span> <b>G-4</b> (a quebra sem hífen; colada e pedaços já estão nos PRs #27 e #30)</td></tr>
+  <tr><td>4</td><td>Extração</td><td>Detectar o itálico e o negrito</td><td>a mesma</td><td>+45 a 70 s (um pedido a mais por recorte: o estilo não pode entrar no pedido da transcrição sem mexer nela)</td><td>Alto: VLM é fraco em estilo; <code>efeitos.py</code> já mede pela projeção e pela régua do livro</td><td><code>ferramentas/medir_italico.py</code> como régua, nas mesmas palavras</td><td><span class="veredito medir">Só medir:</span> <b>G-8</b>, opcional</td></tr>
+  <tr><td>5</td><td>Extração</td><td>Achar o cabeçalho e o rodapé</td><td>a mesma</td><td>+6 a 10 s (uma faixa por página)</td><td>Baixo valor: <code>margens.py</code> já acha pela repetição entre páginas, sem modelo; o defeito da p. 157 era a ordem de leitura (PR #29), não a classificação</td><td>—</td><td><span class="veredito nao">Não fazer agora</span> (§11)</td></tr>
+  <tr><td>6</td><td>Edição</td><td>Sugerir a palavra no editor (Documento)</td><td>0 (usa a opinião guardada)</td><td>0</td><td>Médio: aplicar a sugestão em glifos que mudaram depois da opinião</td><td>Teste com a página editada; no uso, sugestões do Gemma aceitas e depois desfeitas</td><td><span class="veredito sim">Fazer:</span> <b>G-5</b></td></tr>
+  <tr><td>7</td><td>Edição</td><td>Revisar o parágrafo</td><td>a mesma</td><td>~6 s por recorte de 4 linhas, só quando pedido</td><td>Com imagem: o de hoje. <b>Só com texto, sem imagem: proibido</b> (erro plausível: Mais → Mas)</td><td>As opiniões novas conferidas contra a imagem, como hoje</td><td><span class="veredito sim">Fazer com imagem:</span> <b>G-6</b></td></tr>
+  <tr><td>8</td><td>Edição</td><td>Conferir a notação dos lances</td><td>a mesma</td><td>+6 s por recorte de lances</td><td>Alto: a SPEC (§11) proíbe LLM corrigindo lance; a legalidade (X-1) faz melhor; figurina é fora do que o Gemma conhece</td><td>Tokens de lance do gabarito, figurina por figurina</td><td><span class="veredito medir">Só medir:</span> <b>G-9</b>, opcional, nunca troca</td></tr>
+  <tr><td>9</td><td>Ambos</td><td>Filtrar os erros do próprio Gemma (achado do estudo)</td><td>0</td><td>0</td><td>Médio: tirar opinião certa junto</td><td>Offline na régua: ajuste 22–42, validação 150–160</td><td><span class="veredito sim">Fazer:</span> <b>G-3</b></td></tr>
+  <tr><td>10</td><td>Ambos</td><td>Dizer ao Gemma o idioma e a ortografia do livro (achado)</td><td>a mesma</td><td>0 depois; a releitura das 32 páginas custa ~32 min de Ollama</td><td>Médio: a dica pode fazê-lo "corrigir" mais</td><td>Reler as 32 páginas e conferir só as opiniões que mudam</td><td><span class="veredito medir">Medir e decidir:</span> <b>G-7</b></td></tr>
+  <tr><td>11</td><td>Ambos</td><td>Opinião guardada sem o Ollama; chave com o pedido; orçamento de RAM (achados)</td><td>reduz o risco</td><td>0</td><td>Baixo</td><td>Testes com o Ollama falso; RAM livre mínima numa rodada</td><td><span class="veredito sim">Fazer primeiro:</span> <b>G-1</b></td></tr>
+</table></div>
+
+<!-- ================================================================== -->
+<h2 id="principios">4. Princípios</h2>
+<ol>
+  <li><b>Opinião, nunca leitor.</b> O Gemma aponta e sugere; quem troca é o usuário. Nada do Gemma entra num <code>BoxEntry</code> sem um gesto dele (SPEC-pp §2.2 e §11).</li>
+  <li><b>Lance nunca.</b> Linha só de lances não vai ao Gemma, e palavra com glifo de lance não recebe opinião (<code>camada._DE_LANCE</code>).</li>
+  <li><b>Sempre com a imagem.</b> Nenhum pedido ao Gemma vai sem o recorte: correção só de texto é o erro plausível que a SPEC rejeita.</li>
+  <li><b>Uma carga por vez.</b> Nunca durante o lote, o F5 ou a suíte; orçamento de RAM antes, vigia durante, <code>ollama stop</code> depois.</li>
+  <li><b>Medir contra a imagem, fora do que se ajustou.</b> Regra ajustada nas p. 22–42 só entra se valer nas p. 150–160.</li>
+  <li><b>A leitura guardada é a medida.</b> Mudança de alinhamento se mede offline com as leituras guardadas; mudança de recorte ou de pedido é releitura, e a variação do Gemma entra na conta.</li>
+  <li><b>Opcional e local.</b> Sem o Ollama, o programa é o de hoje. Nada sai da máquina: o endereço padrão é <code>127.0.0.1</code>.</li>
+</ol>
+
+<!-- ================================================================== -->
+<h2 id="marcos">5. Marcos e ordem</h2>
+<div class="marcos" id="marcos-cartoes"></div>
+<p><b>Ordem de execução:</b></p>
+<ol class="ordem">
+  <li><b>G-0</b> a régua do Gemma — sem ela, nenhuma mudança se mede.</li>
+  <li><b>G-1</b> o Gemma como carga — antes de qualquer pedido novo ao Ollama.</li>
+  <li><b>G-3</b> o filtro e <b>G-4</b> a quebra sem hífen — offline, sem RAM, cada um medido sozinho.</li>
+  <li><b>G-7</b> o pedido do livro — releitura de 32 páginas, com G-3 e G-4 já medidos, para a diferença ser só do pedido.</li>
+  <li><b>G-2</b> o Gemma depois do lote — depois de G-7, para o livro não ser lido duas vezes; só com a Dec-G1.</li>
+  <li><b>G-5</b> a opinião no Documento e <b>G-6</b> a pergunta pela seleção.</li>
+  <li><b>G-8</b> e <b>G-9</b> — só se o usuário pedir, um por vez.</li>
+</ol>
+<p><b>MG4 não depende de MG2 nem de MG3:</b> se o usuário preferir a edição primeiro, G-5 e G-6 sobem para logo depois de G-1, e o resto não muda.</p>
+<p><b>Pontos de parada</b> (voltam ao usuário): fim de G-0 (a linha de base reproduzida e a Dec-G2), fim de G-7 (o pedido entra ou não), antes de G-2 (a Dec-G1), fim de MG4 (10 páginas de uso real). Os outros passos se aplicam sozinhos, com registro, e pedem o sim só para commit, merge e push.</p>
+
+<!-- ================================================================== -->
+<h2 id="dependencias">6. O que depende do quê</h2>
+<svg class="grafo" viewBox="0 0 740 270" role="img" aria-labelledby="grafo-titulo grafo-desc">
+  <title id="grafo-titulo">Dependências dos passos G</title>
+  <desc id="grafo-desc">G-3 e G-4 dependem de G-0. G-7 depende de G-1, G-3 e G-4. G-2 depende de G-7. G-5 e G-6 dependem de G-1. G-8 e G-9 são opcionais e dependem de G-0 e G-1.</desc>
+  <defs>
+    <marker id="ponta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="fill: var(--apagada)"/>
+    </marker>
+  </defs>
+  <!-- setas -->
+  <path class="seta" d="M160,52 C180,52 180,32 198,32" marker-end="url(#ponta)"/>
+  <path class="seta" d="M160,52 C180,52 180,92 198,92" marker-end="url(#ponta)"/>
+  <path class="seta" d="M340,32 C360,32 360,56 378,56" marker-end="url(#ponta)"/>
+  <path class="seta" d="M340,92 C360,92 360,70 378,70" marker-end="url(#ponta)"/>
+  <path class="seta" d="M160,184 H350 V80 H378" marker-end="url(#ponta)"/>
+  <path class="seta" d="M160,196 H365 V172 H378" marker-end="url(#ponta)"/>
+  <path class="seta" d="M160,206 H365 V232 H378" marker-end="url(#ponta)"/>
+  <path class="seta" d="M520,62 H558" marker-end="url(#ponta)"/>
+  <!-- nós -->
+  <g class="no"><rect x="20" y="30" width="140" height="44" rx="6" style="stroke: var(--m1)"/><text class="id" x="32" y="49">G-0</text><text x="32" y="66">A régua do Gemma</text></g>
+  <g class="no"><rect x="20" y="168" width="140" height="44" rx="6" style="stroke: var(--m1)"/><text class="id" x="32" y="187">G-1</text><text x="32" y="204">O Gemma como carga</text></g>
+  <g class="no"><rect x="200" y="10" width="140" height="44" rx="6" style="stroke: var(--m2)"/><text class="id" x="212" y="29">G-3</text><text x="212" y="46">O filtro</text></g>
+  <g class="no"><rect x="200" y="70" width="140" height="44" rx="6" style="stroke: var(--m2)"/><text class="id" x="212" y="89">G-4</text><text x="212" y="106">A quebra sem hífen</text></g>
+  <g class="no"><rect x="380" y="40" width="140" height="44" rx="6" style="stroke: var(--m2)"/><text class="id" x="392" y="59">G-7</text><text x="392" y="76">O pedido do livro</text></g>
+  <g class="no"><rect x="380" y="150" width="140" height="44" rx="6" style="stroke: var(--m4)"/><text class="id" x="392" y="169">G-5</text><text x="392" y="186">No Documento</text></g>
+  <g class="no"><rect x="380" y="210" width="140" height="44" rx="6" style="stroke: var(--m4)"/><text class="id" x="392" y="229">G-6</text><text x="392" y="246">Pela seleção</text></g>
+  <g class="no"><rect x="560" y="40" width="140" height="44" rx="6" style="stroke: var(--m3)"/><text class="id" x="572" y="59">G-2</text><text x="572" y="76">Depois do lote</text></g>
+  <rect class="moldura" x="548" y="134" width="176" height="126" rx="8"/>
+  <text class="legenda" x="558" y="150">opcionais, depois de G-0 e G-1</text>
+  <g class="no opcional"><rect x="560" y="160" width="140" height="40" rx="6" style="stroke: var(--m5)"/><text class="id" x="572" y="177">G-8</text><text x="572" y="193">Itálico e negrito</text></g>
+  <g class="no opcional"><rect x="560" y="210" width="140" height="40" rx="6" style="stroke: var(--m5)"/><text class="id" x="572" y="227">G-9</text><text x="572" y="243">Figurina e lance</text></g>
+</svg>
+<table>
+  <tr><th>Passo</th><th>Depende de</th><th>Por quê</th></tr>
+  <tr><td>G-0</td><td>—</td><td>Só lê o que já há.</td></tr>
+  <tr><td>G-1</td><td>—</td><td>Infraestrutura; o pico do Gemma se mede nele.</td></tr>
+  <tr><td>G-3, G-4</td><td>G-0</td><td>Entram ou saem pela régua.</td></tr>
+  <tr><td>G-7</td><td>G-1, G-3, G-4</td><td>A chave nova (G-1) separa as leituras; com G-3 e G-4 medidos antes, a diferença é só do pedido.</td></tr>
+  <tr><td>G-2</td><td>G-7 (e, por ele, G-1); Dec-G1</td><td>Ler o livro inteiro uma vez, já com o pedido final.</td></tr>
+  <tr><td>G-5, G-6</td><td>G-1</td><td>A opinião guardada sem o Ollama e o orçamento de RAM.</td></tr>
+  <tr><td>G-8, G-9</td><td>G-0, G-1; pedido do usuário</td><td>Medidas avulsas.</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="passos">7. Os passos</h2>
+
+<!-- G-0 -->
+<details class="passo" open data-marco="MG1" style="--cor: var(--m1)" id="g0">
+<summary><h3>G-0 — A régua do Gemma (MG1)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq fazer">fazer</span><span class="etq">sem Ollama</span><span class="etq">1 sessão</span></div>
+<p><b>Contexto.</b> As medidas das sessões anteriores usaram scripts no scratchpad (<code>despejar_paginas.py</code>, <code>avaliar_gemma.py</code>, <code>diferenca.py</code>) e julgamentos em arquivos soltos. Sem uma régua no repositório, G-3, G-4 e G-7 não se medem do mesmo jeito duas vezes.</p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G0-f1"><label for="G0-f1">Juntar os julgamentos das p. 22–42 e 150–160 (opinião, página, caixa, leitura, veredito certa/meio/errada) num JSON fora do git, apontado por <code>ABBY_JULGAMENTOS_GEMMA</code>.</label></li>
+  <li><input type="checkbox" id="G0-f2"><label for="G0-f2"><code>ferramentas/medir_gemma.py</code>: lê o projeto de teste e o <code>gemma.json</code> dele, refaz as opiniões offline (<code>gemma.alinhar</code> + <code>camada.opinioes</code>) e cruza com os julgamentos.</label></li>
+  <li><input type="checkbox" id="G0-f3"><label for="G0-f3">Saída por página e por bloco (ajuste, validação): certas, meio certas, erradas, sem julgamento; e a lista das opiniões novas, com o PNG do recorte, para conferir contra a imagem.</label></li>
+  <li><input type="checkbox" id="G0-f4"><label for="G0-f4">Contar quantas certas caem em recorte sem nenhuma palavra marcada pelo léxico (o ponto 2 do levantamento, para a Dec-G1).</label></li>
+  <li><input type="checkbox" id="G0-f5"><label for="G0-f5">Gravar a linha de base em <code>docs/medidas/AAAA-MM-DD-gemma-base.json</code>, sem texto de livro.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G0.1"><label for="CA-G0.1"><span class="id">CA-G0.1</span> Com as leituras guardadas, a régua reproduz 695 opiniões e 620 certas (458/413 e 237/207), sem diferença.</label></li>
+  <li><input type="checkbox" id="CA-G0.2"><label for="CA-G0.2"><span class="id">CA-G0.2</span> Roda sem o Ollama (teste com <code>ABBY_OLLAMA</code> num endereço morto) em menos de 60 s.</label></li>
+  <li><input type="checkbox" id="CA-G0.3"><label for="CA-G0.3"><span class="id">CA-G0.3</span> Opinião sem julgamento nunca conta como certa: sai na lista "a conferir".</label></li>
+  <li><input type="checkbox" id="CA-G0.4"><label for="CA-G0.4"><span class="id">CA-G0.4</span> Nenhum texto de livro no repositório: o JSON de <code>docs/medidas</code> só tem números.</label></li>
+</ul>
+<dl class="ficha">
+  <dt>Depende de</dt><dd>—</dd>
+  <dt>Risco</dt><dd>Os julgamentos espalhados podem não cobrir as 695 (algumas páginas foram julgadas só pela diferença). O que faltar vai para "a conferir", e o número de base é corrigido com registro.</dd>
+  <dt>Carga</dt><dd>Leve: o alinhamento, ~20 s.</dd>
+  <dt>Pronto quando</dt><dd>Os CA passam e a linha de base está gravada.</dd>
+  <dt>Ponto de parada</dt><dd>Sim: mostrar a base reproduzida e pedir a Dec-G2.</dd>
+</dl>
+</div>
+</details>
+
+<!-- G-1 -->
+<details class="passo" open data-marco="MG1" style="--cor: var(--m1)" id="g1">
+<summary><h3>G-1 — O Gemma como carga (MG1)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq fazer">fazer</span><span class="etq">1 a 2 sessões</span></div>
+<p><b>Contexto.</b> O Gemma é a carga mais pesada do programa e hoje não tem orçamento: a p. 157 levou a RAM livre a 0,8 GB, e a p. 35 parou porque o modelo da página anterior seguia carregado durante o F5. A regra do L-2 (CA-L2.5) vale para ele também.</p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G1-f1"><label for="G1-f1">A chave leva a versão do pedido: <code>sha1(modelo + pedido + PNG)</code>, com o pedido de hoje como "v1", cuja chave fica igual à de hoje (os <code>gemma.json</code> que existem continuam valendo).</label></li>
+  <li><input type="checkbox" id="G1-f2"><label for="G1-f2">A opinião guardada sem o Ollama: com todos os recortes da página no <code>gemma.json</code>, o F7 mostra a opinião ao abrir a página, sem <code>conferir()</code> e sem botão. O botão só pergunta o que falta.</label></li>
+  <li><input type="checkbox" id="G1-f3"><label for="G1-f3"><code>PICO_DO_GEMMA = {modelo: MB}</code> no código, escrito pela medida; antes de pedir, <code>psutil.virtual_memory().available</code> ≥ pico + 1.024 MB, senão não pede e Avisos diz o porquê.</label></li>
+  <li><input type="checkbox" id="G1-f4"><label for="G1-f4">Vigia: RAM livre abaixo de 0,8 GB durante a leitura para depois do recorte atual, descarrega o modelo (<code>keep_alive: 0</code>) e avisa.</label></li>
+  <li><input type="checkbox" id="G1-f5"><label for="G1-f5">Exclusão mútua com o lote e o F5: o pedido espera, e o lote e o F5 esperam o recorte em curso. Ao fim da página, <code>keep_alive: 0</code>.</label></li>
+  <li><input type="checkbox" id="G1-f6"><label for="G1-f6">Guarda de altura: recorte com mais de 6 alturas medianas de linha não vai ao Gemma, e o registro diz qual (a p. 157 antes de <code>_faixas</code>).</label></li>
+  <li><input type="checkbox" id="G1-f7"><label for="G1-f7">Cancelar a pergunta (✕ na barra, como o lote) para no fim do recorte em curso, com o que já foi lido gravado.</label></li>
+  <li><input type="checkbox" id="G1-f8"><label for="G1-f8">O <code>gemma.json</code> registra o <i>digest</i> do modelo (<code>/api/tags</code>); se o Ollama trocou o modelo, Avisos diz uma vez, e as leituras antigas seguem valendo até o usuário pedir de novo.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G1.1"><label for="CA-G1.1"><span class="id">CA-G1.1</span> Com o pedido v1, a chave de um recorte é a de hoje (teste com um PNG fixo e a chave escrita no teste); com outro pedido, muda.</label></li>
+  <li><input type="checkbox" id="CA-G1.2"><label for="CA-G1.2"><span class="id">CA-G1.2</span> Com o Ollama fora do ar e a página toda no <code>gemma.json</code>, o F7 mostra as mesmas desconhecidas que com ele de pé, em ≤ 1 s, sem nenhum pedido HTTP (cliente falso conta).</label></li>
+  <li><input type="checkbox" id="CA-G1.3"><label for="CA-G1.3"><span class="id">CA-G1.3</span> Com a RAM livre falsa abaixo do pico + 1.024 MB, nenhum pedido sai, e Avisos tem o motivo com os números.</label></li>
+  <li><input type="checkbox" id="CA-G1.4"><label for="CA-G1.4"><span class="id">CA-G1.4</span> Com o vigia disparado no 2.º recorte de 5, o <code>gemma.json</code> tem o 1.º e o 2.º, e o pedido de descarregar foi feito.</label></li>
+  <li><input type="checkbox" id="CA-G1.5"><label for="CA-G1.5"><span class="id">CA-G1.5</span> Um F5 pedido durante a pergunta começa depois do recorte em curso, nunca junto (ordem registrada pelos falsos).</label></li>
+  <li><input type="checkbox" id="CA-G1.6"><label for="CA-G1.6"><span class="id">CA-G1.6</span> Trocar de projeto com a pergunta em curso não grava nem mostra nada dela no novo (como CA-L2.8).</label></li>
+  <li><input type="checkbox" id="CA-G1.7"><label for="CA-G1.7"><span class="id">CA-G1.7</span> Medido na máquina: 10 páginas seguidas do Seirawan num processo só, RAM livre mínima ≥ 1,5 GB, nenhuma parada do vigia.</label></li>
+</ul>
+<dl class="ficha">
+  <dt>Depende de</dt><dd>—</dd>
+  <dt>Risco</dt><dd>O pico do <code>llama-server.exe</code> varia com o tamanho da imagem: o orçamento usa o maior medido, não a média. <code>psutil</code> passa a dependência (já previsto em E-6).</dd>
+  <dt>Carga</dt><dd>Suíte rápida com falsos; CA-G1.7 sozinho, com <code>ollama stop</code> antes.</dd>
+  <dt>Pronto quando</dt><dd>Os CA passam e as 695 opiniões da régua não mudam.</dd>
+</dl>
+</div>
+</details>
+
+<!-- G-3 -->
+<details class="passo" open data-marco="MG2" style="--cor: var(--m2)" id="g3">
+<summary><h3>G-3 — O filtro dos erros do próprio Gemma (MG2)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq fazer">fazer</span><span class="etq">sem Ollama</span><span class="etq">1 sessão</span></div>
+<p><b>Contexto.</b> Dos 75 que não são certos, a maior parte é do Gemma: ele moderniza, tira acento, troca o tempo do verbo. Isso aparece como <b>discordância em palavra aceita</b>, a classe mais perigosa: a caixa do painel vem com a sugestão, e um Enter grava. <b>Hipótese:</b> regras pequenas tiram boa parte disso sem tirar certa. <b>Derruba:</b> nenhuma regra passa na validação.</p>
+<div class="grupo-titulo">Fazer — cada regra sozinha, na régua</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G3-f1"><label for="G3-f1"><b>(a) Acento tirado:</b> na palavra aceita, a leitura que só difere do OCR por diacrítico removido (idéia → ideia, ESTRATÉGIAS → ESTRATEGIAS, Gligorić → Gligoric) não opina.</label></li>
+  <li><input type="checkbox" id="G3-f2"><label for="G3-f2"><b>(b) Glifos firmes:</b> na palavra aceita, a discordância só sai se algum glifo dela tem confiança abaixo de um corte, ou foi lido por padrão fraco. O corte se ajusta nas p. 22–42.</label></li>
+  <li><input type="checkbox" id="G3-f3"><label for="G3-f3"><b>(c) Sílaba inserida:</b> na palavra aceita, a leitura que é o OCR com letras acrescentadas no meio (resolveram → resolveriam, poriam → piorariam) não opina.</label></li>
+  <li><input type="checkbox" id="G3-f4"><label for="G3-f4">Medir as três juntas, e a ordem de entrada pela razão erradas tiradas / certas perdidas.</label></li>
+  <li><input type="checkbox" id="G3-f5"><label for="G3-f5">Registrar na SPEC-pp §4.2, com os números, e em <code>docs/medidas</code>.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G3.1"><label for="CA-G3.1"><span class="id">CA-G3.1</span> Tabela de casos reais em teste: idéia/ideia e ESTRATÉGIAS não opinam; am/and, defeSa/defesa, suaS/suas, c0luna/coluna e tranqüilo (com o trema devolvido) seguem opinando.</label></li>
+  <li><input type="checkbox" id="CA-G3.2"><label for="CA-G3.2"><span class="id">CA-G3.2</span> Uma regra entra se, <b>na validação (p. 150–160)</b>, tira ao menos o limiar da Dec-G2 das erradas e perde no máximo o das certas.</label></li>
+  <li><input type="checkbox" id="CA-G3.3"><label for="CA-G3.3"><span class="id">CA-G3.3</span> A sugestão na palavra que o léxico marcou não muda com nenhuma regra (as regras só valem para a discordância em palavra aceita).</label></li>
+</ul>
+<dl class="ficha">
+  <dt>Depende de</dt><dd>G-0</dd>
+  <dt>Risco</dt><dd>A regra (b) depende da confiança do OCR, que muda com o treino do livro: medir com as páginas como estão, e repetir depois de um treino grande. A regra (a) pode esconder o erro do OCR que tira acento: por isso só vale quando o OCR tem o acento e o Gemma não.</dd>
+  <dt>Carga</dt><dd>Leve.</dd>
+  <dt>Pronto quando</dt><dd>Cada regra entrou ou saiu por CA-G3.2, com registro.</dd>
+</dl>
+</div>
+</details>
+
+<!-- G-4 -->
+<details class="passo" open data-marco="MG2" style="--cor: var(--m2)" id="g4">
+<summary><h3>G-4 — A quebra de linha sem hífen (MG2)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq fazer">fazer</span><span class="etq">sem Ollama</span><span class="etq">1 sessão</span></div>
+<p><b>Contexto.</b> "joga" no fim de uma linha e "dora" no começo da outra (p. 33): o hífen não foi lido, e <code>_quebras</code> só junta com hífen. Juntar entre linhas sem hífen é o que o caso do "de" e "17...Dc5" (p. 17) proíbe. <b>Hipótese:</b> as duas palavras de linhas vizinhas são uma palavra partida quando a junção delas, sem espaço, é quase igual a uma palavra lida, e cada uma sozinha fica longe dela. O léxico não decide: ele conhece "de" e também "joga" — <b>o critério é a junção.</b> <b>Derruba:</b> uma certa perdida na régua.</p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G4-f1"><label for="G4-f1">Em <code>_quebras</code>, sem hífen: as duas palavras do OCR em linhas diferentes viram uma quebra quando a junção sem espaço dá ≥ <code>QUEBRA</code> com a leitura, e as duas separadas dão menos que o par 1 a 1.</label></li>
+  <li><input type="checkbox" id="G4-f2"><label for="G4-f2">Preço maior que o da quebra com hífen (<code>_PRECO_DA_QUEBRA</code>), ajustado nas p. 22–42.</label></li>
+  <li><input type="checkbox" id="G4-f3"><label for="G4-f3">Medir na régua; registrar.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G4.1"><label for="CA-G4.1"><span class="id">CA-G4.1</span> "joga" / "dora" com "jogadora" dá as duas metades, cada uma na sua caixa.</label></li>
+  <li><input type="checkbox" id="CA-G4.2"><label for="CA-G4.2"><span class="id">CA-G4.2</span> "de" / "17...Dc5" com "de 17...Dc5" não junta (o teste de hoje segue verde).</label></li>
+  <li><input type="checkbox" id="CA-G4.3"><label for="CA-G4.3"><span class="id">CA-G4.3</span> Na régua, nenhuma certa perdida nas p. 22–42 nem nas 150–160; o alinhamento dos 325 recortes não passa de 20 s.</label></li>
+</ul>
+<dl class="ficha">
+  <dt>Depende de</dt><dd>G-0</dd>
+  <dt>Risco</dt><dd>Baixo e local: só o par de linhas diferentes sem hífen muda.</dd>
+  <dt>Carga</dt><dd>Leve.</dd>
+</dl>
+</div>
+</details>
+
+<!-- G-7 -->
+<details class="passo" open data-marco="MG2" style="--cor: var(--m2)" id="g7">
+<summary><h3>G-7 — O pedido com o idioma e a ortografia do livro (MG2)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq medir">medir e decidir</span><span class="etq">Ollama: ~32 min</span><span class="etq">1 sessão</span></div>
+<p><b>Contexto.</b> O pedido de hoje é em inglês e não diz a língua: o E2B moderniza (idéia → ideia) e tira acento. <b>Hipótese:</b> dizer "português do Brasil, grafia anterior ao Acordo de 1990, mantenha acentos e tremas" tira parte desses erros. <b>Derruba:</b> as erradas não caem 20 %, ou as certas caem mais de 1 %.</p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G7-f1"><label for="G7-f1">O pedido por idioma do projeto (<code>projeto.dados.idioma</code>), com a frase da ortografia como opção do projeto (o livro de antes do Acordo), pedido v2 na chave (G-1).</label></li>
+  <li><input type="checkbox" id="G7-f2"><label for="G7-f2">Reler as 32 páginas com o v2, em blocos de até 5 páginas por processo, com <code>ollama stop</code> entre as páginas e a RAM livre mínima registrada.</label></li>
+  <li><input type="checkbox" id="G7-f3"><label for="G7-f3">Conferir contra a imagem só as opiniões que mudaram entre v1 e v2.</label></li>
+  <li><input type="checkbox" id="G7-f4"><label for="G7-f4">Decidir o pedido padrão pelo CA-G7.2; registrar na SPEC-pp §4.2.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G7.1"><label for="CA-G7.1"><span class="id">CA-G7.1</span> As leituras v1 ficam no <code>gemma.json</code>; voltar ao v1 não pede nada ao Ollama.</label></li>
+  <li><input type="checkbox" id="CA-G7.2"><label for="CA-G7.2"><span class="id">CA-G7.2</span> O v2 vira padrão só se, na validação, as erradas caem ≥ 20 % e as certas não caem mais de 1 %; o tempo por página não sobe mais de 15 %.</label></li>
+  <li><input type="checkbox" id="CA-G7.3"><label for="CA-G7.3"><span class="id">CA-G7.3</span> Projeto em inglês ou espanhol recebe o pedido da língua dele (teste do corpo do pedido com o cliente falso).</label></li>
+</ul>
+<dl class="ficha">
+  <dt>Depende de</dt><dd>G-1, G-3, G-4</dd>
+  <dt>Risco</dt><dd>Recorte igual, pedido outro: a variação do Gemma entra junto. A medida compara as duas leituras inteiras, não só as erradas de antes.</dd>
+  <dt>Carga</dt><dd>Pesada: ~32 min de Ollama, sozinho, sem suíte nem outra sessão medindo.</dd>
+  <dt>Ponto de parada</dt><dd>Sim: o usuário vê os números e diz se o v2 entra.</dd>
+</dl>
+</div>
+</details>
+
+<!-- G-2 -->
+<details class="passo" open data-marco="MG3" style="--cor: var(--m3)" id="g2">
+<summary><h3>G-2 — O Gemma depois do lote (MG3)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq fazer">fazer, com a Dec-G1</span><span class="etq">2 sessões</span></div>
+<p><b>Contexto.</b> Hoje o usuário espera ~1 min por página com o botão. Com a fila em segundo plano depois do lote, a opinião já está lá quando ele abre o F7. É o lugar da "correção na hora da leitura", sem pôr o Gemma no F5. 300 páginas são ~5 h: a fila é para a máquina parada.</p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G2-f1"><label for="G2-f1">Opção do projeto "Gemma depois do lote": desligada, todos os recortes, ou só os recortes com palavra marcada (Dec-G1).</label></li>
+  <li><input type="checkbox" id="G2-f2"><label for="G2-f2">Uma fila: as páginas lidas sem opinião entram em <code>pagina_do_lote</code> e <code>pagina_reconhecida</code>, mas só andam com o lote parado; a página aberta vai na frente; a verificada não entra.</label></li>
+  <li><input type="checkbox" id="G2-f3"><label for="G2-f3">Uma thread fora da fila de tarefas da janela (como a do L-2), com o orçamento e o vigia de G-1; progresso e cancelar na barra.</label></li>
+  <li><input type="checkbox" id="G2-f4"><label for="G2-f4">A cada 5 páginas, <code>keep_alive: 0</code>, para devolver a RAM (a lição das 6 páginas seguidas de 09/12); ao fim, o modelo descarregado.</label></li>
+  <li><input type="checkbox" id="G2-f5"><label for="G2-f5">A gaveta mostra "com opinião do Gemma" por página.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G2.1"><label for="CA-G2.1"><span class="id">CA-G2.1</span> Desligada (o padrão), nenhum pedido ao Ollama sai sem o botão.</label></li>
+  <li><input type="checkbox" id="CA-G2.2"><label for="CA-G2.2"><span class="id">CA-G2.2</span> Ligada, um F5 ou um lote pausa a fila antes do próximo recorte; ela retoma sozinha depois.</label></li>
+  <li><input type="checkbox" id="CA-G2.3"><label for="CA-G2.3"><span class="id">CA-G2.3</span> [desempenho] Com a fila rodando (Ollama falso de 6 s por recorte), o atraso de um <code>QTimer</code> de 16 ms fica p99 ≤ 50 ms (como CA-11.1).</label></li>
+  <li><input type="checkbox" id="CA-G2.4"><label for="CA-G2.4"><span class="id">CA-G2.4</span> Página editada depois da opinião: a opinião vale para os glifos que não mudaram e some dos que mudaram (pelos gids, não pelos índices).</label></li>
+  <li><input type="checkbox" id="CA-G2.5"><label for="CA-G2.5"><span class="id">CA-G2.5</span> Medido na máquina: 20 páginas do Seirawan pela fila, RAM livre mínima ≥ 1,5 GB, nenhuma parada; o tempo por página registrado.</label></li>
+  <li><input type="checkbox" id="CA-G2.6"><label for="CA-G2.6"><span class="id">CA-G2.6</span> No modo "só com marca": a fração das certas mantidas e do tempo, medida em G-0, confirmada nas 20 páginas.</label></li>
+</ul>
+<dl class="ficha">
+  <dt>Depende de</dt><dd>G-7 (e G-1); Dec-G1 diferente de "a"</dd>
+  <dt>Risco</dt><dd>Ler o livro inteiro com o pedido errado: por isso vem depois de G-7. A fila pode segurar a máquina quando o usuário volta: pausa em qualquer ação de leitura, e o cancelar é de um clique.</dd>
+  <dt>Carga</dt><dd>CA-G2.5 sozinho, ~20 min.</dd>
+  <dt>Ponto de parada</dt><dd>Antes de começar: a Dec-G1.</dd>
+</dl>
+</div>
+</details>
+
+<!-- G-5 -->
+<details class="passo" open data-marco="MG4" style="--cor: var(--m4)" id="g5">
+<summary><h3>G-5 — A opinião no Documento (MG4)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq fazer">fazer</span><span class="etq">1 a 2 sessões</span></div>
+<p><b>Contexto.</b> A opinião só aparece no painel do F7. Quem edita no Documento (§6.3) não a vê. A sugestão já está guardada: mostrá-la ali não custa RAM nem tempo.</p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G5-f1"><label for="G5-f1">Cursor numa palavra com opinião (do Gemma ou da camada): a Linha mostra "o Gemma lê: <i>X</i>", com quem sugere.</label></li>
+  <li><input type="checkbox" id="G5-f2"><label for="G5-f2">Uma tecla aceita (Dec-G4), pela mesma <code>vf.corrigir</code> do F7: um passo do desfazer, glifos <code>manual</code> e <code>revisado</code>, sessão do Documento confirmada antes.</label></li>
+  <li><input type="checkbox" id="G5-f3"><label for="G5-f3">A palavra aceita pelo léxico e desmentida pelo Gemma usa o realce de "palavra desmentida" que M3 já tem (F-2), sem cor nova.</label></li>
+  <li><input type="checkbox" id="G5-f4"><label for="G5-f4">Atalho em <code>abbychess/atalhos.yaml</code> com o id do passo, a ação e <code>ferramentas/atalhos.py</code>.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G5.1"><label for="CA-G5.1"><span class="id">CA-G5.1</span> Sem opinião na página, o Documento é idêntico ao de hoje (mesmo texto, mesmos formatos).</label></li>
+  <li><input type="checkbox" id="CA-G5.2"><label for="CA-G5.2"><span class="id">CA-G5.2</span> Aceitar pelo Documento dá os mesmos boxes que aceitar pelo F7, e um Ctrl+Z desfaz.</label></li>
+  <li><input type="checkbox" id="CA-G5.3"><label for="CA-G5.3"><span class="id">CA-G5.3</span> Editada a palavra antes, a tecla não aplica a sugestão velha (gids mudados): avisa e não faz nada.</label></li>
+  <li><input type="checkbox" id="CA-G5.4"><label for="CA-G5.4"><span class="id">CA-G5.4</span> Palavra com glifo de lance não mostra opinião nem aceita pela tecla.</label></li>
+  <li><input type="checkbox" id="CA-G5.5"><label for="CA-G5.5"><span class="id">CA-G5.5</span> [desempenho] Mover o cursor com opinião carregada: p95 ≤ 50 ms (como CA-6.1).</label></li>
+</ul>
+<dl class="ficha">
+  <dt>Depende de</dt><dd>G-1</dd>
+  <dt>Risco</dt><dd>O erro plausível aceito depressa. O ponto de parada de MG4 conta, em 10 páginas, as sugestões do Gemma aceitas e depois desfeitas ou corrigidas.</dd>
+  <dt>Carga</dt><dd>Suíte rápida.</dd>
+</dl>
+</div>
+</details>
+
+<!-- G-6 -->
+<details class="passo" open data-marco="MG4" style="--cor: var(--m4)" id="g6">
+<summary><h3>G-6 — Perguntar pela seleção (MG4)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq fazer">fazer</span><span class="etq">1 sessão</span></div>
+<p><b>Contexto.</b> "Revisar o parágrafo" sem esperar a página inteira: o usuário seleciona um trecho no Documento (ou uma área na Imagem) e pergunta só por ele. São os mesmos recortes, alinhamento e regras; só menos recortes. <b>Sempre com a imagem.</b></p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G6-f1"><label for="G6-f1"><code>gemma.recortes</code> aceita um conjunto de gids: só os recortes que o tocam.</label></li>
+  <li><input type="checkbox" id="G6-f2"><label for="G6-f2">Ação "Perguntar ao Gemma sobre a seleção" no menu de contexto do Documento e da Imagem; o resultado entra na verificação como hoje.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G6.1"><label for="CA-G6.1"><span class="id">CA-G6.1</span> Só os recortes que tocam a seleção vão ao Ollama (o falso conta os pedidos).</label></li>
+  <li><input type="checkbox" id="CA-G6.2"><label for="CA-G6.2"><span class="id">CA-G6.2</span> Seleção só de lances: nenhum pedido, e a barra diz por quê.</label></li>
+  <li><input type="checkbox" id="CA-G6.3"><label for="CA-G6.3"><span class="id">CA-G6.3</span> Todo pedido leva a imagem (o teste lê <code>images</code> no corpo).</label></li>
+  <li><input type="checkbox" id="CA-G6.4"><label for="CA-G6.4"><span class="id">CA-G6.4</span> Medido: um parágrafo de 8 linhas (2 recortes) responde em ≤ 20 s na máquina, com o modelo frio.</label></li>
+</ul>
+<dl class="ficha">
+  <dt>Depende de</dt><dd>G-1</dd>
+  <dt>Risco</dt><dd>Recorte de uma linha só é fino demais para o codificador (o motivo dos 4 por recorte): a seleção pequena leva as vizinhas no recorte, e só as palavras da seleção recebem opinião.</dd>
+</dl>
+</div>
+</details>
+
+<!-- G-8 -->
+<details class="passo" data-marco="MG5" style="--cor: var(--m5)" id="g8">
+<summary><h3>G-8 — Itálico e negrito pelo Gemma (MG5, opcional)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq medir">só medir</span><span class="etq">só se o usuário pedir</span><span class="etq">1 sessão</span></div>
+<p><b>Hipótese:</b> um pedido à parte ("marque o itálico com *…*") acerta onde <code>efeitos.py</code> erra. <b>Derruba:</b> acerta menos que a projeção nas palavras de <code>medir_italico.py</code>, ou não acerta em pelo menos metade das que ela erra.</p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G8-f1"><label for="G8-f1">Pedido de estilo separado do de transcrição (o da transcrição não muda), com chave própria.</label></li>
+  <li><input type="checkbox" id="G8-f2"><label for="G8-f2">Medir no Odds &amp; Ends (rótulo da fonte do PDF) e na fatia do Seirawan, com <code>ferramentas/medir_italico.py</code>.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G8.1"><label for="CA-G8.1"><span class="id">CA-G8.1</span> Relatório em <code>docs/medidas</code> com as duas taxas, palavra a palavra; decisão do usuário registrada. Nenhum código entra no programa sem ela.</label></li>
+</ul>
+<dl class="ficha"><dt>Custo</dt><dd>Dobra o tempo do Gemma por página, se entrar.</dd></dl>
+</div>
+</details>
+
+<!-- G-9 -->
+<details class="passo" data-marco="MG5" style="--cor: var(--m5)" id="g9">
+<summary><h3>G-9 — O Gemma lê figurina? (MG5, opcional)</h3><span class="conta" data-conta></span></summary>
+<div class="corpo">
+<div class="etiquetas"><span class="etq medir">só medir</span><span class="etq">só se o usuário pedir</span><span class="etq">1 sessão</span></div>
+<p><b>Hipótese:</b> o Gemma lê os lances com figurina bem o bastante para marcar, junto da legalidade (X-1), o lance legal e errado. <b>Derruba:</b> menos de 80 % dos tokens de lance do gabarito lidos certos. <b>Mesmo aprovado, nunca troca nem sugere lance:</b> só marca, e só onde a legalidade também duvida (§11).</p>
+<div class="grupo-titulo">Fazer</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="G9-f1"><label for="G9-f1">Recortes das linhas de lance de 5 páginas do gabarito; contar token a token contra o gabarito, com <code>tokens.normalizar</code>.</label></li>
+</ul>
+<div class="grupo-titulo">Critérios de aceitação</div>
+<ul class="caixas">
+  <li><input type="checkbox" id="CA-G9.1"><label for="CA-G9.1"><span class="id">CA-G9.1</span> Relatório com a taxa por token e por figurina; decisão do usuário registrada. Nenhum código entra sem ela.</label></li>
+</ul>
+</div>
+</details>
+
+<!-- ================================================================== -->
+<h2 id="decisoes">8. Decisões do usuário</h2>
+<p>Toda decisão tem um padrão: sem resposta, o plano segue por ele, e nada de irreversível acontece. Marque a escolha; ela fica neste navegador.</p>
+
+<div class="decisao">
+  <h3>Dec-G1 — antes de G-2: o Gemma roda sozinho depois do lote?</h3>
+  <label><input type="radio" name="Dec-G1" value="a"> <b>a)</b> Não: só pelo botão, como hoje. G-2 não se faz.</label>
+  <label><input type="radio" name="Dec-G1" value="b"> <b>b)</b> Sim, todos os recortes, com a máquina parada: ~1 min por página, ~5 h num livro de 300.</label>
+  <label><input type="radio" name="Dec-G1" value="c"> <b>c)</b> Sim, só os recortes com palavra marcada: menos tempo (G-0 diz quanto), perde a discordância em palavra aceita.</label>
+  <div class="padrao">Sem resposta: <b>a</b>. Recomendo: <b>b</b>, se G-1 passar em CA-G1.7; <b>c</b>, se G-0 mostrar que ela mantém ≥ 80 % das certas.</div>
+</div>
+
+<div class="decisao">
+  <h3>Dec-G2 — no fim de G-0: quanto o filtro (G-3) pode perder?</h3>
+  <label><input type="radio" name="Dec-G2" value="a"> <b>a)</b> Rigoroso: a regra entra se tira ≥ 30 % das erradas e não perde nenhuma certa.</label>
+  <label><input type="radio" name="Dec-G2" value="b"> <b>b)</b> Equilibrado: tira ≥ 30 % das erradas e perde no máximo 1 % das certas (~6 de 620).</label>
+  <label><input type="radio" name="Dec-G2" value="c"> <b>c)</b> Nenhum filtro: fica como hoje.</label>
+  <div class="padrao">Sem resposta: <b>a</b>. Recomendo: <b>b</b> — a opinião errada aceita com Enter custa mais que a certa que não aparece, que o léxico ainda pode marcar.</div>
+</div>
+
+<div class="decisao">
+  <h3>Dec-G3 — no fim de G-7: o pedido com a ortografia do livro vira padrão?</h3>
+  <label><input type="radio" name="Dec-G3" value="a"> <b>a)</b> Sim, se passar no CA-G7.2.</label>
+  <label><input type="radio" name="Dec-G3" value="b"> <b>b)</b> Não: fica o pedido de hoje.</label>
+  <div class="padrao">Sem resposta: <b>a</b> (o CA decide). O v1 segue guardado, e voltar a ele não custa nada.</div>
+</div>
+
+<div class="decisao">
+  <h3>Dec-G4 — em G-5: qual tecla aceita a sugestão no Documento?</h3>
+  <label><input type="radio" name="Dec-G4" value="a"> <b>a)</b> Ctrl+Alt+Enter (livre hoje em <code>abbychess/atalhos.yaml</code>; Alt+Enter já é "Todas as ocorrências em Resultados").</label>
+  <label><input type="radio" name="Dec-G4" value="b"> <b>b)</b> Só pelo menu de contexto, sem tecla.</label>
+  <div class="padrao">Sem resposta: <b>b</b>. Recomendo: <b>a</b>, se estiver livre.</div>
+</div>
+
+<div class="decisao">
+  <h3>Dec-G5 — depois de MG4: medir G-8 e G-9?</h3>
+  <label><input type="radio" name="Dec-G5" value="a"> <b>a)</b> Nenhum.</label>
+  <label><input type="radio" name="Dec-G5" value="b"> <b>b)</b> Só G-8, o itálico.</label>
+  <label><input type="radio" name="Dec-G5" value="c"> <b>c)</b> Só G-9, a figurina.</label>
+  <label><input type="radio" name="Dec-G5" value="d"> <b>d)</b> Os dois, um por vez.</label>
+  <div class="padrao">Sem resposta: <b>a</b>. Recomendo: <b>a</b> — <code>efeitos.py</code> e a legalidade já cobrem os dois.</div>
+</div>
+
+<!-- ================================================================== -->
+<h2 id="medidas">9. O método das medidas</h2>
+<ol>
+  <li><b>A régua é G-0.</b> Toda mudança de alinhamento ou de filtro se mede offline, com as leituras guardadas, nas 695 opiniões. Opinião nova sem julgamento é conferida contra a imagem antes de entrar no número.</li>
+  <li><b>Ajuste e validação.</b> Limiar e regra se ajustam nas p. 22–42; entram pelo que fazem nas p. 150–160. A página 157 conta na validação.</li>
+  <li><b>Três números por rodada:</b> certas, meio certas e erradas; o tempo do Gemma por página; a RAM livre mínima.</li>
+  <li><b>Releitura é carga.</b> Uma por vez, sem suíte e sem outra sessão medindo; no máximo 5 páginas por processo; <code>ollama stop</code> entre as páginas; para se a RAM livre cair abaixo de 0,8 GB.</li>
+  <li><b>A variação do Gemma conta.</b> Recorte ou pedido diferente muda leituras que não tinham erro (o <code>_faixas</code> trocou 2 certas por 2 erradas em 6 páginas). A medida compara as duas leituras inteiras, não só os erros de antes.</li>
+  <li><b>Registro.</b> <code>docs/medidas/AAAA-MM-DD-gemma-&lt;passo&gt;.json</code>, só com números; o parágrafo da SPEC-pp §4.2 recebe a frase com o número e a decisão.</li>
+  <li><b>No uso.</b> No ponto de parada de MG4: em 10 páginas, as sugestões do Gemma aceitas, e quantas delas o usuário desfez ou corrigiu depois.</li>
+</ol>
+
+<!-- ================================================================== -->
+<h2 id="riscos">10. Riscos</h2>
+<div class="tabela-larga"><table>
+  <tr><th>Risco</th><th>Efeito</th><th>Contenção</th></tr>
+  <tr><td>A RAM acaba no meio da leitura</td><td>A máquina trava (já travou 7 vezes com carga pesada; a p. 157 chegou a 0,8 GB)</td><td>G-1: orçamento antes, vigia durante, <code>keep_alive: 0</code>, guarda de altura do recorte; nunca junto do lote, do F5 ou da suíte</td></tr>
+  <tr><td>O erro plausível aceito com um Enter</td><td>Mais → Mas entra no livro como revisado, e nenhuma fila o vê de novo</td><td>G-3 tira as classes conhecidas; o ponto de parada de MG4 conta os desfeitos e, se passar de 1 em 10, a caixa da discordância em palavra aceita deixa de vir preenchida</td></tr>
+  <tr><td>A leitura guardada é de outro pedido</td><td>Medida falsa depois de G-7</td><td>G-1: a versão do pedido na chave</td></tr>
+  <tr><td>O Ollama troca o modelo por baixo</td><td>A opinião muda sem ninguém saber</td><td>G-1: o <i>digest</i> registrado, e Avisos quando muda</td></tr>
+  <tr><td>A variação do Gemma com outra imagem</td><td>Uma mudança de recorte parece pior ou melhor do que é</td><td>Medir com as leituras guardadas sempre que der; na releitura, comparar as leituras inteiras</td></tr>
+  <tr><td>Ajustar e medir nas mesmas páginas</td><td>A regra brilha no Seirawan 22–42 e falha no resto</td><td>A validação nas p. 150–160 decide; repetir num segundo livro antes de dizer "vale para todos"</td></tr>
+  <tr><td>A fila depois do lote segura a máquina</td><td>O usuário volta e a janela fica lenta</td><td>G-2: pausa em toda ação de leitura, cancelar de um clique, CA-G2.3</td></tr>
+  <tr><td>Laço de repetição do Gemma</td><td>Recorte sem opinião (sumário, p. 8)</td><td>Como hoje: leitura vazia, registrada</td></tr>
+  <tr><td>A suíte chama o Ollama de verdade</td><td>Teste lento, instável e com carga pesada</td><td>Todo teste usa o cliente falso; um teste falha se algum pedido sai para <code>127.0.0.1:11434</code></td></tr>
+  <tr><td>Texto de livro no repositório</td><td>Volta o problema do repositório público</td><td>Julgamentos e leituras fora do git; <code>docs/medidas</code> só com números (CA-G0.4)</td></tr>
+</table></div>
+
+<!-- ================================================================== -->
+<h2 id="nao-fazer">11. O que não fazer</h2>
+<ul>
+  <li><b>O Gemma como leitor, ou trocando texto sozinho.</b> Sem caixa nem confiança por caractere, e o erro é plausível (SPEC-pp §11).</li>
+  <li><b>Corrigir só pelo texto</b>, sem a imagem: é um corretor de estilo, e o livro tem a grafia dele.</li>
+  <li><b>Corrigir ou sugerir lance.</b> A legalidade faz melhor e não inventa (§11). G-9 só mede.</li>
+  <li><b>O Gemma dentro do F5.</b> +45 a 70 s num gesto interativo, e duas cargas pesadas juntas. O lugar dele é G-2.</li>
+  <li><b>Cabeçalho e rodapé pelo Gemma.</b> <code>margens.py</code> os acha pela repetição, sem modelo; reabrir só se uma medida de margens mostrar o que a repetição não pega.</li>
+  <li><b>O E4B como padrão.</b> Empata com o E2B (128 certas cada nas p. 22–27), leva 2,3 vezes mais tempo e pede ~9 GB livres.</li>
+  <li><b>Aceitar em lote as sugestões do Gemma.</b> Fica para depois de Dec-3 da SPEC-pp, e só com prévia.</li>
+</ul>
+
+<!-- ================================================================== -->
+<h2 id="contrato">12. O contrato de cada passo</h2>
+<p>Vale o de <code>plans/roadmap-pagina-perfeita.md</code> e mais:</p>
+<ul>
+  <li><b>Onde.</b> Uma worktree própria a partir da <code>main</code>; nunca trocar de ramo na pasta principal (<code>passo-i-treino</code>). O venv é o da pasta principal; a suíte com <code>QT_QPA_PLATFORM=offscreen</code> e no máximo <code>-n 4</code>.</li>
+  <li><b>Um commit vermelho e um verde por CA</b>, como no roadmap.</li>
+  <li><b>Edição de arquivo por Write</b>, nunca por heredoc no Git Bash; em Python, <code>write_text(newline="\n")</code>.</li>
+  <li><b>Script que abre a janela isola o QSettings.</b></li>
+  <li><b>Carga:</b> releitura com o Gemma sozinha, sem suíte; para abaixo de 0,8 GB livres.</li>
+  <li><b>Commit, merge e push só com o sim do usuário</b>, pedido a cada um.</li>
+  <li><b>Andamento.</b> Ao fechar um passo, abaixo do título: <code>**Feito** em AAAA-MM-DD, ramo &lt;nome&gt; (PR #n): &lt;o número ou a decisão&gt;.</code></li>
+</ul>
+
+<footer>Plano G, versão 0.1 · base <code>4d844a6</code> · as caixas ficam em <code>localStorage</code> com a chave <code>abby-plano-gemma-v1</code>.</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var CHAVE = "abby-plano-gemma-v1";
+  var MARCOS = [
+    { id: "MG1", nome: "Sei quanto vale, e a máquina não trava", passos: "G-0, G-1", cor: "var(--m1)" },
+    { id: "MG2", nome: "Menos opinião errada", passos: "G-3, G-4, G-7", cor: "var(--m2)" },
+    { id: "MG3", nome: "A opinião já pronta", passos: "G-2", cor: "var(--m3)" },
+    { id: "MG4", nome: "A opinião na edição", passos: "G-5, G-6", cor: "var(--m4)" },
+    { id: "MG5", nome: "Opcional: medir antes", passos: "G-8, G-9", cor: "var(--m5)" }
+  ];
+
+  function ler() {
+    try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { return {}; }
+  }
+  function gravar(estado) {
+    try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch (e) { /* sem localStorage: só nesta aba */ }
+  }
+
+  var estado = ler();
+  estado.caixas = estado.caixas || {};
+  estado.decisoes = estado.decisoes || {};
+
+  var caixas = Array.prototype.slice.call(document.querySelectorAll("ul.caixas input[type=checkbox]"));
+  var radios = Array.prototype.slice.call(document.querySelectorAll(".decisao input[type=radio]"));
+
+  function marcarLinha(caixa) {
+    caixa.closest("li").classList.toggle("feito", caixa.checked);
+  }
+
+  function aplicar() {
+    caixas.forEach(function (c) { c.checked = !!estado.caixas[c.id]; marcarLinha(c); });
+    radios.forEach(function (r) { r.checked = estado.decisoes[r.name] === r.value; });
+    atualizar();
+  }
+
+  function contar(lista) {
+    var feitas = lista.filter(function (c) { return c.checked; }).length;
+    return { feitas: feitas, total: lista.length };
+  }
+
+  function pct(n) { return n.total ? Math.round(100 * n.feitas / n.total) : 0; }
+
+  // Cartões dos marcos e barras do lado.
+  var cartoes = document.getElementById("marcos-cartoes");
+  var lado = document.getElementById("lado-marcos");
+  MARCOS.forEach(function (m) {
+    var c = document.createElement("div");
+    c.className = "marco-cartao";
+    c.style.setProperty("--cor", m.cor);
+    c.innerHTML = "<b>" + m.id + ". " + m.nome + "</b><small>" + m.passos + "</small>" +
+      "<div class=\"barra\"><span data-barra=\"" + m.id + "\"></span></div>" +
+      "<div class=\"conta\" data-conta-marco=\"" + m.id + "\"></div>";
+    cartoes.appendChild(c);
+    var l = document.createElement("div");
+    l.innerHTML = "<a href=\"#marcos\">" + m.id + " · " + m.nome + "</a>" +
+      "<div class=\"barra\"><span data-barra=\"" + m.id + "\"></span></div>";
+    lado.appendChild(l);
+  });
+
+  function atualizar() {
+    var total = contar(caixas);
+    document.getElementById("conta-total").textContent =
+      total.feitas + " de " + total.total + " caixas (" + pct(total) + " %)";
+    document.getElementById("barra-total").style.width = pct(total) + "%";
+
+    MARCOS.forEach(function (m) {
+      var doMarco = caixas.filter(function (c) { return c.closest(".passo").dataset.marco === m.id; });
+      var n = contar(doMarco);
+      document.querySelectorAll("[data-barra=\"" + m.id + "\"]").forEach(function (b) {
+        b.style.width = pct(n) + "%";
+      });
+      document.querySelectorAll("[data-conta-marco=\"" + m.id + "\"]").forEach(function (e) {
+        e.textContent = n.feitas + " de " + n.total + " (" + pct(n) + " %)";
+      });
+    });
+
+    document.querySelectorAll(".passo").forEach(function (p) {
+      var n = contar(Array.prototype.slice.call(p.querySelectorAll("ul.caixas input")));
+      p.querySelector("[data-conta]").textContent = n.feitas + "/" + n.total;
+    });
+  }
+
+  caixas.forEach(function (c) {
+    c.addEventListener("change", function () {
+      if (c.checked) { estado.caixas[c.id] = true; } else { delete estado.caixas[c.id]; }
+      marcarLinha(c);
+      gravar(estado);
+      atualizar();
+    });
+  });
+  radios.forEach(function (r) {
+    r.addEventListener("change", function () {
+      if (r.checked) { estado.decisoes[r.name] = r.value; gravar(estado); }
+    });
+  });
+
+  var soFalta = document.getElementById("so-falta");
+  soFalta.addEventListener("click", function () {
+    var ligado = document.body.classList.toggle("so-falta");
+    soFalta.setAttribute("aria-pressed", String(ligado));
+    soFalta.textContent = ligado ? "Mostrar tudo" : "Mostrar só o que falta";
+  });
+  document.getElementById("abrir-todos").addEventListener("click", function () {
+    document.querySelectorAll(".passo").forEach(function (p) { p.open = true; });
+  });
+  document.getElementById("fechar-todos").addEventListener("click", function () {
+    document.querySelectorAll(".passo").forEach(function (p) { p.open = false; });
+  });
+  document.getElementById("limpar").addEventListener("click", function () {
+    if (!confirm("Desmarcar todas as caixas e as decisões deste plano, neste navegador?")) { return; }
+    estado = { caixas: {}, decisoes: {} };
+    gravar(estado);
+    aplicar();
+  });
+  document.getElementById("exportar").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "plano-gemma-estado.json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  });
+  document.getElementById("importar").addEventListener("change", function (ev) {
+    var arquivo = ev.target.files && ev.target.files[0];
+    if (!arquivo) { return; }
+    var leitor = new FileReader();
+    leitor.onload = function () {
+      try {
+        var novo = JSON.parse(leitor.result);
+        estado = { caixas: novo.caixas || {}, decisoes: novo.decisoes || {} };
+        gravar(estado);
+        aplicar();
+      } catch (e) {
+        alert("O arquivo não é um estado deste plano.");
+      }
+      ev.target.value = "";
+    };
+    leitor.readAsText(arquivo, "utf-8");
+  });
+
+  aplicar();
+})();
+</script>
+</body>
+</html>

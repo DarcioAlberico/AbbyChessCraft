@@ -1,0 +1,119 @@
+{
+ "inicio_livre_mb": 5225,
+ "min_livre_mb": 1224,
+ "pico_ollama_mb": 2884,
+ "queda_mb": 4001,
+ "paradas": [],
+ "paginas": [
+  {
+   "pagina": 22,
+   "segundos": 66.0,
+   "lidos": 12,
+   "faltavam": 12,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2847
+  },
+  {
+   "pagina": 23,
+   "segundos": 53.1,
+   "lidos": 9,
+   "faltavam": 9,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2847
+  },
+  {
+   "pagina": 24,
+   "segundos": 64.8,
+   "lidos": 11,
+   "faltavam": 11,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2848
+  },
+  {
+   "pagina": 25,
+   "segundos": 55.9,
+   "lidos": 10,
+   "faltavam": 10,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2848
+  },
+  {
+   "pagina": 26,
+   "segundos": 48.2,
+   "lidos": 11,
+   "faltavam": 11,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2848
+  },
+  {
+   "pagina": 27,
+   "segundos": 76.7,
+   "lidos": 11,
+   "faltavam": 11,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2853
+  },
+  {
+   "pagina": 28,
+   "segundos": 67.5,
+   "lidos": 11,
+   "faltavam": 11,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2853
+  },
+  {
+   "pagina": 29,
+   "segundos": 41.9,
+   "lidos": 8,
+   "faltavam": 8,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2853
+  },
+  {
+   "pagina": 31,
+   "segundos": 34.2,
+   "lidos": 7,
+   "faltavam": 7,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2853
+  },
+  {
+   "pagina": 32,
+   "segundos": 96.0,
+   "lidos": 13,
+   "faltavam": 13,
+   "parou": null,
+   "detalhe": "",
+   "altos": 0,
+   "min_livre_mb": 1224,
+   "pico_ollama_mb": 2884
+  }
+ ]
+}

@@ -71,6 +71,83 @@ LINHAS_POR_RECORTE = 4
 PEDIDO = ("Transcribe the printed text in this image exactly as printed, line by line. "
           "Keep the original spelling, punctuation, capitals and hyphens, even if they look "
           "wrong. Do not correct, translate, explain or add anything. Output only the text.")
+#: A versão do pedido entra na chave do recorte (G1-f1): mudar o pedido não reaproveita a
+#: leitura do outro. A "v1" é o pedido de antes da versão, com a chave de antes: as leituras
+#: dela ficam no `gemma.json` (CA-G7.1). Desde o G-7 o programa pergunta com o v2 da língua
+#: do projeto (`versao_do_projeto`); a "v1" fica de padrão só das funções que não recebem o
+#: projeto, como as dos testes.
+VERSAO_DO_PEDIDO = "v1"
+PEDIDOS = {"v1": PEDIDO}
+
+#: O pedido v2 (G-7) diz a língua do livro e, se o projeto pede, a grafia de antes do Acordo
+#: de 1990: o v1 não diz nada, e o E2B moderniza ("idéia" → "ideia") e tira acento. As
+#: instruções seguem em inglês, a língua em que o modelo as segue melhor; só o nome da
+#: língua muda. A versão leva a língua e a grafia ("v2-pt-antiga"), porque cada combinação é
+#: outro pedido e outra chave.
+LINGUAS = {"pt": "Brazilian Portuguese", "en": "English", "es": "Spanish", "de": "German",
+           "fr": "French", "it": "Italian", "nl": "Dutch", "ru": "Russian"}
+_GRAFIA_ANTIGA = ("The book uses the spelling from before the 1990 Portuguese Orthographic "
+                  "Agreement: keep every accent, diaeresis and hyphen exactly as printed (for "
+                  "example idéia, tranqüilo, vôo), even if it looks old-fashioned. ")
+
+
+def versao_v2(idioma: str, ortografia_antiga: bool = False) -> str:
+    """A versão do pedido v2 para a língua do projeto: "v2-pt", "v2-pt-antiga", "v2-en"."""
+    return f"v2-{idioma}" + ("-antiga" if ortografia_antiga else "")
+
+
+def versao_do_projeto(dados) -> str:
+    """A versão do pedido do projeto (decisão do usuário, 10/12/2026, G-7): o v2 da língua
+    dele, com a grafia de antes do Acordo se ele a pede. Nas 32 páginas do Seirawan, o
+    "v2-pt-antiga" deu 641 certas e 34 erradas, contra 620 e 41 do v1, no mesmo tempo."""
+    if dados is None:
+        return versao_v2("pt")
+    return versao_v2(getattr(dados, "idioma", "pt") or "pt",
+                     bool(getattr(dados, "ortografia_antiga", False)))
+
+
+def texto_do_pedido(versao: str) -> str:
+    """O texto do pedido de uma versão: o v1 de sempre, ou o v2 da língua e da grafia dela."""
+    if versao in PEDIDOS:
+        return PEDIDOS[versao]
+    partes = versao.split("-")
+    if partes[0] != "v2" or len(partes) < 2:
+        raise ValueError(f"versão de pedido desconhecida: {versao!r}")
+    lingua = LINGUAS.get(partes[1], partes[1])
+    antiga = _GRAFIA_ANTIGA if "antiga" in partes[2:] else ""
+    return (f"Transcribe the printed {lingua} text in this image exactly as printed, line by "
+            f"line. {antiga}Keep the original spelling, accents, punctuation, capitals and "
+            "hyphens, even if they look wrong or old-fashioned. Do not modernize, correct, "
+            "translate, explain or add anything. Output only the text.")
+
+#: O pico de RAM do Ollama com cada modelo, em MB (G1-f3): o maior medido, não a média.
+#: A queda da RAM livre com o modelo carregado, que é mais que a memória do processo do
+#: Ollama (2,9 GB). O E2B foi medido na CA-G1.7 (10/12/2026): 10 páginas do Seirawan num
+#: processo só, com a vez da carga e o descarregar no fim de cada página, e a queda maior foi
+#: 4.001 MB, já na 1.ª página. O valor é arredondado para cima. O E4B não foi medido de novo:
+#: no estudo de 09/12, com o F5 junto, a RAM livre foi de 9,0 GB a 1,0 GB.
+PICO_DO_GEMMA = {"gemma4:e2b-it-qat": 4100, "gemma4:e4b-it-qat": 8000}
+#: O modelo que a tabela não tem: o do E4B, o maior.
+PICO_PADRAO = 8000
+#: A folga além do pico que precisa estar livre antes do primeiro pedido (CA-L2.5).
+FOLGA_MB = 1024
+#: O vigia: com a RAM livre abaixo disto durante a leitura, para depois do recorte (G1-f4).
+RAM_MINIMA_MB = 800
+#: A guarda de altura (G1-f6): o recorte mais alto que isto, em alturas medianas de linha
+#: por linha dele, não vai ao Gemma. Por linha, e não do recorte: o de 4 linhas tem até
+#: 6,7 alturas. Nas 32 páginas da régua o maior foi 3,0 (um título de 158 px numa linha,
+#: p. 41); a p. 157 antes de `_faixas` tinha 1359 px numa linha de ~52, 26.
+ALTURA_POR_LINHA = 6.0
+
+
+def pico(modelo: str = MODELO) -> int:
+    return PICO_DO_GEMMA.get(modelo, PICO_PADRAO)
+
+
+def ram_livre_mb() -> float:
+    import psutil
+
+    return psutil.virtual_memory().available / 2 ** 20
 
 
 class GemmaIndisponivel(RuntimeError):
@@ -82,10 +159,12 @@ class GemmaIndisponivel(RuntimeError):
 # ----------------------------------------------------------------------
 
 class ClienteDoOllama:
-    def __init__(self, endereco: str = ENDERECO, modelo: str = MODELO, tempo: float = 600):
+    def __init__(self, endereco: str = ENDERECO, modelo: str = MODELO, tempo: float = 600,
+                 versao: str = VERSAO_DO_PEDIDO):
         self.endereco = endereco.rstrip("/")
         self.modelo = modelo
         self.tempo = tempo
+        self.versao = versao
 
     def _pedir(self, caminho: str, dados: Optional[dict] = None, tempo: Optional[float] = None):
         corpo = None if dados is None else json.dumps(dados).encode("utf-8")
@@ -94,25 +173,35 @@ class ClienteDoOllama:
         with urllib.request.urlopen(pedido, timeout=tempo or self.tempo) as resposta:
             return json.loads(resposta.read().decode("utf-8"))
 
-    def conferir(self) -> None:
+    def conferir(self) -> Optional[str]:
         """Levanta `GemmaIndisponivel`, com o que fazer, se o Ollama não está de pé ou não tem
-        o modelo."""
+        o modelo; senão, devolve o *digest* do modelo (G1-f8), se o Ollama o diz."""
         try:
             modelos = self._pedir("/api/tags", tempo=5).get("models", [])
         except (urllib.error.URLError, OSError, ValueError) as erro:
             raise GemmaIndisponivel(
                 f"O Ollama não responde em {self.endereco} ({erro}). Abra o Ollama ou rode "
                 "'ollama serve'.") from erro
-        nomes = {m.get("name") for m in modelos} | {m.get("model") for m in modelos}
-        if self.modelo not in nomes:
+        do_modelo = [m for m in modelos if self.modelo in (m.get("name"), m.get("model"))]
+        if not do_modelo:
             raise GemmaIndisponivel(f"O Ollama não tem o modelo {self.modelo}. Rode "
                                     f"'ollama pull {self.modelo}'.")
+        return do_modelo[0].get("digest") or None
+
+    def descarregar(self) -> None:
+        """Tira o modelo da memória agora (`keep_alive: 0`): ao fim da página, no ✕ e no
+        vigia. A falha só vai ao log: o Ollama descarrega sozinho em `MANTER`."""
+        try:
+            self._pedir("/api/generate", {"model": self.modelo, "keep_alive": 0}, tempo=30)
+        except (urllib.error.URLError, OSError, ValueError) as erro:
+            log.warning("o Gemma não foi descarregado: %s", erro)
 
     def ler(self, png: bytes, caracteres: int = 400) -> str:
         """O texto que o Gemma lê na imagem PNG. `caracteres` é quanto o OCR leu ali: a
         resposta não passa de uns dois tokens por caractere. O laço de repetição (o modo de
         falha próprio dos VLMs, que o Ollama aborta) é uma leitura vazia: sem opinião."""
-        dados = {"model": self.modelo, "prompt": PEDIDO, "stream": False, "think": False,
+        dados = {"model": self.modelo, "prompt": texto_do_pedido(self.versao), "stream": False,
+                 "think": False,
                  "images": [base64.b64encode(png).decode("ascii")], "keep_alive": MANTER,
                  "options": {"temperature": 0, "num_ctx": 4096,
                              "num_predict": 64 + caracteres}}
@@ -143,6 +232,8 @@ class Recorte:
     """Linhas de prosa vizinhas da mesma coluna: a caixa delas e as palavras do OCR."""
     caixa: Caixa
     palavras: Tuple[PalavraDoOcr, ...]
+    #: Quantas linhas (faixas) ele junta.
+    linhas: int = 1
 
 
 def _de_prosa(texto: str) -> bool:
@@ -209,24 +300,48 @@ def _cabe(grupo: List[Linha], linha: Linha, por_recorte: int) -> bool:
             and _continua(_caixa_da_linha(grupo[-1]), _caixa_da_linha(linha)))
 
 
-def recortes(boxes: Sequence[BoxEntry], por_recorte: int = LINHAS_POR_RECORTE) -> List[Recorte]:
+def recortes(boxes: Sequence[BoxEntry], por_recorte: int = LINHAS_POR_RECORTE,
+             altos: Optional[List[Recorte]] = None) -> List[Recorte]:
     """As linhas com prosa, em grupos de até `por_recorte` vizinhas da mesma coluna. A linha
     só de lances não vai, e fecha o grupo: ali o Gemma não tem o que dizer que a legalidade
-    não diga melhor."""
+    não diga melhor. O recorte alto demais para as linhas dele (`ALTURA_POR_LINHA`) também
+    não vai: entra em `altos`, para o aviso dizer qual (G1-f6)."""
+    faixas = [faixa for linha in _linhas(boxes) for faixa in _faixas(linha)]
     grupos: List[List[Linha]] = [[]]
-    for linha in (faixa for linha in _linhas(boxes) for faixa in _faixas(linha)):
+    for linha in faixas:
         if not any(_de_prosa(p.texto) for p in linha):
             grupos.append([])
         elif _cabe(grupos[-1], linha, por_recorte):
             grupos[-1].append(linha)
         else:
             grupos.append([linha])
-    return [_recorte(g) for g in grupos if g]
+    todos = [_recorte(g) for g in grupos if g]
+    return _sem_os_altos(todos, faixas, altos)
+
+
+def _sem_os_altos(todos: List[Recorte], faixas: List[Linha],
+                  altos: Optional[List[Recorte]]) -> List[Recorte]:
+    """A guarda de altura (G1-f6): fora o recorte mais alto que `ALTURA_POR_LINHA` alturas
+    medianas de linha por linha dele, que vai para `altos`."""
+    if not todos:
+        return todos
+    mediana = max(float(np.median([c[3] - c[1] for c in map(_caixa_da_linha, faixas)])), 1.0)
+    saida = []
+    for recorte in todos:
+        altura = recorte.caixa[3] - recorte.caixa[1]
+        if altura <= ALTURA_POR_LINHA * recorte.linhas * mediana:
+            saida.append(recorte)
+            continue
+        log.info("recorte alto demais para o Gemma: %s (%.0f px em %d linha(s); a mediana é "
+                 "%.0f px)", recorte.caixa, altura, recorte.linhas, mediana)
+        if altos is not None:
+            altos.append(recorte)
+    return saida
 
 
 def _recorte(grupo: List[Linha]) -> Recorte:
     return Recorte(_caixa_de([_caixa_da_linha(ln) for ln in grupo]),
-                   tuple(p for ln in grupo for p in ln))
+                   tuple(p for ln in grupo for p in ln), len(grupo))
 
 
 def png_do_recorte(imagem: np.ndarray, caixa: Caixa) -> bytes:
@@ -241,8 +356,11 @@ def png_do_recorte(imagem: np.ndarray, caixa: Caixa) -> bytes:
     return saida.getvalue()
 
 
-def chave(png: bytes, modelo: str = MODELO) -> str:
-    return hashlib.sha1(modelo.encode("utf-8") + b"\0" + png).hexdigest()
+def chave(png: bytes, modelo: str = MODELO, versao: str = VERSAO_DO_PEDIDO) -> str:
+    """A chave do recorte em `gemma.json`: o modelo, a versão do pedido e a imagem. A da
+    "v1" não leva a versão, e fica igual à de antes dela (CA-G1.1)."""
+    pedido = b"" if versao == "v1" else versao.encode("utf-8") + b"\0"
+    return hashlib.sha1(modelo.encode("utf-8") + b"\0" + pedido + png).hexdigest()
 
 
 # ----------------------------------------------------------------------
@@ -307,6 +425,9 @@ _PRECO_DA_QUEBRA = 0.1
 #: E a grafia pode estar mais longe que no juntar da mesma linha: "estraté—" e "a" (o "gia"
 #: mal lido) com "estratégia" dão 0,89 (Seirawan, p. 27).
 QUEBRA = 0.85
+#: A quebra sem o hífen (o OCR não o leu: "joga" / "dora" com "jogadora", Seirawan, p. 33)
+#: custa mais que a com ele: só o Gemma juntando as duas numa palavra a sustenta (G-4).
+_PRECO_DA_QUEBRA_SEM_HIFEN = 0.3
 
 
 def _na_mesma_linha(palavras: Sequence[PalavraDoOcr]) -> bool:
@@ -372,10 +493,11 @@ def _quebras(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],
     o hífen, ou o que o OCR leu no lugar dele: "superi," na p. 26) e a do começo da outra,
     como uma palavra partida: igual à lida `j - 1` (o Gemma juntou) ou às duas antes de `j`
     juntas (o Gemma partiu em outro lugar). Sem o hífen, o "de" do fim da linha e o
-    "17...Dc5" da outra (p. 17) davam 0,89 com o "17...Dc5" lido."""
-    if (i < 2 or _na_mesma_linha(ocr[i - 2:i])
-            or not ocr[i - 2].texto.endswith(tuple(_HIFENS + ","))):
+    "17...Dc5" da outra (p. 17) davam 0,89 com o "17...Dc5" lido: aí vale só `_sem_hifen`."""
+    if i < 2 or _na_mesma_linha(ocr[i - 2:i]):
         return []
+    if not ocr[i - 2].texto.endswith(tuple(_HIFENS + ",")):
+        return _sem_hifen_na_quebra(ocr, a, b, i, j)
     partida = _sem_hifen(a[i - 2]) + a[i - 1]
     saida = []
     for k in (1, 2):
@@ -385,6 +507,24 @@ def _quebras(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],
             if 1 - d >= QUEBRA:
                 saida.append((d + _PRECO_DA_QUEBRA, (2, k)))
     return saida
+
+
+def _sem_hifen_na_quebra(ocr: Sequence[PalavraDoOcr], a: Sequence[str], b: Sequence[str],
+                         i: int, j: int) -> List[Tuple[float, Passo]]:
+    """A quebra sem hífen (G-4): as duas do OCR, em linhas diferentes, são uma palavra partida
+    quando a junção delas é quase a lida `j - 1` (≥ `QUEBRA`) e cada uma sozinha fica longe
+    dela. O léxico não decide (ele conhece "joga" e "de"); o critério é a junção. Só o Gemma
+    juntando sustenta a quebra: com ele partindo (o "de" e o "17...Dc5" lidos), cada palavra
+    casa com a sua, e o par 1 a 1 é melhor. E as duas são só letras: a palavra partida no fim
+    da linha é de prosa, e o lance ("de" e "Dc5" com "deDc5" lido) nunca junta."""
+    if j < 1 or not all(camada._limpa(p.texto).isalpha() for p in ocr[i - 2:i]):
+        return []
+    lida, partida = b[j - 1], a[i - 2] + a[i - 1]
+    d = _distancia(partida, lida)
+    if (1 - d < QUEBRA or 1 - _distancia(a[i - 2], lida) >= QUEBRA
+            or 1 - _distancia(a[i - 1], lida) >= QUEBRA):
+        return []
+    return [(d + _PRECO_DA_QUEBRA_SEM_HIFEN, (2, 1))]
 
 
 def _passos(ocr, a, b, i: int, j: int) -> List[Tuple[float, Passo]]:
@@ -532,7 +672,7 @@ def ler_a_pagina(imagem: np.ndarray, boxes: Sequence[BoxEntry], cliente: Cliente
         if progresso is not None:
             progresso(k, len(todos))
         png = png_do_recorte(imagem, recorte.caixa)
-        ch = chave(png, cliente.modelo)
+        ch = chave(png, cliente.modelo, cliente.versao)
         if ch not in guardadas:
             guardadas[ch] = cliente.ler(png, sum(len(p.texto) + 1 for p in recorte.palavras))
             lidos += 1
@@ -542,21 +682,60 @@ def ler_a_pagina(imagem: np.ndarray, boxes: Sequence[BoxEntry], cliente: Cliente
     return saida, lidos
 
 
-def carregar(pasta: Optional[Path]) -> Dict[str, str]:
+def _ler_o_arquivo(pasta: Optional[Path]) -> dict:
+    """O `gemma.json` como {"leituras": {...}, "digests": {...}}. O de antes da versão 2
+    era só as leituras."""
     if pasta is None:
         return {}
     try:
         dados = json.loads((Path(pasta) / ARQUIVO).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    if not isinstance(dados, dict):
+        return {}
+    if "leituras" not in dados:
+        return {"leituras": dados}
+    return dados
+
+
+def _de_textos(dados) -> Dict[str, str]:
     return {str(k): str(v) for k, v in dados.items()} if isinstance(dados, dict) else {}
 
 
-def gravar(projeto, guardadas: Dict[str, str]) -> None:
-    """Grava as leituras no projeto; num projeto só de leitura, ficam só na memória."""
+def carregar(pasta: Optional[Path]) -> Dict[str, str]:
+    """As leituras guardadas: {chave do recorte: leitura}."""
+    return _de_textos(_ler_o_arquivo(pasta).get("leituras"))
+
+
+def carregar_digests(pasta: Optional[Path]) -> Dict[str, str]:
+    """O *digest* de cada modelo quando ele leu (G1-f8): {modelo: digest}."""
+    return _de_textos(_ler_o_arquivo(pasta).get("digests"))
+
+
+def gravar(projeto, guardadas: Dict[str, str],
+           digests: Optional[Dict[str, str]] = None) -> None:
+    """Grava as leituras (e os *digests*; sem eles, ficam os do arquivo) no projeto; num
+    projeto só de leitura, ficam só na memória."""
     if projeto is None or getattr(projeto, "somente_leitura", False):
         return
+    if digests is None:
+        digests = carregar_digests(projeto.pasta)
     try:
-        gv.gravar_json(Path(projeto.pasta) / ARQUIVO, guardadas)
+        gv.gravar_json(Path(projeto.pasta) / ARQUIVO,
+                       {"versao": 2, "digests": dict(digests), "leituras": dict(guardadas)})
     except OSError:
         log.exception("as leituras do Gemma não foram gravadas")
+
+
+def palavras_guardadas(imagem: np.ndarray, boxes: Sequence[BoxEntry], guardadas: Dict[str, str],
+                       modelo: str = MODELO, versao: str = VERSAO_DO_PEDIDO,
+                       ) -> Optional[List[camada.PalavraDaCamada]]:
+    """As palavras do Gemma na página só com as leituras guardadas, sem o Ollama (G1-f2);
+    None se algum recorte dela ainda não foi lido."""
+    saida: List[camada.PalavraDaCamada] = []
+    for recorte in recortes(boxes):
+        leitura = guardadas.get(chave(png_do_recorte(imagem, recorte.caixa), modelo, versao))
+        if leitura is None:
+            return None
+        saida += alinhar(recorte.palavras, leitura)
+    return saida

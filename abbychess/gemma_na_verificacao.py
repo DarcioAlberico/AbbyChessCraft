@@ -1,0 +1,195 @@
+"""A opinião do Gemma na verificação de texto (F7): o colaborador do
+`ControladorDeVerificacao` que guarda as palavras dele por página, pergunta
+(`pergunta_ao_gemma.PerguntaAoGemma`, fora da fila de tarefas) e diz como foi (G-1 do
+`plans/plano-gemma.html`).
+
+- A página com todos os recortes no `gemma.json` mostra a opinião ao abrir, sem o Ollama e sem
+  o botão (G1-f2).
+- A pergunta roda numa thread; o progresso, o fim e os avisos vêm à thread da interface pelo
+  executor, e só valem no projeto e na pergunta de quando ela começou (CA-G1.6).
+
+Sem Qt.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import List, Optional
+
+from abbychess import gemma
+from abbychess import pergunta_ao_gemma as pa
+from abbychess.controlador import AVISO_LONGO_MS
+
+log = logging.getLogger(__name__)
+
+
+class OpiniaoDoGemma:
+    def __init__(self, verificador):
+        self.v = verificador
+        #: As palavras do Gemma por página (índice), nesta sessão: as da pergunta, ou as
+        #: guardadas da página toda, ao abri-la.
+        self.do_gemma: dict = {}
+        #: Os recortes que o Gemma já leu, do `gemma.json` do projeto (lido na primeira vez).
+        self._leituras: Optional[dict] = None
+        #: As páginas a que falta algum recorte no `gemma.json`: não se olha de novo a cada
+        #: recontagem (a pergunta as completa).
+        self._sem_guardado: set = set()
+        #: A pergunta em curso, e se a troca de modelo já foi avisada (uma vez por projeto).
+        self.pergunta: Optional[pa.PerguntaAoGemma] = None
+        self._digest_avisado = False
+        #: Os testes rodam a pergunta na hora, sem a thread.
+        self.em_thread = True
+
+    # ------------------------------------------------------------------
+    def esquecer(self) -> None:
+        self.do_gemma, self._leituras = {}, None
+        self._sem_guardado, self._digest_avisado = set(), False
+        self.largar()
+
+    def largar(self) -> None:
+        """A pergunta em curso para no fim do recorte e o que vier dela não entra (fechar ou
+        trocar de projeto, CA-G1.6)."""
+        pergunta, self.pergunta = self.pergunta, None
+        if pergunta is not None:
+            pergunta.cancelar()
+            self.v.eventos.emitir("gemma_mudou")
+
+    def cancelar(self) -> None:
+        """O ✕ da barra: para no fim do recorte em curso, com o que já foi lido gravado."""
+        if self.pergunta is not None:
+            self.pergunta.cancelar()
+            self.v.pagina._avisar("Cancelando o Gemma: ele para no fim do recorte em curso…", 0)
+
+    @property
+    def rodando(self) -> bool:
+        return self.pergunta is not None
+
+    def leituras(self) -> dict:
+        if self._leituras is None:
+            self._leituras = gemma.carregar(self.v.pagina.projeto.pasta)
+        return self._leituras
+
+    def palavras(self):
+        """As palavras do Gemma na página aberta: as desta sessão, ou, com todos os recortes
+        dela no `gemma.json`, as guardadas, sem o Ollama (G1-f2, CA-G1.2)."""
+        p = self.v.pagina
+        if p.indice in self.do_gemma:
+            return self.do_gemma[p.indice]
+        if (p.indice in self._sem_guardado or p.projeto is None or p.matriz is None
+                or not p.boxes):
+            return None
+        try:
+            palavras = gemma.palavras_guardadas(p.matriz, list(p.boxes), self.leituras(),
+                                                versao=gemma.versao_do_projeto(p.projeto.dados))
+        except Exception:                       # a opinião guardada não para a verificação
+            log.exception("as leituras guardadas do Gemma não abriram")
+            palavras = None
+        if palavras is None:
+            self._sem_guardado.add(p.indice)
+        else:
+            self.do_gemma[p.indice] = palavras
+        return palavras
+
+    # ------------------------------------------------------------------
+    def perguntar(self) -> None:
+        """Só os recortes que o Gemma ainda não leu vão ao Ollama, um por vez, na vez da
+        carga; depois, a verificação é recontada com as palavras dele."""
+        p = self.v.pagina
+        if p.projeto is None or p.matriz is None or not p.boxes:
+            return
+        if self.v.lexico is None:
+            p._avisar("Abra a verificação (F7) antes de perguntar ao Gemma: ele opina com o "
+                      "léxico do livro.", AVISO_LONGO_MS)
+            return
+        if self.pergunta is not None:
+            p._avisar("O Gemma já está lendo uma página. Espere, ou cancele no ✕ da barra.",
+                      AVISO_LONGO_MS)
+            return
+        indice, projeto, geracao = p.indice, p.projeto, p.geracao
+        digests = gemma.carregar_digests(projeto.pasta)
+
+        def valendo() -> bool:
+            return p.geracao == geracao and self.pergunta is pergunta
+
+        def na_interface(funcao) -> None:
+            try:
+                p.executar.na_interface(funcao)
+            except RuntimeError:                # a janela fechou no meio da pergunta
+                log.info("a pergunta ao Gemma terminou com a janela já fechada")
+
+        def ao_gravar(leituras, digest) -> None:
+            if not valendo():                   # outro projeto: nada dela no novo (CA-G1.6)
+                return
+            if digest:
+                digests[gemma.MODELO] = digest
+            gemma.gravar(projeto, leituras, digests)
+
+        def ao_progresso(feitos: int, total: int) -> None:
+            na_interface(lambda: valendo() and self.v.eventos.emitir("gemma_progresso", feitos,
+                                                                     total))
+
+        def ao_fim(fim) -> None:
+            na_interface(lambda: self._fim(pergunta, valendo(), indice, fim))
+
+        pergunta = pa.PerguntaAoGemma(p.matriz, list(p.boxes), dict(self.leituras()),
+                                      ao_fim=ao_fim, ao_progresso=ao_progresso,
+                                      ao_gravar=ao_gravar,
+                                      digest_guardado=digests.get(gemma.MODELO),
+                                      versao=gemma.versao_do_projeto(projeto.dados))
+        self.pergunta = pergunta
+        self.v.eventos.emitir("gemma_mudou")
+        if self.em_thread:
+            pergunta.comecar()
+        else:
+            pergunta.rodar()
+
+    def _fim(self, pergunta, valendo: bool, indice: int, fim: pa.FimDaPergunta) -> None:
+        """Na thread da interface: as palavras na página e o aviso de como foi."""
+        if not valendo:
+            return
+        self.pergunta = None
+        self.v.eventos.emitir("gemma_mudou")
+        self._leituras = pergunta.guardadas
+        self._sem_guardado.discard(indice)
+        self.do_gemma[indice] = fim.palavras
+        for texto in avisos(fim, indice, avisar_o_digest=not self._digest_avisado):
+            self.v.eventos.emitir("aviso", "Gemma", texto)
+        self._digest_avisado = self._digest_avisado or fim.digest_trocou
+        if self.v.pagina.indice == indice:
+            self.v.recontar(self.v.posicao)
+        self.v.pagina._avisar(resumo(fim, self.v.desconhecidas), AVISO_LONGO_MS)
+
+
+def avisos(fim: pa.FimDaPergunta, indice: int, avisar_o_digest: bool = True) -> List[str]:
+    """O que vai para Avisos: a troca de modelo, os recortes altos e por que parou."""
+    saida = []
+    if fim.digest_trocou and avisar_o_digest:
+        saida.append(f"O Ollama trocou o modelo {gemma.MODELO} desde a última leitura (outro "
+                     "digest). As leituras antigas seguem valendo; as páginas que o Gemma ler "
+                     "agora usam o modelo novo.")
+    if fim.altos:
+        onde = "; ".join(f"y {r.caixa[1]:.0f}–{r.caixa[3]:.0f}" for r in fim.altos)
+        saida.append(f"Página {indice + 1}: {len(fim.altos)} recorte(s) alto(s) demais para as "
+                     "linhas deles não foram ao Gemma (a linha do Documento pode ter juntado "
+                     f"partes da página): {onde}.")
+    if fim.parou in (pa.SEM_RAM, pa.VIGIA, pa.INDISPONIVEL):
+        saida.append(f"Página {indice + 1}: {fim.detalhe}")
+    return saida
+
+
+_COMO = {pa.CANCELADA: "O Gemma foi cancelado ({lidos}, gravado(s))",
+         pa.VIGIA: "O Gemma parou por falta de RAM ({lidos}; detalhes em Avisos)",
+         None: "O Gemma leu a página ({lidos})"}
+
+
+def resumo(fim: pa.FimDaPergunta, desconhecidas) -> str:
+    """A mensagem da barra no fim da pergunta."""
+    if fim.parou == pa.SEM_RAM:
+        return "O Gemma não perguntou: falta RAM livre. Detalhes em Avisos (⚠)."
+    if fim.parou == pa.INDISPONIVEL:
+        return f"O Gemma não respondeu: {fim.detalhe}"
+    novas = sum(1 for d in desconhecidas if d.motivo == gemma.MOTIVO)
+    sugere = sum(1 for d in desconhecidas
+                 if d.quem_sugere == gemma.MOTIVO and d.motivo != gemma.MOTIVO)
+    como = _COMO[fim.parou].format(lidos=f"{fim.lidos} de {fim.faltavam} recorte(s) novo(s)")
+    return f"{como}: discorda em {novas} palavra(s) aceita(s) e sugere em {sugere} das marcadas."

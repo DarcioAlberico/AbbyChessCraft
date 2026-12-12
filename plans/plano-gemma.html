@@ -185,6 +185,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <tr><th>150 a 160</th><th>validação</th><th class="num">237</th><th class="num">207</th><th class="num">87,3 %</th><th class="num">—</th></tr>
   <tr><th>Total</th><th></th><th class="num">695</th><th class="num">620</th><th class="num">89,2 %</th><th class="num"></th></tr>
 </table></div>
+<p class="registro"><b>Registro (G-0, 10/12/2026): a base corrigida.</b> A régua (<code>ferramentas/medir_gemma.py</code>, leituras guardadas, sem Ollama, 26 s) tira do código de hoje <b>684 opiniões, 620 certas, 11 meio e 53 erradas (90,6 %)</b>: ajuste 463/428 (92,4 %), validação 221/192 (86,9 %). As 695 somavam rodadas de versões diferentes do código; as 191 opiniões sem julgamento direto foram conferidas na imagem (127 certas, 11 meio, 53 erradas). Certa é o Gemma dizer a palavra impressa ali, mesmo com o box só com parte dela (a regra das certas já julgadas); meio, a palavra quase certa (acento, trema, duas palavras) ou juntada através da quebra de linha. Dos 324 recortes, 9 não têm leitura guardada e 57 não têm palavra marcada; só 4 certas caem nesses 57 (0,6 %). Linha de base: <code>docs/medidas/2026-12-10-gemma-base.json</code>.</p>
 <table>
   <tr><th>Grandeza</th><th>Hoje</th><th>Evidência</th></tr>
   <tr><td>Tempo por recorte</td><td>~6 s (325 recortes em 32 páginas, ~10 por página, ~1 min por página)</td><td>Inferido</td></tr>
@@ -214,7 +215,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
 <div class="tabela-larga"><table>
   <tr><th>#</th><th>Onde</th><th>Ponto</th><th>RAM</th><th>Tempo por página</th><th>Risco</th><th>Como medir contra a imagem</th><th>Veredito</th></tr>
   <tr><td>1</td><td>Extração</td><td>Sugerir a correção da linha na hora da leitura (no F5)</td><td>+3 GB (pico 5,9) junto do servidor de leitura (~0,7 GB) e da janela</td><td>+45 a 70 s em cada F5, que é interativo</td><td>Alto: duas cargas pesadas juntas, contra o princípio 7 da SPEC; a máquina já travou assim (p. 35)</td><td>RAM livre mínima e o atraso do F5</td><td><span class="veredito nao">Não no F5.</span> Vira <b>G-2</b>: depois do lote, com a máquina parada</td></tr>
-  <tr><td>2</td><td>Extração</td><td>Ler o recorte que o OCR leu mal (só os recortes com palavra marcada)</td><td>a mesma</td><td>Inferido: 1/3 a 1/2 dos recortes, 20 a 35 s</td><td>Médio: perde as discordâncias em palavra aceita ("am" → "and"), que são parte das certas</td><td>Em G-0: quantas das 620 certas caem em recorte sem marca</td><td><span class="veredito medir">Medir em G-0;</span> opção da <b>Dec-G1</b></td></tr>
+  <tr><td>2</td><td>Extração</td><td>Ler o recorte que o OCR leu mal (só os recortes com palavra marcada)</td><td>a mesma</td><td>Medido (G-0): 267 de 324 recortes têm marca, poupa só 18 %; perde 4 de 620 certas</td><td>Médio: perde as discordâncias em palavra aceita ("am" → "and"), que são parte das certas</td><td>Em G-0: quantas das 620 certas caem em recorte sem marca</td><td><span class="veredito medir">Medir em G-0;</span> opção da <b>Dec-G1</b></td></tr>
   <tr><td>3</td><td>Extração</td><td>Separar a palavra colada ou partida</td><td>0 (é o alinhamento)</td><td>~54 ms por recorte</td><td>Baixo; o caso do "de" e "17...Dc5" (p. 17) é a armadilha</td><td>Offline, com as leituras guardadas, na régua de G-0</td><td><span class="veredito sim">Fazer:</span> <b>G-4</b> (a quebra sem hífen; colada e pedaços já estão nos PRs #27 e #30)</td></tr>
   <tr><td>4</td><td>Extração</td><td>Detectar o itálico e o negrito</td><td>a mesma</td><td>+45 a 70 s (um pedido a mais por recorte: o estilo não pode entrar no pedido da transcrição sem mexer nela)</td><td>Alto: VLM é fraco em estilo; <code>efeitos.py</code> já mede pela projeção e pela régua do livro</td><td><code>ferramentas/medir_italico.py</code> como régua, nas mesmas palavras</td><td><span class="veredito medir">Só medir:</span> <b>G-8</b>, opcional</td></tr>
   <tr><td>5</td><td>Extração</td><td>Achar o cabeçalho e o rodapé</td><td>a mesma</td><td>+6 a 10 s (uma faixa por página)</td><td>Baixo valor: <code>margens.py</code> já acha pela repetição entre páginas, sem modelo; o defeito da p. 157 era a ordem de leitura (PR #29), não a classificação</td><td>—</td><td><span class="veredito nao">Não fazer agora</span> (§11)</td></tr>
@@ -317,7 +318,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
 </ul>
 <div class="grupo-titulo">Critérios de aceitação</div>
 <ul class="caixas">
-  <li><input type="checkbox" id="CA-G0.1"><label for="CA-G0.1"><span class="id">CA-G0.1</span> Com as leituras guardadas, a régua reproduz 695 opiniões e 620 certas (458/413 e 237/207), sem diferença.</label></li>
+  <li><input type="checkbox" id="CA-G0.1"><label for="CA-G0.1"><span class="id">CA-G0.1</span> Com as leituras guardadas, a régua reproduz 695 opiniões e 620 certas (458/413 e 237/207), sem diferença. <i>Registro: o código de hoje dá 684 opiniões e 620 certas (463/428 e 221/192); a base foi corrigida para esses números.</i></label></li>
   <li><input type="checkbox" id="CA-G0.2"><label for="CA-G0.2"><span class="id">CA-G0.2</span> Roda sem o Ollama (teste com <code>ABBY_OLLAMA</code> num endereço morto) em menos de 60 s.</label></li>
   <li><input type="checkbox" id="CA-G0.3"><label for="CA-G0.3"><span class="id">CA-G0.3</span> Opinião sem julgamento nunca conta como certa: sai na lista "a conferir".</label></li>
   <li><input type="checkbox" id="CA-G0.4"><label for="CA-G0.4"><span class="id">CA-G0.4</span> Nenhum texto de livro no repositório: o JSON de <code>docs/medidas</code> só tem números.</label></li>
@@ -357,14 +358,27 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <li><input type="checkbox" id="CA-G1.4"><label for="CA-G1.4"><span class="id">CA-G1.4</span> Com o vigia disparado no 2.º recorte de 5, o <code>gemma.json</code> tem o 1.º e o 2.º, e o pedido de descarregar foi feito.</label></li>
   <li><input type="checkbox" id="CA-G1.5"><label for="CA-G1.5"><span class="id">CA-G1.5</span> Um F5 pedido durante a pergunta começa depois do recorte em curso, nunca junto (ordem registrada pelos falsos).</label></li>
   <li><input type="checkbox" id="CA-G1.6"><label for="CA-G1.6"><span class="id">CA-G1.6</span> Trocar de projeto com a pergunta em curso não grava nem mostra nada dela no novo (como CA-L2.8).</label></li>
-  <li><input type="checkbox" id="CA-G1.7"><label for="CA-G1.7"><span class="id">CA-G1.7</span> Medido na máquina: 10 páginas seguidas do Seirawan num processo só, RAM livre mínima ≥ 1,5 GB, nenhuma parada do vigia.</label></li>
+  <li><input type="checkbox" id="CA-G1.7"><label for="CA-G1.7"><span class="id">CA-G1.7</span> Medido na máquina: 10 páginas seguidas do Seirawan num processo só, RAM livre mínima ≥ 1 GB (era 1,5 GB; decisão do usuário em 10/12/2026, por ser o que a folga de 1.024 MB garante), nenhuma parada do vigia.</label></li>
 </ul>
 <dl class="ficha">
   <dt>Depende de</dt><dd>—</dd>
   <dt>Risco</dt><dd>O pico do <code>llama-server.exe</code> varia com o tamanho da imagem: o orçamento usa o maior medido, não a média. <code>psutil</code> passa a dependência (já previsto em E-6).</dd>
   <dt>Carga</dt><dd>Suíte rápida com falsos; CA-G1.7 sozinho, com <code>ollama stop</code> antes.</dd>
-  <dt>Pronto quando</dt><dd>Os CA passam e as 695 opiniões da régua não mudam.</dd>
+  <dt>Pronto quando</dt><dd>Os CA passam e as 684 opiniões da régua não mudam.</dd>
 </dl>
+<p class="registro"><b>Registro (G-1, 10/12/2026): como ficou.</b> A pergunta saiu da fila de tarefas e corre numa thread dela (<code>abbychess/pergunta_ao_gemma.py</code>); a verificação fala com ela por <code>abbychess/gemma_na_verificacao.py</code>. A régua segue em 684 opiniões e 620 certas. Três desvios do texto acima:
+<b>(1) A guarda de altura é por linha do recorte, não do recorte.</b> Um recorte de 4 linhas chega a 6,7 alturas medianas nas 32 páginas da régua; as "6 alturas" do recorte cortariam esses. A guarda ficou em <code>ALTURA_POR_LINHA = 6</code> alturas por linha. O maior caso legítimo medido foi 3,0, um título de 158 px numa linha na p. 41. O primeiro corte, 3,0, tirou esse título e uma certa da régua. A p. 157 antes de <code>_faixas</code> dava 26.
+<b>(2) A exclusão mútua é uma vez de leitores e escritor (<code>abbychess/carga.py</code>), por ordem de chegada.</b> As leituras ao servidor (F5, reler, lote, áreas, diagramas) seguem juntas entre si, e o F5 continua passando na frente do lote (CA-11.8). Cada recorte do Gemma roda sozinho. O F5 pedido durante um recorte entra antes do recorte seguinte, e o recorte pedido durante uma página do lote entra antes da página seguinte. A vez só vale no processo da interface.
+<b>(3) O orçamento vem antes de qualquer pedido.</b> Nem o <code>conferir()</code> sai com RAM de menos.
+O ≤ 1 s da CA-G1.2 não é cronometrado na suíte rápida, que não mede o relógio (CA-Q-T2). Ele vem de não haver pedido nem modelo, e o teste afirma isso pelo cliente que falha a qualquer HTTP.</p>
+<p class="registro"><b>CA-G1.7, medida em 10/12/2026:</b> as p. 22–29, 31 e 32 do Seirawan rodaram num processo só, com o Ollama parado antes e o orçamento fora da frente para medir o pico. O vigia de 0,8 GB seguiu valendo.</p>
+<ul>
+<li>As 10 páginas leram 103 recortes em 10 min 4 s, sem parada do vigia. O modelo foi descarregado no fim de cada página.</li>
+<li>A RAM livre foi de 5,2 GB a <b>1,22 GB</b> no mínimo, já na 1.ª página. Isso ficou abaixo do 1,5 GB do critério original.</li>
+<li>A queda foi de 4.001 MB, mais que a memória do processo do Ollama (2,9 GB). O pico do E2B virou 4.100 MB. O E4B segue em 8.000 MB, do estudo, sem medida nova.</li>
+<li>A causa é a folga: o orçamento (pico + 1.024 MB) só garante cerca de 1 GB livre. Os 1,5 GB pedem uma folga de 1.536 MB, e com ela esta máquina, com 5,2 GB livres hoje, não pergunta.</li>
+<li><b>Decisão do usuário (10/12/2026): aceitar 1 GB no critério.</b> A folga segue em 1.024 MB, e com isso a CA-G1.7 passa (1,22 GB ≥ 1 GB, sem parada do vigia).</li>
+</ul>
 </div>
 </details>
 
@@ -394,6 +408,20 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <dt>Carga</dt><dd>Leve.</dd>
   <dt>Pronto quando</dt><dd>Cada regra entrou ou saiu por CA-G3.2, com registro.</dd>
 </dl>
+<p class="registro"><b>Registro (G-3, 10/12/2026): nenhuma das três entra, e a hipótese cai.</b> A régua <code>ferramentas/medir_gemma.py --filtro</code> mede cada regra sozinha, sobre as mesmas 684 opiniões. As regras ficam em <code>abbychess/filtro_do_gemma.py</code>, com <code>ATIVAS</code> vazio; o F7 e a régua passam pelo mesmo <code>filtrar</code>. Os números estão em <code>docs/medidas/2026-12-10-gemma-filtro.json</code>.</p>
+<p>As regras só valem para a discordância em palavra aceita: no ajuste, 61 certas, 2 meio e 23 erradas; na validação, 35 certas e 19 erradas. Pela Dec-G2 b, uma regra precisa tirar, na validação, ≥ 30 % das 24 erradas (7,2) e perder ≤ 1 % das 192 certas (1,9). Contagens em certas, meio e erradas caladas:</p>
+<ul>
+<li><b>(a) Acento tirado:</b> ajuste 0 / 0 / 1; validação 0 / 0 / 0. Na validação não há erro desse tipo. O "idéia" e o "ESTRATÉGIAS" do estudo não estão mais entre as discordâncias.</li>
+<li><b>(b) Glifos firmes:</b> nenhum corte passa nem no ajuste. Com o corte de 0,99: ajuste 16 / 0 / 8, validação 9 / 0 / 6. Com 0,5: validação 30 / 0 / 16. A certa do Gemma em palavra aceita é quase sempre a letra que o OCR <i>não</i> leu (maio → maior, eu → seu), e os glifos que ficaram estão firmes.</li>
+<li><b>(c) Sílaba inserida:</b> ajuste 16 / 0 / 2; validação 7 / 0 / 0. É o mesmo motivo: Joam → Jogam, TETE → TESTE e Esa → Essa são certas.</li>
+<li><b>As três juntas:</b> validação 15 / 0 / 11.</li>
+</ul>
+<p><b>Uma quarta, achada nos dados: (d) letras tiradas</b> (a leitura é o OCR com letras a menos: Veremos → Vemos, Mais → Mas, Reis → Rei). Ela dá ajuste 0 / 0 / 5 e validação 0 / 0 / 7. Tira 7 erradas sem perder nenhuma certa, mas fica a 0,2 dos 30 %: 7 de 24 são 29 %. Contando só as 19 erradas que um filtro pode alcançar (as discordâncias), são 37 %. Dois cuidados:</p>
+<ul>
+<li>ela foi achada depois de olhar a lista da validação, embora o ajuste sozinho já mostre o padrão (5 erradas, nenhuma certa);</li>
+<li>ela não está entre as regras do plano.</li>
+</ul>
+<p><b>Decisão do usuário (10/12/2026): a (d) entra.</b> Ela é a única em <code>ATIVAS</code>. A régua com o filtro, em <code>docs/medidas/2026-12-10-gemma-base-211113.json</code>, dá 672 opiniões: 620 certas, 11 meio e 41 erradas, com 92,3 % certas contra 90,6 % antes. Nenhuma certa se perdeu. As 12 erradas caladas são as 5 do ajuste e as 7 da validação. A partir daqui, a base dos passos seguintes é 672/620. Com <code>--filtro</code>, a régua mede as regras sobre as opiniões sem filtro, e a (d) aparece marcada como ativa.</p>
 </div>
 </details>
 
@@ -420,6 +448,13 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <dt>Risco</dt><dd>Baixo e local: só o par de linhas diferentes sem hífen muda.</dd>
   <dt>Carga</dt><dd>Leve.</dd>
 </dl>
+<p class="registro"><b>Registro (G-4, 10/12/2026): entra, com uma condição a mais.</b> <code>gemma._sem_hifen_na_quebra</code> só vale com o Gemma juntando as duas numa palavra (passo 2→1). Para isso, a junção sem espaço precisa dar ≥ <code>QUEBRA</code>, e cada metade sozinha precisa ficar abaixo dele. O passo 2→2 (o Gemma partindo em outro lugar) segue só com o hífen.</p>
+<ul>
+<li><b>A condição a mais:</b> as duas metades são só letras. O teste que já existia, "de" / "Dc5" com "deDc5" lido, passa pela junção, mas é lance, e lance não se junta. A palavra partida no fim da linha é de prosa.</li>
+<li><b>O preço</b> (<code>_PRECO_DA_QUEBRA_SEM_HIFEN = 0,3</code>, acima dos 0,1 da quebra com hífen) não muda nada entre 0,1 e 0,9 nas p. 22–42.</li>
+<li><b>Na régua</b>, só a meio certa "dora" → "jogadora" da p. 33 sai, porque as metades agora ficam iguais ao OCR. Nenhuma certa se perdeu nas p. 22–42 nem nas 150–160, e nenhuma opinião nova apareceu. A base vai de 672/620/11/41 para <b>671/620/10/41</b> (<code>docs/medidas/2026-12-10-gemma-base-220225.json</code>).</li>
+<li><b>O alinhamento</b> dos 324 recortes levou 17,1 s, dentro dos 20 s.</li>
+</ul>
 </div>
 </details>
 
@@ -448,6 +483,15 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <dt>Carga</dt><dd>Pesada: ~32 min de Ollama, sozinho, sem suíte nem outra sessão medindo.</dd>
   <dt>Ponto de parada</dt><dd>Sim: o usuário vê os números e diz se o v2 entra.</dd>
 </dl>
+<p class="registro"><b>Registro (G-7, 10/12/2026): o v2 vira padrão por decisão do usuário, sem passar a CA-G7.2 à letra.</b> As 32 páginas foram relidas com o "v2-pt-antiga" em 31,7 min, sem parada, com a RAM livre mínima em 1.237 MB. As 35 opiniões novas foram conferidas na imagem.</p>
+<ul>
+<li><b>Validação:</b> as certas foram de 192 a 209, e as erradas de 17 a 14, uma queda de 17,6 %, abaixo dos 20 % da CA-G7.2. Parte das certas novas vem de 9 recortes que o v1 deixou vazios (p. 150, 152, 153 e 157). Sem eles, as erradas vão de 17 a 13, uma queda de 23,5 %.</li>
+<li><b>Ajuste:</b> 428 → 432 certas e 24 → 20 erradas. <b>Total:</b> 620/41 → 641/34, de 92,4 % a 93,4 % de certas.</li>
+<li><b>Tempo:</b> nas mesmas 10 páginas da CA-G1.7, 604 s → 615 s, +1,7 %.</li>
+<li><b>Sumiram:</b> os três "idéia → ideia" e trocas por palavra parecida. <b>Apareceram:</b> "VITORIOSO → VITÓRIO" (2, no cabeçalho) e "estratégia → estrategia" (1).</li>
+<li><b>No programa:</b> a pergunta e as palavras guardadas usam <code>gemma.versao_do_projeto</code>: o v2 do idioma do projeto, com a frase da grafia se o projeto marca "Grafia de antes do Acordo de 1990" nas Opções do livro (<code>ortografia_antiga</code>). O projeto já lido com o v1 é perguntado de novo; as leituras v1 ficam no <code>gemma.json</code>.</li>
+<li><b>A régua</b> mede com a versão do projeto; <code>--versao v1</code> mede a de antes. A base nova é 686/641/11/34 (<code>docs/medidas/2026-12-10-gemma-base-231943.json</code>), e a comparação está em <code>docs/medidas/2026-12-10-gemma-pedido.json</code>.</li>
+</ul>
 </div>
 </details>
 
@@ -591,6 +635,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
   <label><input type="radio" name="Dec-G2" value="b"> <b>b)</b> Equilibrado: tira ≥ 30 % das erradas e perde no máximo 1 % das certas (~6 de 620).</label>
   <label><input type="radio" name="Dec-G2" value="c"> <b>c)</b> Nenhum filtro: fica como hoje.</label>
   <div class="padrao">Sem resposta: <b>a</b>. Recomendo: <b>b</b> — a opinião errada aceita com Enter custa mais que a certa que não aparece, que o léxico ainda pode marcar.</div>
+  <p><b>Decidida em 10/12/2026: b.</b> Na validação, a regra do G-3 entra se tira ≥ 30 % das erradas (≥ 8 de 24) e perde no máximo 1 % das certas (≤ 1 de 192); no total, ≤ 6 de 620.</p>
 </div>
 
 <div class="decisao">
@@ -619,7 +664,7 @@ footer { color: var(--apagada); font-size: 13px; margin-top: 48px; border-top: 1
 <!-- ================================================================== -->
 <h2 id="medidas">9. O método das medidas</h2>
 <ol>
-  <li><b>A régua é G-0.</b> Toda mudança de alinhamento ou de filtro se mede offline, com as leituras guardadas, nas 695 opiniões. Opinião nova sem julgamento é conferida contra a imagem antes de entrar no número.</li>
+  <li><b>A régua é G-0.</b> Toda mudança de alinhamento ou de filtro se mede offline, com as leituras guardadas, nas 684 opiniões. Opinião nova sem julgamento é conferida contra a imagem antes de entrar no número.</li>
   <li><b>Ajuste e validação.</b> Limiar e regra se ajustam nas p. 22–42; entram pelo que fazem nas p. 150–160. A página 157 conta na validação.</li>
   <li><b>Três números por rodada:</b> certas, meio certas e erradas; o tempo do Gemma por página; a RAM livre mínima.</li>
   <li><b>Releitura é carga.</b> Uma por vez, sem suíte e sem outra sessão medindo; no máximo 5 páginas por processo; <code>ollama stop</code> entre as páginas; para se a RAM livre cair abaixo de 0,8 GB.</li>

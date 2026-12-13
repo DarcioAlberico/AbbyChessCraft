@@ -123,6 +123,11 @@ class ControladorDeLayout:
         self.pagina._avisar(f"Áreas automáticas: {resumo}. Corrija e aperte "
                             "{reconhecer_pagina}.", 10000)
 
+    def com_as_margens_aprendidas(self, zonas):
+        """As `zonas` com o cabeçalho e o rodapé corridos aprendidos pelo livro nas automáticas
+        (o Snip herda a função delas, `snip.SnipDaPagina.concluir`)."""
+        return self._aprender_margens(zonas)
+
     def _aprender_margens(self, zonas):
         """Dá função às margens atuais pelas repetições das páginas reconhecidas e pelos
         títulos corridos que o usuário marcou nelas (§5.1)."""

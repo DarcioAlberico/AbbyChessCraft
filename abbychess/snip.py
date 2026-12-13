@@ -209,6 +209,9 @@ class SnipDaPagina:
         numeros = self.layout.numeros() if base else {}
         if not base and boxes:                    # sem áreas: as automáticas são o resto
             base = zn.com_ids(zn.automaticas(boxes, p.tabuleiros, largura, altura))
+        # O cabeçalho e o rodapé corridos que o livro aprendeu, nas áreas automáticas: o snip
+        # em volta do cabeçalho herda "cabeçalho", não o "título" da regra local.
+        base = self.layout.com_as_margens_aprendidas(base)
         zonas = aplicar(base, caixas, boxes, largura, altura, numeros)
         diagramas = list(p.modelo.diagramas) if p.modelo is not None else []
         self.layout.substituir(zn.vincular_legendas(zn.com_ids(zonas), diagramas),

@@ -236,6 +236,10 @@ def montar(janela) -> None:
                               "ao lado escolhe a função dos próximos pedaços (capítulo, "
                               "título, título do diagrama, legenda…).")
     snip_na_imagem.montar_o_menu(j, barra)
+    # Com o Snip ligado, o Delete tira o pedaço escolhido (sem escolha, o último). Só fica
+    # habilitada com ele ligado (`redesenhar_o_snip`): no modo Áreas o Delete apaga a área.
+    j.acao_snip_tirar = acao(j, "snip_tirar_pedaco", j.snip.tirar, widgets=[j.visor])
+    j.acao_snip_tirar.setEnabled(False)
     j.acao_areas_auto = acao(j, "areas_automaticas", j.areas.automaticas,
                              texto="Refazer as áreas automáticas")
     j.acao_reconhecer_zona = acao(j, "reconhecer_zona", j.areas.reconhecer_atual,
@@ -408,7 +412,8 @@ def atualizar(janela) -> None:
     vista = ej.Vista(areas_ligadas=j.acao_areas.isChecked(), area_atual=j.areas.atual is not None,
                      tem_zonas=bool(j.areas.zonas), tem_modelo=j.areas.modelo is not None,
                      sessao=j.texto.tem_sessao, pode_reaplicar=j.texto.pode_reaplicar,
-                     no_diagrama=j.editor_diagrama.aberto and j.editor_diagrama.isVisible())
+                     no_diagrama=j.editor_diagrama.aberto and j.editor_diagrama.isVisible(),
+                     snip_desfaz=j.snip.pode_desfazer, snip_refaz=j.snip.pode_refazer)
     estado = ej.calcular(j.pagina, j.livro, vista)
     for nome, motivo in estado.habilitadas.items():
         alvo = getattr(j, nome)

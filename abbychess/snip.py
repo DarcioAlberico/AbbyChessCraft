@@ -9,8 +9,8 @@ As regras (`aplicar`):
 
 - **o retângulo é uma área do usuário**: o layout não a divide, e ela vale sobre a automática
   onde as duas se cobrem (`zonas.zona_que_vale`);
-- **a função vem da área que ela cobre**: o snip sobre um título continua título (a área da
-  maioria dos glifos dele, se for de texto), salvo se o usuário escolheu a função dele (o menu
+- **a função vem da área que ela cobre**: o snip sobre um título continua título (a função
+  de mais da metade dos glifos dele, se for de texto), salvo se o usuário escolheu a função dele (o menu
   do botão, ou K capítulo, H título, G título do diagrama, L legenda… com o Snip ligado:
   `FUNCOES_DO_SNIP`);
 - **o diagrama, a figura e a tabela não viram texto**: a área deles fica, e entra logo depois
@@ -22,11 +22,19 @@ As regras (`aplicar`):
   que eles cobriram, e as outras seguem a ordem que tinham (o cabeçalho continua antes, o
   rodapé depois).
 
+Enquanto o Snip está ligado, o engano num pedaço se desfaz sem perder os outros: o desfazer
+(Ctrl+Z) tira o último marcado (e o refazer o devolve), o clique escolhe um pedaço e o Delete
+(`snip_tirar_pedaco` no `atalhos.yaml`) ou o Backspace tira o escolhido, ou o último sem
+escolha — também desfazível. É o desfazer do layout (`ControladorDeLayout._trocar`) em miniatura: os pedaços
+ainda não são áreas da página, e por isso o histórico deles é do Snip, e não do projeto; o
+fim é que vira um passo só do desfazer do projeto.
+
 Sem Qt: a janela só desenha os retângulos e liga as teclas (`app/snip_na_imagem.py`).
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import replace
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -77,13 +85,30 @@ def _com_a_escolhida(snip: zn.Zona, funcao: Optional[str], antigas: Sequence[zn.
 
 def _com_a_funcao(snip: zn.Zona, antigas: Sequence[zn.Zona],
                   boxes: Sequence[BoxEntry]) -> zn.Zona:
-    """O snip com a função da área que vale para a maioria dos glifos dentro dele, se ela é
-    de texto (título, nota, legenda...); senão, texto."""
+    """O snip com a função das áreas de texto (título, nota, legenda...) que valem para mais
+    da metade dos glifos dentro dele; senão, texto.
+
+    A maior área sozinha não basta: o snip em volta de uma legenda de 20 glifos e de três
+    linhas de lances de 15 ficava legenda inteiro, com os lances dentro, por ela ser a área
+    com mais glifos. A ligação ao diagrama vem da área daquela função com mais glifos."""
     dentro = [b for b in boxes if snip.contem(*_centro(b))]
-    maioria = zn.zona_da_maioria(antigas, dentro)
-    if maioria is None or maioria.tipo != zn.TEXTO or maioria.funcao == snip.funcao:
+    areas = [zn.zona_que_vale(antigas, *_centro(b)) for b in dentro]
+    funcao = _funcao_de_mais_da_metade(areas)
+    if funcao is None or funcao == snip.funcao:
         return snip
-    return replace(snip, funcao=maioria.funcao, diagrama_id=maioria.diagrama_id)
+    da_funcao = [z for z in areas if z is not None and z.funcao == funcao]
+    maior = max(set(da_funcao), key=da_funcao.count)
+    return replace(snip, funcao=funcao, diagrama_id=maior.diagrama_id)
+
+
+def _funcao_de_mais_da_metade(areas: Sequence[Optional[zn.Zona]]) -> Optional[str]:
+    """A função das áreas de texto que valem para mais da metade dos glifos (a área de cada
+    um em `areas`, `None` sem área), ou None."""
+    votos = Counter(z.funcao for z in areas if z is not None and z.tipo == zn.TEXTO)
+    if not votos:
+        return None
+    funcao, n = votos.most_common(1)[0]
+    return funcao if 2 * n > len(areas) else None
 
 
 def _as_que_ficam(antigas: List[zn.Zona], snips: List[zn.Zona],
@@ -167,6 +192,10 @@ def _posicao(zona: zn.Zona, numeros: Dict[str, int]) -> Tuple[int, int, int]:
     return (0, numero, 0) if numero is not None else (1, zona.y1, zona.x1)
 
 
+#: Um passo do histórico do Snip ligado: ("pôs" ou "tirou", a posição, o retângulo, a função).
+Passo = Tuple[str, int, Caixa, Optional[str]]
+
+
 #: As letras do Snip ligado (`app/snip_na_imagem.TECLAS_DA_FUNCAO`), no aviso de ligar.
 AS_LETRAS = ("Antes do arraste: K capítulo, H título, G título do diagrama, L legenda, T texto, "
              "A automática.")
@@ -185,15 +214,35 @@ class SnipDaPagina:
         self.funcoes: List[Optional[str]] = []
         #: A função dos próximos retângulos (o menu do botão, as letras); `None`: automática.
         self.funcao_seguinte: Optional[str] = None
+        #: O pedaço escolhido pelo clique (a posição em `caixas`), que o Delete tira.
+        self.escolhido: Optional[int] = None
         self.ligado = False
+        #: O histórico dos pedaços (`Passo`): o que o desfazer volta e o refazer refaz.
+        self._feitos: List[Passo] = []
+        self._desfeitos: List[Passo] = []
         self.pagina.eventos.ligar("pagina_trocou", self._pagina_trocou)
+
+    @property
+    def pode_desfazer(self) -> bool:
+        return self.ligado and bool(self._feitos)
+
+    @property
+    def pode_refazer(self) -> bool:
+        return self.ligado and bool(self._desfeitos)
+
+    def _esquecer(self) -> None:
+        """Sem pedaços, sem escolha e sem histórico."""
+        self.caixas, self.funcoes, self.escolhido = [], [], None
+        self._feitos, self._desfeitos = [], []
 
     def ligar(self) -> None:
         """Liga com a função dos próximos que já estiver escolhida (o menu liga o Snip)."""
-        self.ligado, self.caixas, self.funcoes = True, [], []
+        self._esquecer()
+        self.ligado = True
         self.pagina.eventos.emitir("snip_mudou")
         self.pagina._avisar("Snip: arraste em volta de cada pedaço da página na ordem de "
-                            "leitura; Enter aplica, Backspace tira o último, "
+                            "leitura; Enter aplica, {desfazer} ou Backspace tira o último, o "
+                            "clique escolhe um e {snip_tirar_pedaco} o tira, "
                             "{fechar_sobreposicao} cancela. " + AS_LETRAS, 0)
 
     def escolher_funcao(self, funcao: Optional[str]) -> None:
@@ -207,6 +256,8 @@ class SnipDaPagina:
         self.pagina._avisar(f"Snip: os próximos pedaços como {nome}.", 0)
 
     def acrescentar(self, x1: int, y1: int, x2: int, y2: int) -> None:
+        """O arraste marca o próximo pedaço; o clique (o arraste pequeno demais para área)
+        escolhe o pedaço sob ele, ou desfaz a escolha fora de todos."""
         p = self.pagina
         if not self.ligado or p.imagem is None:
             return
@@ -214,35 +265,95 @@ class SnipDaPagina:
         try:
             z = zn.nova(zn.TEXTO, (x1, y1, x2, y2), largura, altura)
         except ValueError as erro:
-            p._avisar(f"Snip: {erro}", 5000)
+            clique = max(abs(x2 - x1), abs(y2 - y1)) < zn.MENOR_LADO
+            if not self.escolher((x1 + x2) / 2, (y1 + y2) / 2) and not clique:
+                p._avisar(f"Snip: {erro}", 5000)
             return
-        self.caixas.append(z.caixa)
-        self.funcoes.append(self.funcao_seguinte)
-        p.eventos.emitir("snip_mudou")
+        self._fazer(("pôs", len(self.caixas), z.caixa, self.funcao_seguinte))
         como = (f" como {zn.NOMES_DAS_FUNCOES[self.funcao_seguinte].lower()}"
                 if self.funcao_seguinte else "")
         p._avisar(f"Snip {len(self.caixas)} marcado{como} · o próximo, ou Enter aplica · "
-                  "Backspace tira o último · {fechar_sobreposicao} cancela.", 0)
+                  "{desfazer} tira o último · {fechar_sobreposicao} cancela.", 0)
+
+    def escolher(self, x: float, y: float) -> bool:
+        """Escolhe o pedaço sob o ponto (o menor, se vários o cobrem), ou desfaz a escolha
+        fora de todos. Verdadeiro se escolheu um."""
+        sob = [((c[2] - c[0]) * (c[3] - c[1]), k) for k, c in enumerate(self.caixas)
+               if c[0] <= x <= c[2] and c[1] <= y <= c[3]]
+        self.escolhido = min(sob)[1] if sob else None
+        self.pagina.eventos.emitir("snip_mudou")
+        if self.escolhido is not None:
+            self.pagina._avisar(f"Snip: pedaço {self.escolhido + 1} escolhido · "
+                                "{snip_tirar_pedaco} o tira.", 0)
+        return self.escolhido is not None
+
+    def tirar(self) -> None:
+        """Tira o pedaço escolhido, ou o último sem escolha; os outros ficam, na ordem
+        (um passo do histórico do Snip: o desfazer o devolve no lugar)."""
+        if not self.ligado or not self.caixas:
+            return
+        k = self.escolhido if self.escolhido is not None else len(self.caixas) - 1
+        self._fazer(("tirou", k, self.caixas[k], self.funcoes[k]))
+        self.pagina._avisar(f"Snip: pedaço {k + 1} tirado; {len(self.caixas)} marcado(s) · "
+                            "{desfazer} o devolve.", 4000)
 
     def voltar(self) -> None:
-        if self.caixas:
-            self.caixas.pop()
-            self.funcoes.pop()
-            self.pagina.eventos.emitir("snip_mudou")
-            self.pagina._avisar(f"Snip: {len(self.caixas)} marcado(s).", 4000)
+        """Backspace: o mesmo que tirar."""
+        self.tirar()
+
+    def desfazer(self) -> bool:
+        """O último passo dos pedaços ao contrário (o pedaço marcado sai, o tirado volta ao
+        lugar). Verdadeiro se havia o que desfazer."""
+        if not self.pode_desfazer:
+            return False
+        passo = self._feitos.pop()
+        self._desfeitos.append(passo)
+        self._aplicar(passo, ao_contrario=True)
+        self.pagina._avisar(f"Snip: desfeito; {len(self.caixas)} marcado(s) · {{refazer}} "
+                            "refaz.", 4000)
+        return True
+
+    def refazer(self) -> bool:
+        if not self.pode_refazer:
+            return False
+        passo = self._desfeitos.pop()
+        self._feitos.append(passo)
+        self._aplicar(passo, ao_contrario=False)
+        self.pagina._avisar(f"Snip: refeito; {len(self.caixas)} marcado(s).", 4000)
+        return True
+
+    def _fazer(self, passo: Passo) -> None:
+        """Um passo novo: aplica, guarda no histórico e esquece o que estava desfeito."""
+        self._feitos.append(passo)
+        self._desfeitos = []
+        self._aplicar(passo, ao_contrario=False)
+
+    def _aplicar(self, passo: Passo, ao_contrario: bool) -> None:
+        """Põe ou tira o pedaço do passo (`ao_contrario`: o inverso), sem escolha."""
+        tipo, k, caixa, funcao = passo
+        if (tipo == "pôs") != ao_contrario:
+            self.caixas.insert(k, caixa)
+            self.funcoes.insert(k, funcao)
+        else:
+            del self.caixas[k]
+            del self.funcoes[k]
+        self.escolhido = None
+        self.pagina.eventos.emitir("snip_mudou")
 
     def cancelar(self) -> None:
         """Esc: os retângulos somem e nada muda na página."""
         if self.caixas:
             self.pagina._avisar("Snip cancelado: a ordem ficou como estava.", 4000)
-        self.caixas, self.funcoes, self.funcao_seguinte = [], [], None
+        self._esquecer()
+        self.funcao_seguinte = None
         self.pagina.eventos.emitir("snip_mudou")
 
     def concluir(self) -> bool:
         """Os retângulos viram as áreas da página, na ordem marcada (um passo do desfazer).
         Verdadeiro se mudou alguma coisa."""
         caixas, funcoes = self.caixas, self.funcoes
-        self.caixas, self.funcoes, self.funcao_seguinte, self.ligado = [], [], None, False
+        self._esquecer()
+        self.funcao_seguinte, self.ligado = None, False
         p = self.pagina
         p.eventos.emitir("snip_mudou")
         if not caixas or p.imagem is None:
@@ -264,6 +375,6 @@ class SnipDaPagina:
         return True
 
     def _pagina_trocou(self) -> None:
-        if self.caixas:
-            self.caixas, self.funcoes = [], []
+        if self.caixas or self._feitos:
+            self._esquecer()
             self.pagina.eventos.emitir("snip_mudou")

@@ -60,6 +60,8 @@ class Vista:
     sessao: bool = False                # a sessão do Documento: o Ctrl+Z é dela (§6.3)
     pode_reaplicar: bool = False        # depois do Esc, o Ctrl+Y reaplica a palavra
     no_diagrama: bool = False           # o editor Diagrama aberto: o Ctrl+Z é o do tabuleiro
+    snip_desfaz: bool = False           # o Snip ligado tem pedaço a desfazer: o Ctrl+Z é dele
+    snip_refaz: bool = False            # e a refazer: o Ctrl+Y
 
 
 @dataclass(frozen=True)
@@ -178,10 +180,15 @@ def _navegacao(p, pronto: bool) -> tuple:
 
 
 def _desfazer_e_refazer(p, vista: Vista) -> tuple:
-    """O que o Ctrl+Z e o Ctrl+Y fariam: a palavra da sessão do Documento, ou o histórico."""
+    """O que o Ctrl+Z e o Ctrl+Y fariam: o pedaço do Snip ligado, a palavra da sessão do
+    Documento, ou o histórico (a ordem de `edicao_na_janela.desfazer`)."""
     desfazer, refazer = p.historico.proximo_a_desfazer, p.historico.proximo_a_refazer
     if vista.sessao:
         desfazer = "a palavra"
     if vista.pode_reaplicar:
         refazer = "a palavra"
+    if vista.snip_desfaz:
+        desfazer = "o pedaço do Snip"
+    if vista.snip_refaz:
+        refazer = "o pedaço do Snip"
     return desfazer, refazer

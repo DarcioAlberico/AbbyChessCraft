@@ -762,10 +762,12 @@ class VisorDePagina(QGraphicsView):
     def soltar_quadro(self, inicio, fim) -> None:
         """O fim do arraste no modo de treino ou na borracha: quadro novo, ou clique num box."""
         retangulo = QRectF(inicio, fim).normalized()
-        if self.modo_snip:                       # o clique solto não escolhe glifo
+        if self.modo_snip:          # o clique solto não escolhe glifo: escolhe o pedaço
             if min(retangulo.width(), retangulo.height()) >= self.MENOR_QUADRO:
                 self.snip_desenhado.emit(int(retangulo.left()), int(retangulo.top()),
                                          int(retangulo.right()) + 1, int(retangulo.bottom()) + 1)
+            else:
+                self.snip_desenhado.emit(int(fim.x()), int(fim.y()), int(fim.x()), int(fim.y()))
             return
         if min(retangulo.width(), retangulo.height()) >= self.MENOR_QUADRO:
             sinal = self.borracha_desenhada if self.modo_borracha else self.area_desenhada

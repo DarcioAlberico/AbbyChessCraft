@@ -67,10 +67,13 @@ class EdicaoNoDocumento:
         return foco is not None and (foco is editor or editor.isAncestorOf(foco))
 
     def desfazer(self) -> None:
-        """Ctrl+Z: com o foco no editor Diagrama, a última casa editada (sem casa a desfazer,
-        vale o da página, como desfazer a conferência); com uma sessão
-        aberta no Documento, ela volta ao que era (Ctrl+Y a reaplica); senão, o desfazer do
-        projeto."""
+        """Ctrl+Z: com o Snip ligado e algum pedaço marcado, o último passo dos pedaços (o
+        marcado por engano sai, sem perder os outros); com o foco no editor Diagrama, a última
+        casa editada (sem casa a desfazer, vale o da página, como desfazer a conferência); com
+        uma sessão aberta no Documento, ela volta ao que era (Ctrl+Y a reaplica); senão, o
+        desfazer do projeto."""
+        if self.snip.desfazer():
+            return
         if self._no_editor_de_diagrama() and self.editor_diagrama.pode_desfazer:
             self.editor_diagrama.desfazer()
         elif self.texto.tem_sessao:
@@ -80,6 +83,8 @@ class EdicaoNoDocumento:
             self.pagina.desfazedor.desfazer()
 
     def refazer(self) -> None:
+        if self.snip.refazer():
+            return
         if self._no_editor_de_diagrama() and self.editor_diagrama.pode_refazer:
             self.editor_diagrama.refazer()
         elif self.texto.pode_reaplicar:

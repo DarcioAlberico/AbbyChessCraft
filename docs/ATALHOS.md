@@ -88,6 +88,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Página inteira (Imagem) ou corpo padrão (Documento) | Ctrl+0 | Ctrl+0 | imagem, documento, glifo | A1 |
 | Rolar uma tela (e virar para a página anterior no topo) | PgUp | PgUp | imagem | A1 |
 | Rolar uma tela (e virar para a página seguinte no fim) | PgDn | PgDn | imagem | A1 |
+| Snip: tirar o pedaço escolhido (sem escolha, o último) | Delete | Delete | imagem | CAP |
 | Zoom no item atual | Ctrl+7 | Ctrl+7 | imagem, glifo, documento | A1 |
 
 ## imagem_areas

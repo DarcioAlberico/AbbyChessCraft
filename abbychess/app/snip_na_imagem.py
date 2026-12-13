@@ -34,8 +34,10 @@ CURTOS = {"texto": "Texto", "capitulo": "Cap.", "titulo": "Tít.", "cabecalho": 
 
 
 def tecla(visor, evento) -> bool:
-    """Enter e Backspace no visor com o Snip ligado: aplica, tira o último; a letra sem
-    modificador escolhe a função dos próximos. Verdadeiro se a tecla era dele."""
+    """Enter e Backspace no visor com o Snip ligado: aplica, tira o pedaço escolhido (sem
+    escolha, o último); a letra sem modificador escolhe a função dos próximos. Verdadeiro se a
+    tecla era dele. O Delete é a ação `snip_tirar_pedaco` do `atalhos.yaml`, e o Ctrl+Z, a do
+    desfazer (`edicao_na_janela.desfazer`)."""
     if not visor.modo_snip:
         return False
     tecla = evento.key()
@@ -52,9 +54,10 @@ def tecla(visor, evento) -> bool:
 
 
 def desenhar(visor, caixas: Sequence[Tuple[int, int, int, int]],
-             funcoes: Sequence[Optional[str]] = ()) -> None:
+             funcoes: Sequence[Optional[str]] = (), escolhido: Optional[int] = None) -> None:
     """Troca os retângulos do Snip no visor pelos de `caixas` (vazio apaga), com o número e,
-    se escolhida, a função de cada um (`funcoes`) na cor dela."""
+    se escolhida, a função de cada um (`funcoes`) na cor dela; o pedaço `escolhido` (o que o
+    Delete tira) com a borda mais grossa."""
     cena = visor.scene()
     antigos: List = getattr(visor, "_itens_do_snip", [])
     for item in antigos:
@@ -64,18 +67,21 @@ def desenhar(visor, caixas: Sequence[Tuple[int, int, int, int]],
     if cena is not None:
         escolhidas = list(funcoes) + [None] * (len(caixas) - len(funcoes))
         for numero, (caixa, funcao) in enumerate(zip(caixas, escolhidas), start=1):
-            novos += _pedaco(cena, numero, caixa, funcao)
+            novos += _pedaco(cena, numero, caixa, funcao, numero - 1 == escolhido)
     visor._itens_do_snip = novos
 
 
-def _pedaco(cena, numero: int, caixa: Tuple[int, int, int, int], funcao: Optional[str]) -> list:
+def _pedaco(cena, numero: int, caixa: Tuple[int, int, int, int], funcao: Optional[str],
+            escolhido: bool = False) -> list:
     """O retângulo de um pedaço e o rótulo dele ("3", ou "3 · Cap." com a função), na cor da
-    função escolhida ou na do glifo marcado."""
+    função escolhida ou na do glifo marcado; o escolhido, com a borda tracejada e grossa."""
     x1, y1, x2, y2 = caixa
     cor = estilo.COR_DA_FUNCAO[funcao] if funcao else estilo.MARCADO
     caneta = QPen(cor)
     caneta.setCosmetic(True)
-    caneta.setWidthF(2.5)
+    caneta.setWidthF(5.0 if escolhido else 2.5)
+    if escolhido:
+        caneta.setStyle(Qt.PenStyle.DashLine)
     fonte = QFont()
     fonte.setBold(True)
     fonte.setPixelSize(28)

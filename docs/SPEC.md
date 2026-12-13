@@ -461,6 +461,11 @@ do usuário (com a função da área que cobria) e o Documento lê na ordem marc
 figura e a tabela dentro de um pedaço ficam com o tipo deles e entram logo depois dele; a área
 de texto que perdeu todos os glifos sai; o que não foi marcado mantém o lugar antes ou depois
 do grupo. A regra é `abbychess/snip.py` (`tests/test_snip.py`, `tests/test_snip_na_janela.py`).
+Com o Snip ligado, o engano num pedaço sai sem perder os outros: o Ctrl+Z tira o último marcado
+e o Ctrl+Y o devolve; o clique escolhe um pedaço (borda grossa tracejada) e o Delete
+(`snip_tirar_pedaco`) ou o Backspace tira o escolhido, renumerando os outros, e o Ctrl+Z o
+devolve no lugar. O pedaço herda a função das áreas de mais da metade dos glifos dele, não só a
+da maior área (`tests/test_precisao_das_areas.py`).
 **CA-5.7** (capítulo e título do diagrama, 2026-12-13) No modo Áreas, K dá capítulo e G título
 do diagrama, e o menu do botão direito lista todas as funções com a letra. Com o Snip ligado,
 a letra antes do arraste (K capítulo, H título, G título do diagrama, L legenda, T texto…; A

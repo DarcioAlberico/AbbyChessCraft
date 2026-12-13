@@ -244,6 +244,11 @@ acoes:
   # O Snip: a ordem de leitura desenhada à mão (O de ordem; Ctrl+Shift+S é o aceitar do Gemma).
   - {id: snip, descricao: "Snip: marcar a ordem de leitura", escopo: [global],
      padrao: Ctrl+Shift+O, desde_passo: SNIP}
+  # Com o Snip ligado, o engano num pedaço sai sem perder os outros: o clique o escolhe e o
+  # Delete o tira (sem escolha, o último); o Ctrl+Z (desfazer) tira o último marcado e devolve
+  # o tirado. A ação só fica habilitada com o Snip ligado: no modo Áreas o Delete é do visor.
+  - {id: snip_tirar_pedaco, descricao: "Snip: tirar o pedaço escolhido (sem escolha, o último)",
+     escopo: [imagem], padrao: Delete, desde_passo: CAP}
   - {id: areas_automaticas, descricao: Refazer as áreas automáticas, escopo: [global],
      sem_atalho: [padrao, finereader], desde_passo: A2}
   - {id: ordenar_areas, descricao: Ordenar áreas, escopo: [imagem_areas],

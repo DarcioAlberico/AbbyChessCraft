@@ -307,6 +307,7 @@ document.getElementById('restaurar').addEventListener('click', () => {
   atualizar();
 });
 atualizar();
+if (!caixas.length) document.querySelector('.barra').style.display = 'none';
 """
 
 

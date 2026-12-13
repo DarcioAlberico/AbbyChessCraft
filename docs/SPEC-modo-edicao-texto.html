@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AbbyChessCraft — Spec do Modo de Edição de Texto</title><style>
+:root{--fundo:#fbfaf7;--papel:#fff;--tinta:#1f2328;--fraco:#5c6370;--linha:#d9d6cf;
+--destaque:#1d5c8f;--feito:#2f7d4f;--aberto:#b5530f;--codigo:#f1efe9}
+@media (prefers-color-scheme:dark){:root{--fundo:#16181c;--papel:#1d2025;--tinta:#e3e5e8;
+--fraco:#9aa1ab;--linha:#363a42;--destaque:#7fb6e6;--feito:#6cc28f;--aberto:#f0a060;--codigo:#2a2e35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.55 system-ui,"Segoe UI",sans-serif}
+nav{position:fixed;top:0;left:0;bottom:0;width:290px;overflow:auto;padding:1rem .8rem;
+border-right:1px solid var(--linha);background:var(--papel);font-size:13px}
+nav a{display:flex;justify-content:space-between;gap:.5rem;color:var(--tinta);text-decoration:none;
+padding:.2rem .4rem;border-radius:4px}
+nav a:hover{background:var(--codigo)}
+nav a.n3{padding-left:1.3rem;color:var(--fraco)}
+nav .cont{color:var(--fraco);font-variant-numeric:tabular-nums;white-space:nowrap}
+nav .cont.zero{color:var(--feito)}
+main{margin-left:290px;padding:1.5rem 2.5rem 4rem;max-width:1180px}
+.barra{position:sticky;top:0;z-index:2;background:var(--fundo);padding:.6rem 0;
+border-bottom:1px solid var(--linha);display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.medidor{flex:1;min-width:200px;height:8px;background:var(--linha);border-radius:4px;overflow:hidden}
+.medidor div{height:100%;background:var(--feito);width:0}
+button{font:inherit;padding:.3rem .7rem;border:1px solid var(--linha);border-radius:5px;
+background:var(--papel);color:var(--tinta);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--destaque);color:var(--destaque)}
+h1{margin:.4rem 0 1rem;font-size:1.7rem}
+h2{margin:2.2rem 0 .8rem;padding-top:.4rem;border-top:2px solid var(--linha);font-size:1.3rem}
+h3{margin:1.6rem 0 .6rem;font-size:1.08rem}
+h2,h3{display:flex;align-items:baseline;gap:.7rem;scroll-margin-top:3.5rem}
+.progresso{font-size:.8rem;font-weight:500;color:var(--fraco)}
+.progresso.aberto{color:var(--aberto)}.progresso.completo{color:var(--feito)}
+code{background:var(--codigo);padding:.05rem .3rem;border-radius:3px;font-size:.9em}
+pre{background:var(--codigo);padding:.7rem 1rem;border-radius:6px;overflow:auto}
+pre code{background:none;padding:0}
+.tabela{overflow-x:auto;margin:.8rem 0}
+table{border-collapse:collapse;width:100%;background:var(--papel);font-size:14px}
+th,td{border:1px solid var(--linha);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--codigo)}
+ul,ol{padding-left:1.4rem}
+li{margin:.25rem 0}
+li.tarefa{list-style:none;margin-left:-1.4rem}
+li.tarefa>label{display:flex;gap:.55rem;align-items:flex-start;cursor:pointer;padding:.2rem .35rem;
+border-radius:5px}
+li.tarefa>label:hover{background:var(--codigo)}
+li.tarefa input{margin-top:.3rem;width:1.05rem;height:1.05rem;accent-color:var(--feito);flex:none}
+li.tarefa.feita>label>span{color:var(--fraco)}
+li.tarefa.mudada>label{outline:1px dashed var(--aberto)}
+body.so-falta li.tarefa.feita{display:none}
+body.so-falta .secao.sem-tarefa,body.so-falta .secao.completa{display:none}
+@media (max-width:900px){nav{display:none}main{margin-left:0;padding:1rem}}
+@media print{nav,.barra{display:none}main{margin:0}}
+</style></head>
+<body><nav><strong>Sumário</strong><a class="n2" href="#1-escopo"><span>1. Escopo</span><span class="cont"></span></a><a class="n2" href="#2-estados-do-projeto"><span>2. Estados do projeto</span><span class="cont"></span></a><a class="n2" href="#3-workspace"><span>3. Workspace</span><span class="cont"></span></a><a class="n2" href="#4-modelo-editorial"><span>4. Modelo editorial</span><span class="cont"></span></a><a class="n2" href="#5-origem"><span>5. Origem</span><span class="cont"></span></a><a class="n2" href="#6-persistencia"><span>6. Persistência</span><span class="cont"></span></a><a class="n2" href="#7-importacao"><span>7. Importação</span><span class="cont"></span></a><a class="n2" href="#8-edicao"><span>8. Edição</span><span class="cont"></span></a><a class="n2" href="#9-estilos"><span>9. Estilos</span><span class="cont"></span></a><a class="n2" href="#10-diagramas-e-imagens"><span>10. Diagramas e imagens</span><span class="cont"></span></a><a class="n2" href="#11-sincronizacao-com-o-pdf"><span>11. Sincronização com o PDF</span><span class="cont"></span></a><a class="n2" href="#12-layout"><span>12. Layout</span><span class="cont"></span></a><a class="n2" href="#13-exportacao"><span>13. Exportação</span><span class="cont"></span></a><a class="n2" href="#14-compatibilidade-com-o-modo-ocr"><span>14. Compatibilidade com o modo OCR</span><span class="cont"></span></a><a class="n2" href="#15-criterios-de-aceitacao"><span>15. Critérios de aceitação</span><span class="cont"></span></a><a class="n2" href="#16-testes"><span>16. Testes</span><span class="cont"></span></a><a class="n2" href="#17-decisoes-ainda-necessarias"><span>17. Decisões ainda necessárias</span><span class="cont"></span></a></nav>
+<main><div class="barra"><span id="total"></span><div class="medidor"><div></div></div>
+<button id="so-falta" aria-pressed="false">Só o que falta</button>
+<button id="restaurar" title="Volta às marcas do .md">Voltar ao .md</button>
+<span id="mudadas" style="color:var(--aberto)"></span></div>
+<p style="color:var(--fraco);font-size:13px">Gerado de <code>SPEC-modo-edicao-texto.md</code> por
+<code>plans/gerar_roadmap_html.py</code>. O .md é a fonte: marcas feitas aqui ficam só neste
+navegador.</p>
+<h1 id="abbychesscraft-spec-do-modo-de-edicao-de-texto">AbbyChessCraft — Spec do Modo de Edição de Texto</h1>
+<p>Versão 0.2, de 2026-12-13. Complementa <code>docs/SPEC.md</code>. O plano está em <code>plans/roadmap-modo-edicao-texto.md</code>.</p>
+<section class="secao" id="s-1-escopo">
+<h2 id="1-escopo">1. Escopo<span class="progresso"></span></h2>
+<p>O Modo de Edição de Texto é um workspace editorial posterior à revisão OCR. Ele não substitui o Documento atual e não grava diretamente boxes, decisões OCR, padrões ou estado de revisão.</p>
+</section>
+<section class="secao" id="s-2-estados-do-projeto">
+<h2 id="2-estados-do-projeto">2. Estados do projeto<span class="progresso"></span></h2>
+<p>Uma página pode ter simultaneamente:</p>
+<ul><li>estado OCR: texto reconhecido, corrigido e vinculado a glifos;</li><li>estado editorial: composição, estilo, ordem e conteúdo preparado para publicação.</li></ul>
+<p>O estado editorial pode estar ausente. Nesse caso, o programa continua usando o fluxo atual.</p>
+</section>
+<section class="secao" id="s-3-workspace">
+<h2 id="3-workspace">3. Workspace<span class="progresso"></span></h2>
+<p>Ao escolher “Modo de Edição de Texto”, a janela entra no workspace editorial:</p>
+<ul><li>visor PDF/imagem à esquerda;</li><li>editor rico à direita;</li><li>barra de estilos e inserção acima do editor;</li><li>painel opcional de estrutura/origem à direita ou inferior;</li><li>barra de estado com salvamento, origem e alterações.</li></ul>
+<p>O visor é somente referência editorial. Ferramentas de OCR continuam no modo OCR.</p>
+</section>
+<section class="secao" id="s-4-modelo-editorial">
+<h2 id="4-modelo-editorial">4. Modelo editorial<span class="progresso"></span></h2>
+<p>O modelo é uma árvore ordenada:</p>
+<pre><code>Livro
+ ├── Seção
+ │    ├── Parágrafo
+ │    │    └── Runs de texto
+ │    ├── Diagrama
+ │    ├── Tabela
+ │    └── Imagem
+ └── Quebra de página</code></pre>
+<p>Cada elemento tem <code>id</code> estável, <code>tipo</code>, propriedades, estilo, origem opcional e metadados.</p>
+<p>Tipos mínimos: <code>section</code>, <code>paragraph</code>, <code>heading</code>, <code>note</code>, <code>caption</code>, <code>text_run</code>, <code>diagram</code>, <code>image</code>, <code>table</code> e <code>page_break</code>.</p>
+</section>
+<section class="secao" id="s-5-origem">
+<h2 id="5-origem">5. Origem<span class="progresso"></span></h2>
+<p>Uma origem pode apontar para projeto, <code>pid</code> da página, <code>gid</code> inicial e final, linha ou palavra, caixa original e tipo de origem. A <code>PaginaExtraida</code> dá a origem por linha (<code>Paragrafo.inicios</code> e <code>registros</code>); a origem por glifo vem dos gids da montagem. <code>source_revision</code> é um hash do texto corrigido <strong>por página</strong>, para uma correção numa página não invalidar o livro inteiro.</p>
+<p>Depois de uma edição, a origem não deve ser inventada. O sistema deve registrar se o trecho é <code>original</code>, <code>ocr_corrigido</code>, <code>formatado</code>, <code>movido</code>, <code>editado</code> ou <code>manual</code>. Uma operação que mistura texto original e inserido deve produzir segmentos separados ou uma origem composta.</p>
+</section>
+<section class="secao" id="s-6-persistencia">
+<h2 id="6-persistencia">6. Persistência<span class="progresso"></span></h2>
+<p>O arquivo principal será <code>edicao/documento-editorial.json</code>. Recursos binários ficarão em <code>edicao/recursos/</code>.</p>
+<p>Campos obrigatórios:</p>
+<pre><code>{
+  &quot;schema_version&quot;: 1,
+  &quot;project_id&quot;: &quot;...&quot;,
+  &quot;source_revision&quot;: &quot;...&quot;,
+  &quot;modified_at&quot;: &quot;...&quot;,
+  &quot;styles&quot;: {},
+  &quot;elements&quot;: []
+}</code></pre>
+<p>Regras: gravação atômica, backup da versão anterior, validação antes de abrir, migração explícita, caminhos relativos e nenhum binário grande embutido em base64.</p>
+</section>
+<section class="secao" id="s-7-importacao">
+<h2 id="7-importacao">7. Importação<span class="progresso"></span></h2>
+<p>Quando não houver documento editorial, “Criar edição a partir do OCR” gera uma versão inicial determinística. Capítulos viram seções ou títulos; títulos viram headings; texto vira parágrafo; notas, legendas, tabelas e diagramas preservam sua função. O texto corrigido é copiado exatamente e a origem é preservada por faixa de glifos.</p>
+</section>
+<section class="secao" id="s-8-edicao">
+<h2 id="8-edicao">8. Edição<span class="progresso"></span></h2>
+<p>Operações mínimas: inserir, apagar, copiar, colar como texto, desfazer, refazer, aplicar estilos, dividir, juntar, mover, inserir quebras, inserir/editar/mover diagramas e formatar tabelas.</p>
+<p>O editor deve usar comandos editoriais transacionais. O desfazer não deve depender do mecanismo de desfazer do OCR.</p>
+</section>
+<section class="secao" id="s-9-estilos">
+<h2 id="9-estilos">9. Estilos<span class="progresso"></span></h2>
+<p>Estilos iniciais: Corpo, Título 1, Título 2, Nota, Legenda, Cabeçalho, Rodapé e Tabela. Cada estilo pode definir fonte, tamanho, peso, itálico, sublinhado, cor, alinhamento, recuos, espaçamento e regras de página. Formatação direta deve ficar separada do estilo.</p>
+</section>
+<section class="secao" id="s-10-diagramas-e-imagens">
+<h2 id="10-diagramas-e-imagens">10. Diagramas e imagens<span class="progresso"></span></h2>
+<p>Um diagrama pode guardar FEN, lado a jogar, imagem, legenda, texto alternativo, alinhamento, largura, âncora e origem OCR. Deve ser atômico para seleção e desfazer.</p>
+</section>
+<section class="secao" id="s-11-sincronizacao-com-o-pdf">
+<h2 id="11-sincronizacao-com-o-pdf">11. Sincronização com o PDF<span class="progresso"></span></h2>
+<p>O cursor editorial seleciona a origem no visor e navega para a página correta. Um clique no visor identifica a página e a região e seleciona o elemento correspondente quando houver. Texto inserido manualmente indica “sem origem”.</p>
+</section>
+<section class="secao" id="s-12-layout">
+<h2 id="12-layout">12. Layout<span class="progresso"></span></h2>
+<p>Existem os submodos <strong>Fluxo</strong>, para editar, e <strong>Página</strong>, para visualizar papel, margens, cabeçalho, rodapé, diagramas e paginação. O layout e os exportadores consomem a mesma árvore editorial e os mesmos estilos. A paginação não altera o texto.</p>
+</section>
+<section class="secao" id="s-13-exportacao">
+<h2 id="13-exportacao">13. Exportação<span class="progresso"></span></h2>
+<p>Os exportadores recebem um intermediário editorial comum. Parte dele já existe: <code>exportar.paginas_do_projeto</code> monta a lista de <code>core.pagina.PaginaExtraida</code>, que o DOCX, o EPUB e a prévia HTML já leem. A árvore editorial nasce dela, e os escritores de hoje a servem por um adaptador antes de lerem a árvore direto. Sem arquivo editorial, a exportação importa a árvore em memória: um caminho de texto só (Dec-ED6).</p>
+<ul><li>DOCX: estilos, títulos, runs, tabelas, imagens, diagramas e texto alternativo;</li><li>HTML: elementos semânticos e CSS;</li><li>EPUB: XHTML, CSS, navegação e recursos;</li><li>PDF: composição paginada e recursos incorporados.</li></ul>
+<p>O relatório indica elementos sem origem, recursos ausentes, fontes substituídas, páginas geradas e diagramas desenhados ou recortados.</p>
+</section>
+<section class="secao" id="s-14-compatibilidade-com-o-modo-ocr">
+<h2 id="14-compatibilidade-com-o-modo-ocr">14. Compatibilidade com o modo OCR<span class="progresso"></span></h2>
+<p>Salvar o editorial nunca deve alterar <code>pagina.boxes</code>, decisões OCR, revisão, padrões ou texto corrigido. Se a origem mudar, <code>source_revision</code> detecta a alteração por página e oferece manter a edição ou recriar aquela página. Comparar lado a lado fica fora do primeiro corte.</p>
+</section>
+<section class="secao" id="s-15-criterios-de-aceitacao">
+<h2 id="15-criterios-de-aceitacao">15. Critérios de aceitação<span class="progresso"></span></h2>
+<ul><li>CA-ED1: o modo OCR funciona sem arquivo editorial.</li><li>CA-ED2: criar um editorial preserva texto corrigido e origens.</li><li>CA-ED3: abrir, salvar e reabrir preserva texto, estilos, objetos e ordem.</li><li>CA-ED4: editar não altera boxes nem decisões OCR.</li><li>CA-ED5: cursor editorial aponta para a origem correta quando ela existe.</li><li>CA-ED6: texto manual é identificado como sem origem.</li><li>CA-ED7: diagramas permanecem atômicos e exportáveis.</li><li>CA-ED8: desfazer/refazer cobre operações editoriais compostas.</li><li>CA-ED9: Fluxo e Página representam a mesma árvore editorial.</li><li>CA-ED10: DOCX, HTML, EPUB e PDF seguem a mesma ordem e estrutura.</li><li>CA-ED11: arquivos inválidos ou recursos ausentes produzem aviso compreensível.</li><li>CA-ED12: migração de schema preserva dados ou falha sem sobrescrever o original.</li></ul>
+</section>
+<section class="secao" id="s-16-testes">
+<h2 id="16-testes">16. Testes<span class="progresso"></span></h2>
+<p>Testar schema, migração, importação determinística, origens, comandos, estilos, âncoras, serialização, interface, sincronização, salvamento interrompido e exportação. Para DOCX e EPUB, validar com o que o projeto já tem (<code>escritor_docx.conferir</code>, <code>validacao_do_epub</code>); o <code>wordcraft-cli</code> (<code>info</code>, <code>inspect</code>, <code>render</code>, <code>validate</code>) só se estiver instalado (Dec-ED10).</p>
+</section>
+<section class="secao" id="s-17-decisoes-ainda-necessarias">
+<h2 id="17-decisoes-ainda-necessarias">17. Decisões ainda necessárias<span class="progresso"></span></h2>
+<ol><li>O editorial será criado por página, capítulo ou livro inteiro?</li><li>O texto editorial poderá alterar palavras desde o primeiro corte?</li><li>O modo Página terá páginas fixas ou rolagem contínua?</li><li>O usuário poderá criar elementos sem origem OCR?</li><li>O arquivo editorial ficará dentro do projeto ou poderá ser externo?</li></ol>
+<p>Padrão recomendado: documento editorial por livro, edição livre, fluxo contínuo primeiro, elementos sem origem permitidos e arquivo dentro do projeto.</p>
+<p>A análise de 2026-12-13 acrescentou cinco, com o padrão de cada uma no roadmap (seção 1, Dec-ED6 a Dec-ED10):</p>
+<ol><li>Um caminho de texto só para a exportação, ou o editorial ao lado do caminho de hoje?</li><li>Onde se corrige um erro de leitura achado no editorial: no OCR, ou no editorial?</li><li>Página ainda não revisada entra no editorial?</li><li>Com que motor sai o PDF paginado: o <code>QTextDocument</code> do Qt ou o <code>fitz.Story</code> do PyMuPDF?</li><li>Com que ferramenta se valida o DOCX, se o <code>wordcraft-cli</code> não estiver instalado?</li></ol>
+<p>As cinco primeiras são, no roadmap, Dec-ED1 a Dec-ED5, na mesma ordem.</p>
+</section>
+</main><script>
+const CHAVE = 'roadmap:' + document.title + ':';
+const memoria = new Map();
+let guarda;
+try { guarda = window.localStorage; guarda.getItem(CHAVE); }
+catch (e) {  // file aberto como data: ou com o armazenamento bloqueado: só na memória
+  guarda = {getItem: k => memoria.has(k) ? memoria.get(k) : null,
+            setItem: (k, v) => memoria.set(k, v), removeItem: k => memoria.delete(k)};
+}
+const caixas = [...document.querySelectorAll('li.tarefa input')];
+function aplicar(c){
+  const li = c.closest('li');
+  li.classList.toggle('feita', c.checked);
+  li.classList.toggle('mudada', String(+c.checked) !== c.dataset.md);
+}
+function contar(raiz){
+  const cs = [...raiz.querySelectorAll('li.tarefa input')];
+  return [cs.filter(c => c.checked).length, cs.length];
+}
+function atualizar(){
+  caixas.forEach(aplicar);
+  const [f, t] = contar(document);
+  document.querySelector('.medidor div').style.width = (t ? 100 * f / t : 0) + '%';
+  document.getElementById('total').textContent = f + ' de ' + t + ' feitos';
+  const mudadas = caixas.filter(c => String(+c.checked) !== c.dataset.md).length;
+  document.getElementById('mudadas').textContent = mudadas ?
+    mudadas + ' marca(s) só neste navegador' : '';
+  document.querySelectorAll('h2, h3').forEach(h => {
+    const raiz = h.tagName === 'H2' ? h.closest('section') : trechoDe(h);
+    const [a, b] = contar(raiz);
+    const p = h.querySelector('.progresso');
+    p.textContent = b ? a + '/' + b : '';
+    p.className = 'progresso' + (b ? (a === b ? ' completo' : ' aberto') : '');
+    const link = document.querySelector('nav a[href="#' + h.id + '"] .cont');
+    if (link) { link.textContent = b ? (b - a ? 'faltam ' + (b - a) : '✓') : '';
+                link.className = 'cont' + (b && a === b ? ' zero' : ''); }
+    if (h.tagName === 'H2') {
+      raiz.classList.toggle('sem-tarefa', !b);
+      raiz.classList.toggle('completa', b > 0 && a === b);
+    }
+  });
+}
+function trechoDe(h){
+  const div = document.createElement('div');
+  let n = h.nextElementSibling;
+  while (n && !/^H[23]$/.test(n.tagName)) { div.appendChild(n.cloneNode(true)); n = n.nextElementSibling; }
+  return div;
+}
+caixas.forEach(c => {
+  const guardado = guarda.getItem(CHAVE + c.id);
+  if (guardado !== null) c.checked = guardado === '1';
+  c.addEventListener('change', () => {
+    if (String(+c.checked) === c.dataset.md) guarda.removeItem(CHAVE + c.id);
+    else guarda.setItem(CHAVE + c.id, c.checked ? '1' : '0');
+    atualizar();
+  });
+});
+const so = document.getElementById('so-falta');
+so.addEventListener('click', () => {
+  const ligado = document.body.classList.toggle('so-falta');
+  so.setAttribute('aria-pressed', ligado);
+});
+document.getElementById('restaurar').addEventListener('click', () => {
+  caixas.forEach(c => { guarda.removeItem(CHAVE + c.id); c.checked = c.dataset.md === '1'; });
+  atualizar();
+});
+atualizar();
+if (!caixas.length) document.querySelector('.barra').style.display = 'none';
+</script></body></html>

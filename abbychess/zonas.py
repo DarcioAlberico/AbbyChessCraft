@@ -46,19 +46,30 @@ TIPOS = (TEXTO, DIAGRAMA, IMAGEM, IGNORAR)
 NOMES = {TEXTO: "Texto", DIAGRAMA: "Diagrama", IMAGEM: "Imagem", IGNORAR: "Ignorar"}
 
 #: A função da área no documento (SPEC §4.2). O tipo diz como a área é lida; a função,
-#: o que o texto dela é. Uma área de texto pode ser corpo, título, cabeçalho corrido,
-#: rodapé, número de página, nota ou legenda.
-FUNCOES = ("texto", "titulo", "cabecalho", "rodape", "numero_de_pagina", "nota", "legenda",
-           "diagrama", "figura", "tabela", "ignorar")
+#: o que o texto dela é. Uma área de texto pode ser corpo, capítulo, título, cabeçalho
+#: corrido, rodapé, número de página, nota, título do diagrama ou legenda.
+#:
+#: - o **capítulo** abre um capítulo (o `<h1>` do EPUB, o Heading 1 do DOCX); com capítulo
+#:   marcado no livro, o **título** desce a seção (nível 2), senão continua abrindo capítulo
+#:   (`montagem.niveis_dos_titulos`);
+#: - o **título do diagrama** é o rótulo que o numera ("Diagrama 36", "Exercício 1",
+#:   "Teste 2"); a **legenda**, o resto do que o acompanha ("Jogam as brancas", os jogadores).
+#:   As duas ficam ligadas ao diagrama `dN` (`FUNCOES_DO_DIAGRAMA`).
+FUNCOES = ("texto", "capitulo", "titulo", "cabecalho", "rodape", "numero_de_pagina", "nota",
+           "titulo_do_diagrama", "legenda", "diagrama", "figura", "tabela", "ignorar")
 NOMES_DAS_FUNCOES = {
-    "texto": "Texto", "titulo": "Título", "cabecalho": "Cabeçalho", "rodape": "Rodapé",
-    "numero_de_pagina": "Nº de página", "nota": "Nota", "legenda": "Legenda",
+    "texto": "Texto", "capitulo": "Capítulo", "titulo": "Título", "cabecalho": "Cabeçalho",
+    "rodape": "Rodapé", "numero_de_pagina": "Nº de página", "nota": "Nota",
+    "titulo_do_diagrama": "Título do diagrama", "legenda": "Legenda",
     "diagrama": "Diagrama", "figura": "Imagem", "tabela": "Tabela", "ignorar": "Ignorar",
 }
+#: As funções da área ligada a um diagrama `dN` (`Zona.diagrama_id`, `vincular_legendas`).
+FUNCOES_DO_DIAGRAMA = frozenset({"titulo_do_diagrama", "legenda"})
 #: O tipo que cada função dá à área. A tabela é lida como texto, sem as réguas
 #: (`pagina.apagar_reguas`), e montada em linhas e colunas à parte (`tabelas`).
-TIPO_DA_FUNCAO = {"texto": TEXTO, "titulo": TEXTO, "cabecalho": TEXTO, "rodape": TEXTO,
-                  "numero_de_pagina": TEXTO, "nota": TEXTO, "legenda": TEXTO,
+TIPO_DA_FUNCAO = {"texto": TEXTO, "capitulo": TEXTO, "titulo": TEXTO, "cabecalho": TEXTO,
+                  "rodape": TEXTO, "numero_de_pagina": TEXTO, "nota": TEXTO,
+                  "titulo_do_diagrama": TEXTO, "legenda": TEXTO,
                   "diagrama": DIAGRAMA, "figura": IMAGEM, "tabela": TEXTO, "ignorar": IGNORAR}
 #: A função que escolher um tipo dá (até o passo F trazer a tabela como tipo próprio).
 FUNCAO_DO_TIPO = {TEXTO: "texto", DIAGRAMA: "diagrama", IMAGEM: "figura", IGNORAR: "ignorar"}
@@ -144,7 +155,8 @@ class Zona:
     ordem: Optional[int] = None
     #: Veio das áreas automáticas (o layout pode dividi-la; a do usuário, não).
     automatica: bool = False
-    #: O diagrama `dN` ao qual esta legenda pertence; vazio nas outras funções.
+    #: O diagrama `dN` ao qual esta legenda (ou título do diagrama) pertence; vazio nas
+    #: outras funções (`FUNCOES_DO_DIAGRAMA`).
     diagrama_id: Optional[str] = None
 
     def __post_init__(self):
@@ -154,7 +166,7 @@ class Zona:
             raise ValueError(f"Função de área desconhecida: {self.funcao!r}")
         if TIPO_DA_FUNCAO[self.funcao] != self.tipo:
             raise ValueError(f"A função {self.funcao!r} não é de uma área do tipo {self.tipo!r}")
-        if self.funcao != "legenda" and self.diagrama_id is not None:
+        if self.funcao not in FUNCOES_DO_DIAGRAMA and self.diagrama_id is not None:
             object.__setattr__(self, "diagrama_id", None)
 
     @property
@@ -345,7 +357,7 @@ def trocar_funcao(zonas: List[Zona], indice: int, funcao: str) -> None:
         raise ValueError(f"Função de área desconhecida: {funcao!r}")
     zonas[indice] = replace(zonas[indice], tipo=TIPO_DA_FUNCAO[funcao], funcao=funcao,
                             diagrama_id=(zonas[indice].diagrama_id
-                                         if funcao == "legenda" else None),
+                                         if funcao in FUNCOES_DO_DIAGRAMA else None),
                             automatica=False)
 
 
@@ -656,7 +668,8 @@ def _isolada(zona: Zona, zonas: Sequence[Zona], escala: float) -> bool:
 
 
 def vincular_legendas(zonas: Sequence[Zona], diagramas: Sequence) -> List[Zona]:
-    """Liga cada legenda ao diagrama `dN` geometricamente mais próximo.
+    """Liga cada legenda e cada título do diagrama ao diagrama `dN` geometricamente mais
+    próximo.
 
     O vínculo usa os diagramas lidos, cuja caixa é a do tabuleiro, e por isso sobrevive
     à reordenação das listas. Uma ligação existente a um diagrama da página é autoridade e
@@ -665,7 +678,7 @@ def vincular_legendas(zonas: Sequence[Zona], diagramas: Sequence) -> List[Zona]:
     ids = {d.id for d in diagramas if getattr(d, "id", "")}
     saida = []
     for zona in zonas:
-        if zona.funcao != "legenda":
+        if zona.funcao not in FUNCOES_DO_DIAGRAMA:
             saida.append(replace(zona, diagrama_id=None) if zona.diagrama_id else zona)
         elif zona.diagrama_id in ids:
             saida.append(zona)

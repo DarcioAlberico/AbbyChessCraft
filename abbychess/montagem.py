@@ -55,6 +55,9 @@ _ABRE_PALAVRA = frozenset("([{\"'“‘«¿¡")
 #: de manter cabeçalhos e rodapés (§12.1). `ignorar` sai sempre.
 FUNCOES_DE_MARGEM = ("cabecalho", "rodape", "numero_de_pagina")
 FORA_DA_EXPORTACAO = FUNCOES_DE_MARGEM + ("ignorar",)
+#: As funções de área que saem como título (`Paragrafo.titulo`): o capítulo sempre no
+#: nível 1; o título no 1 também, salvo num livro com capítulo marcado (`niveis_dos_titulos`).
+FUNCOES_DE_TITULO = ("capitulo", "titulo")
 
 
 @dataclass
@@ -584,6 +587,21 @@ class ParagrafoExportado(Paragrafo):
     sublinhado: List[Tuple[int, int]] = field(default_factory=list)
     #: A ordem da área de onde ele veio, quando o usuário as ordenou.
     ordem_da_area: Optional[int] = None
+    #: A função da área de onde ele veio ("capitulo", "titulo", "legenda"...); vazia sem
+    #: áreas (a página lida inteira).
+    funcao: str = ""
+
+
+def niveis_dos_titulos(paginas: Sequence[PaginaExtraida]) -> None:
+    """No livro com algum capítulo marcado (área `capitulo`), o título (área `titulo`) é de
+    seção: desce ao nível 2 e deixa de abrir capítulo no EPUB, no DOCX e no sumário. Sem
+    capítulo marcado, o título continua no nível 1, como antes de haver a função."""
+    blocos = [b for p in paginas for b in p.blocos if isinstance(b, ParagrafoExportado)]
+    if not any(b.funcao == "capitulo" for b in blocos):
+        return
+    for bloco in blocos:
+        if bloco.funcao == "titulo":
+            bloco.nivel = 2
 
 
 def _juntar_entre_paginas(paginas: Sequence[PaginaExtraida]) -> None:
@@ -690,7 +708,8 @@ def _paragrafos_por_trecho(boxes: Sequence[BoxEntry], cortes: Sequence[int] = ()
 
     Com a `Estrutura`, também abre parágrafo onde a função da área muda (o título, a
     nota, a legenda) e onde o Documento pediu (`paragrafo_antes`); a linha de área
-    `titulo` sai como título de capítulo (o `<h1>` do sumário)."""
+    `capitulo` ou `titulo` sai como título de capítulo (o `<h1>` do sumário; o título desce
+    ao nível 2 no livro com capítulo marcado, `niveis_dos_titulos`)."""
     linhas = _linhas(boxes, leitura, estrutura)
     if not linhas:
         return []
@@ -725,11 +744,11 @@ def _abre_paragrafo(anterior: _Linha, linha: _Linha, passo: float, cortes: Seque
 def _paragrafo_do_grupo(g: List[_Linha], manter_quebras: bool
                         ) -> Tuple[Tuple[int, int], Paragrafo]:
     texto, negrito, italico, duvidosos, sublinhado = _juntar(g, manter_quebras)
-    titulo = g[0].funcao == "titulo"
+    titulo = g[0].funcao in FUNCOES_DE_TITULO
     return (g[0].trecho, ParagrafoExportado(
         texto, titulo=titulo, nivel=1 if titulo else 2, negrito=negrito, italico=italico,
         topo=g[0].topo, pe=g[-1].pe, duvidosos=duvidosos, sublinhado=sublinhado,
-        ordem_da_area=g[0].ordem))
+        ordem_da_area=g[0].ordem, funcao=g[0].funcao or ""))
 
 
 def _figura(imagem: Image.Image, caixa: Tuple[int, int, int, int],
@@ -967,7 +986,7 @@ def titulos_das_paginas(projeto: ProjetoDeLivro, indices: Sequence[int],
     for indice in indices:
         entries, estrutura = (estruturas[indice] if estruturas is not None
                               else Estrutura.da_pagina(projeto.carregar_modelo(indice)))
-        do_titulo = [b for b in entries if estrutura.funcao(b) == "titulo"]
+        do_titulo = [b for b in entries if estrutura.funcao(b) in FUNCOES_DE_TITULO]
         if not do_titulo:
             continue
         for _trecho, paragrafo in _paragrafos_por_trecho(do_titulo, (), OrdemDeLeitura(), estrutura):

@@ -61,6 +61,8 @@ CORPO_MINIMO, CORPO_MAXIMO = 7, 28
 CORPO_DO_ENCAIXE = 9
 #: As funções em cinza pequeno, que Ctrl+Shift+H oculta.
 MARGENS = {"cabecalho", "rodape", "numero_de_pagina"}
+#: (corpo, espaço antes do bloco) do capítulo e do título, em corpos do texto montado.
+TITULOS = {"capitulo": (1.6, 1.4), "titulo": (1.3, 0.9)}
 FUNDO_DE_BAIXA_CONFIANCA = estilo.FUNDO_DE_BAIXA_CONFIANCA
 FUNDO_DO_ATUAL = estilo.FUNDO_DO_ATUAL
 #: O fundo das palavras da sessão aberta: o texto ainda não confirmado (§6.3).
@@ -434,14 +436,14 @@ class VistaDoDocumento(QTextEdit):
         formato = QTextBlockFormat()
         formato.setNonBreakableLines(True)     # a linha impressa nunca quebra (U-13)
         if not continua:
-            formato.setTopMargin(self._corpo_montado * (0.9 if funcao == "titulo" else 0.5))
+            formato.setTopMargin(self._corpo_montado * TITULOS.get(funcao, (0, 0.5))[1])
         return formato
 
     def _formato_do_caractere(self, funcao: str) -> QTextCharFormat:
         formato = QTextCharFormat()
-        if funcao == "titulo":
+        if funcao in TITULOS:
             formato.setFontWeight(QFont.Weight.Bold)
-            formato.setFontPointSize(self._corpo_montado * 1.3)
+            formato.setFontPointSize(self._corpo_montado * TITULOS[funcao][0])
         elif funcao in MARGENS:
             formato.setForeground(estilo.CINZA)
             formato.setFontPointSize(max(CORPO_MINIMO, self._corpo_montado * 0.8))

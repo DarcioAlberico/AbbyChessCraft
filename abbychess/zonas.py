@@ -636,6 +636,8 @@ def depois_de_ler(zonas: Sequence[Zona], boxes: Sequence[BoxEntry], tabuleiros: 
     ao diagrama e a nota chegam ao Documento e à exportação (o sumário) sem o usuário abrir
     o modo Áreas. Com áreas, as automáticas reclassificadas pelo texto lido; a do usuário
     fica como está."""
+    tabuleiros = list(tabuleiros)
+    zonas = sem_diagramas_vencidos(zonas, tabuleiros)
     if zonas:
         return reclassificar_automaticas(zonas, boxes, largura, altura)
     lidos = [b for b in boxes if b.char]
@@ -913,6 +915,26 @@ def filtrar(boxes: Sequence[BoxEntry], tabuleiros: Sequence[Caixa],
     return texto, _tabuleiros_das_areas(tabuleiros, zonas)
 
 
+def sem_diagramas_vencidos(zonas: Sequence[Zona], tabuleiros: Sequence[Caixa]) -> List[Zona]:
+    """As áreas sem as automáticas de diagrama em que a detecção não acha mais tabuleiro.
+
+    **A área automática guardava o erro da detecção para sempre.** Ela nasce de um tabuleiro
+    achado (`automaticas`); se ele era falso, como o "ryt" em negrito do título da p. 10 do
+    Aagaard (*A Matter of Endgame Technique*), a área ficava gravada, e a de diagrama sem
+    tabuleiro dentro vira, ela mesma, o tabuleiro (`_tabuleiros_das_areas`): reconhecer a
+    página de novo, já com a detecção corrigida, devolvia o mesmo diagrama de 25 peças.
+
+    Cai só a automática. A do usuário (desenhada, movida, esticada ou com o tipo trocado, que
+    deixa de ser automática) diz que ali há diagrama mesmo que a detecção não ache."""
+    tabuleiros = list(tabuleiros)
+
+    def vencida(z: Zona) -> bool:
+        return (z.automatica and z.tipo == DIAGRAMA
+                and not any(z.contem((t[0] + t[2]) / 2, (t[1] + t[3]) / 2) for t in tabuleiros))
+
+    return [z for z in zonas if not vencida(z)]
+
+
 def _tabuleiros_das_areas(tabuleiros: Sequence[Caixa], zonas: Sequence[Zona]) -> List[Caixa]:
     """Cada área de diagrama dá os tabuleiros achados dentro dela, onde o diagrama vence, ou
     a própria área, se não achou nenhum e o diagrama vence no centro dela; sem repetir."""
@@ -956,5 +978,8 @@ def segmentar_com_zonas(imagem, zonas: Sequence[Zona], leitor=None):
     if not any(z.tipo in (TEXTO, DIAGRAMA) for z in zonas):     # só figura e ignorar: nada a ler
         return PaginaSegmentada([], [])
     bruta = segmentar_tudo(imagem, leitor)
+    # A automática vencida sai já aqui, e não só ao gravar (`depois_de_ler`): o texto que ela
+    # cobria é lido nesta mesma leitura.
+    zonas = sem_diagramas_vencidos(zonas, bruta.tabuleiros)
     boxes, tabuleiros = filtrar(bruta.boxes, bruta.tabuleiros, zonas)
     return PaginaSegmentada(BoxService.sort_boxes_reading_order(boxes), tabuleiros)

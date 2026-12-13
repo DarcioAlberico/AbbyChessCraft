@@ -680,8 +680,9 @@ def test_o_f5_sem_leitura_nao_mexe_e_reclassifica_pela_altura_das_letras_lidas()
     lidos = _boxes_de("Diagrama 5.", 20, 410) + _boxes_de("Diagrama 6.", 20, 500)
     sem_leitura = [BoxEntry("", b.x1, b.y1, b.x2, b.y2) for b in lidos]
     zonas = [diagrama, perto, longe]
-    assert zn.depois_de_ler(zonas, sem_leitura, [], [], 2000, 1000) == zonas
-    assert [z.funcao for z in zn.depois_de_ler(zonas, lidos, [], [], 2000, 1000)] == [
+    tabuleiro = [(40, 120, 680, 380)]              # o que fez a área: sem ele, ela cairia
+    assert zn.depois_de_ler(zonas, sem_leitura, tabuleiro, [], 2000, 1000) == zonas
+    assert [z.funcao for z in zn.depois_de_ler(zonas, lidos, tabuleiro, [], 2000, 1000)] == [
         "diagrama", "titulo_do_diagrama", "texto"]
 
 
@@ -773,6 +774,44 @@ def test_cada_area_de_diagrama_da_o_tabuleiro_de_dentro_ou_a_si_mesma():
     achado = (1020, 410, 1380, 770)
     _, tabuleiros = zn.filtrar([], [achado], [sem_achado, com_achado] + ignorar)
     assert tabuleiros == [sem_achado.caixa, achado]
+
+
+def test_a_area_automatica_de_diagrama_sem_tabuleiro_achado_cai():
+    """A que a detecção errada deixou (o "ryt" do título, Aagaard p. 10) cai; a com o tabuleiro
+    achado dentro e a do usuário, mesmo sem achado, ficam, e a de texto também."""
+    vencida = zn.Zona(zn.DIAGRAMA, 1419, 276, 1605, 458, automatica=True)
+    achada = zn.Zona(zn.DIAGRAMA, 300, 900, 900, 1500, automatica=True)
+    do_usuario = zn.Zona(zn.DIAGRAMA, 1000, 900, 1600, 1500)
+    texto = zn.Zona(zn.TEXTO, 224, 232, 1882, 455, automatica=True)
+    zonas = [texto, vencida, achada, do_usuario]
+
+    assert zn.sem_diagramas_vencidos(zonas, [(330, 930, 870, 1470)]) == [
+        texto, achada, do_usuario]
+
+
+def test_o_texto_debaixo_da_area_automatica_vencida_e_lido_e_ela_nao_vira_tabuleiro(imagem):
+    boxes = pg.segmentar(imagem)
+    largura, altura = imagem.size
+    tudo = zn.Zona(zn.TEXTO, 0, 0, largura, altura)
+    a_direita = zn.Zona(zn.DIAGRAMA, 200, 0, largura, altura, automatica=True)
+
+    segmentada = zn.segmentar_com_zonas(imagem, [tudo, a_direita])
+
+    assert segmentada.tabuleiros == []
+    assert len(segmentada.boxes) == len(boxes)
+
+
+def test_depois_de_ler_a_area_automatica_de_diagrama_sem_tabuleiro_sai_do_projeto():
+    boxes = _boxes_de("You dont have to read everything", 100, 300, altura=20, passo=12)
+    titulo = zn.Zona(zn.TEXTO, 90, 290, 520, 330, funcao="capitulo", automatica=True)
+    vencida = zn.Zona(zn.DIAGRAMA, 300, 280, 400, 340, automatica=True)
+    do_usuario = zn.Zona(zn.DIAGRAMA, 100, 500, 500, 900)
+
+    depois = zn.depois_de_ler([titulo, vencida, do_usuario], boxes, [], [], 1000, 1000)
+
+    diagramas = [z for z in depois if z.tipo == zn.DIAGRAMA]
+    assert [z.caixa for z in diagramas] == [do_usuario.caixa]
+    assert any(z.tipo == zn.TEXTO for z in depois)
 
 
 def test_o_paragrafo_junta_linhas_a_ate_1_2_letra_e_o_recuo_de_1_2_abre_outro():

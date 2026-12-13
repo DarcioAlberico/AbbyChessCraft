@@ -133,6 +133,7 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         self.visor.snip_desenhado.connect(self.snip.acrescentar)
         self.visor.snip_voltar.connect(self.snip.voltar)
         self.visor.snip_concluido.connect(self.concluir_o_snip)
+        self.visor.snip_funcao.connect(self.snip.escolher_funcao)
         self.eventos.ligar("snip_mudou", self.redesenhar_o_snip)
         self.visor.box_alternado.connect(p.alternar_na_selecao)
         self.visor.diagrama_clicado.connect(self.conferencia.clicado)
@@ -495,8 +496,8 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         elif sim:
             self.statusBar().showMessage(
                 "Editor de áreas: arraste para desenhar, dentro para mover, na borda para "
-                "esticar; a letra troca a função (T texto, H título, C cabeçalho, R rodapé, "
-                "L legenda, X ignorar… ou o botão direito); Del apaga. "
+                "esticar; a letra troca a função (T texto, K capítulo, H título, G título do "
+                "diagrama, L legenda, X ignorar… ou o botão direito); Del apaga. "
                 + teclado.com_teclas("{reconhecer_pagina} reconhece pelas áreas."), 10000)
         else:
             self.statusBar().showMessage("Editor de áreas desligado.", 5000)

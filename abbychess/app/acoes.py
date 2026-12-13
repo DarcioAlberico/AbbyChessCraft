@@ -10,7 +10,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QLabel, QSpinBox, QToolBar
 
-from abbychess.app import icones, teclado
+from abbychess.app import icones, snip_na_imagem, teclado
 
 
 def montar(janela) -> None:
@@ -232,7 +232,10 @@ def montar(janela) -> None:
     teclado.dica(j.acao_snip, "Snip ({snip}): arraste em volta de cada pedaço da página na "
                               "ordem em que ela se lê; Enter aplica, Backspace tira o último, "
                               "{fechar_sobreposicao} cancela. Cada pedaço vira uma área, e o "
-                              "Documento passa a ler nessa ordem; {desfazer} desfaz.")
+                              "Documento passa a ler nessa ordem; {desfazer} desfaz. A seta "
+                              "ao lado escolhe a função dos próximos pedaços (capítulo, "
+                              "título, título do diagrama, legenda…).")
+    snip_na_imagem.montar_o_menu(j, barra)
     j.acao_areas_auto = acao(j, "areas_automaticas", j.areas.automaticas,
                              texto="Refazer as áreas automáticas")
     j.acao_reconhecer_zona = acao(j, "reconhecer_zona", j.areas.reconhecer_atual,
@@ -243,9 +246,10 @@ def montar(janela) -> None:
                                       widgets=[j.visor])
     j.acao_aplicar_modelo_areas = acao(j, "aplicar_modelo_areas", j.aplicar_modelo_de_areas,
                                        widgets=[j.visor])
-    funcoes = (("funcao_texto", "texto"), ("funcao_titulo", "titulo"),
-               ("funcao_cabecalho", "cabecalho"), ("funcao_rodape", "rodape"),
-               ("funcao_numero", "numero_de_pagina"), ("funcao_nota", "nota"),
+    funcoes = (("funcao_texto", "texto"), ("funcao_capitulo", "capitulo"),
+               ("funcao_titulo", "titulo"), ("funcao_cabecalho", "cabecalho"),
+               ("funcao_rodape", "rodape"), ("funcao_numero", "numero_de_pagina"),
+               ("funcao_nota", "nota"), ("funcao_titulo_do_diagrama", "titulo_do_diagrama"),
                ("funcao_legenda", "legenda"), ("funcao_diagrama", "diagrama"),
                ("funcao_imagem", "figura"), ("funcao_tabela", "tabela"),
                ("funcao_ignorar", "ignorar"))

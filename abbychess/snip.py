@@ -10,7 +10,9 @@ As regras (`aplicar`):
 - **o retângulo é uma área do usuário**: o layout não a divide, e ela vale sobre a automática
   onde as duas se cobrem (`zonas.zona_que_vale`);
 - **a função vem da área que ela cobre**: o snip sobre um título continua título (a área da
-  maioria dos glifos dele, se for de texto);
+  maioria dos glifos dele, se for de texto), salvo se o usuário escolheu a função dele (o menu
+  do botão, ou K capítulo, H título, G título do diagrama, L legenda… com o Snip ligado:
+  `FUNCOES_DO_SNIP`);
 - **o diagrama, a figura e a tabela não viram texto**: a área deles fica, e entra logo depois
   do snip que contém o centro dela;
 - **a área de texto que perdeu todos os glifos para os snips sai**; a que guardou algum fica,
@@ -34,15 +36,22 @@ from abbychess import zonas as zn
 
 Caixa = Tuple[int, int, int, int]
 
+#: As funções que o usuário pode dar a um snip: as de texto (o snip é uma área de texto).
+FUNCOES_DO_SNIP = tuple(f for f in zn.FUNCOES if zn.TIPO_DA_FUNCAO[f] == zn.TEXTO)
+
 
 def aplicar(zonas: Sequence[zn.Zona], caixas: Sequence[Caixa], boxes: Sequence[BoxEntry],
-            largura: int, altura: int, numeros: Dict[str, int]) -> List[zn.Zona]:
+            largura: int, altura: int, numeros: Dict[str, int],
+            funcoes: Sequence[Optional[str]] = ()) -> List[zn.Zona]:
     """As áreas da página com os snips `caixas` (na ordem de leitura) e a ordem de todas
-    gravada. `numeros` é a ordem de agora ({id: número}, `texto.numeros_das_areas`). Levanta
-    `ValueError` se um snip é pequeno demais ou cai fora da página."""
+    gravada. `numeros` é a ordem de agora ({id: número}, `texto.numeros_das_areas`);
+    `funcoes`, a função escolhida para cada snip (`None` ou faltando: a da área que ele cobre).
+    Levanta `ValueError` se um snip é pequeno demais ou cai fora da página, ou se a função não
+    é de texto."""
     antigas = list(zonas)
-    snips = [_com_a_funcao(zn.nova(zn.TEXTO, c, largura, altura), antigas, boxes)
-             for c in caixas]
+    escolhidas = list(funcoes) + [None] * (len(caixas) - len(funcoes))
+    snips = [_com_a_escolhida(zn.nova(zn.TEXTO, c, largura, altura), f, antigas, boxes)
+             for c, f in zip(caixas, escolhidas)]
     ficam, cobertas = _as_que_ficam(antigas, snips, boxes)
     grupo = _o_grupo(snips, ficam)
     resto = sorted((z for z in ficam if z not in grupo), key=lambda z: _posicao(z, numeros))
@@ -54,6 +63,16 @@ def aplicar(zonas: Sequence[zn.Zona], caixas: Sequence[Caixa], boxes: Sequence[B
 def _centro(caixa) -> Tuple[float, float]:
     """O centro de uma área ou de um glifo."""
     return (caixa.x1 + caixa.x2) / 2, (caixa.y1 + caixa.y2) / 2
+
+
+def _com_a_escolhida(snip: zn.Zona, funcao: Optional[str], antigas: Sequence[zn.Zona],
+                     boxes: Sequence[BoxEntry]) -> zn.Zona:
+    """O snip com a função que o usuário escolheu; sem escolha, a da área que ele cobre."""
+    if funcao is None:
+        return _com_a_funcao(snip, antigas, boxes)
+    if funcao not in FUNCOES_DO_SNIP:
+        raise ValueError(f"O snip é de texto; a função {funcao!r} não é.")
+    return replace(snip, funcao=funcao)
 
 
 def _com_a_funcao(snip: zn.Zona, antigas: Sequence[zn.Zona],
@@ -148,6 +167,11 @@ def _posicao(zona: zn.Zona, numeros: Dict[str, int]) -> Tuple[int, int, int]:
     return (0, numero, 0) if numero is not None else (1, zona.y1, zona.x1)
 
 
+#: As letras do Snip ligado (`app/snip_na_imagem.TECLAS_DA_FUNCAO`), no aviso de ligar.
+AS_LETRAS = ("Antes do arraste: K capítulo, H título, G título do diagrama, L legenda, T texto, "
+             "A automática.")
+
+
 class SnipDaPagina:
     """A ferramenta na página aberta: os retângulos desenhados até agora e o fim. Fala pelos
     `Eventos` da página (`snip_mudou`), e o fim é uma transação do desfazer do layout."""
@@ -157,15 +181,30 @@ class SnipDaPagina:
         self.pagina = layout.pagina
         #: Os retângulos desenhados, na ordem (em pixels da página).
         self.caixas: List[Caixa] = []
+        #: A função escolhida para cada retângulo (`None`: a da área que ele cobre).
+        self.funcoes: List[Optional[str]] = []
+        #: A função dos próximos retângulos (o menu do botão, as letras); `None`: automática.
+        self.funcao_seguinte: Optional[str] = None
         self.ligado = False
         self.pagina.eventos.ligar("pagina_trocou", self._pagina_trocou)
 
     def ligar(self) -> None:
-        self.ligado, self.caixas = True, []
+        """Liga com a função dos próximos que já estiver escolhida (o menu liga o Snip)."""
+        self.ligado, self.caixas, self.funcoes = True, [], []
         self.pagina.eventos.emitir("snip_mudou")
         self.pagina._avisar("Snip: arraste em volta de cada pedaço da página na ordem de "
                             "leitura; Enter aplica, Backspace tira o último, "
-                            "{fechar_sobreposicao} cancela.", 0)
+                            "{fechar_sobreposicao} cancela. " + AS_LETRAS, 0)
+
+    def escolher_funcao(self, funcao: Optional[str]) -> None:
+        """A função dos próximos retângulos; `None` (ou vazia): a da área que cada um cobre."""
+        funcao = funcao or None
+        if funcao is not None and funcao not in FUNCOES_DO_SNIP:
+            raise ValueError(f"O snip é de texto; a função {funcao!r} não é.")
+        self.funcao_seguinte = funcao
+        self.pagina.eventos.emitir("snip_mudou")
+        nome = zn.NOMES_DAS_FUNCOES[funcao].lower() if funcao else "automática (a da área)"
+        self.pagina._avisar(f"Snip: os próximos pedaços como {nome}.", 0)
 
     def acrescentar(self, x1: int, y1: int, x2: int, y2: int) -> None:
         p = self.pagina
@@ -178,13 +217,17 @@ class SnipDaPagina:
             p._avisar(f"Snip: {erro}", 5000)
             return
         self.caixas.append(z.caixa)
+        self.funcoes.append(self.funcao_seguinte)
         p.eventos.emitir("snip_mudou")
-        p._avisar(f"Snip {len(self.caixas)} marcado · o próximo, ou Enter aplica · Backspace tira "
-                  "o último · {fechar_sobreposicao} cancela.", 0)
+        como = (f" como {zn.NOMES_DAS_FUNCOES[self.funcao_seguinte].lower()}"
+                if self.funcao_seguinte else "")
+        p._avisar(f"Snip {len(self.caixas)} marcado{como} · o próximo, ou Enter aplica · "
+                  "Backspace tira o último · {fechar_sobreposicao} cancela.", 0)
 
     def voltar(self) -> None:
         if self.caixas:
             self.caixas.pop()
+            self.funcoes.pop()
             self.pagina.eventos.emitir("snip_mudou")
             self.pagina._avisar(f"Snip: {len(self.caixas)} marcado(s).", 4000)
 
@@ -192,13 +235,14 @@ class SnipDaPagina:
         """Esc: os retângulos somem e nada muda na página."""
         if self.caixas:
             self.pagina._avisar("Snip cancelado: a ordem ficou como estava.", 4000)
-        self.caixas = []
+        self.caixas, self.funcoes, self.funcao_seguinte = [], [], None
         self.pagina.eventos.emitir("snip_mudou")
 
     def concluir(self) -> bool:
         """Os retângulos viram as áreas da página, na ordem marcada (um passo do desfazer).
         Verdadeiro se mudou alguma coisa."""
-        caixas, self.caixas, self.ligado = self.caixas, [], False
+        caixas, funcoes = self.caixas, self.funcoes
+        self.caixas, self.funcoes, self.funcao_seguinte, self.ligado = [], [], None, False
         p = self.pagina
         p.eventos.emitir("snip_mudou")
         if not caixas or p.imagem is None:
@@ -212,7 +256,7 @@ class SnipDaPagina:
         # O cabeçalho e o rodapé corridos que o livro aprendeu, nas áreas automáticas: o snip
         # em volta do cabeçalho herda "cabeçalho", não o "título" da regra local.
         base = self.layout.com_as_margens_aprendidas(base)
-        zonas = aplicar(base, caixas, boxes, largura, altura, numeros)
+        zonas = aplicar(base, caixas, boxes, largura, altura, numeros, funcoes)
         diagramas = list(p.modelo.diagramas) if p.modelo is not None else []
         self.layout.substituir(zn.vincular_legendas(zn.com_ids(zonas), diagramas),
                                "Snip: ordem de leitura")
@@ -221,5 +265,5 @@ class SnipDaPagina:
 
     def _pagina_trocou(self) -> None:
         if self.caixas:
-            self.caixas = []
+            self.caixas, self.funcoes = [], []
             self.pagina.eventos.emitir("snip_mudou")

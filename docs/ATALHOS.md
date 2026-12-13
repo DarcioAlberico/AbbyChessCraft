@@ -96,6 +96,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 |---|---|---|---|---|
 | Aplicar o modelo de áreas a páginas… | — | — | imagem_areas | F |
 | Função da zona: cabeçalho | C | C | imagem_areas | F |
+| Função da zona: capítulo | K | K | imagem_areas | CAP |
 | Função da zona: diagrama | D | D | imagem_areas | F |
 | Função da zona: ignorar | X | X | imagem_areas | F |
 | Função da zona: imagem | I | I | imagem_areas | F |
@@ -106,6 +107,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Função da zona: tabela | B | B | imagem_areas | F |
 | Função da zona: texto | T | T | imagem_areas | F |
 | Função da zona: título | H | H | imagem_areas | F |
+| Função da zona: título do diagrama | G | G | imagem_areas | CAP |
 | Ordenar áreas | — | — | imagem_areas | F |
 | Reconhecer só a zona escolhida | Ctrl+Shift+R | Ctrl+Shift+B | imagem_areas | F |
 | Salvar modelo de áreas | — | — | imagem_areas | F |

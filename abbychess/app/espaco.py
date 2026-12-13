@@ -174,6 +174,7 @@ class EspacoDeTrabalho:
         self.editor_de_area = EditorDeArea()
         self.editor_de_area.funcao_escolhida.connect(self.areas.trocar_funcao_atual)
         self.editor_de_area.ordem_escolhida.connect(self.areas.levar_a_atual_ao_numero)
+        self.editor_de_area.diagrama_escolhido.connect(self.areas.ligar_a_atual_ao_diagrama)
         self.visor.zona_escolhida.connect(self._area_escolhida)   # depois do `areas.escolher`
         self.inspetor = PainelDoInspetor(ControladorDaFila.MODOS,
                                          {"glifo": self.treino, "palavra": self.verificacao,

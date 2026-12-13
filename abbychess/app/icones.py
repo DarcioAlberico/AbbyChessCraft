@@ -31,7 +31,7 @@ DA_JANELA: Dict[str, str] = {
     "acao_reconhecer": "scan-text", "acao_reler": "refresh-cw", "acao_lote": "book-open-check",
     "acao_ajustar": "maximize", "acao_zoom_mais": "zoom-in", "acao_zoom_menos": "zoom-out",
     "acao_modo_treino": "square-dashed-mouse-pointer", "acao_areas": "layout-dashboard",
-    "acao_borracha": "eraser",
+    "acao_borracha": "eraser", "acao_snip": "scissors",
     "acao_diagramas": "grid-3x3", "acao_realce": "highlighter", "acao_margens": "panel-top",
 }
 #: Os lados rasterizados: o Qt escolhe o mais perto do pedido vezes a densidade da tela.
@@ -54,7 +54,7 @@ def _pixmap(svg: bytes, lado: int) -> QPixmap:
 
 #: O modo do arraste do visor -> o ícone da ação dele (o cursor de cada modo, CA-U2).
 DOS_MODOS = {"treino": DA_JANELA["acao_modo_treino"], "areas": DA_JANELA["acao_areas"],
-             "borracha": DA_JANELA["acao_borracha"]}
+             "borracha": DA_JANELA["acao_borracha"], "snip": DA_JANELA["acao_snip"]}
 #: O cursor do modo: 32 px, a mira no canto de cima (o ponto quente) e o ícone embaixo.
 LADO_DO_CURSOR, MIRA = 32, 7
 

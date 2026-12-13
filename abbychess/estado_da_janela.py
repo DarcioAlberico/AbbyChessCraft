@@ -134,6 +134,8 @@ def calcular(p, livro, vista: Vista) -> EstadoDaJanela:
         "acao_areas": _primeiro(tem),
         # A borracha é uma operação de página: vale quando elas valem (o motivo é o delas).
         "acao_borracha": _primeiro(tem, (paginas_mudam, paginas[0][0])),
+        # O Snip vale antes de ler: as áreas do usuário ficam na leitura.
+        "acao_snip": _primeiro(tem),
         "acao_areas_auto": _primeiro(tem, areas),
         "acao_reconhecer_zona": area_atual,
         "acoes_das_funcoes": area_atual,

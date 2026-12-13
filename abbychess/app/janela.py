@@ -36,6 +36,7 @@ from PySide6.QtCore import QByteArray, QSettings, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QInputDialog, QMainWindow
 
 from abbychess import avisos as av
+from abbychess.snip import SnipDaPagina
 from abbychess.app import acessibilidade, acoes, dialogos, opcoes, recentes, teclado
 from abbychess.app.imagens import qimage_da_pagina
 from abbychess.app.indicador_do_foco import IndicadorDoFoco
@@ -90,6 +91,7 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         self.eventos = Eventos()
         self.pagina = ControladorDePagina(self.eventos, self.executor)
         self.areas = controlador_de_layout.ControladorDeLayout(self.pagina)
+        self.snip = SnipDaPagina(self.areas)
         self.verificador = ControladorDeVerificacao(self.pagina)
         self.conferencia = controlador_de_diagramas.ControladorDeDiagramas(self.pagina)
         self.livro = controlador_do_livro.ControladorDoLivro(self.pagina)
@@ -128,6 +130,10 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         self.visor.juntar_com.connect(p.juntar_com)
         self.visor.area_desenhada.connect(p.marcar)
         self.visor.borracha_desenhada.connect(self._apagar_mancha)
+        self.visor.snip_desenhado.connect(self.snip.acrescentar)
+        self.visor.snip_voltar.connect(self.snip.voltar)
+        self.visor.snip_concluido.connect(self.concluir_o_snip)
+        self.eventos.ligar("snip_mudou", self.redesenhar_o_snip)
         self.visor.box_alternado.connect(p.alternar_na_selecao)
         self.visor.diagrama_clicado.connect(self.conferencia.clicado)
         self.visor.zona_desenhada.connect(self.areas.desenhar)

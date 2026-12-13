@@ -433,6 +433,13 @@ desfaz com um Ctrl+Z; a partir do passo J, a exportação reflete a mudança (ve
 nelas; resolução diferente é recusada.
 **CA-5.5** Ordenar 4 zonas sintéticas na ordem inversa muda a ordem do Documento; Esc no meio
 deixa a ordem como estava.
+**CA-5.6** (Snip, 2026-12-13) Com o Snip ligado (botão da tesoura, Ctrl+Shift+O), cada
+arraste na Imagem marca um pedaço numerado; Backspace tira o último, Enter (ou o botão de novo)
+aplica num passo do desfazer, Esc cancela sem mudar a página. Cada pedaço vira uma área de texto
+do usuário (com a função da área que cobria) e o Documento lê na ordem marcada; o diagrama, a
+figura e a tabela dentro de um pedaço ficam com o tipo deles e entram logo depois dele; a área
+de texto que perdeu todos os glifos sai; o que não foi marcado mantém o lugar antes ou depois
+do grupo. A regra é `abbychess/snip.py` (`tests/test_snip.py`, `tests/test_snip_na_janela.py`).
 
 ## 6. O Documento
 

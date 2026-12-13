@@ -13,7 +13,9 @@ As regras (`aplicar`):
   maioria dos glifos dele, se for de texto);
 - **o diagrama, a figura e a tabela não viram texto**: a área deles fica, e entra logo depois
   do snip que contém o centro dela;
-- **a área de texto que perdeu todos os glifos para os snips sai**; a que guardou algum fica;
+- **a área de texto que perdeu todos os glifos para os snips sai**; a que guardou algum fica,
+  salvo se ela, ficando, tomaria de volta um glifo de dentro de um snip (a do usuário menor
+  que ele, como a de um Snip anterior refeito por cima): essa sai também;
 - **o que não foi marcado mantém o lugar**: o grupo dos snips entra onde estava a primeira área
   que eles cobriram, e as outras seguem a ordem que tinham (o cabeçalho continua antes, o
   rodapé depois).
@@ -72,16 +74,40 @@ def _as_que_ficam(antigas: List[zn.Zona], snips: List[zn.Zona],
     perdeu glifos para os snips e a não-texto com o centro dentro de um snip."""
     tinha, guarda, perdeu = _os_glifos_de_cada(antigas, snips, boxes)
     ficam = [z for z in antigas if z.tipo != zn.TEXTO or id(z) in guarda or id(z) not in tinha]
+    ficam = _sem_as_que_tomam_dos_snips(ficam, snips, boxes)
     return ficam, [z for z in antigas if _coberta(z, snips, perdeu)]
+
+
+def _sem_as_que_tomam_dos_snips(ficam: List[zn.Zona], snips: List[zn.Zona],
+                                boxes: Sequence[BoxEntry]) -> List[zn.Zona]:
+    """Sem as áreas de texto que, ficando, tomariam um glifo de dentro de um snip: a do
+    usuário menor que ele (a de um Snip anterior, refeito por cima) vale sobre ele no
+    Documento (`zonas.zona_que_vale`). Ela sai; o glifo dela fora dos snips fica sem área e
+    mantém o lugar."""
+    dentro = [(x, y) for x, y in map(_centro, boxes) if zn.zona_que_vale(snips, x, y)]
+    while True:
+        tomam = _as_que_tomam(dentro, snips, ficam)
+        if not tomam:
+            return ficam
+        ficam = [z for z in ficam if id(z) not in tomam]
+
+
+def _as_que_tomam(dentro, snips: List[zn.Zona], ficam: List[zn.Zona]) -> set:
+    """Os ids das áreas de texto de `ficam` que valem, no Documento, num dos pontos `dentro`."""
+    vencedoras = (zn.zona_que_vale(snips + ficam, x, y) for x, y in dentro)
+    return {id(z) for z in vencedoras
+            if z is not None and z.tipo == zn.TEXTO and not any(z is s for s in snips)}
 
 
 def _os_glifos_de_cada(antigas: List[zn.Zona], snips: List[zn.Zona],
                        boxes: Sequence[BoxEntry]) -> Tuple[set, set, set]:
     """Os ids das áreas antigas (as que valiam para algum glifo; as que valem ainda com os
-    snips; as que perderam algum para eles). O id do None, que entra junto, não é de área."""
+    snips; as que perderam algum para eles). O glifo dentro de um snip é dele, mesmo sob uma
+    área antiga menor. O id do None, que entra junto, não é de área."""
     centros = [_centro(b) for b in boxes]
     antes = [zn.zona_que_vale(antigas, x, y) for x, y in centros]
-    depois = [zn.zona_que_vale(snips + antigas, x, y) for x, y in centros]
+    depois = [zn.zona_que_vale(snips, x, y) or zn.zona_que_vale(antigas, x, y)
+              for x, y in centros]
     tinha = {id(z) for z in antes}
     guarda = {id(z) for z in depois}
     perdeu = {id(a) for a, d in zip(antes, depois) if d is not a}

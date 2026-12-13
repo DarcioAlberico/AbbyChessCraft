@@ -263,9 +263,18 @@ def area_do_tabuleiro(zonas: Sequence[Zona], caixa) -> Optional[Zona]:
 
 
 def ordem_do_tabuleiro(zonas: Sequence[Zona], caixa) -> Optional[int]:
-    """A ordem da área de diagrama do tabuleiro."""
+    """A vez do tabuleiro na ordem das áreas: a da área de texto que o contém e vem logo antes
+    da área de diagrama dele (o snip em volta das estrelas, do diagrama e da solução), para que
+    ele fique entre as linhas dela, no lugar em que a página o lê; senão, a da área de
+    diagrama. Os itens com a mesma vez guardam a ordem em que já estavam
+    (`na_ordem_das_areas` é estável)."""
     area = area_do_tabuleiro(zonas, caixa)
-    return None if area is None else area.ordem
+    if area is None or area.ordem is None:
+        return None
+    x, y = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
+    antes = [z.ordem for z in zonas if z.tipo == TEXTO and z.ordem is not None
+             and z.ordem < area.ordem and z.contem(x, y)]
+    return max(antes) if antes else area.ordem
 
 
 def zona_da_maioria(zonas: Sequence[Zona], boxes: Sequence[BoxEntry]) -> Optional[Zona]:

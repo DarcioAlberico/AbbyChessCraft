@@ -93,9 +93,18 @@ RAZAO_DO_TITULO = 1.3
 RAZAO_DA_NOTA = 0.82
 RECUO_DE_PARAGRAFO = 1.2
 
-_INICIO_DA_LEGENDA = re.compile(r"^\s*(?:diagrama|diagram|teste|test|exerc[ií]cio|exercise)\b",
-                                re.IGNORECASE)
+_INICIO_DA_LEGENDA = re.compile(
+    r"^\s*(?:(?:diagrama|diagram|teste|test|exerc[ií]cio|exercise)\b|diag\.\s*\d)",
+    re.IGNORECASE)
 _SO_O_NUMERO = re.compile(r"^\s*\d+\.?\s*$")
+#: O rótulo que numera o diagrama, sozinho na zona: "Diagrama 36", "Exercício 1", "Teste 2.",
+#: "Diag. 5", "Diagram No. 7" ou só o número. Com mais texto ("Diagrama 6. Jogam as brancas.")
+#: a zona continua legenda.
+_ROTULO_DO_DIAGRAMA = re.compile(
+    r"\s*(?:(?:diagram(?:a|me|m)?|diag\.|teste?|exerc[ií]cio|exercise)\s*(?:n[º°o]\.?\s*)?)?"
+    r"\d{1,4}[a-z]?\s*[.:)]?\s*", re.IGNORECASE)
+#: O rótulo com a palavra mal lida pelo OCR ("Dia9rama 5.", "iagrama 3."): a palavra e o número.
+_PALAVRA_E_NUMERO = re.compile(r"(\S.{2,11}?)\s*\d{1,4}[a-z]?\s*[.:)]?\s*")
 _TEXTO_DA_LEGENDA = re.compile(r"\b(?:jogam?|joga|to\s+play|white\s+to|black\s+to)\b",
                                re.IGNORECASE)
 #: A legenda é curta (§5.1): um parágrafo de prosa abaixo do diagrama não é legenda.
@@ -444,11 +453,12 @@ class _Classificacao:
         return replace(zona, funcao=self.funcao(zona, dentro, texto))
 
     def funcao(self, zona: Zona, dentro: Sequence[BoxEntry], texto: str) -> str:
-        """Número de página, legenda, título ou nota, nessa ordem; senão, texto."""
+        """Número de página, legenda (o título do diagrama, quando é só o rótulo que o
+        numera), título ou nota, nessa ordem; senão, texto."""
         if self._numero_de_pagina(zona, texto):
             return "numero_de_pagina"
         if self._legenda(zona, texto):
-            return "legenda"
+            return "titulo_do_diagrama" if _parece_rotulo_do_diagrama(texto) else "legenda"
         if self._titulo(zona, dentro, texto):
             return "titulo"
         if self._nota(zona, dentro):
@@ -484,7 +494,8 @@ class _Classificacao:
 
 
 #: As funções que a classificação local dá (as da margem vêm das páginas lidas do livro).
-FUNCOES_LOCAIS = frozenset({"texto", "titulo", "nota", "legenda", "ignorar"})
+FUNCOES_LOCAIS = frozenset({"texto", "titulo", "nota", "titulo_do_diagrama", "legenda",
+                            "ignorar"})
 
 
 def reclassificar_automaticas(zonas: Sequence[Zona], boxes: Sequence[BoxEntry],
@@ -529,9 +540,10 @@ def depois_de_ler(zonas: Sequence[Zona], boxes: Sequence[BoxEntry], tabuleiros: 
 
 def _continuacoes_da_legenda(zonas: List[Zona], boxes: Sequence[BoxEntry],
                              escala: float) -> List[Zona]:
-    """A zona de texto curta logo embaixo de uma legenda, sobrepondo-a na horizontal, é a
-    continuação dela (os jogadores, o lugar e o ano: "Gormon-Silman / Memorial Ervin,
-    1987"), que a regra da primeira linha não reconhece sozinha."""
+    """A zona de texto curta logo embaixo de uma legenda ou de um título do diagrama,
+    sobrepondo-a na horizontal, é a legenda (os jogadores, o lugar e o ano: "Diagrama 36 /
+    Gormon-Silman / Memorial Ervin, 1987"), que a regra da primeira linha não reconhece
+    sozinha."""
     saida = list(zonas)
     mudou = True
     while mudou:
@@ -553,8 +565,9 @@ def _pode_continuar(zona: Zona, boxes: Sequence[BoxEntry]) -> bool:
 
 
 def _embaixo_da_legenda(zona: Zona, legenda: Zona, escala: float) -> bool:
-    """Se `legenda` é uma legenda logo acima da zona, sobrepondo-a na horizontal."""
-    return (legenda.funcao == "legenda"
+    """Se `legenda` é uma legenda (ou um título do diagrama) logo acima da zona, sobrepondo-a
+    na horizontal."""
+    return (legenda.funcao in FUNCOES_DO_DIAGRAMA
             and min(zona.x2, legenda.x2) - max(zona.x1, legenda.x1) > 0
             and -escala <= zona.y1 - legenda.y2 <= 1.5 * escala)
 
@@ -638,6 +651,15 @@ def _parece_legenda(texto: str) -> bool:
                 # A tolerância do OCR só na palavra longa: "teste" com 2 erros casava
                 # "These squares" e "Tea time" (o "Teste N" impresso já casa acima).
                 or _comeca_como(texto, ("diagrama", "diagram")))
+
+
+def _parece_rotulo_do_diagrama(texto: str) -> bool:
+    """Só o rótulo que numera o diagrama ("Diagrama 36", "Exercício 1", "12"), também com a
+    palavra mal lida ("Dia9rama 5."): o título do diagrama, não a legenda."""
+    if _ROTULO_DO_DIAGRAMA.fullmatch(texto):
+        return True
+    achado = _PALAVRA_E_NUMERO.fullmatch(texto.strip())
+    return bool(achado) and _comeca_como(achado.group(1), ("diagrama", "diagram"))
 
 
 def _vizinha_do_diagrama(zona: Zona, diagrama, escala: float) -> bool:

@@ -128,3 +128,65 @@ def test_sem_capitulo_no_livro_o_titulo_continua_no_nivel_1():
     extraida, (titulo, _corpo) = _paragrafos(LINHAS[1:3], ZONAS[1:3])
     mo.niveis_dos_titulos([extraida, PaginaExtraida(1, [])])
     assert (titulo.titulo, titulo.nivel) == (True, 1)
+
+
+# ----------------------------------------------------------------------
+# A classificação automática (Fase 2)
+# ----------------------------------------------------------------------
+
+def _boxes_de(texto, x, y, altura=10, passo=8):
+    return [BoxEntry(c, x + i * passo, y, x + i * passo + 6, y + altura)
+            for i, c in enumerate(texto) if c != " "]
+
+
+def _embaixo_do_diagrama(*linhas, tabuleiros=((20, 100, 700, 400),)):
+    """As áreas de texto automáticas, de cima para baixo, com as `linhas` logo embaixo do
+    diagrama, 30 px uma da outra."""
+    boxes = [b for k, texto in enumerate(linhas) for b in _boxes_de(texto, 20, 410 + 30 * k)]
+    zonas = zn.automaticas(boxes, list(tabuleiros), 2000, 1000, escala=10)
+    return sorted((z for z in zonas if z.tipo == zn.TEXTO), key=lambda z: z.y1)
+
+
+def test_so_o_rotulo_perto_do_diagrama_e_o_titulo_do_diagrama():
+    for texto in ("Diagrama 36", "Exercício 1", "Exercicio 12.", "Teste 2", "Diag. 5",
+                  "Diagram No. 7", "Dia9rama 5."):
+        assert [z.funcao for z in _embaixo_do_diagrama(texto)] == ["titulo_do_diagrama"], texto
+
+
+def test_o_rotulo_com_mais_texto_e_o_lado_a_jogar_continuam_legenda():
+    for texto in ("Diagrama 6. Jogam as brancas.", "Jogam as pretas", "White to play"):
+        assert [z.funcao for z in _embaixo_do_diagrama(texto)] == ["legenda"], texto
+
+
+def test_o_rotulo_longe_de_diagrama_e_texto():
+    zonas = zn.automaticas(_boxes_de("Diagrama 36", 20, 300), [], 2000, 1000, escala=10)
+    assert [z.funcao for z in zonas] == ["texto"]
+
+
+def test_a_linha_embaixo_do_titulo_do_diagrama_e_a_legenda_e_as_duas_vao_ao_diagrama():
+    zonas = _embaixo_do_diagrama("Diagrama 36", "Gormon-Silman")
+    assert [z.funcao for z in zonas] == ["titulo_do_diagrama", "legenda"]
+    ligadas = zn.vincular_legendas(zonas, [SimpleNamespace(id="d0", caixa=(20, 100, 700, 400))])
+    assert [z.diagrama_id for z in ligadas] == ["d0", "d0"]
+
+
+def test_o_f5_reclassifica_o_titulo_do_diagrama_que_virou_legenda():
+    """O título do diagrama automático é da classificação local: o texto lido de novo o
+    decide outra vez."""
+    diagrama = zn.Zona(zn.DIAGRAMA, 20, 100, 700, 400, id="z0", automatica=True)
+    rotulo = zn.Zona(zn.TEXTO, 16, 406, 400, 424, id="z1", funcao="titulo_do_diagrama",
+                     automatica=True)
+    lidos = _boxes_de("Diagrama 6. Jogam as brancas.", 20, 410)
+    novas = zn.reclassificar_automaticas([diagrama, rotulo], lidos, 2000, 1000)
+    assert [z.funcao for z in novas] == ["diagrama", "legenda"]
+
+
+def test_a_medida_le_as_funcoes_novas_como_o_gabarito_as_rotula():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+    import medir
+
+    assert medir.FUNCAO_NO_GABARITO == {"capitulo": "titulo", "titulo_do_diagrama": "legenda"}
+    assert set(medir.FUNCAO_NO_GABARITO.values()) <= set(medir.FUNCOES_MEDIDAS)

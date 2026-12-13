@@ -316,7 +316,7 @@ def test_prosa_e_lances_abaixo_do_diagrama_nao_sao_legenda():
         assert not any(z.funcao == "legenda" for z in zonas), texto
     for texto in ("Diagrama 5. Jogam as pretas.", "White to play", "12"):
         zonas = zn.automaticas(_linha_de_boxes(texto, 60, 345), tabuleiro, 760, 1000, escala=16)
-        assert any(z.funcao == "legenda" for z in zonas), texto
+        assert any(z.funcao in zn.FUNCOES_DO_DIAGRAMA for z in zonas), texto
 
 
 def test_a_zona_mexida_pelo_usuario_deixa_de_ser_automatica():
@@ -546,8 +546,10 @@ def test_a_legenda_tem_ate_80_letras_e_a_linha_que_a_continua_ate_50():
     assert _diagrama_e_legenda("Diagrama 5. " + "a" * 68) == ["legenda"]          # 80
     assert _diagrama_e_legenda("Diagrama 5. " + "a" * 69) == ["texto"]            # 81
     jogadores = "Memorial Ervin, " * 4
-    assert _diagrama_e_legenda("Diagrama 5.", jogadores[:50]) == ["legenda", "legenda"]
-    assert _diagrama_e_legenda("Diagrama 5.", jogadores[:51]) == ["legenda", "texto"]
+    # Só o rótulo é o título do diagrama; a linha embaixo dele, a legenda.
+    assert _diagrama_e_legenda("Diagrama 5.", jogadores[:50]) == ["titulo_do_diagrama",
+                                                                  "legenda"]
+    assert _diagrama_e_legenda("Diagrama 5.", jogadores[:51]) == ["titulo_do_diagrama", "texto"]
 
 
 def test_as_legendas_so_de_numero_lado_a_lado_sao_duas():
@@ -555,19 +557,19 @@ def test_as_legendas_so_de_numero_lado_a_lado_sao_duas():
     tabuleiros = [(50, 50, 330, 330), (420, 50, 700, 330)]
     boxes = _boxes_de("12.", 60, 345) + _boxes_de("13.", 430, 345)
     zonas = zn.automaticas(boxes, tabuleiros, 760, 1000, escala=10)
-    assert [z.funcao for z in zonas if z.tipo == zn.TEXTO] == ["legenda", "legenda"]
+    assert [z.funcao for z in zonas if z.tipo == zn.TEXTO] == ["titulo_do_diagrama"] * 2
 
 
 def test_o_ponto_pequeno_no_pe_da_linha_e_da_legenda():
     """"12." com o ponto do tamanho dele, na linha de base ou com o meio nela: uma área só,
-    a legenda. Sob o tabuleiro da esquerda e sob o da direita."""
+    o título do diagrama. Sob o tabuleiro da esquerda e sob o da direita."""
     for x in (60, 430):
         for y1, y2 in ((353, 355), (352, 358)):
             boxes = [BoxEntry("1", x, 345, x + 6, 355), BoxEntry("2", x + 8, 345, x + 14, 355),
                      BoxEntry(".", x + 16, y1, x + 18, y2)]
             zonas = zn.automaticas(boxes, [(x - 10, 50, x + 270, 330)], 760, 1000, escala=10)
-            assert [(z.tipo, z.funcao) for z in zonas] == [(zn.DIAGRAMA, "diagrama"),
-                                                           (zn.TEXTO, "legenda")], (x, y1)
+            assert [(z.tipo, z.funcao) for z in zonas] == [
+                (zn.DIAGRAMA, "diagrama"), (zn.TEXTO, "titulo_do_diagrama")], (x, y1)
 
 
 def test_a_linha_que_abre_com_aspas_e_uma_area_so():
@@ -576,15 +578,15 @@ def test_a_linha_que_abre_com_aspas_e_uma_area_so():
     boxes = [BoxEntry("“", 100, 96, 104, 101)] + _linha_mista("Diagrama 5.", 106, 100)
     zonas = zn.automaticas(boxes, [(100, 50, 400, 70)], 2000, 1000, escala=10)
     assert [(z.tipo, z.funcao) for z in zonas] == [(zn.DIAGRAMA, "diagrama"),
-                                                   (zn.TEXTO, "legenda")]
+                                                   (zn.TEXTO, "titulo_do_diagrama")]
 
 
 def test_a_tolerancia_da_legenda_e_de_duas_letras_como_o_ocr_erra():
     """Dois sinais lidos antes ("-.Diagrama 5"), o "Di" lido "l" ("lagrama 5."), o "g" lido
-    "9" sem o "r" ("Dia9ama 5.") ou lido "99" ("Dia99rama 5.") são legenda; a prosa que
-    começa por "Diagonal" ou "Diagnóstico" (três letras de diferença) não é."""
+    "9" sem o "r" ("Dia9ama 5.") ou lido "99" ("Dia99rama 5.") são o título do diagrama; a
+    prosa que começa por "Diagonal" ou "Diagnóstico" (três letras de diferença) não é."""
     for texto in ("-.Diagrama 5", "lagrama 5.", "Dia9ama 5.", "Dia99rama 5."):
-        assert _diagrama_e_legenda(texto) == ["legenda"], texto
+        assert _diagrama_e_legenda(texto) == ["titulo_do_diagrama"], texto
     for texto in ("Diagonal longa das brancas", "Diagnóstico da posição"):
         assert _diagrama_e_legenda(texto) == ["texto"], texto
 
@@ -680,7 +682,7 @@ def test_o_f5_sem_leitura_nao_mexe_e_reclassifica_pela_altura_das_letras_lidas()
     zonas = [diagrama, perto, longe]
     assert zn.depois_de_ler(zonas, sem_leitura, [], [], 2000, 1000) == zonas
     assert [z.funcao for z in zn.depois_de_ler(zonas, lidos, [], [], 2000, 1000)] == [
-        "diagrama", "legenda", "texto"]
+        "diagrama", "titulo_do_diagrama", "texto"]
 
 
 def test_a_continuacao_da_continuacao_vale_tambem_fora_de_ordem():
@@ -690,8 +692,8 @@ def test_a_continuacao_da_continuacao_vale_tambem_fora_de_ordem():
     lugar = _automatica(20, 466, 250, 484)
     boxes = (_boxes_de("Diagrama 5.", 24, 410) + _boxes_de("Gormon-Silman", 24, 440)
              + _boxes_de("Memorial Ervin, 1987", 24, 470))
-    assert _funcoes([lugar, jogadores, legenda, diagrama], boxes) == ["legenda"] * 3 + [
-        "diagrama"]
+    assert _funcoes([lugar, jogadores, legenda, diagrama], boxes) == [
+        "legenda", "legenda", "titulo_do_diagrama", "diagrama"]
 
 
 def _continua(x1, y1, x2=400):
@@ -724,15 +726,15 @@ def _ao_lado(x1, y1):
 
 
 def test_a_legenda_encara_o_diagrama_por_um_lado_a_ate_4_letras():
-    assert _ao_lado(630, 200) == "legenda"             # à direita, a 30
-    assert _ao_lado(700, 200) == "texto"               # à direita, a 100
-    assert _ao_lado(300, 440) == "legenda"             # embaixo, a 40
+    assert _ao_lado(630, 200) == "titulo_do_diagrama"   # à direita, a 30
+    assert _ao_lado(700, 200) == "texto"                # à direita, a 100
+    assert _ao_lado(300, 440) == "titulo_do_diagrama"   # embaixo, a 40
     assert _ao_lado(300, 441) == "texto"
-    assert _ao_lado(630, 410) == "texto"               # na diagonal: não encara
-    assert _ao_lado(600, 410) == "texto"               # encosta na coluna dele, sem entrar
-    assert _ao_lado(599, 410) == "legenda"             # um pixel na coluna: embaixo, a 10
-    assert _ao_lado(630, 400) == "texto"               # encosta na linha dele, sem entrar
-    assert _ao_lado(630, 399) == "legenda"             # um pixel na linha: ao lado, a 30
+    assert _ao_lado(630, 410) == "texto"                # na diagonal: não encara
+    assert _ao_lado(600, 410) == "texto"                # encosta na coluna dele, sem entrar
+    assert _ao_lado(599, 410) == "titulo_do_diagrama"   # um pixel na coluna: embaixo, a 10
+    assert _ao_lado(630, 400) == "texto"                # encosta na linha dele, sem entrar
+    assert _ao_lado(630, 399) == "titulo_do_diagrama"   # um pixel na linha: ao lado, a 30
 
 
 def test_na_mesma_distancia_o_diagrama_de_cima_vence_o_do_lado():

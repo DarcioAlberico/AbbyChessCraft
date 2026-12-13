@@ -36,7 +36,7 @@ class ModoDoArraste(QObject):
     def _modos(self):
         j = self.janela
         return (("Marcar glifo", j.acao_modo_treino), ("Editor de áreas", j.acao_areas),
-                ("Borracha", j.acao_borracha))
+                ("Borracha", j.acao_borracha), ("Snip", j.acao_snip))
 
     def ligado(self) -> Optional[Tuple[str, object]]:
         """(nome, ação) do modo ligado, ou None."""
@@ -47,6 +47,8 @@ class ModoDoArraste(QObject):
         modo = self.ligado()
         if modo is None:
             return False
+        if modo[1] is self.janela.acao_snip:     # o Esc cancela o Snip: desligar o aplicaria
+            self.janela.snip.cancelar()
         modo[1].trigger()
         return True
 

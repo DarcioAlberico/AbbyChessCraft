@@ -73,6 +73,11 @@ class ControladorDeLayout:
             self.atual = atual
         self.eventos.emitir("layout_mudou")
 
+    def substituir(self, zonas: Sequence[zn.Zona], descricao: str) -> None:
+        """Todas as áreas da página trocadas de uma vez (o Snip), num passo do desfazer."""
+        self._parar_a_ordenacao()
+        self._trocar(zonas, None, descricao)
+
     def automaticas(self) -> None:
         """As áreas que a segmentação sugere: pelos boxes lidos, ou segmentando agora."""
         p = self.pagina

@@ -228,6 +228,11 @@ def montar(janela) -> None:
                                   "scanner para apagá-la da imagem, com o glifo lido nela; "
                                   "{desfazer} devolve os dois, e Página › Tirar a borracha… "
                                   "volta a imagem como era.")
+    j.acao_snip = acao(j, "snip", j.modo_snip, texto="Snip", barra=barra, marcavel=True)
+    teclado.dica(j.acao_snip, "Snip ({snip}): arraste em volta de cada pedaço da página na "
+                              "ordem em que ela se lê; Enter aplica, Backspace tira o último, "
+                              "{fechar_sobreposicao} cancela. Cada pedaço vira uma área, e o "
+                              "Documento passa a ler nessa ordem; {desfazer} desfaz.")
     j.acao_areas_auto = acao(j, "areas_automaticas", j.areas.automaticas,
                              texto="Refazer as áreas automáticas")
     j.acao_reconhecer_zona = acao(j, "reconhecer_zona", j.areas.reconhecer_atual,
@@ -375,7 +380,8 @@ def _menus(j) -> None:
              j.acao_zoom_mais, j.acao_zoom_menos, j.acao_origem, j.acao_seguir))
     j.menu_ferramentas = j.menuBar().addMenu("&Ferramentas")
     _encher(j.menu_ferramentas,
-            (j.acao_modo_treino, j.acao_areas, j.acao_borracha, j.acao_areas_auto,
+            (j.acao_modo_treino, j.acao_areas, j.acao_borracha, j.acao_snip,
+             j.acao_areas_auto,
              j.acao_reconhecer_zona, j.acao_ordenar_areas,
              j.acao_salvar_modelo_areas, j.acao_aplicar_modelo_areas,
              j.acao_verificar, j.acao_relatorio_de_lances, j.acao_listar_as_imagens, None,

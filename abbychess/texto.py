@@ -41,6 +41,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from abbychess import marcas_do_diagrama
 from abbychess import tabelas as tb
 from abbychess import zonas as zn
 from abbychess.layout import FIM_DE_FRASE, OrdemDeLeitura, lugares_da_pilha
@@ -101,8 +102,9 @@ NAO_LIDO = "□"
 
 def _lidos(pagina: Pagina, com_os_nao_lidos: bool):
     """Os boxes que entram no documento e o `BoxEntry` de cada um (o não lido como
-    `NAO_LIDO`, numa cópia)."""
-    lidos = [b for b in pagina.boxes if b.entry.char or com_os_nao_lidos]
+    `NAO_LIDO`, numa cópia). As coordenadas e o símbolo da vez impressos em volta dos
+    tabuleiros não entram: não são texto (`marcas_do_diagrama`)."""
+    lidos = _sem_as_marcas(pagina, [b for b in pagina.boxes if b.entry.char or com_os_nao_lidos])
     entries = []
     for b in lidos:
         if b.entry.char:
@@ -112,6 +114,15 @@ def _lidos(pagina: Pagina, com_os_nao_lidos: bool):
             vazio.char = NAO_LIDO
             entries.append(vazio)
     return lidos, entries
+
+
+def _sem_as_marcas(pagina: Pagina, lidos: list) -> list:
+    """Os `lidos` sem as coordenadas e o símbolo da vez dos tabuleiros da página."""
+    tabuleiros = list(pagina.tabuleiros) or [tuple(d.caixa) for d in pagina.diagramas]
+    if not tabuleiros:
+        return lidos
+    fora = marcas_do_diagrama.indices_das_marcas([b.entry for b in lidos], tabuleiros)
+    return [b for k, b in enumerate(lidos) if k not in fora]
 
 
 def palavras_dos_gids(pagina: Pagina) -> List[List[int]]:

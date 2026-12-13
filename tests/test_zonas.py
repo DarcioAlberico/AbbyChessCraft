@@ -778,10 +778,11 @@ def test_cada_area_de_diagrama_da_o_tabuleiro_de_dentro_ou_a_si_mesma():
 def test_o_paragrafo_junta_linhas_a_ate_1_2_letra_e_o_recuo_de_1_2_abre_outro():
     """A primeira linha recuada, a segunda mais longa, a terceira 10 px à direita: um bloco,
     com a caixa de todas; a quarta, recuada 12 px, abre outro. Cada vão é de 12 px. No alto
-    à direita e no pé à esquerda da página."""
+    à direita e no pé à esquerda da página. A primeira palavra da segunda linha não caberia
+    no fim da primeira (senão ela começaria parágrafo, `blocos_de_texto._comecos_de_paragrafo`)."""
     for dx, dy in ((0, 0), (-280, 700)):
         boxes = (_linha_mista("a Torre ataca", 320 + dx, 100 + dy)
-                 + _linha_mista("o Bispo defende a casa", 300 + dx, 126 + dy)
+                 + _linha_mista("defende o Bispo a casa", 300 + dx, 126 + dy)
                  + _linha_mista("e o Rei", 310 + dx, 152 + dy)
                  + _linha_mista("Novo paragrafo", 312 + dx, 178 + dy))
         zonas = zn.automaticas(boxes, [], 2000, 1000, escala=10)

@@ -16,6 +16,7 @@ from PIL import Image
 from core.box_model import BoxEntry
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
+from abbychess import marcas_do_diagrama
 from abbychess import tabelas as tb
 from abbychess import texto as tx
 from abbychess.diagramas import DiagramaLido, em_ordem, para_caixas
@@ -808,51 +809,30 @@ def figura_do_diagrama(imagem: Image.Image, diagrama: DiagramaLido) -> Figura:
     return _figura(imagem, diagrama.caixa, _aviso_do_recorte(diagrama))
 
 
-#: Até onde, em casas, as coordenadas impressas ficam do tabuleiro: os números à
-#: esquerda e as letras embaixo.
-ALCANCE_DAS_COORDENADAS = 0.9
+#: Até onde, em casas, as coordenadas impressas ficam do tabuleiro: os números ao lado e as
+#: letras acima ou abaixo (`marcas_do_diagrama`).
+ALCANCE_DAS_COORDENADAS = marcas_do_diagrama.ALCANCE_DAS_COORDENADAS
 
 
 def _sem_coordenadas(boxes: Sequence[BoxEntry],
                      tabuleiros: Sequence[Tuple[int, int, int, int]]) -> List[BoxEntry]:
     """
-    Os boxes de texto, sem o que está dentro do tabuleiro nem as coordenadas dele.
+    Os boxes de texto, sem o que está dentro do tabuleiro nem as marcas impressas em volta
+    dele: as coordenadas e o símbolo da vez (`marcas_do_diagrama`).
 
     No Odds & Ends os números de `8` a `1` à esquerda e o `a b c d e f g h` embaixo
-    saíam no texto (`476542 a b c d e f g h10...♗h3?!`). Coordenada é **um
-    caractere sozinho**: o número à esquerda, na altura de uma fila, e a letra
-    embaixo, sob uma coluna — sem vizinho a menos de meia casa. A legenda logo
-    abaixo do tabuleiro (`Branco joga`, `1-40`) tem as letras coladas e fica; o
-    lance impresso logo acima (`9.e4 ♕h5 10.♘xc4`) também.
+    saíam no texto (`476542 a b c d e f g h10...♗h3?!`). A legenda logo abaixo do tabuleiro
+    (`Branco joga`, `1-40`) tem as letras coladas e fica; o lance impresso logo acima
+    (`9.e4 ♕h5 10.♘xc4`) também.
     """
     if not tabuleiros:
         return list(boxes)
 
-    def centro(b: BoxEntry) -> Tuple[float, float]:
-        return (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2
+    def dentro(b: BoxEntry) -> bool:
+        cx, cy = (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2
+        return any(x1 <= cx <= x2 and y1 <= cy <= y2 for x1, y1, x2, y2 in tabuleiros)
 
-    def sozinho(b: BoxEntry, casa: float) -> bool:
-        cx, cy = centro(b)
-        return not any(o is not b and abs(centro(o)[0] - cx) < 0.5 * casa
-                       and abs(centro(o)[1] - cy) < 0.5 * (b.y2 - b.y1 + o.y2 - o.y1)
-                       for o in boxes)
-
-    def fora(b: BoxEntry) -> bool:
-        cx, cy = centro(b)
-        for x1, y1, x2, y2 in tabuleiros:
-            casa = max(1.0, (x2 - x1) / 8)
-            folga = ALCANCE_DAS_COORDENADAS * casa
-            if x1 <= cx <= x2 and y1 <= cy <= y2:
-                return True
-            if (b.char in "12345678" and x1 - folga <= cx < x1 and y1 <= cy <= y2
-                    and sozinho(b, casa)):
-                return True
-            if (b.char in "abcdefgh" and x1 <= cx <= x2 and y2 < cy <= y2 + folga
-                    and sozinho(b, casa)):
-                return True
-        return False
-
-    return [b for b in boxes if not fora(b)]
+    return marcas_do_diagrama.sem_as_marcas([b for b in boxes if not dentro(b)], tabuleiros)
 
 
 def pagina_extraida(indice: int, boxes: Sequence[BoxEntry],

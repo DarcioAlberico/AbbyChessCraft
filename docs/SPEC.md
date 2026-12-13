@@ -412,7 +412,11 @@ Na ordem, cada etapa gravando zonas, funções e decisões:
    "jogam"/"to play"). A zona que é **só o rótulo** ("Diagrama 36", "Exercício 1", "12", também
    mal lido pelo OCR: "Dia9rama 5.") é o **título do diagrama**; com mais texto ("Diagrama 6.
    Jogam as brancas.") continua legenda. A linha curta logo embaixo de uma legenda ou de um
-   título do diagrama é legenda (`zonas._continuacoes_da_legenda`). O rótulo e a legenda
+   título do diagrama é legenda (`zonas._continuacoes_da_legenda`). O cabeçalho da partida
+   colado ao tabuleiro e centrado sobre ele — os jogadores ligados por travessão ou o lugar com
+   o ano — é legenda, e a linha de nome logo acima dele também ("Vladislav Tarasiuk / UAPA
+   Internet (4) 2015"); a frase que apresenta a partida e os lances, não
+   (`zonas._cabecalho_da_partida`, `tests/test_precisao_das_areas.py`). O rótulo e a legenda
    colados num bloco só (sem vão entre as linhas) saem como uma legenda: separá-los é à mão.
    Na medida, o título do diagrama conta como legenda e o capítulo como título, como o
    gabarito os rotula (`medir.FUNCAO_NO_GABARITO`).
@@ -422,7 +426,10 @@ Na ordem, cada etapa gravando zonas, funções e decisões:
    vira etapa do layout e aprende por livro (o padrão dos títulos corridos confirmados,
    pares e ímpares).
 6. **Títulos e parágrafos**: título por corpo ≥ 1,3× o do texto, ou linha curta isolada e
-   centralizada; parágrafo por vão e recuo da primeira linha.
+   centralizada; parágrafo por vão e recuo da primeira linha, e quando a primeira palavra
+   da linha caberia no fim da de cima (a linha principal sem recuo depois do comentário
+   recuado; o fim da linha de cima é o tabuleiro à direita dela, quando há;
+   `blocos_de_texto._comecos_de_paragrafo`).
 7. **Notas de rodapé**: corpo menor no pé, depois de fio ou vão grande.
 8. **Tabelas**: fase posterior (`core.livro`, `core.pagina.Tabela`).
 

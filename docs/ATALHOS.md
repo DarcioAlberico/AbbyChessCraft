@@ -60,6 +60,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Retomar o lote cancelado de onde parou | — | — | global | E |
 | Sair | Ctrl+Q | Ctrl+Q | global | A2 |
 | Seguir o item atual nos dois painéis | Ctrl+Shift+L | Ctrl+Shift+L | global | A1 |
+| Snip: marcar a ordem de leitura | Ctrl+Shift+O | Ctrl+Shift+O | global | SNIP |
 | Substituir | Ctrl+H | Ctrl+H | global | D2 |
 | Só a Imagem | Ctrl+F6 | F6 | global | A2 |
 | Só a vista direita | Ctrl+F8 | F8 | global | A2 |

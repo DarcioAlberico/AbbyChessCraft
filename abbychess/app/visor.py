@@ -37,7 +37,7 @@ from core.box_model import BoxEntry
 
 from abbychess import grade as gd
 from abbychess import zonas as zn
-from abbychess.app import estilo, icones
+from abbychess.app import estilo, icones, snip_na_imagem
 from abbychess.app.item_dos_boxes import ItemDosBoxes
 
 
@@ -74,6 +74,10 @@ class VisorDePagina(QGraphicsView):
     area_desenhada = Signal(int, int, int, int)
     #: A área desenhada na borracha: x1, y1, x2, y2 da página.
     borracha_desenhada = Signal(int, int, int, int)
+    #: O Snip (`abbychess/snip.py`): um pedaço marcado, Backspace, Enter.
+    snip_desenhado = Signal(int, int, int, int)
+    snip_voltar = Signal()
+    snip_concluido = Signal()
     #: Ctrl+clique num box: entra na seleção, ou sai se já estava.
     box_alternado = Signal(int)
     #: Clique num diagrama, fora dos boxes: x, y da página (a janela acha qual é).
@@ -136,6 +140,7 @@ class VisorDePagina(QGraphicsView):
         self._marcados_indices: set = set()
         self.modo_treino = False
         self.modo_borracha = False
+        self.modo_snip = False
         self._inicio = None
         self._quadro: Optional[QGraphicsRectItem] = None
         self.modo_areas = False
@@ -431,20 +436,22 @@ class VisorDePagina(QGraphicsView):
         if modo and self.modo_areas:
             self.definir_modo_areas(False)
         self.modo_treino, self.modo_borracha = modo == "treino", modo == "borracha"
+        self.modo_snip = modo == "snip"
         self._cursor_do_modo()
 
     def definir_modo_areas(self, sim: bool) -> None:
         """No editor de áreas o arraste desenha, move e estica as áreas da página."""
         self.modo_areas = sim
         if sim:
-            self.modo_treino = self.modo_borracha = False
+            self.modo_treino = self.modo_borracha = self.modo_snip = False
         self._arraste, self._inicio = None, None
         self.viewport().setMouseTracking(sim)
         self._cursor_do_modo()
         self.mostrar_zonas(self._zonas, self._zona_sel, numeros=self._numeros_das_zonas)
 
     def _cursor_do_modo(self) -> None:
-        livre = not (self.modo_treino or self.modo_areas or self.modo_borracha)
+        livre = not (self.modo_treino or self.modo_areas or self.modo_borracha
+                     or self.modo_snip)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag if livre
                          else QGraphicsView.DragMode.NoDrag)
         # Cada modo do arraste com o seu cursor (CA-U2): a mira e o ícone da ação.
@@ -452,7 +459,9 @@ class VisorDePagina(QGraphicsView):
                                   else icones.cursor(self._modo_do_arraste()))
 
     def _modo_do_arraste(self) -> str:
-        """O modo ligado: "areas", "borracha" ou "treino"."""
+        """O modo ligado: "areas", "borracha", "snip" ou "treino"."""
+        if self.modo_snip:
+            return "snip"
         return "areas" if self.modo_areas else "borracha" if self.modo_borracha else "treino"
 
     def mostrar_zonas(self, zonas, selecionada: Optional[int] = None,
@@ -632,7 +641,7 @@ class VisorDePagina(QGraphicsView):
                 if indice is not None:
                     self.box_alternado.emit(indice)
                 return
-            if self.modo_treino or self.modo_borracha:
+            if self.modo_treino or self.modo_borracha or self.modo_snip:
                 # Clique escolhe o box; arraste desenha o quadro (ver mouseRelease).
                 self._inicio = ponto
                 return
@@ -727,6 +736,8 @@ class VisorDePagina(QGraphicsView):
             return
         if _tecla_da_area(self, evento):
             return
+        if snip_na_imagem.tecla(self, tecla):
+            return
         if self.modo_areas and tecla == Qt.Key.Key_Escape:
             self.ordenacao_cancelada.emit()
             self.zona_escolhida.emit(-1)
@@ -750,6 +761,11 @@ class VisorDePagina(QGraphicsView):
     def soltar_quadro(self, inicio, fim) -> None:
         """O fim do arraste no modo de treino ou na borracha: quadro novo, ou clique num box."""
         retangulo = QRectF(inicio, fim).normalized()
+        if self.modo_snip:                       # o clique solto não escolhe glifo
+            if min(retangulo.width(), retangulo.height()) >= self.MENOR_QUADRO:
+                self.snip_desenhado.emit(int(retangulo.left()), int(retangulo.top()),
+                                         int(retangulo.right()) + 1, int(retangulo.bottom()) + 1)
+            return
         if min(retangulo.width(), retangulo.height()) >= self.MENOR_QUADRO:
             sinal = self.borracha_desenhada if self.modo_borracha else self.area_desenhada
             sinal.emit(int(retangulo.left()), int(retangulo.top()),

@@ -20,7 +20,7 @@
 
 versao: 1
 perfis: [padrao, finereader]
-passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5]
+passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5, SNIP]
 
 escopos:
   global:       {widgets: [], editavel: false}
@@ -241,6 +241,9 @@ acoes:
   - {id: modo_areas, descricao: Editor de áreas, escopo: [global], padrao: Ctrl+Shift+A, desde_passo: A2}
   - {id: borracha, descricao: Borracha (apagar uma mancha da imagem), escopo: [global],
      padrao: Ctrl+Shift+E, desde_passo: L}
+  # O Snip: a ordem de leitura desenhada à mão (O de ordem; Ctrl+Shift+S é o aceitar do Gemma).
+  - {id: snip, descricao: "Snip: marcar a ordem de leitura", escopo: [global],
+     padrao: Ctrl+Shift+O, desde_passo: SNIP}
   - {id: areas_automaticas, descricao: Refazer as áreas automáticas, escopo: [global],
      sem_atalho: [padrao, finereader], desde_passo: A2}
   - {id: ordenar_areas, descricao: Ordenar áreas, escopo: [imagem_areas],

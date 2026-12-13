@@ -6,22 +6,22 @@ Versão 0.2, de 2026-12-13. Plano de execução da `docs/SPEC-modo-edicao-texto.
 
 ## Estado em 2026-12-13
 
-**Nada começou.** A versão 0.1 do SPEC e do roadmap foi escrita em 13/12 e analisada no mesmo dia, contra o código (seção 2). Antes de M0, as decisões da seção 1. O plano da página perfeita está parado em M3, sem trabalho em voo nos mesmos módulos; a Dec-4 dele fecha junto com a Dec-ED6 daqui.
+**As decisões estão tomadas; M0 é o próximo.** A versão 0.1 do SPEC e do roadmap foi escrita em 13/12 e analisada no mesmo dia, contra o código (seção 2). As dez decisões da seção 1 foram aceitas pelo usuário em 13/12, todas pelo padrão. O plano da página perfeita está parado em M3, sem trabalho em voo nos mesmos módulos; a Dec-4 dele fecha junto com a Dec-ED6 daqui.
 
 ## 1. Antes de começar: as decisões
 
-Cada uma vem com o padrão recomendado. Sem resposta, vale o padrão, com registro.
+Cada uma vem com o padrão recomendado. **Aceitas em 2026-12-13, todas pelo padrão.**
 
-- [ ] **Dec-ED1. Por página, capítulo ou livro inteiro?** Padrão: um documento editorial por livro, carregado por seção no editor se o livro grande pesar (ver M4).
-- [ ] **Dec-ED2. O editorial pode mudar palavras desde o primeiro corte?** Padrão: sim, com a origem marcada como `editado`.
-- [ ] **Dec-ED3. O modo Página tem páginas fixas ou rolagem contínua?** Padrão: Fluxo primeiro; Página, em rolagem de páginas fixas, só em M8.
-- [ ] **Dec-ED4. Pode haver elemento sem origem OCR?** Padrão: sim, marcado `manual`.
-- [ ] **Dec-ED5. O arquivo editorial fica dentro do projeto?** Padrão: sim, `edicao/documento-editorial.json` na pasta do projeto.
-- [ ] **Dec-ED6. Um caminho de texto só, ou três?** Hoje o Documento e a exportação montam o texto por caminhos diferentes (A-5 da página perfeita vigia a diferença). O 0.1 dizia "sem arquivo editorial, preservar a exportação atual", o que faria um terceiro caminho. Padrão: **um só**. Sem arquivo editorial, a exportação importa a árvore em memória e exporta dela; com arquivo, exporta do arquivo. Fecha a Dec-4 da página perfeita na opção a (o Documento continua em linhas impressas, e "ver como parágrafos" é o modo de edição).
-- [ ] **Dec-ED7. Onde se corrige um erro de leitura achado no editorial?** O Documento já edita texto e estilo gravando nos glifos (`sessao_do_documento`). Padrão: "Corrigir na origem" abre o Documento naquela palavra; a correção chega ao editorial pelo aviso de origem mudada (M6). Digitar no editorial muda só o editorial.
-- [ ] **Dec-ED8. Página ainda não revisada entra?** Padrão: entra, marcada "não revisada", como na exportação de hoje.
-- [ ] **Dec-ED9. Com que motor sai o PDF paginado?** Padrão: o `QTextDocument` do Qt, em `app/`, o mesmo que desenha o modo Página: a prévia é o PDF. A alternativa sem interface é o `fitz.Story` do PyMuPDF, que já é dependência.
-- [ ] **Dec-ED10. Validação do DOCX.** O `wordcraft-cli` que o SPEC cita não está instalado nesta máquina. Padrão: validar com o que já há (`escritor_docx.conferir`, `validacao_do_epub`), e o `wordcraft-cli` só se ele for instalado.
+- [x] **Dec-ED1. Por página, capítulo ou livro inteiro?** Padrão: um documento editorial por livro, carregado por seção no editor se o livro grande pesar (ver M4).
+- [x] **Dec-ED2. O editorial pode mudar palavras desde o primeiro corte?** Padrão: sim, com a origem marcada como `editado`.
+- [x] **Dec-ED3. O modo Página tem páginas fixas ou rolagem contínua?** Padrão: Fluxo primeiro; Página, em rolagem de páginas fixas, só em M8.
+- [x] **Dec-ED4. Pode haver elemento sem origem OCR?** Padrão: sim, marcado `manual`.
+- [x] **Dec-ED5. O arquivo editorial fica dentro do projeto?** Padrão: sim, `edicao/documento-editorial.json` na pasta do projeto.
+- [x] **Dec-ED6. Um caminho de texto só, ou três?** Hoje o Documento e a exportação montam o texto por caminhos diferentes (A-5 da página perfeita vigia a diferença). O 0.1 dizia "sem arquivo editorial, preservar a exportação atual", o que faria um terceiro caminho. Padrão: **um só**. Sem arquivo editorial, a exportação importa a árvore em memória e exporta dela; com arquivo, exporta do arquivo. Fecha a Dec-4 da página perfeita na opção a (o Documento continua em linhas impressas, e "ver como parágrafos" é o modo de edição).
+- [x] **Dec-ED7. Onde se corrige um erro de leitura achado no editorial?** O Documento já edita texto e estilo gravando nos glifos (`sessao_do_documento`). Padrão: "Corrigir na origem" abre o Documento naquela palavra; a correção chega ao editorial pelo aviso de origem mudada (M6). Digitar no editorial muda só o editorial.
+- [x] **Dec-ED8. Página ainda não revisada entra?** Padrão: entra, marcada "não revisada", como na exportação de hoje.
+- [x] **Dec-ED9. Com que motor sai o PDF paginado?** Padrão: o `QTextDocument` do Qt, em `app/`, o mesmo que desenha o modo Página: a prévia é o PDF. A alternativa sem interface é o `fitz.Story` do PyMuPDF, que já é dependência.
+- [x] **Dec-ED10. Validação do DOCX.** O `wordcraft-cli` que o SPEC cita não está instalado nesta máquina. Padrão: validar com o que já há (`escritor_docx.conferir`, `validacao_do_epub`), e o `wordcraft-cli` só se ele for instalado.
 
 ## 2. Análise de 2026-12-13
 
@@ -66,7 +66,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 
 ### M0 — Decisões e linha de base
 
-- [ ] As decisões da seção 1 respondidas, ou registradas pelo padrão.
+- [x] As decisões da seção 1 respondidas: todas pelo padrão, em 2026-12-13.
 - [ ] A linha de base: o golden do DOCX, do EPUB e da prévia de hoje (CA-12.1 do SPEC principal) rodando nos livros de teste, como pino de M3.
 - [ ] Os casos sintéticos: título, parágrafo, nota, legenda, cabeçalho e rodapé, tabela, diagrama e texto sem origem, como páginas gravadas de projeto de teste.
 - [ ] `source_revision` por página definido: o que entra no hash e quando ele muda.

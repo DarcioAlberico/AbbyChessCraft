@@ -149,4 +149,4 @@ A análise de 2026-12-13 acrescentou cinco, com o padrão de cada uma no roadmap
 9. Com que motor sai o PDF paginado: o `QTextDocument` do Qt ou o `fitz.Story` do PyMuPDF?
 10. Com que ferramenta se valida o DOCX, se o `wordcraft-cli` não estiver instalado?
 
-As cinco primeiras são, no roadmap, Dec-ED1 a Dec-ED5, na mesma ordem.
+As cinco primeiras são, no roadmap, Dec-ED1 a Dec-ED5, na mesma ordem. **As dez foram aceitas pelo usuário em 2026-12-13, todas pelo padrão.**

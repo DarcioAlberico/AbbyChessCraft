@@ -8,7 +8,7 @@ Plano de execução da `docs/SPEC-pagina-perfeita.md`. Evidência em `docs/pesqu
 
 **Parado em M3, à espera de uma resposta do usuário.** Na `main`: M1, M2, M3, PP1b, PPD e as trilhas T1, T2 e T3. PP2 em diante não começa (Dec-5 A, 2026-12-08) e fica no apêndice. Para o plano acabar no fim curto, só falta fechar o ponto de parada de M2 (seção 1). A seção 2 lista o que os registros deixaram em aberto: nada ali trava o fim curto, mas cada item pede uma decisão, mesmo que seja "fica assim".
 
-**Decisões fechadas.** Dec-1: o repositório segue público, o histórico foi reescrito sem os livros, e gabaritos e fatias moram fora do git, em `%LOCALAPPDATA%\AbbyChessCraft\` (`ABBY_VERDADE`, `ABBY_FATIAS`). Dec-5 A, Dec-6 a, Dec-7 a. A releitura com o lote, que reprovava na T2, passou (PR #8, mediana 78 ms).
+**Decisões fechadas.** Dec-1: o repositório segue público, o histórico foi reescrito sem os livros, e gabaritos e fatias moram fora do git, em `%LOCALAPPDATA%\AbbyChessCraft\` (`ABBY_VERDADE`, `ABBY_FATIAS`). Dec-5 A, Dec-6 a, Dec-7 a. Dec-4 a, em 2026-12-13, pela Dec-ED6 do modo de edição de texto: o Documento continua em linhas impressas, e o "ver como parágrafos" e o texto único para a exportação são o modo de edição (`plans/roadmap-modo-edicao-texto.md`). A releitura com o lote, que reprovava na T2, passou (PR #8, mediana 78 ms).
 
 ## 1. Para fechar: o ponto de parada de M2
 
@@ -97,7 +97,7 @@ Feita sobre os registros de `docs/revisoes/`, os testes e o git, sem rodar o pro
 **Parado em M3: sem gabarito.** Em 2026-12-08 o usuário escolheu a Dec-5 A: M1 a M3 e PP1b estão na `main`, e PP2 não começa. Em 2026-12-13, o ponto de parada de M2 segue sem resposta: é a única coisa entre o plano e o fim curto (ver "Estado"). Passar à B depois não perde nada.
 
 - **Fim curto, o padrão (Dec-5 A):** M1, M2, M3 e PP1b mesclados, com o ponto de parada de M2 respondido, ou registrado como sem resposta. O roadmap diz "parado em M3: sem gabarito". Nada fica pendente.
-- **Fim completo (Dec-5 B ou C):** M4 e M5 mesclados, com o ponto de parada de M5 respondido: a fila nova como padrão ou como opção, e a tabela por livro no registro. CA-A5 é feito aqui, e Dec-4 é perguntada com o número.
+- **Fim completo (Dec-5 B ou C):** M4 e M5 mesclados, com o ponto de parada de M5 respondido: a fila nova como padrão ou como opção, e a tabela por livro no registro. CA-A5 é feito aqui. A Dec-4 já foi fechada (a, em 2026-12-13, pelo modo de edição).
 - **Não é condição de fim:** os alvos da §1 da SPEC, sem prova; M6; T1 blocos 3 e 4; T2; T3.
 
 **Andamento.** Ao fechar um passo, abaixo do título: `**Feito** em AAAA-MM-DD, ramo pp-<id> (docs/revisoes/pp-<id>.md): <o número ou a decisão>.`

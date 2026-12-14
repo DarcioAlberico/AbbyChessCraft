@@ -23,9 +23,17 @@ py -3.13 -m venv .venv
 .venv\Scripts\python.exe -m pip install --no-deps -e .
 ```
 
-O lock traz o core do GitHub, **sem os pesos** (`custom_model.pth` e `training_data`, fora do
-git do core): sem eles, a janela abre e diz em Avisos o que falta. Para ler com a rede e a base,
-use o checkout do core em modo editável no lugar do que o lock instalou, e confira os dois:
+O clone do AbbyChessCraft inclui os pesos de glifos, diagramas e ocupação em `models/`.
+Depois de instalar as dependências, copie os modelos para o PyBoxEditor do ambiente:
+
+```text
+.venv\Scripts\python.exe ferramentas\instalar_modelos.py
+```
+
+O instalador confere os hashes e preserva arquivos já instalados. Se encontrar um arquivo
+diferente, informa o caminho para fazer backup antes de instalar. A base global de exemplos
+`training_data/` do PyBoxEditor e os projetos de livro são dados separados. Para usar uma base
+existente, restaure-a a partir do seu backup ou aponte para seu checkout editável do core:
 
 ```text
 .venv\Scripts\python.exe -m pip install --no-deps -e C:\Python-Chess2\PyBoxEditor_Tkinter

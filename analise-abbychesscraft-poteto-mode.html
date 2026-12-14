@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AbbyChessCraft | Investigação poteto-mode</title>
+<style>
+:root{font:17px/1.6 system-ui,sans-serif;color:#1b2833;background:#f3f6f8}
+body{max-width:68rem;margin:auto;padding:2rem clamp(1rem,4vw,3rem)}
+h1,h2,h3{line-height:1.2;color:#153d52}h1{font-size:clamp(2rem,5vw,3rem)}
+nav{display:flex;gap:.7rem 1rem;flex-wrap:wrap}a{color:#165e79}
+article,aside{background:white;border:1px solid #d4dfe6;border-radius:.5rem;padding:1rem 1.2rem;margin:1rem 0}
+article h3{margin-top:0}.meta{color:#425867}.rolagem{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:white}th,td{padding:.55rem .7rem;border-bottom:1px solid #d4dfe6;text-align:left;vertical-align:top}
+th{background:#e0ebf1}code{overflow-wrap:anywhere}
+@media print{body{padding:0}article{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+<header>
+<p class="meta">14 de dezembro de 2026 · Investigação somente leitura</p>
+<h1>AbbyChessCraft em uso</h1>
+<p>Esta investigação verifica se a ordem escolhida no Snip chega ao Documento e à exportação, se os símbolos ficam com os diagramas e onde ainda há risco de perder trabalho. O resultado mais importante é uma diferença de versão. A página 16 está correta no Documento da branch local, mas sua montagem para exportação mistura soluções. Os módulos correspondentes da <code>main</code> mantiveram a sequência nas cinco páginas examinadas.</p>
+</header>
+<nav aria-label="Seções"><a href="#reanalise-20">20 passagens da reanálise</a><a href="#fluxo">Fluxo</a><a href="#real">Páginas reais</a><a href="#achados">Achados</a><a href="#prova">Método e limites</a></nav>
+<section id="fluxo"><h2>Como a página chega à exportação</h2>
+<ol>
+<li><strong>Marcação e aplicação.</strong> O Snip guarda retângulos temporários, converte-os em áreas e atribui ordem de leitura ao concluir. <code>abbychess/snip.py:68</code>, <code>abbychess/app/paginas_na_janela.py:91</code>.</li>
+<li><strong>Reconhecimento.</strong> O F5 captura as áreas do modelo. O servidor segmenta a página, lê os glifos e tenta reconhecer os tabuleiros que passaram pelo filtro. <code>abbychess/ponte_de_leitura.py:113</code>, <code>abbychess/servidor_de_leitura.py:129</code>, <code>abbychess/zonas.py:912</code>.</li>
+<li><strong>Montagem.</strong> O Documento associa linhas e tabuleiros às áreas. A extração para exportação monta seus próprios blocos com as mesmas áreas e os dados da página. Uma alteração em um caminho pode deixar o outro com a regra anterior. <code>abbychess/texto.py:196</code>, <code>abbychess/montagem.py:838</code>.</li>
+<li><strong>Exportação editorial.</strong> Em outra etapa, o exportador serializa o conteúdo editorial. A montagem correta da ordem é uma condição anterior à paginação e à preservação de todos os blocos no arquivo final. <code>abbychess/exportador_editorial.py:148</code>.</li>
+</ol></section>
+<section id="real"><h2>O que aconteceu nas cinco páginas reais</h2>
+<p>Os JSONs do projeto Aagaard foram lidos diretamente. A coluna de triângulos conta os glifos de triângulo salvos que o filtro reconheceu como marcas. Um arquivo sem glifos de triângulo pode ter o lado a jogar detectado pela imagem.</p>
+<div class="rolagem"><table><thead><tr><th>Página na interface</th><th>Arquivo</th><th>Diagramas</th><th>Triângulos filtrados</th><th>Documento e extração local</th><th>Com módulos da main</th></tr></thead><tbody>
+<tr><td>16</td><td><code>p15.json</code></td><td>6</td><td>2 de 2</td><td>Sequências diferentes</td><td>Mesma sequência</td></tr>
+<tr><td>17</td><td><code>p16.json</code></td><td>9</td><td>0 glifos salvos</td><td>Mesma sequência</td><td>Mesma sequência</td></tr>
+<tr><td>21</td><td><code>p20.json</code></td><td>9</td><td>9 de 9</td><td>Mesma sequência</td><td>Mesma sequência</td></tr>
+<tr><td>22</td><td><code>p21.json</code></td><td>9</td><td>9 de 9</td><td>Mesma sequência</td><td>Mesma sequência</td></tr>
+<tr><td>23</td><td><code>p22.json</code></td><td>9</td><td>0 glifos salvos</td><td>Mesma sequência</td><td>Mesma sequência</td></tr>
+</tbody></table></div>
+<p>Na página 16, o Documento local alterna estrelas, diagrama e solução. A extração local põe as soluções 30, 35 e 38 no mesmo bloco e as soluções 34 e 37 em outro. No recorte da main, os números aparecem em blocos separados na ordem 30, 34, 35, 37, 38 e 40, cada um após um bloco de diagrama.</p>
+</section>
+<section id="achados"><h2>Achados por impacto</h2>
+<article><h3>P01 · Perda de conteúdo no PDF editorial</h3>
+<p><strong>Confirmado na auditoria anterior.</strong> O exportador local emite uma folha por página editorial e interrompe o laço de blocos quando a folha fica cheia. Um caso sintético de 25 parágrafos preservou apenas 13 no PDF. O validador verifica se o arquivo abre e tem páginas, portanto a saída incompleta pode passar pela validação. <code>abbychess/exportador_editorial.py:148–176,223–230</code>.</p>
+<p><strong>Prova para uma correção.</strong> Ler o PDF produzido e conferir os 25 marcadores, cada um uma vez e na ordem original. Incluir um bloco individual que precise continuar em outra folha.</p></article>
+<article><h3>P02 · A limpeza de Snip pode retirar um título independente</h3>
+<p><strong>Confirmado na auditoria anterior.</strong> Um título manual com <code>snip=False</code> desapareceu do resultado de <code>sem_snips</code>. A condição inclui áreas manuais de texto do corpo. O botão grava as zonas resultantes e permite desfazer a operação. <code>abbychess/snip.py:54–61,393–405</code>.</p>
+<p><strong>Prova para uma correção.</strong> Na mesma página, marcar um título manual, um snip e um diagrama. Limpar, reabrir e verificar que só o snip saiu. Desfazer deve restaurar o conjunto e a ordem.</p></article>
+<article><h3>P03 · A página 16 prova a divergência de exportação local</h3>
+<p><strong>Reproduzido nesta investigação.</strong> A branch local divide a linha no Documento usando a geometria dos tabuleiros. A extração local pode preservar a linha inteira de soluções. A main acrescenta <code>layout.partes_pelas_areas</code> aos dois caminhos. O experimento que carregou os módulos da main em memória eliminou a divergência nos cinco registros testados.</p>
+<p><strong>Alcance.</strong> O experimento comparou a sequência de blocos da extração. O resultado não mede formatação, posição física do desenho, identificação de cada figura pela FEN ou a geração integral de um livro em DOCX ou EPUB.</p></article>
+<article><h3>P04 · Aplicação, navegação e reconhecimento têm momentos diferentes</h3>
+<p><strong>Inferido do código.</strong> Desligar o Snip aplica os retângulos. A troca de página dispara o descarte do rascunho. O F5 recebe as zonas já aplicadas quando prepara a tarefa. Isso explica por que desenhar áreas e reconhecer pode produzir estados diferentes conforme a ação seguinte. <code>abbychess/app/paginas_na_janela.py:91–102</code>, <code>abbychess/snip.py:407</code>, <code>abbychess/ponte_de_leitura.py:113–126</code>.</p>
+<p><strong>Prova a executar em uma futura mudança.</strong> Exercitar F5, navegação e cancelamento com o Snip ainda ativo. Conferir tanto a indicação visível quanto as áreas que aparecem ao reabrir cada página.</p></article>
+<article><h3>P05 · O histórico das áreas depende da versão em que foram criadas</h3>
+<p><strong>Observado nos arquivos e explicado pelo modelo.</strong> <code>p15.json</code> e <code>p16.json</code> preservam áreas ordenadas sem a marca de origem do Snip. Os três registros seguintes têm 11 áreas marcadas. A leitura do JSON assume <code>False</code> na ausência do campo. A regra de reconhecimento dentro do Snip usa esse campo. <code>abbychess/zonas.py:234–249,912</code>.</p>
+<p><strong>Implicação.</strong> Os registros antigos da amostra já contêm diagramas e montam a sequência do Documento. O caso de uma página antiga que ainda precisa reconhecer os tabuleiros merece um teste separado. A geometria do retângulo sozinha não identifica a ferramenta de origem.</p></article>
+<article><h3>P06 · Os triângulos passaram no caso da grade</h3>
+<p><strong>Verificado nos glifos salvos.</strong> O filtro identificou os nove triângulos de cada uma das páginas 21 e 22 como marcas. A busca agora desconsidera coordenadas vizinhas ao testar se o símbolo está isolado. <code>abbychess/marcas_do_diagrama.py:199–214</code>.</p>
+<p><strong>Limite e custo.</strong> O resultado verifica a exclusão das marcas do texto, sem repetir o OCR da imagem. O código recalcula o conjunto das coordenadas a cada busca de símbolo. A latência desse caminho permanece sem medição.</p></article>
+<article><h3>P07 · A suíte anterior detectou cinco falhas</h3>
+<p><strong>Resultado histórico do mesmo commit local.</strong> Na rodada da <code>ub-mode</code>, 3.718 passaram, 5 falharam e 15 foram pulados. As falhas envolveram o teste de idioma com documento vazio, o tratamento amplo de exceções no PDF, cinco funções fora do portão de complexidade, o tamanho de <code>zonas.py</code> e o teto de acessos a membros privados. Os números de complexidade, os pares de duplicação e a amostra de mutação estão na <a href="analise-abbychesscraft-ub-mode.html#medidas">auditoria ub-mode</a>. A suíte completa não foi repetida nesta rodada.</p></article>
+</section>
+<section id="prova"><h2>Método, limites e decisões</h2>
+<p>Usei o roteiro <em>Investigation</em> de <code>poteto-mode</code> no pstack 0.15.50. O checkout analisado foi <code>d835cdf5</code>. Para a comparação, carreguei em memória as versões de <code>layout.py</code>, <code>texto.py</code> e <code>montagem.py</code> obtidas com <code>git show origin/main:&lt;arquivo&gt;</code> em <code>21fb3ee6</code>. O restante do ambiente permaneceu o do checkout local.</p>
+<p>A comparação chamou <code>texto.montar</code> e <code>montagem.pagina_extraida</code> para cada página salva. Usei uma imagem branca em memória para a extração geométrica, com a renderização de diagramas desativada. Comparei a presença de estrelas, os blocos de figura e os números de solução. O código não reescreveu os documentos do projeto.</p>
+<p><strong>Fix Root Causes.</strong> Usei o mesmo JSON para testar os dois caminhos de montagem e alterei apenas a implementação carregada em memória. Assim, a diferença observada na página 16 pôde ser atribuída ao caminho de montagem e à versão.</p>
+<p><strong>Prove It Works.</strong> Li os blocos produzidos em cada caminho e conferi o HTML final. Usei <em>Technical writing</em> e <em>Unslop</em> para separar comportamento observado, hipóteses e limites em cada achado.</p>
+<p class="meta" lang="en">throughput checkpoint: n/a, read-only investigation</p>
+</section>
+<section id="reanalise-20">
+<h2>Reanálise · 20 passagens com poteto-mode</h2>
+<p>Passagens por ações observáveis na interface e pelo conteúdo entregue ao usuário. Cada passagem cruza um grupo de testes com o comportamento que o grupo consegue verificar.</p>
+<p><strong>Base da reanálise.</strong> <code>d835cdf5</code> no checkout e <code>21fb3ee6</code> na referência local de <code>origin/main</code>. Os 40 recortes foram agrupados em uma única execução Pytest de 51 arquivos, com resultados coletados por arquivo. A execução conjunta teve 835 aprovações, 5 falhas e 4 deseleções. Esses totais são desta rodada focada e não substituem o resultado anterior da suíte rápida.</p>
+<h3>Reprodução com os cinco registros reais</h3>
+<p>Usei os registros já salvos da página e uma imagem branca para a montagem geométrica, com renderização de diagramas desativada. A segunda passagem carregou em memória somente <code>layout.py</code>, <code>texto.py</code> e <code>montagem.py</code> de <code>origin/main</code>. As letras D e as estrelas identificam o tipo de bloco, e os números identificam soluções. A correspondência não compara FENs nem renderização.</p>
+<pre style="overflow:auto">checkout 16 match False figuras 6 marcas 2 2
+Document ['★', '★', 'D', '30', '★', 'D', '34', '★', 'D', '35', '★', 'D', '37', '★', 'D', '38', '★', 'D', '40'] Export ['★', '★', 'D', '30/35/38', '★', 'D', '34/37', 'D', 'D', 'D', 'D', '40']
+checkout 17 match True figuras 9 marcas 0 0
+checkout 21 match True figuras 9 marcas 9 9
+checkout 22 match True figuras 9 marcas 9 9
+checkout 23 match True figuras 9 marcas 0 0
+main-modules 16 match True figuras 6 marcas 2 2
+main-modules 17 match True figuras 9 marcas 0 0
+main-modules 21 match True figuras 9 marcas 9 9
+main-modules 22 match True figuras 9 marcas 9 9
+main-modules 23 match True figuras 9 marcas 0 0</pre>
+<p lang="en">throughput checkpoint: n/a, read-only investigation</p>
+<article id="revisao-P01">
+<h3>P01 · Usar Snip na janela</h3>
+<p>O usuário desenha e confirma os retângulos do Snip.</p>
+<ul><li><a href="tests/test_snip_na_janela.py"><code>tests/test_snip_na_janela.py</code></a> · 14 aprovações</li></ul>
+<p>Os casos de janela verificam as ações já cobertas. Ainda é útil observar F5 com uma marcação pendente na página de origem.</p>
+</article>
+<article id="revisao-P02">
+<h3>P02 · Trabalhar com áreas e verificação</h3>
+<p>O usuário troca a função de uma área e reconhece a seleção.</p>
+<ul><li><a href="tests/test_janela_areas_e_verificacao.py"><code>tests/test_janela_areas_e_verificacao.py</code></a> · 22 aprovações</li></ul>
+<p>A sequência precisa ficar visível no Documento. A grade real continua sendo a prova para estrelas, diagrama e solução.</p>
+</article>
+<article id="revisao-P03">
+<h3>P03 · Atribuir capítulos na tela</h3>
+<p>O usuário atribui a função de capítulo pela interface.</p>
+<ul><li><a href="tests/test_capitulo_na_tela.py"><code>tests/test_capitulo_na_tela.py</code></a> · 9 aprovações</li></ul>
+<p>Conferir como o título aparece no Documento. A limpeza de Snip pode remover a área de título mesmo quando criada manualmente.</p>
+</article>
+<article id="revisao-P04">
+<h3>P04 · Executar fluxo editorial de página</h3>
+<p>O usuário abre o modo Página e edita mantendo o vínculo com o Documento.</p>
+<ul><li><a href="tests/test_m8_fluxo_pagina.py"><code>tests/test_m8_fluxo_pagina.py</code></a> · 2 aprovações</li></ul>
+<p>A prova usa o percurso editorial coberto pela fixture. A geração de um PDF longo continua sendo uma verificação separada.</p>
+</article>
+<article id="revisao-P05">
+<h3>P05 · Reabrir o espaço editorial</h3>
+<p>O usuário fecha e reabre o espaço editorial.</p>
+<ul><li><a href="tests/test_workspace_persistencia.py"><code>tests/test_workspace_persistencia.py</code></a> · 1 aprovações</li></ul>
+<p>Verificar identidade do documento, posições e conteúdo persistidos. As fixtures usam dados temporários da suíte.</p>
+</article>
+<article id="revisao-P06">
+<h3>P06 · Editar com formatação direta</h3>
+<p>O usuário aplica formatação direta no editor.</p>
+<ul><li><a href="tests/test_editor_rico.py"><code>tests/test_editor_rico.py</code></a> · 10 aprovações</li>
+<li><a href="tests/test_formatacao_workspace.py"><code>tests/test_formatacao_workspace.py</code></a> · 1 aprovações</li></ul>
+<p>A edição visível e a serialização da formatação têm provas distintas. Este recorte cobre o editor e a propagação conforme os testes.</p>
+</article>
+<article id="revisao-P07">
+<h3>P07 · Exportar Documento</h3>
+<p>O usuário exporta o Documento.</p>
+<ul><li><a href="tests/test_exportar_documento.py"><code>tests/test_exportar_documento.py</code></a> · 32 aprovações</li></ul>
+<p>O caso real da página 16 mostra por que abrir um arquivo ou renderizar uma figura não basta para verificar a ordem.</p>
+</article>
+<article id="revisao-P08">
+<h3>P08 · Manter sequência na exportação</h3>
+<p>O usuário exporta páginas depois de organizar o livro.</p>
+<ul><li><a href="tests/test_exportar_pela_sequencia.py"><code>tests/test_exportar_pela_sequencia.py</code></a> · 12 aprovações</li></ul>
+<p>A ordem de páginas é um contrato diferente da ordem de áreas dentro de uma página. Conferir os dois percursos.</p>
+</article>
+<article id="revisao-P09">
+<h3>P09 · Conferir saída com gabarito</h3>
+<p>O usuário espera uma saída estável em relação ao gabarito.</p>
+<ul><li><a href="tests/test_golden_exportacao.py"><code>tests/test_golden_exportacao.py</code></a> · 22 aprovações</li></ul>
+<p>Os arquivos comparados neste grupo medem o conteúdo de referência da suíte, não a aparência completa de um livro real.</p>
+</article>
+<article id="revisao-P10">
+<h3>P10 · Usar o exportador editorial</h3>
+<p>O usuário exporta a versão editorial.</p>
+<ul><li><a href="tests/test_exportador_editorial.py"><code>tests/test_exportador_editorial.py</code></a> · 1 aprovações</li></ul>
+<p>A sonda com 14 parágrafos confirmou que o último já desaparece no layout de teste. No caso de 25, saem 13. O limite observado pertence a esse fixture.</p>
+</article>
+<article id="revisao-P11">
+<h3>P11 · Escolher formato na janela</h3>
+<p>O usuário escolhe formato e destino pela janela.</p>
+<ul><li><a href="tests/test_dialogo_exportacao.py"><code>tests/test_dialogo_exportacao.py</code></a> · 14 aprovações</li></ul>
+<p>O diálogo controla a solicitação. A completude pertence ao arquivo produzido, como demonstra o PDF truncado.</p>
+</article>
+<article id="revisao-P12">
+<h3>P12 · Conferir os quatro formatos</h3>
+<p>O usuário exporta o mesmo documento em quatro formatos.</p>
+<ul><li><a href="tests/test_m9_quatro_formatos.py"><code>tests/test_m9_quatro_formatos.py</code></a> · 1 aprovações</li></ul>
+<p>Conferir cada formato com os dados esperados pela fixture. Um formato aprovado não cobre as regras de paginação de outro.</p>
+</article>
+<article id="revisao-P13">
+<h3>P13 · Renderizar PDF e HTML editorial</h3>
+<p>O usuário lê as saídas em HTML e PDF.</p>
+<ul><li><a href="tests/test_pdf_html_editorial.py"><code>tests/test_pdf_html_editorial.py</code></a> · 1 aprovações</li></ul>
+<p>A verificação de que o PDF abre e tem páginas fica aquém de comparar todos os parágrafos exportados.</p>
+</article>
+<article id="revisao-P14">
+<h3>P14 · Navegar pelo livro</h3>
+<p>O usuário muda de página pela janela e pelo livro.</p>
+<ul><li><a href="tests/test_janela_livro.py"><code>tests/test_janela_livro.py</code></a> · 17 aprovações</li>
+<li><a href="tests/test_paginas_na_janela.py"><code>tests/test_paginas_na_janela.py</code></a> · 16 aprovações</li></ul>
+<p>A navegação precisa abrir a página escolhida. A promessa de gravar o rascunho do Snip na saída é um contrato adicional a verificar.</p>
+</article>
+<article id="revisao-P15">
+<h3>P15 · Operar páginas do livro</h3>
+<p>O usuário move, divide ou remove páginas.</p>
+<ul><li><a href="tests/test_operacoes_de_pagina.py"><code>tests/test_operacoes_de_pagina.py</code></a> · 20 aprovações</li></ul>
+<p>As operações devem ser observadas na ordem e no conteúdo final. Os testes rodam em projetos sintéticos isolados.</p>
+</article>
+<article id="revisao-P16">
+<h3>P16 · Reabrir página</h3>
+<p>O usuário fecha o programa e retorna à página em que estava.</p>
+<ul><li><a href="tests/test_janela_que_volta.py"><code>tests/test_janela_que_volta.py</code></a> · 19 aprovações</li></ul>
+<p>O checkout tem um conjunto distinto de testes do origin/main. O grupo local não exercita automaticamente a mudança de retorno presente no remoto rastreado.</p>
+</article>
+<article id="revisao-P17">
+<h3>P17 · Pesquisar pela interface</h3>
+<p>O usuário pesquisa no Documento e abre os resultados.</p>
+<ul><li><a href="tests/test_busca_janela.py"><code>tests/test_busca_janela.py</code></a> · 18 aprovações</li></ul>
+<p>A prova se concentra no fluxo da janela. Uma alteração na montagem das linhas deve manter os resultados e suas âncoras.</p>
+</article>
+<article id="revisao-P18">
+<h3>P18 · Verificar texto com Gemma</h3>
+<p>O usuário verifica a página com Gemma no Documento.</p>
+<ul><li><a href="tests/test_gemma_no_documento.py"><code>tests/test_gemma_no_documento.py</code></a> · 11 aprovações</li></ul>
+<p>O recorte usa os cenários de teste. A medida não certifica um modelo em execução em uma instalação real.</p>
+</article>
+<article id="revisao-P19">
+<h3>P19 · Reconhecer e revisar em lote</h3>
+<p>O usuário reconhece páginas e revisa enquanto o lote avança.</p>
+<ul><li><a href="tests/test_lote.py"><code>tests/test_lote.py</code></a> · 38 aprovações</li>
+<li><a href="tests/test_releitura_sem_esperar_o_resumo.py"><code>tests/test_releitura_sem_esperar_o_resumo.py</code></a> · 5 aprovações</li></ul>
+<p>A prova cobre as transições entre lote e releitura nas fixtures. Quedas e subprocessos exigem a camada de testes correspondente.</p>
+</article>
+<article id="revisao-P20">
+<h3>P20 · Conferir diagramas na interface</h3>
+<p>O usuário confere o tabuleiro e de quem é a vez na interface.</p>
+<ul><li><a href="tests/test_janela_diagramas.py"><code>tests/test_janela_diagramas.py</code></a> · 21 aprovações</li></ul>
+<p>A validação anterior das páginas 21 e 22 confirmou nove triângulos filtrados em cada uma. O grupo de janela complementa essa prova, sem rerodar o OCR real.</p>
+</article>
+</section>
+</main></body></html>

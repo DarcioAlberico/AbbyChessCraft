@@ -566,7 +566,7 @@ def partes_pelo_vao(itens: Sequence, vao, limite: float, de_cada_lado: int) -> L
     """Os itens, em ordem, partidos antes de cada um cujo `vao(parte, item)` até a parte
     corrente passa de `limite`, com `de_cada_lado` itens ou mais de cada lado do corte. A
     regra das linhas do Documento (`partir_nos_vaos`, entre palavras) e da linha das zonas
-    automáticas (`zonas._partir_no_vao`, entre glifos)."""
+    automáticas (`blocos_de_texto._partir_no_vao`, entre glifos)."""
     partes, atual = [], [itens[0]]
     for k, item in enumerate(itens[1:], start=1):
         if (vao(atual, item) > limite and len(atual) >= de_cada_lado

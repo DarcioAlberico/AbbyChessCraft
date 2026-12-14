@@ -101,8 +101,15 @@ class PaginasNaJanela:
         self.snip.concluir()
 
     def redesenhar_o_snip(self) -> None:
-        """Os pedaços marcados do Snip, numerados, na Imagem (a cada `snip_mudou`)."""
-        snip_na_imagem.desenhar(self.visor, self.snip.caixas)
+        """Os pedaços marcados do Snip, numerados, com a função escolhida e o escolhido em
+        destaque, na Imagem; a função dos próximos no menu do botão; o Delete que tira um
+        pedaço habilitado só com o Snip ligado; o Ctrl+Z e o Ctrl+Y, que são dele enquanto há
+        pedaço a desfazer (a cada `snip_mudou`)."""
+        snip_na_imagem.desenhar(self.visor, self.snip.caixas, self.snip.funcoes,
+                                self.snip.escolhido)
+        snip_na_imagem.marcar_no_menu(self)
+        self.acao_snip_tirar.setEnabled(self.snip.ligado)
+        self._acoes_mudaram()
 
     def concluir_o_snip(self) -> None:
         """Enter no visor: aplica e desliga, como o clique no botão."""

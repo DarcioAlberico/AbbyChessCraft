@@ -6,6 +6,7 @@ acrescenta `layout_mudou`. Sem Qt.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List, Optional, Sequence, Tuple
 
 from abbychess import historico as hs
@@ -123,6 +124,11 @@ class ControladorDeLayout:
         self.pagina._avisar(f"Áreas automáticas: {resumo}. Corrija e aperte "
                             "{reconhecer_pagina}.", 10000)
 
+    def com_as_margens_aprendidas(self, zonas):
+        """As `zonas` com o cabeçalho e o rodapé corridos aprendidos pelo livro nas automáticas
+        (o Snip herda a função delas, `snip.SnipDaPagina.concluir`)."""
+        return self._aprender_margens(zonas)
+
     def _aprender_margens(self, zonas):
         """Dá função às margens atuais pelas repetições das páginas reconhecidas e pelos
         títulos corridos que o usuário marcou nelas (§5.1)."""
@@ -149,8 +155,9 @@ class ControladorDeLayout:
         zonas = self.zonas + [zona]
         self._trocar(zonas, len(zonas) - 1, "Desenhar área")
         p._avisar(f"Área {len(zonas)} de texto criada: a letra da função a troca (T texto, "
-                  "H título, C cabeçalho, R rodapé, P nº de página, N nota, L legenda, "
-                  "D diagrama, I imagem, X ignorar).", AVISO_LONGO_MS)
+                  "K capítulo, H título, C cabeçalho, R rodapé, P nº de página, N nota, "
+                  "G título do diagrama, L legenda, D diagrama, I imagem, X ignorar).",
+                  AVISO_LONGO_MS)
 
     def escolher(self, indice: int) -> None:
         if self._ordenacao is not None and 0 <= indice < len(self.zonas):
@@ -211,6 +218,19 @@ class ControladorDeLayout:
     def trocar_funcao_atual(self, funcao: str) -> None:
         if self.atual is not None:
             self.trocar_funcao(self.atual, funcao)
+
+    def ligar_a_atual_ao_diagrama(self, diagrama_id: str) -> None:
+        """A legenda (ou o título do diagrama) escolhida passa a ser do diagrama `diagrama_id`:
+        a ligação dada à mão fica (`zonas.vincular_legendas`). Um passo do desfazer."""
+        zonas, atual = self.zonas, self.atual
+        if atual is None or not 0 <= atual < len(zonas) or not diagrama_id:
+            return
+        zona = zonas[atual]
+        if zona.funcao not in zn.FUNCOES_DO_DIAGRAMA or zona.diagrama_id == diagrama_id:
+            return
+        zonas[atual] = replace(zona, diagrama_id=diagrama_id, automatica=False)
+        self._parar_a_ordenacao()
+        self._trocar(zonas, atual, "Ligar a legenda ao diagrama")
 
     def levar_a_atual_ao_numero(self, numero: int) -> None:
         """A área escolhida passa a ter o `numero` na ordem de leitura; as outras andam, e a

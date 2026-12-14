@@ -54,7 +54,7 @@ from abbychess.projeto import ProjetoDeLivro
 from abbychess.metadados import metadados_do_projeto
 from abbychess.montagem import (
     DPI_DA_LEITURA, Estrutura, FUNCOES_DE_MARGEM, _juntar_entre_paginas, _linhas,
-    _quebras_da_camada, pagina_extraida)
+    _quebras_da_camada, niveis_dos_titulos, pagina_extraida)
 from abbychess.margens import _funcoes_das_margens, confirmados_das_areas, numeros_impressos
 from abbychess.pedido import (
     NadaParaExportar, Opcoes, Pedido, Progresso, _alvo)
@@ -368,7 +368,8 @@ def _da_pagina_de_imagem(projeto: ProjetoDeLivro, fonte, indice: int) -> Optiona
 def _passadas_do_livro(paginas: List[PaginaExtraida], nativas: Dict[int, PaginaExtraida],
                        opcoes: Opcoes) -> None:
     """O parágrafo que a paginação partiu volta a ser um (ou, com as quebras mantidas, a
-    quebra volta à camada nativa), e o diagrama sem lado lido ganha o do lance antes dele."""
+    quebra volta à camada nativa), o título desce a seção no livro com capítulo marcado
+    (`montagem.niveis_dos_titulos`), e o diagrama sem lado lido ganha o do lance antes dele."""
     from core import pdf_nativo
 
     if opcoes.manter_quebras:
@@ -377,6 +378,7 @@ def _passadas_do_livro(paginas: List[PaginaExtraida], nativas: Dict[int, PaginaE
             _quebras_da_camada(nativas[indice])
     else:
         _juntar_entre_paginas(paginas)
+    niveis_dos_titulos(paginas)
     pdf_nativo.lados_pelos_lances(paginas)
 
 

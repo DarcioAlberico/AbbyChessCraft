@@ -72,10 +72,10 @@ LADO_DOS_LANCES = "lances"
 NOMES = {CONFIAVEL: "confiável pelos lances", ILEGAL: "lance do texto não é legal"}
 
 #: As funções de bloco que não são o texto que segue o diagrama.
-FORA_DO_TEXTO = frozenset({"legenda", "cabecalho", "rodape", "numero_de_pagina", "ignorar",
-                           "imagem", "figura", "tabela"})
+FORA_DO_TEXTO = frozenset({"legenda", "titulo_do_diagrama", "cabecalho", "rodape",
+                           "numero_de_pagina", "ignorar", "imagem", "figura", "tabela"})
 #: As funções que encerram o texto de um diagrama (além do próximo diagrama).
-FIM_DO_TEXTO = frozenset({"titulo"})
+FIM_DO_TEXTO = frozenset({"capitulo", "titulo"})
 
 _INGLES = "KQRBN"
 _PEOES = "♙♟"

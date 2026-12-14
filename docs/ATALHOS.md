@@ -35,6 +35,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Localizar | Ctrl+F | Ctrl+F | global | B |
 | Marcar a página verificada e abrir a próxima | Ctrl+T | Ctrl+T | global | A2 |
 | Marcar glifo à mão (quadro) | Ctrl+M | Ctrl+M | global | A2 |
+| Modo de Edição de Texto | F12 | F12 | global | M4 |
 | Mostrar ou esconder a Linha | Ctrl+F5 | Ctrl+F5 | global | A3 |
 | Mostrar ou esconder Páginas | F9 | F5 | global | A2 |
 | Novo projeto | Ctrl+N | Ctrl+N | global | A2 |
@@ -88,6 +89,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Página inteira (Imagem) ou corpo padrão (Documento) | Ctrl+0 | Ctrl+0 | imagem, documento, glifo | A1 |
 | Rolar uma tela (e virar para a página anterior no topo) | PgUp | PgUp | imagem | A1 |
 | Rolar uma tela (e virar para a página seguinte no fim) | PgDn | PgDn | imagem | A1 |
+| Snip: tirar o pedaço escolhido (sem escolha, o último) | Delete | Delete | imagem | CAP |
 | Zoom no item atual | Ctrl+7 | Ctrl+7 | imagem, glifo, documento | A1 |
 
 ## imagem_areas
@@ -96,6 +98,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 |---|---|---|---|---|
 | Aplicar o modelo de áreas a páginas… | — | — | imagem_areas | F |
 | Função da zona: cabeçalho | C | C | imagem_areas | F |
+| Função da zona: capítulo | K | K | imagem_areas | CAP |
 | Função da zona: diagrama | D | D | imagem_areas | F |
 | Função da zona: ignorar | X | X | imagem_areas | F |
 | Função da zona: imagem | I | I | imagem_areas | F |
@@ -106,6 +109,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Função da zona: tabela | B | B | imagem_areas | F |
 | Função da zona: texto | T | T | imagem_areas | F |
 | Função da zona: título | H | H | imagem_areas | F |
+| Função da zona: título do diagrama | G | G | imagem_areas | CAP |
 | Ordenar áreas | — | — | imagem_areas | F |
 | Reconhecer só a zona escolhida | Ctrl+Shift+R | Ctrl+Shift+B | imagem_areas | F |
 | Salvar modelo de áreas | — | — | imagem_areas | F |

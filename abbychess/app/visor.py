@@ -29,7 +29,8 @@ from __future__ import annotations
 from typing import List, Optional
 
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QContextMenuEvent, QPainter, QPen, QPixmap
+from PySide6.QtGui import (QBrush, QColor, QContextMenuEvent, QKeySequence, QPainter, QPen,
+                           QPixmap)
 from PySide6.QtWidgets import (QGraphicsItem, QGraphicsLineItem, QGraphicsRectItem,
                                QGraphicsScene, QGraphicsView, QMenu)
 
@@ -74,8 +75,10 @@ class VisorDePagina(QGraphicsView):
     area_desenhada = Signal(int, int, int, int)
     #: A área desenhada na borracha: x1, y1, x2, y2 da página.
     borracha_desenhada = Signal(int, int, int, int)
-    #: O Snip (`abbychess/snip.py`): um pedaço marcado, Backspace, Enter.
+    #: O Snip (`abbychess/snip.py`): um pedaço marcado, Backspace, Enter, a letra da função
+    #: dos próximos ("" a automática).
     snip_desenhado = Signal(int, int, int, int)
+    snip_funcao = Signal(str)
     snip_voltar = Signal()
     snip_concluido = Signal()
     #: Ctrl+clique num box: entra na seleção, ou sai se já estava.
@@ -490,10 +493,8 @@ class VisorDePagina(QGraphicsView):
     def menu_da_zona(self, indice: int) -> QMenu:
         """A função da área e apagá-la, pelo botão direito."""
         menu = QMenu(self)
-        teclas = {"texto": "T", "titulo": "H", "cabecalho": "C", "rodape": "R",
-                  "numero_de_pagina": "P", "nota": "N", "legenda": "L", "diagrama": "D",
-                  "figura": "I", "tabela": "B", "ignorar": "X"}
-        for funcao in teclas:
+        teclas = {f: QKeySequence(k).toString() for k, f in TECLAS_DA_FUNCAO.items()}
+        for funcao in zn.FUNCOES:
             acao = menu.addAction(f"{zn.NOMES_DAS_FUNCOES[funcao]}\t{teclas[funcao]}")
             acao.setCheckable(True)
             acao.setChecked(self._zonas[indice].funcao == funcao)
@@ -736,7 +737,7 @@ class VisorDePagina(QGraphicsView):
             return
         if _tecla_da_area(self, evento):
             return
-        if snip_na_imagem.tecla(self, tecla):
+        if snip_na_imagem.tecla(self, evento):
             return
         if self.modo_areas and tecla == Qt.Key.Key_Escape:
             self.ordenacao_cancelada.emit()
@@ -761,10 +762,12 @@ class VisorDePagina(QGraphicsView):
     def soltar_quadro(self, inicio, fim) -> None:
         """O fim do arraste no modo de treino ou na borracha: quadro novo, ou clique num box."""
         retangulo = QRectF(inicio, fim).normalized()
-        if self.modo_snip:                       # o clique solto não escolhe glifo
+        if self.modo_snip:          # o clique solto não escolhe glifo: escolhe o pedaço
             if min(retangulo.width(), retangulo.height()) >= self.MENOR_QUADRO:
                 self.snip_desenhado.emit(int(retangulo.left()), int(retangulo.top()),
                                          int(retangulo.right()) + 1, int(retangulo.bottom()) + 1)
+            else:
+                self.snip_desenhado.emit(int(fim.x()), int(fim.y()), int(fim.x()), int(fim.y()))
             return
         if min(retangulo.width(), retangulo.height()) >= self.MENOR_QUADRO:
             sinal = self.borracha_desenhada if self.modo_borracha else self.area_desenhada
@@ -900,9 +903,10 @@ def _desenhar_zona(cena: QGraphicsScene, z, escolhida: bool, numero) -> tuple:
 #: No editor de áreas, as teclas do tipo da área escolhida (os de `zn.TIPOS`, na ordem) e as
 #: da função dela.
 TECLAS_DO_TIPO = (Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4)
-TECLAS_DA_FUNCAO = {Qt.Key.Key_T: "texto", Qt.Key.Key_H: "titulo",
+TECLAS_DA_FUNCAO = {Qt.Key.Key_T: "texto", Qt.Key.Key_K: "capitulo", Qt.Key.Key_H: "titulo",
                     Qt.Key.Key_C: "cabecalho", Qt.Key.Key_R: "rodape",
                     Qt.Key.Key_P: "numero_de_pagina", Qt.Key.Key_N: "nota",
+                    Qt.Key.Key_G: "titulo_do_diagrama",
                     Qt.Key.Key_L: "legenda", Qt.Key.Key_D: "diagrama",
                     Qt.Key.Key_I: "figura", Qt.Key.Key_B: "tabela",
                     Qt.Key.Key_X: "ignorar"}

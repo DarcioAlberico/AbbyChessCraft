@@ -101,6 +101,32 @@ def test_o_diagrama_dentro_do_snip_entra_logo_depois_do_texto_dele():
     assert [z.funcao for z in novas if z.tipo == zn.DIAGRAMA] == ["diagrama"]
 
 
+def test_o_diagrama_no_meio_do_snip_fica_entre_as_linhas_dele():
+    """Estrelas, diagrama, solução: a página de exercícios. Um snip só em volta das três não
+    joga o diagrama para depois da solução (o Documento ordena pela área, e a do diagrama vinha
+    depois da do snip)."""
+    caixa = (100, 300, 500, 700)
+    entries = _linha("estrelas", 100, 200) + _linha("solucao", 100, 750)
+    zonas = [zn.Zona(zn.TEXTO, 50, 150, 950, 250, id="a", automatica=True),
+             zn.Zona(zn.DIAGRAMA, 90, 290, 510, 710, id="tab", automatica=True),
+             zn.Zona(zn.TEXTO, 50, 740, 950, 800, id="b", automatica=True)]
+    diagramas = [_lido(caixa=caixa)]
+    assert _documento(entries, zonas, diagramas) == ["estrelas", "d0", "solucao"]
+    novas = _aplicar(entries, zonas, [(60, 150, 900, 820)], diagramas)
+    assert _documento(entries, novas, diagramas) == ["estrelas", "d0", "solucao"]
+
+
+def test_refazer_o_snip_troca_as_areas_do_anterior():
+    """O Snip de novo por cima de um Snip: as áreas do anterior são do usuário e menores, e
+    ganhavam os glifos de volta; os snips novos ficavam vazios e a ordem, misturada."""
+    primeiro = _aplicar(BLOCOS, TRES, [GAMA, ALFA, BETA])
+    assert _documento(BLOCOS, primeiro) == ["gama", "alfa", "beta"]
+    maior = [(x1 - 5, y1 - 5, x2 + 5, y2 + 5) for x1, y1, x2, y2 in (ALFA, BETA, GAMA)]
+    segundo = _aplicar(BLOCOS, primeiro, maior)
+    assert _documento(BLOCOS, segundo) == ["alfa", "beta", "gama"]
+    assert len(segundo) == 3                    # as do primeiro saíram
+
+
 def test_sem_areas_os_snips_bastam():
     zonas = _aplicar(BLOCOS, [], [GAMA, ALFA, BETA])
     assert _documento(BLOCOS, zonas) == ["gama", "alfa", "beta"]

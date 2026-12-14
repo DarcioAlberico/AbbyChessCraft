@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roadmap: o modo de edição de texto</title><style>
+:root{--fundo:#fbfaf7;--papel:#fff;--tinta:#1f2328;--fraco:#5c6370;--linha:#d9d6cf;
+--destaque:#1d5c8f;--feito:#2f7d4f;--aberto:#b5530f;--codigo:#f1efe9}
+@media (prefers-color-scheme:dark){:root{--fundo:#16181c;--papel:#1d2025;--tinta:#e3e5e8;
+--fraco:#9aa1ab;--linha:#363a42;--destaque:#7fb6e6;--feito:#6cc28f;--aberto:#f0a060;--codigo:#2a2e35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.55 system-ui,"Segoe UI",sans-serif}
+nav{position:fixed;top:0;left:0;bottom:0;width:290px;overflow:auto;padding:1rem .8rem;
+border-right:1px solid var(--linha);background:var(--papel);font-size:13px}
+nav a{display:flex;justify-content:space-between;gap:.5rem;color:var(--tinta);text-decoration:none;
+padding:.2rem .4rem;border-radius:4px}
+nav a:hover{background:var(--codigo)}
+nav a.n3{padding-left:1.3rem;color:var(--fraco)}
+nav .cont{color:var(--fraco);font-variant-numeric:tabular-nums;white-space:nowrap}
+nav .cont.zero{color:var(--feito)}
+main{margin-left:290px;padding:1.5rem 2.5rem 4rem;max-width:1180px}
+.barra{position:sticky;top:0;z-index:2;background:var(--fundo);padding:.6rem 0;
+border-bottom:1px solid var(--linha);display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.medidor{flex:1;min-width:200px;height:8px;background:var(--linha);border-radius:4px;overflow:hidden}
+.medidor div{height:100%;background:var(--feito);width:0}
+button{font:inherit;padding:.3rem .7rem;border:1px solid var(--linha);border-radius:5px;
+background:var(--papel);color:var(--tinta);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--destaque);color:var(--destaque)}
+h1{margin:.4rem 0 1rem;font-size:1.7rem}
+h2{margin:2.2rem 0 .8rem;padding-top:.4rem;border-top:2px solid var(--linha);font-size:1.3rem}
+h3{margin:1.6rem 0 .6rem;font-size:1.08rem}
+h2,h3{display:flex;align-items:baseline;gap:.7rem;scroll-margin-top:3.5rem}
+.progresso{font-size:.8rem;font-weight:500;color:var(--fraco)}
+.progresso.aberto{color:var(--aberto)}.progresso.completo{color:var(--feito)}
+code{background:var(--codigo);padding:.05rem .3rem;border-radius:3px;font-size:.9em}
+pre{background:var(--codigo);padding:.7rem 1rem;border-radius:6px;overflow:auto}
+pre code{background:none;padding:0}
+.tabela{overflow-x:auto;margin:.8rem 0}
+table{border-collapse:collapse;width:100%;background:var(--papel);font-size:14px}
+th,td{border:1px solid var(--linha);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--codigo)}
+ul,ol{padding-left:1.4rem}
+li{margin:.25rem 0}
+li.tarefa{list-style:none;margin-left:-1.4rem}
+li.tarefa>label{display:flex;gap:.55rem;align-items:flex-start;cursor:pointer;padding:.2rem .35rem;
+border-radius:5px}
+li.tarefa>label:hover{background:var(--codigo)}
+li.tarefa input{margin-top:.3rem;width:1.05rem;height:1.05rem;accent-color:var(--feito);flex:none}
+li.tarefa.feita>label>span{color:var(--fraco)}
+li.tarefa.mudada>label{outline:1px dashed var(--aberto)}
+body.so-falta li.tarefa.feita{display:none}
+body.so-falta .secao.sem-tarefa,body.so-falta .secao.completa{display:none}
+@media (max-width:900px){nav{display:none}main{margin-left:0;padding:1rem}}
+@media print{nav,.barra{display:none}main{margin:0}}
+</style></head>
+<body><nav><strong>Sumário</strong><a class="n2" href="#estado-em-2026-12-13"><span>Estado em 2026-12-13</span><span class="cont"></span></a><a class="n2" href="#1-antes-de-comecar-as-decisoes"><span>1. Antes de começar: as decisões</span><span class="cont"></span></a><a class="n2" href="#2-analise-de-2026-12-13"><span>2. Análise de 2026-12-13</span><span class="cont"></span></a><a class="n2" href="#3-marcos"><span>3. Marcos</span><span class="cont"></span></a><a class="n3" href="#m0-decisoes-e-linha-de-base"><span>M0 — Decisões e linha de base</span><span class="cont"></span></a><a class="n3" href="#m1-modelo-editorial-e-persistencia"><span>M1 — Modelo editorial e persistência</span><span class="cont"></span></a><a class="n3" href="#m2-importacao-do-ocr"><span>M2 — Importação do OCR</span><span class="cont"></span></a><a class="n3" href="#m3-exportacao-pela-arvore"><span>M3 — Exportação pela árvore</span><span class="cont"></span></a><a class="n3" href="#m4-o-espaco-editorial"><span>M4 — O espaço editorial</span><span class="cont"></span></a><a class="n3" href="#m5-edicao-rica-basica"><span>M5 — Edição rica básica</span><span class="cont"></span></a><a class="n3" href="#m6-origem"><span>M6 — Origem</span><span class="cont"></span></a><a class="n3" href="#m7-diagramas-imagens-e-tabelas"><span>M7 — Diagramas, imagens e tabelas</span><span class="cont"></span></a><a class="n3" href="#m8-fluxo-e-pagina"><span>M8 — Fluxo e Página</span><span class="cont"></span></a><a class="n3" href="#m9-pdf-paginado-html-editorial-e-relatorio"><span>M9 — PDF paginado, HTML editorial e relatório</span><span class="cont"></span></a><a class="n3" href="#m10-validacao-migracao-e-desempenho"><span>M10 — Validação, migração e desempenho</span><span class="cont"></span></a><a class="n2" href="#4-o-contrato-de-cada-passo"><span>4. O contrato de cada passo</span><span class="cont"></span></a><a class="n2" href="#5-fora-do-primeiro-corte"><span>5. Fora do primeiro corte</span><span class="cont"></span></a><a class="n2" href="#criterio-de-conclusao"><span>Critério de conclusão</span><span class="cont"></span></a></nav>
+<main><div class="barra"><span id="total"></span><div class="medidor"><div></div></div>
+<button id="so-falta" aria-pressed="false">Só o que falta</button>
+<button id="restaurar" title="Volta às marcas do .md">Voltar ao .md</button>
+<span id="mudadas" style="color:var(--aberto)"></span></div>
+<p style="color:var(--fraco);font-size:13px">Gerado de <code>roadmap-modo-edicao-texto.md</code> por
+<code>plans/gerar_roadmap_html.py</code>. O .md é a fonte: marcas feitas aqui ficam só neste
+navegador.</p>
+<h1 id="roadmap-o-modo-de-edicao-de-texto">Roadmap: o modo de edição de texto</h1>
+<p>Versão 0.2, de 2026-12-13. Plano de execução da <code>docs/SPEC-modo-edicao-texto.md</code>: um espaço editorial à parte do modo OCR, com a página impressa à esquerda e um editor rico à direita, para reorganizar, formatar e exportar o livro em DOCX, HTML, EPUB e PDF sem tocar na leitura corrigida.</p>
+<p><strong>Como marcar.</strong> Cada caixa <code>- [ ]</code> é uma coisa a fazer ou a decidir, e <code>- [x]</code> é feita. O <code>.md</code> é a fonte: marque aqui e gere o <code>.html</code> de novo com <code>python plans/gerar_roadmap_html.py plans/roadmap-modo-edicao-texto.md</code>. No <code>.html</code>, clicar numa caixa guarda a marca só naquele navegador.</p>
+<section class="secao" id="s-estado-em-2026-12-13">
+<h2 id="estado-em-2026-12-13">Estado em 2026-12-13<span class="progresso"></span></h2>
+<p><strong>As decisões estão tomadas; M0 é o próximo.</strong> A versão 0.1 do SPEC e do roadmap foi escrita em 13/12 e analisada no mesmo dia, contra o código (seção 2). As dez decisões da seção 1 foram aceitas pelo usuário em 13/12, todas pelo padrão. O plano da página perfeita está parado em M3, sem trabalho em voo nos mesmos módulos; a Dec-4 dele fecha junto com a Dec-ED6 daqui.</p>
+</section>
+<section class="secao" id="s-1-antes-de-comecar-as-decisoes">
+<h2 id="1-antes-de-comecar-as-decisoes">1. Antes de começar: as decisões<span class="progresso"></span></h2>
+<p>Cada uma vem com o padrão recomendado. <strong>Aceitas em 2026-12-13, todas pelo padrão.</strong></p>
+<ul><li class="tarefa"><label><input type="checkbox" id="cf881ac2190" data-md="1" checked><span><strong>Dec-ED1. Por página, capítulo ou livro inteiro?</strong> Padrão: um documento editorial por livro, carregado por seção no editor se o livro grande pesar (ver M4).</span></label></li><li class="tarefa"><label><input type="checkbox" id="c51de42699f" data-md="1" checked><span><strong>Dec-ED2. O editorial pode mudar palavras desde o primeiro corte?</strong> Padrão: sim, com a origem marcada como <code>editado</code>.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c3c280ba820" data-md="1" checked><span><strong>Dec-ED3. O modo Página tem páginas fixas ou rolagem contínua?</strong> Padrão: Fluxo primeiro; Página, em rolagem de páginas fixas, só em M8.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c3da31a53b9" data-md="1" checked><span><strong>Dec-ED4. Pode haver elemento sem origem OCR?</strong> Padrão: sim, marcado <code>manual</code>.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c9a7b2634fe" data-md="1" checked><span><strong>Dec-ED5. O arquivo editorial fica dentro do projeto?</strong> Padrão: sim, <code>edicao/documento-editorial.json</code> na pasta do projeto.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cf8be96b7a5" data-md="1" checked><span><strong>Dec-ED6. Um caminho de texto só, ou três?</strong> Hoje o Documento e a exportação montam o texto por caminhos diferentes (A-5 da página perfeita vigia a diferença). O 0.1 dizia "sem arquivo editorial, preservar a exportação atual", o que faria um terceiro caminho. Padrão: <strong>um só</strong>. Sem arquivo editorial, a exportação importa a árvore em memória e exporta dela; com arquivo, exporta do arquivo. Fecha a Dec-4 da página perfeita na opção a (o Documento continua em linhas impressas, e "ver como parágrafos" é o modo de edição).</span></label></li><li class="tarefa"><label><input type="checkbox" id="cfb10d76ed6" data-md="1" checked><span><strong>Dec-ED7. Onde se corrige um erro de leitura achado no editorial?</strong> O Documento já edita texto e estilo gravando nos glifos (<code>sessao_do_documento</code>). Padrão: "Corrigir na origem" abre o Documento naquela palavra; a correção chega ao editorial pelo aviso de origem mudada (M6). Digitar no editorial muda só o editorial.</span></label></li><li class="tarefa"><label><input type="checkbox" id="ccc8f7fbc04" data-md="1" checked><span><strong>Dec-ED8. Página ainda não revisada entra?</strong> Padrão: entra, marcada "não revisada", como na exportação de hoje.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c8ce1209257" data-md="1" checked><span><strong>Dec-ED9. Com que motor sai o PDF paginado?</strong> Padrão: o <code>QTextDocument</code> do Qt, em <code>app/</code>, o mesmo que desenha o modo Página: a prévia é o PDF. A alternativa sem interface é o <code>fitz.Story</code> do PyMuPDF, que já é dependência.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cf55c499c21" data-md="1" checked><span><strong>Dec-ED10. Validação do DOCX.</strong> O <code>wordcraft-cli</code> que o SPEC cita não está instalado nesta máquina. Padrão: validar com o que já há (<code>escritor_docx.conferir</code>, <code>validacao_do_epub</code>), e o <code>wordcraft-cli</code> só se ele for instalado.</span></label></li></ul>
+</section>
+<section class="secao" id="s-2-analise-de-2026-12-13">
+<h2 id="2-analise-de-2026-12-13">2. Análise de 2026-12-13<span class="progresso"></span></h2>
+<p>Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da <code>main</code>, sem rodar o programa.</p>
+<p><strong>O que já existe e o 0.1 não via.</strong></p>
+<ul><li><strong>Metade do "intermediário comum" está pronta.</strong> <code>exportar.paginas_do_projeto</code> monta a lista de <code>core.pagina.PaginaExtraida</code>: parágrafos com título e nível, negrito e itálico, recuo e papel (cabeçalho, rodapé, legenda); figuras com FEN, PNG e lado a jogar; tabelas. O DOCX (<code>escritor_docx</code>), o EPUB (<code>epub</code>), a prévia HTML (<code>previa</code>) e a marcação comum (<code>marcacao</code>) já leem dela. A árvore editorial nasce disso (M2), e os escritores de hoje servem à árvore por um adaptador (M3), sem reescrever.</li><li><strong>HTML e prévia já existem</strong> (<code>previa.html_do_livro</code>). Só o <strong>PDF paginado</strong> é formato novo: o PDF de hoje é o pesquisável, a imagem original com texto invisível (<code>pdf_pesquisavel</code>).</li><li><strong>Gravação, migração e desfazer têm modelo no projeto:</strong> o gravador em thread com instantâneos (<code>gravador</code>), a migração por versão com backup (<code>migracoes</code>, <code>VERSAO = 3</code>), o desfazer por transação com pré-condição (<code>historico</code>). O editorial copia os padrões, não o código: o SPEC pede um desfazer próprio.</li></ul>
+<p><strong>O que falta ou está errado no 0.1.</strong></p>
+<ul><li><strong>A origem por glifo não vem de graça.</strong> A <code>PaginaExtraida</code> guarda a origem por linha (<code>Paragrafo.inicios</code> e <code>registros</code>), não por glifo. O SPEC pede o gid inicial e o final: M2 precisa levar os gids da montagem (<code>montagem.palavras</code>). Primeiro corte aceitável: origem por linha, e por glifo em M6.</li><li>**<code>source_revision</code> não está definido,<strong> e o projeto não tem uma revisão que o editorial possa comparar. Uma revisão só para o livro faria qualquer correção invalidar o livro inteiro. Proposta: um hash do texto corrigido </strong>por página**, guardado em cada elemento importado.</li><li><strong>"Comparar e resolver conflitos" (§14) é o item mais caro e não tinha marco.</strong> Primeiro corte: avisar por página e oferecer "manter" ou "recriar esta página". O comparar lado a lado fica fora.</li><li><strong>"Redigitação assistida a partir de uma região do PDF" (M5 do 0.1) é OCR dentro do editorial,</strong> contra o princípio 1. Fica fora: o caminho é "ir para a origem" e corrigir no OCR (Dec-ED7).</li><li><strong>Nada chegava ao usuário antes do último marco.</strong> De M0 a M7, nada de novo se via fora do editor; o modelo só era provado na exportação, em M8. Reordenado: a exportação pela árvore vem logo depois da importação (M3), com o golden da exportação de hoje como pino.</li><li><strong>Os nomes dos critérios colidiam:</strong> CA-E1, CA-E2, CA-E4 e CA-E5 já existem no SPEC da página perfeita (a trilha de entrega). Aqui viram <strong>CA-ED1 a CA-ED12</strong>.</li><li><strong>O SPEC 0.1 tinha um item vazio</strong> na lista dos estados da página (§2). Tirado.</li><li><strong>Faltava o contrato do projeto:</strong> teste vermelho primeiro, golden, suíte e portão, o limite de 1.000 linhas por arquivo e as classes da janela perto do teto, a lógica sem Qt em <code>abbychess/</code>, as teclas em <code>atalhos.yaml</code>. Está na seção 4.</li><li><strong>Livro inteiro num editor só pode pesar.</strong> Um livro de 300 a 600 páginas num <code>QTextDocument</code> único não foi medido. M4 mede no maior livro, e o plano B é carregar por seção.</li><li><strong>Sem estimativa nem ponto de parada.</strong> O plano da página perfeita mostrou que estimar antes de medir erra. Aqui: medir as duas primeiras sessões de M1 e só então pôr o calendário; um ponto de parada no fim de M3 e outro no fim de M5.</li></ul>
+</section>
+<section class="secao" id="s-3-marcos">
+<h2 id="3-marcos">3. Marcos<span class="progresso"></span></h2>
+<div class="tabela"><table><tr><th>Marco</th><th>Entrega</th><th>Depende de</th><th>O que o usuário vê</th><th>CA</th></tr><tr><td>M0</td><td>Decisões, linha de base e casos sintéticos</td><td>—</td><td>Nada</td><td>—</td></tr><tr><td>M1</td><td>Modelo editorial e persistência v1, sem Qt</td><td>M0</td><td>Nada</td><td>ED3, ED11, ED12</td></tr><tr><td>M2</td><td>Importação do OCR corrigido para a árvore</td><td>M1</td><td>Nada</td><td>ED1, ED2, ED4</td></tr><tr><td>M3</td><td>Exportação pela árvore: DOCX, EPUB e prévia</td><td>M2</td><td>A exportação de sempre, por um caminho só</td><td>ED10 (parte)</td></tr><tr><td>M4</td><td>O espaço editorial: página à esquerda, editor à direita</td><td>M3</td><td>O modo, só leitura</td><td>ED1</td></tr><tr><td>M5</td><td>Edição rica básica, estilos e desfazer</td><td>M4</td><td>Editar e gravar</td><td>ED3, ED8</td></tr><tr><td>M6</td><td>Origem: seleção e navegação sincronizadas, aviso de origem mudada</td><td>M5</td><td>O cursor acha a página</td><td>ED5, ED6</td></tr><tr><td>M7</td><td>Diagramas, imagens e tabelas como objetos</td><td>M5</td><td>Mover e legendar diagramas</td><td>ED7</td></tr><tr><td>M8</td><td>Os submodos Fluxo e Página</td><td>M7</td><td>O papel na tela</td><td>ED9</td></tr><tr><td>M9</td><td>PDF paginado, HTML editorial e o relatório</td><td>M8</td><td>Os quatro formatos</td><td>ED10</td></tr><tr><td>M10</td><td>Validação, migração e desempenho</td><td>M9</td><td>—</td><td>ED11, ED12</td></tr></table></div>
+<p><strong>Pontos de parada,</strong> que voltam ao usuário: fim de M3 (a exportação pela árvore é igual à de hoje?) e fim de M5 (editar um capítulo real é usável?). Os outros marcos seguem pelos CA.</p>
+<h3 id="m0-decisoes-e-linha-de-base">M0 — Decisões e linha de base<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="c6d0ba7541d" data-md="1" checked><span>As decisões da seção 1 respondidas: todas pelo padrão, em 2026-12-13.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c6fff65e99f" data-md="0"><span>A linha de base: o golden do DOCX, do EPUB e da prévia de hoje (CA-12.1 do SPEC principal) rodando nos livros de teste, como pino de M3.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cb392753c65" data-md="0"><span>Os casos sintéticos: título, parágrafo, nota, legenda, cabeçalho e rodapé, tabela, diagrama e texto sem origem, como páginas gravadas de projeto de teste.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cb7ec78cb7a" data-md="0"><span><code>source_revision</code> por página definido: o que entra no hash e quando ele muda.</span></label></li></ul>
+<p><strong>Pronto quando:</strong> o modo OCR continua igual, e os casos têm resultado congelado.</p>
+<h3 id="m1-modelo-editorial-e-persistencia">M1 — Modelo editorial e persistência<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="c0b7c84f0a1" data-md="0"><span>As entidades, sem Qt, em <code>abbychess/</code>: documento, seção, parágrafo, título, nota, legenda, trecho de texto, diagrama, imagem, tabela, quebra de página, estilo e origem, cada uma com <code>id</code> estável.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c6d50946d18" data-md="0"><span><code>edicao/documento-editorial.json</code> com <code>schema_version</code>, <code>project_id</code>, <code>source_revision</code> por página, <code>styles</code> e <code>elements</code>.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c33441a78c4" data-md="0"><span>Os recursos em <code>edicao/recursos/</code>, sem binário em base64 no JSON.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c258e954b83" data-md="0"><span>Gravação atômica, backup da versão anterior e validação antes de abrir.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c2b4fe06640" data-md="0"><span>Os comandos transacionais: inserir, apagar, mover, dividir, juntar e formatar, com o desfazer próprio.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c4e30636ce9" data-md="0"><span>A migração explícita por versão, que falha sem sobrescrever o original.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED3, CA-ED11, CA-ED12. <strong>Pronto quando:</strong> salvar e reabrir um documento sintético preserva estrutura, texto, estilos e origem.</p>
+<h3 id="m2-importacao-do-ocr">M2 — Importação do OCR<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="cddf87490af" data-md="0"><span>Da <code>PaginaExtraida</code> à árvore: capítulos em seções, títulos em <code>heading</code>, prosa em parágrafo; notas, legendas, cabeçalhos, tabelas e diagramas com a função deles.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cb0a7c173ea" data-md="0"><span>A origem por linha, pelos <code>inicios</code> e <code>registros</code>; por glifo, levando os gids da montagem, se der no corte (senão, em M6).</span></label></li><li class="tarefa"><label><input type="checkbox" id="ca3f49cc523" data-md="0"><span>Página não revisada marcada como tal (Dec-ED8).</span></label></li><li class="tarefa"><label><input type="checkbox" id="c0387f120fe" data-md="0"><span>Nenhum JSON do OCR muda na importação: teste que compara os arquivos antes e depois.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED1, CA-ED2, CA-ED4. <strong>Pronto quando:</strong> a importação é determinística (duas rodadas, mesmo JSON) e o texto corrigido sai idêntico.</p>
+<h3 id="m3-exportacao-pela-arvore">M3 — Exportação pela árvore<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="cf7a0413916" data-md="0"><span>Um adaptador da árvore à <code>PaginaExtraida</code>, para os escritores de hoje servirem sem reescrita.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cf0f0e5cd0a" data-md="0"><span>O DOCX, o EPUB e a prévia saem da árvore importada iguais ao golden de M0.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cc7995f3fd7" data-md="0"><span>Com a Dec-ED6 no padrão: a exportação sem arquivo editorial passa a importar em memória e exportar da árvore. Um caminho só.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c8db4fa726e" data-md="0"><span>Ponto de parada: o usuário exporta um livro real pelos dois caminhos e compara.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED10, a parte do DOCX e do EPUB. <strong>Pronto quando:</strong> o golden não muda, e a exportação não fica mais lenta que <code>alvo × 1,2</code>.</p>
+<h3 id="m4-o-espaco-editorial">M4 — O espaço editorial<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="ccb8cad5d50" data-md="0"><span>O comando "Modo de Edição de Texto", com a tecla em <code>atalhos.yaml</code>.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c95c5f58f44" data-md="0"><span>A tela em módulos próprios de <code>app/</code>: a página impressa à esquerda (o visor de hoje, só referência), o editor à direita, a barra de estilos e o estado da gravação.</span></label></li><li class="tarefa"><label><input type="checkbox" id="ce61d3d5277" data-md="0"><span>Navegação de página e zoom no visor; voltar ao modo OCR na mesma página.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cee7d4dc0fe" data-md="0"><span>A medida de carga: abrir o maior livro dos projetos inteiro no editor. Acima da meta, carregar por seção.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED1. <strong>Pronto quando:</strong> abrir, olhar, fechar e reabrir não muda nada no modo OCR.</p>
+<h3 id="m5-edicao-rica-basica">M5 — Edição rica básica<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="ca7ca590c80" data-md="0"><span>Texto, seleção, colar como texto e composição IME.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cf689a8d988" data-md="0"><span>Desfazer e refazer pelos comandos de M1, inclusive os compostos.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cd3c871e93c" data-md="0"><span>Os estilos do SPEC (Corpo, Título 1 e 2, Nota, Legenda, Cabeçalho, Rodapé, Tabela), com a formatação direta à parte.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c3bdf1334df" data-md="0"><span>Alinhamento, recuo, espaçamento e quebra de página.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cffbf6270c9" data-md="0"><span>Dividir, juntar e mover blocos.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c2e6cf82bfb" data-md="0"><span>A marca de "mudou desde a origem".</span></label></li><li class="tarefa"><label><input type="checkbox" id="c0fba30bba9" data-md="0"><span>Ponto de parada: o usuário edita um capítulo real.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED3, CA-ED8. <strong>Pronto quando:</strong> toda operação é um comando gravado e reversível.</p>
+<h3 id="m6-origem">M6 — Origem<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="c23c831b8dc" data-md="0"><span>O cursor no editor destaca a linha ou o glifo de origem no visor e vai à página.</span></label></li><li class="tarefa"><label><input type="checkbox" id="ce096bb625c" data-md="0"><span>O clique no visor seleciona o trecho correspondente.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c53b58f8537" data-md="0"><span>"Ir para a origem" e "Corrigir na origem" (Dec-ED7).</span></label></li><li class="tarefa"><label><input type="checkbox" id="c3ec6e3ac69" data-md="0"><span>O que não tem origem diz "sem origem".</span></label></li><li class="tarefa"><label><input type="checkbox" id="c6791dbe831" data-md="0"><span>A página cuja <code>source_revision</code> mudou ganha aviso, com "manter" ou "recriar esta página".</span></label></li><li class="tarefa"><label><input type="checkbox" id="cc0f1464dec" data-md="0"><span>A origem por glifo, se ficou fora de M2.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED5, CA-ED6. <strong>Pronto quando:</strong> origem e edição seguem distinguíveis depois de apagar, inserir e mover.</p>
+<h3 id="m7-diagramas-imagens-e-tabelas">M7 — Diagramas, imagens e tabelas<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="cabec656d1e" data-md="0"><span>O diagrama como objeto atômico: FEN, lado a jogar, imagem, legenda, texto alternativo, alinhamento e largura.</span></label></li><li class="tarefa"><label><input type="checkbox" id="ca50b0c03c8" data-md="0"><span>A imagem de recorte, com recurso externo e texto alternativo.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c29deb6de0b" data-md="0"><span>Tabelas com linhas, colunas e estilo.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cd9e1293950" data-md="0"><span>Âncoras estáveis entre objetos e parágrafos; reordenar sem perder a identidade.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED7. <strong>Pronto quando:</strong> os objetos sobrevivem a salvar, reabrir, exportar e desfazer.</p>
+<h3 id="m8-fluxo-e-pagina">M8 — Fluxo e Página<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="cc46abb54b4" data-md="0"><span><strong>Fluxo:</strong> texto contínuo, para editar.</span></label></li><li class="tarefa"><label><input type="checkbox" id="cbfcdc1fb9c" data-md="0"><span><strong>Página:</strong> papel, margens, cabeçalho, rodapé, quebras e paginação, pelo mesmo motor do PDF (Dec-ED9).</span></label></li><li class="tarefa"><label><input type="checkbox" id="cd9a03471c8" data-md="0"><span>Os dois sobre a mesma árvore e os mesmos estilos; paginar não muda o texto.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED9. <strong>Pronto quando:</strong> a prévia mostra títulos, diagramas, tabelas e quebras na ordem editorial.</p>
+<h3 id="m9-pdf-paginado-html-editorial-e-relatorio">M9 — PDF paginado, HTML editorial e relatório<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="c6ac1f1a4c3" data-md="0"><span>O PDF paginado, pelo motor de M8.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c3db7ca1ba3" data-md="0"><span>O HTML editorial, semântico, com CSS.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c68bdfa1cdd" data-md="0"><span>O DOCX e o EPUB lendo a árvore direto, se o adaptador de M3 limitar algum estilo.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c2e1023e1fd" data-md="0"><span>O relatório: elementos sem origem, recursos ausentes, fontes trocadas, páginas geradas, diagramas desenhados ou recortados.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED10. <strong>Pronto quando:</strong> os quatro formatos seguem a mesma ordem e estrutura e passam na validação estrutural.</p>
+<h3 id="m10-validacao-migracao-e-desempenho">M10 — Validação, migração e desempenho<span class="progresso"></span></h3>
+<ul><li class="tarefa"><label><input type="checkbox" id="c558e2bea9b" data-md="0"><span>A validação do DOCX e do EPUB (Dec-ED10), e a abertura em outros leitores disponíveis.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c28df59211b" data-md="0"><span>As renderizações das páginas sintéticas e reais comparadas.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c8c7202e147" data-md="0"><span>As migrações de versão do JSON; arquivo incompleto, recurso ausente e gravação interrompida.</span></label></li><li class="tarefa"><label><input type="checkbox" id="ccc75c36087" data-md="0"><span>Tempo de abertura, edição, gravação e exportação no maior livro, com meta escrita antes de medir.</span></label></li></ul>
+<p><strong>CA:</strong> CA-ED11, CA-ED12.</p>
+</section>
+<section class="secao" id="s-4-o-contrato-de-cada-passo">
+<h2 id="4-o-contrato-de-cada-passo">4. O contrato de cada passo<span class="progresso"></span></h2>
+<p>Vale o de <code>plans/roadmap-pagina-perfeita.md</code>, seção "O contrato de cada passo", mais isto:</p>
+<ul><li>Ramo a partir da <code>main</code>, um por marco ou por item grande; PR para a <code>main</code> só com o sim do usuário, e depois a <code>main</code> mesclada em <code>passo-i-treino</code>.</li><li>Teste vermelho primeiro, num commit próprio; depois a menor correção, num commit que diz por quê.</li><li>O modelo, a importação, a persistência e os comandos sem Qt, em <code>abbychess/</code>; a tela em módulos novos de <code>app/</code>, sem engordar a <code>janela</code> nem as classes perto do teto (<code>tests/test_tamanho_dos_modulos.py</code>: 1.000 linhas por arquivo).</li><li>Tecla nova: o id do passo em <code>passos:</code> de <code>atalhos.yaml</code>, depois a ação, depois <code>ferramentas/atalhos.py</code>.</li><li>Suíte rápida (<code>-n 4</code>) em todo passo; portão quando o passo mexe em exportação (M3, M9) ou em desempenho (M4, M10).</li><li>Registro em <code>docs/revisoes/ed-N.md</code>: ação, motivo, o que ficou. O que depende de tela ou teclado entra no "pronto quando" com captura, e não depois.</li></ul>
+</section>
+<section class="secao" id="s-5-fora-do-primeiro-corte">
+<h2 id="5-fora-do-primeiro-corte">5. Fora do primeiro corte<span class="progresso"></span></h2>
+<ul><li>Colaboração simultânea.</li><li>Controle de alterações compatível com o Word.</li><li>Edição do PDF original.</li><li>Equivalência visual perfeita entre DOCX, EPUB e PDF, e paginação idêntica à do Word.</li><li>Edição editorial automática por IA.</li><li>Redigitação assistida a partir de uma região do PDF (é OCR: vai pelo modo OCR).</li><li>Comparar lado a lado a versão editorial com a origem mudada.</li></ul>
+</section>
+<section class="secao" id="s-criterio-de-conclusao">
+<h2 id="criterio-de-conclusao">Critério de conclusão<span class="progresso"></span></h2>
+<p>O recurso está pronto quando o usuário corrige uma página no modo OCR, abre o modo editorial, formata e reorganiza texto e diagramas, fecha e reabre o projeto, e exporta DOCX, HTML, EPUB e PDF sem alterar a base OCR nem perder a ligação com a origem.</p>
+</section>
+</main><script>
+const CHAVE = 'roadmap:' + document.title + ':';
+const memoria = new Map();
+let guarda;
+try { guarda = window.localStorage; guarda.getItem(CHAVE); }
+catch (e) {  // file aberto como data: ou com o armazenamento bloqueado: só na memória
+  guarda = {getItem: k => memoria.has(k) ? memoria.get(k) : null,
+            setItem: (k, v) => memoria.set(k, v), removeItem: k => memoria.delete(k)};
+}
+const caixas = [...document.querySelectorAll('li.tarefa input')];
+function aplicar(c){
+  const li = c.closest('li');
+  li.classList.toggle('feita', c.checked);
+  li.classList.toggle('mudada', String(+c.checked) !== c.dataset.md);
+}
+function contar(raiz){
+  const cs = [...raiz.querySelectorAll('li.tarefa input')];
+  return [cs.filter(c => c.checked).length, cs.length];
+}
+function atualizar(){
+  caixas.forEach(aplicar);
+  const [f, t] = contar(document);
+  document.querySelector('.medidor div').style.width = (t ? 100 * f / t : 0) + '%';
+  document.getElementById('total').textContent = f + ' de ' + t + ' feitos';
+  const mudadas = caixas.filter(c => String(+c.checked) !== c.dataset.md).length;
+  document.getElementById('mudadas').textContent = mudadas ?
+    mudadas + ' marca(s) só neste navegador' : '';
+  document.querySelectorAll('h2, h3').forEach(h => {
+    const raiz = h.tagName === 'H2' ? h.closest('section') : trechoDe(h);
+    const [a, b] = contar(raiz);
+    const p = h.querySelector('.progresso');
+    p.textContent = b ? a + '/' + b : '';
+    p.className = 'progresso' + (b ? (a === b ? ' completo' : ' aberto') : '');
+    const link = document.querySelector('nav a[href="#' + h.id + '"] .cont');
+    if (link) { link.textContent = b ? (b - a ? 'faltam ' + (b - a) : '✓') : '';
+                link.className = 'cont' + (b && a === b ? ' zero' : ''); }
+    if (h.tagName === 'H2') {
+      raiz.classList.toggle('sem-tarefa', !b);
+      raiz.classList.toggle('completa', b > 0 && a === b);
+    }
+  });
+}
+function trechoDe(h){
+  const div = document.createElement('div');
+  let n = h.nextElementSibling;
+  while (n && !/^H[23]$/.test(n.tagName)) { div.appendChild(n.cloneNode(true)); n = n.nextElementSibling; }
+  return div;
+}
+caixas.forEach(c => {
+  const guardado = guarda.getItem(CHAVE + c.id);
+  if (guardado !== null) c.checked = guardado === '1';
+  c.addEventListener('change', () => {
+    if (String(+c.checked) === c.dataset.md) guarda.removeItem(CHAVE + c.id);
+    else guarda.setItem(CHAVE + c.id, c.checked ? '1' : '0');
+    atualizar();
+  });
+});
+const so = document.getElementById('so-falta');
+so.addEventListener('click', () => {
+  const ligado = document.body.classList.toggle('so-falta');
+  so.setAttribute('aria-pressed', ligado);
+});
+document.getElementById('restaurar').addEventListener('click', () => {
+  caixas.forEach(c => { guarda.removeItem(CHAVE + c.id); c.checked = c.dataset.md === '1'; });
+  atualizar();
+});
+atualizar();
+if (!caixas.length) document.querySelector('.barra').style.display = 'none';
+</script></body></html>

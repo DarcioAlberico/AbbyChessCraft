@@ -32,7 +32,8 @@ from typing import Iterable, List, Optional, Sequence, Tuple
 
 from core.box_model import BoxEntry
 
-from abbychess.layout import partes_pelo_vao
+from abbychess import blocos_de_texto as bt
+from abbychess import marcas_do_diagrama
 from abbychess.modelo import LETRAS_DAS_PECAS
 
 TEXTO = "texto"
@@ -46,19 +47,30 @@ TIPOS = (TEXTO, DIAGRAMA, IMAGEM, IGNORAR)
 NOMES = {TEXTO: "Texto", DIAGRAMA: "Diagrama", IMAGEM: "Imagem", IGNORAR: "Ignorar"}
 
 #: A função da área no documento (SPEC §4.2). O tipo diz como a área é lida; a função,
-#: o que o texto dela é. Uma área de texto pode ser corpo, título, cabeçalho corrido,
-#: rodapé, número de página, nota ou legenda.
-FUNCOES = ("texto", "titulo", "cabecalho", "rodape", "numero_de_pagina", "nota", "legenda",
-           "diagrama", "figura", "tabela", "ignorar")
+#: o que o texto dela é. Uma área de texto pode ser corpo, capítulo, título, cabeçalho
+#: corrido, rodapé, número de página, nota, título do diagrama ou legenda.
+#:
+#: - o **capítulo** abre um capítulo (o `<h1>` do EPUB, o Heading 1 do DOCX); com capítulo
+#:   marcado no livro, o **título** desce a seção (nível 2), senão continua abrindo capítulo
+#:   (`montagem.niveis_dos_titulos`);
+#: - o **título do diagrama** é o rótulo que o numera ("Diagrama 36", "Exercício 1",
+#:   "Teste 2"); a **legenda**, o resto do que o acompanha ("Jogam as brancas", os jogadores).
+#:   As duas ficam ligadas ao diagrama `dN` (`FUNCOES_DO_DIAGRAMA`).
+FUNCOES = ("texto", "capitulo", "titulo", "cabecalho", "rodape", "numero_de_pagina", "nota",
+           "titulo_do_diagrama", "legenda", "diagrama", "figura", "tabela", "ignorar")
 NOMES_DAS_FUNCOES = {
-    "texto": "Texto", "titulo": "Título", "cabecalho": "Cabeçalho", "rodape": "Rodapé",
-    "numero_de_pagina": "Nº de página", "nota": "Nota", "legenda": "Legenda",
+    "texto": "Texto", "capitulo": "Capítulo", "titulo": "Título", "cabecalho": "Cabeçalho",
+    "rodape": "Rodapé", "numero_de_pagina": "Nº de página", "nota": "Nota",
+    "titulo_do_diagrama": "Título do diagrama", "legenda": "Legenda",
     "diagrama": "Diagrama", "figura": "Imagem", "tabela": "Tabela", "ignorar": "Ignorar",
 }
+#: As funções da área ligada a um diagrama `dN` (`Zona.diagrama_id`, `vincular_legendas`).
+FUNCOES_DO_DIAGRAMA = frozenset({"titulo_do_diagrama", "legenda"})
 #: O tipo que cada função dá à área. A tabela é lida como texto, sem as réguas
 #: (`pagina.apagar_reguas`), e montada em linhas e colunas à parte (`tabelas`).
-TIPO_DA_FUNCAO = {"texto": TEXTO, "titulo": TEXTO, "cabecalho": TEXTO, "rodape": TEXTO,
-                  "numero_de_pagina": TEXTO, "nota": TEXTO, "legenda": TEXTO,
+TIPO_DA_FUNCAO = {"texto": TEXTO, "capitulo": TEXTO, "titulo": TEXTO, "cabecalho": TEXTO,
+                  "rodape": TEXTO, "numero_de_pagina": TEXTO, "nota": TEXTO,
+                  "titulo_do_diagrama": TEXTO, "legenda": TEXTO,
                   "diagrama": DIAGRAMA, "figura": IMAGEM, "tabela": TEXTO, "ignorar": IGNORAR}
 #: A função que escolher um tipo dá (até o passo F trazer a tabela como tipo próprio).
 FUNCAO_DO_TIPO = {TEXTO: "texto", DIAGRAMA: "diagrama", IMAGEM: "figura", IGNORAR: "ignorar"}
@@ -72,27 +84,55 @@ MENOR_LADO = 8
 #: Folga em volta de um bloco de texto automático, em alturas de caractere.
 FOLGA_DO_BLOCO = 0.4
 
-#: Um vão maior que isto entre duas linhas, em alturas de linha, começa outro bloco.
-VAO_ENTRE_BLOCOS = 1.2
-
 #: Uma legenda fica encostada ao diagrama; a especificação admite acima ou abaixo.
 DISTANCIA_DA_LEGENDA = 4.0
 #: O corpo de um título é pelo menos 1,3 vez o corpo do texto (SPEC §5.1).
 RAZAO_DO_TITULO = 1.3
 RAZAO_DA_NOTA = 0.82
-RECUO_DE_PARAGRAFO = 1.2
+#: O título centrado na coluna tem no máximo esta fração da largura da área que o cobre: a
+#: linha de comentário recuada, quase da largura da coluna, fica no meio dela sem ser título.
+LARGURA_DA_COLUNA_DO_TITULO = 0.6
 
-_INICIO_DA_LEGENDA = re.compile(r"^\s*(?:diagrama|diagram|teste|test|exerc[ií]cio|exercise)\b",
-                                re.IGNORECASE)
+_INICIO_DA_LEGENDA = re.compile(
+    r"^\s*(?:(?:diagrama|diagram|teste|test|exerc[ií]cio|exercise)\b|diag\.\s*\d)",
+    re.IGNORECASE)
 _SO_O_NUMERO = re.compile(r"^\s*\d+\.?\s*$")
+#: O rótulo que numera o diagrama, sozinho na zona: "Diagrama 36", "Exercício 1", "Teste 2.",
+#: "Diag. 5", "Diagram No. 7" ou só o número. Com mais texto ("Diagrama 6. Jogam as brancas.")
+#: a zona continua legenda.
+_ROTULO_DO_DIAGRAMA = re.compile(
+    r"\s*(?:(?:diagram(?:a|me|m)?|diag\.|teste?|exerc[ií]cio|exercise)\s*(?:n[º°o]\.?\s*)?)?"
+    r"\d{1,4}[a-z]?\s*[.:)]?\s*", re.IGNORECASE)
+#: O rótulo com a palavra mal lida pelo OCR ("Dia9rama 5.", "iagrama 3."): a palavra e o número.
+_PALAVRA_E_NUMERO = re.compile(r"(\S.{2,11}?)\s*\d{1,4}[a-z]?\s*[.:)]?\s*")
 _TEXTO_DA_LEGENDA = re.compile(r"\b(?:jogam?|joga|to\s+play|white\s+to|black\s+to)\b",
                                re.IGNORECASE)
+#: O cabeçalho da partida que acompanha o diagrama (a legenda da SPEC §4.2: "os jogadores, o
+#: lugar e o ano"): os dois jogadores ligados por travessão ("Nikita Afanasiev–Denis
+#: Khismatullin", "Ian Nepomniachtchi — Teimour Radjabov", Aagaard pp. 448 e 300; o OCR cola
+#: as palavras), ou o lugar com o ano ("UAPA Internet (4) 2015", p. 299). O hífen só vale com
+#: espaço dos dois lados: o da prosa ("well-known", "hybrid- zonal") não liga jogadores.
+_JOGADORES = re.compile(r"[^\W\d_][^\W\d]*(?:[ .'][^\W\d]+)*\.?\s*(?:[–—]|\s-\s)\s*"
+                        r"[^\W\d_][^\W\d]*(?:[ .'][^\W\d]+)*\.?")
+
+
+def _sao_jogadores(texto: str) -> bool:
+    """Dois nomes ligados por travessão, com letra de verdade dos dois lados: o resultado
+    "½–½" casava o padrão (o "½" é `\\w`)."""
+    if not _JOGADORES.fullmatch(texto.strip()):
+        return False
+    return all(sum(c.isalpha() for c in lado) >= 2 for lado in re.split(r"[–—]|\s-\s", texto))
+
+
+#: O ano, também colado à palavra pelo OCR ("Moscow2019").
+#: O vão, em alturas, entre os jogadores e o lugar e o ano do cabeçalho da partida: no Aagaard
+#: é de 1,7 (p. 448), mais que o da continuação da legenda embaixo dela (1,5).
+VAO_DO_CABECALHO_DA_PARTIDA = 2.0
+_ANO = re.compile(r"(?<!\d)(?:1[89]|20)\d\d(?!\d)")
 #: A legenda é curta (§5.1): um parágrafo de prosa abaixo do diagrama não é legenda.
 TAMANHO_DA_LEGENDA = 80
 #: A linha que continua a legenda (os jogadores, o lugar e o ano) é mais curta ainda.
 TAMANHO_DA_CONTINUACAO = 50
-#: O vão que parte uma linha em duas zonas (em alturas de glifo) e os glifos de cada lado.
-VAO_QUE_PARTE, GLIFOS_DE_CADA_LADO = 8.0, 3
 #: Um lance numerado ("1.e4", "10...Rf8"): a linha de lances não é título.
 _LANCE = re.compile(r"\b\d{1,3}\s*\.{1,3}\s*\S")
 #: Um lance pela casa de chegada ("exf4", "Cf3", "f5", "O-O"), também no texto da área,
@@ -109,6 +149,19 @@ def _parece_lances(texto: str) -> bool:
     captura ou um sinal ("de 1972 e 1980" tem as casas e não é lance)."""
     return bool(_LANCE.search(texto)) or (len(_CASA_DO_LANCE.findall(texto)) >= 2
                                           and bool(_SO_DE_LANCE.search(texto)))
+#: O número da seção que abre o título ("1. Promotion and underpromotion", "72. Deep
+#: resources", "18. Losing a tempo" no Aagaard): o número com ponto e logo uma palavra, não um
+#: lance ("1.e4", "12.Nf3", "3.Bxe4"). Com ele o título parecia lance e virava texto.
+_NUMERO_DA_SECAO = re.compile(r"^\s*\d{1,3}\s*\.\s*(?=[A-ZÀ-Ý][a-zà-ÿ]{3})")
+
+
+def _pode_ser_titulo(texto: str) -> bool:
+    """Com letra ou algarismo (as estrelas da dificuldade não) e sem lances, fora o número da
+    seção que abre o título."""
+    return (any(c.isalnum() for c in texto)
+            and not _parece_lances(_NUMERO_DA_SECAO.sub("", texto, count=1)))
+
+
 _NUMERO_DE_PAGINA = re.compile(r"^\s*(?:p(?:ág(?:ina)?|age)?\.?\s*)?\d+\s*$", re.IGNORECASE)
 
 Caixa = Tuple[int, int, int, int]
@@ -144,7 +197,8 @@ class Zona:
     ordem: Optional[int] = None
     #: Veio das áreas automáticas (o layout pode dividi-la; a do usuário, não).
     automatica: bool = False
-    #: O diagrama `dN` ao qual esta legenda pertence; vazio nas outras funções.
+    #: O diagrama `dN` ao qual esta legenda (ou título do diagrama) pertence; vazio nas
+    #: outras funções (`FUNCOES_DO_DIAGRAMA`).
     diagrama_id: Optional[str] = None
 
     def __post_init__(self):
@@ -154,7 +208,7 @@ class Zona:
             raise ValueError(f"Função de área desconhecida: {self.funcao!r}")
         if TIPO_DA_FUNCAO[self.funcao] != self.tipo:
             raise ValueError(f"A função {self.funcao!r} não é de uma área do tipo {self.tipo!r}")
-        if self.funcao != "legenda" and self.diagrama_id is not None:
+        if self.funcao not in FUNCOES_DO_DIAGRAMA and self.diagrama_id is not None:
             object.__setattr__(self, "diagrama_id", None)
 
     @property
@@ -263,9 +317,18 @@ def area_do_tabuleiro(zonas: Sequence[Zona], caixa) -> Optional[Zona]:
 
 
 def ordem_do_tabuleiro(zonas: Sequence[Zona], caixa) -> Optional[int]:
-    """A ordem da área de diagrama do tabuleiro."""
+    """A vez do tabuleiro na ordem das áreas: a da área de texto que o contém e vem logo antes
+    da área de diagrama dele (o snip em volta das estrelas, do diagrama e da solução), para que
+    ele fique entre as linhas dela, no lugar em que a página o lê; senão, a da área de
+    diagrama. Os itens com a mesma vez guardam a ordem em que já estavam
+    (`na_ordem_das_areas` é estável)."""
     area = area_do_tabuleiro(zonas, caixa)
-    return None if area is None else area.ordem
+    if area is None or area.ordem is None:
+        return None
+    x, y = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
+    antes = [z.ordem for z in zonas if z.tipo == TEXTO and z.ordem is not None
+             and z.ordem < area.ordem and z.contem(x, y)]
+    return max(antes) if antes else area.ordem
 
 
 def zona_da_maioria(zonas: Sequence[Zona], boxes: Sequence[BoxEntry]) -> Optional[Zona]:
@@ -336,7 +399,7 @@ def trocar_funcao(zonas: List[Zona], indice: int, funcao: str) -> None:
         raise ValueError(f"Função de área desconhecida: {funcao!r}")
     zonas[indice] = replace(zonas[indice], tipo=TIPO_DA_FUNCAO[funcao], funcao=funcao,
                             diagrama_id=(zonas[indice].diagrama_id
-                                         if funcao == "legenda" else None),
+                                         if funcao in FUNCOES_DO_DIAGRAMA else None),
                             automatica=False)
 
 
@@ -358,19 +421,18 @@ def automaticas(boxes: Sequence[BoxEntry], tabuleiros: Iterable[Caixa],
 
     Cada tabuleiro vira um diagrama com a margem das coordenadas a-h e 1-8, a
     mesma `MARGEM_DO_TABULEIRO` com que `segmentar_pagina` tira os boxes de
-    dentro dele. O texto vira um bloco por grupo de linhas sem vão grande entre
-    elas, que na prática é um por parágrafo, título ou número de página.
+    dentro dele, estendida até as coordenadas e o símbolo da vez que a segmentação
+    deixou (`marcas_do_diagrama`): eles são do diagrama, e não legenda nem texto. O texto
+    vira um bloco por grupo de linhas sem vão grande entre elas, que na prática é um por
+    parágrafo, título ou número de página, dentro de cada coluna
+    (`blocos_de_texto.blocos_por_trecho`).
     """
-    from abbychess.pagina import MARGEM_DO_TABULEIRO
-
+    tabuleiros = list(tabuleiros)
     if escala is None:
         escala = median(b.y2 - b.y1 for b in boxes) if boxes else 20
-    zonas: List[Zona] = []
-    m = int(round(escala * MARGEM_DO_TABULEIRO))
-    for x1, y1, x2, y2 in tabuleiros:
-        zonas.append(nova(DIAGRAMA, (x1 - m, y1 - m, x2 + m, y2 + m), largura, altura))
+    zonas, boxes = _diagramas_com_as_marcas(boxes, tabuleiros, escala, largura, altura)
     folga = max(2, int(round(escala * FOLGA_DO_BLOCO)))
-    for bloco in _blocos(_linhas(boxes), escala):
+    for bloco in bt.blocos_por_trecho(boxes, tabuleiros, escala):
         x1, y1, x2, y2 = bloco
         try:
             zonas.append(nova(TEXTO, (x1 - folga, y1 - folga, x2 + folga, y2 + folga),
@@ -379,6 +441,24 @@ def automaticas(boxes: Sequence[BoxEntry], tabuleiros: Iterable[Caixa],
             continue
     zonas = com_ids([replace(z, automatica=True) for z in zonas])
     return classificar_funcoes(zonas, boxes, largura, altura, escala)
+
+
+def _diagramas_com_as_marcas(boxes: Sequence[BoxEntry], tabuleiros: Iterable[Caixa],
+                             escala: float, largura: int, altura: int) -> tuple:
+    """(a área de diagrama de cada tabuleiro, com a margem e as marcas dele; os boxes sem as
+    marcas)."""
+    from abbychess.pagina import MARGEM_DO_TABULEIRO
+
+    m = int(round(escala * MARGEM_DO_TABULEIRO))
+    marcas = marcas_do_diagrama.marcas(boxes, tabuleiros)
+    zonas: List[Zona] = []
+    for dele in marcas:
+        x1, y1, x2, y2 = dele.tabuleiro
+        mx1, my1, mx2, my2 = marcas_do_diagrama.caixa_com_as_marcas(boxes, dele)
+        zonas.append(nova(DIAGRAMA, (min(x1 - m, mx1), min(y1 - m, my1),
+                                     max(x2 + m, mx2), max(y2 + m, my2)), largura, altura))
+    fora = {k for dele in marcas for k in dele.indices}
+    return zonas, [b for k, b in enumerate(boxes) if k not in fora]
 
 
 def classificar_funcoes(zonas: Sequence[Zona], boxes: Sequence[BoxEntry],
@@ -423,10 +503,13 @@ class _Classificacao:
         return replace(zona, funcao=self.funcao(zona, dentro, texto))
 
     def funcao(self, zona: Zona, dentro: Sequence[BoxEntry], texto: str) -> str:
-        """Número de página, legenda, título ou nota, nessa ordem; senão, texto."""
+        """Número de página, legenda (o título do diagrama, quando é só o rótulo que o
+        numera), título ou nota, nessa ordem; senão, texto."""
         if self._numero_de_pagina(zona, texto):
             return "numero_de_pagina"
         if self._legenda(zona, texto):
+            return "titulo_do_diagrama" if _parece_rotulo_do_diagrama(texto) else "legenda"
+        if self._cabecalho_da_partida(zona, texto):
             return "legenda"
         if self._titulo(zona, dentro, texto):
             return "titulo"
@@ -440,30 +523,85 @@ class _Classificacao:
             zona.y1 < 0.15 * self.altura or zona.y2 > 0.85 * self.altura)
 
     def _legenda(self, zona: Zona, texto: str) -> bool:
-        return _parece_legenda(texto) and any(
-            _vizinha_do_diagrama(zona, diagrama, self.escala) for diagrama in self.diagramas)
+        return _parece_legenda(texto) and self._vizinha_de_algum(zona)
+
+    def _cabecalho_da_partida(self, zona: Zona, texto: str) -> bool:
+        """Os jogadores (ou o lugar e o ano) numa linha curta e sem lances, colada a um
+        diagrama e centrada sobre ele (ou sob ele): o cabeçalho da partida é a legenda dela
+        (SPEC §4.2). Centrada sobre o tabuleiro, e não só vizinha: o cabeçalho corrido do
+        Aagaard ("Chapter 6 – Illustrative Games", p. 806) fica a 50 px do diagrama do alto,
+        no meio da página, e o tabuleiro está na coluna."""
+        if len(texto) > TAMANHO_DA_CONTINUACAO or _parece_lances(texto):
+            return False
+        if not (_sao_jogadores(texto) or _ANO.search(texto)):
+            return False
+        meio = (zona.x1 + zona.x2) / 2
+        return any(_vizinha_do_diagrama(zona, d, self.escala) and d.x1 <= meio <= d.x2
+                   for d in self.diagramas)
 
     def _titulo(self, zona: Zona, dentro: Sequence[BoxEntry], texto: str) -> bool:
-        """Sem lances, com as maiúsculas maiores que as da página, ou curto, centrado, de
-        uma linha só e sozinho."""
-        if _parece_lances(texto):
+        """Com letra ou algarismo e sem lances (o número da seção que abre o título não é
+        lance), com as maiúsculas maiores que as da página, ou curto, centrado na página ou
+        na coluna, de uma linha só, sozinho e longe dos diagramas.
+
+        A linha só de sinais não é título: as estrelas da dificuldade sobre os exercícios
+        do Aagaard ("★★★☆☆ ★★★☆☆ ★★★★★", p. 15) são maiores que as letras e viravam. A linha
+        curta e centrada encostada num diagrama é o cabeçalho da partida dele ("Nikita
+        Afanasiev–Denis Khismatullin / Moscow 2019", p. 448), não título
+        (`_perto_do_diagrama`)."""
+        if not _pode_ser_titulo(texto):
             return False
         if _percentil([b.y2 - b.y1 for b in dentro], 0.9) >= RAZAO_DO_TITULO * self.maiusculas:
             return True
         return (len(texto) <= 80
-                and abs((zona.x1 + zona.x2) / 2 - self.largura / 2) <= 0.1 * self.largura
+                and self._centrada(zona)
                 and zona.y2 - zona.y1 <= 2.2 * self.maiusculas       # uma linha só
-                and _isolada(zona, self.zonas, self.escala))
+                and _isolada(zona, self.zonas, self.escala, self.altura)
+                and not self._perto_do_diagrama(zona))
+
+    def _perto_do_diagrama(self, zona: Zona) -> bool:
+        """Encostada num diagrama, direto ou pela linha curta logo embaixo dela: o autor do
+        estudo sobre o torneio e o ano ("Vladislav Tarasiuk / UAPA Internet (4) 2015", Aagaard
+        p. 299) fica a mais de `DISTANCIA_DA_LEGENDA` do tabuleiro, e a linha de baixo, não."""
+        if self._vizinha_de_algum(zona):
+            return True
+        return any(self._logo_embaixo(z, zona) and self._vizinha_de_algum(z)
+                   and len(_texto_dos_boxes([b for b in self.boxes if z.contem_o_centro(b)]))
+                   <= TAMANHO_DA_CONTINUACAO
+                   for z in self.zonas)
+
+    def _logo_embaixo(self, z: Zona, zona: Zona) -> bool:
+        """`z` é outra área de texto logo embaixo de `zona`, sobrepondo-a na horizontal."""
+        return (z is not zona and z.tipo == TEXTO and 0 <= z.y1 - zona.y2 <= 2 * self.escala
+                and min(z.x2, zona.x2) > max(z.x1, zona.x1))
+
+    def _vizinha_de_algum(self, zona: Zona) -> bool:
+        return any(_vizinha_do_diagrama(zona, d, self.escala) for d in self.diagramas)
+
+    def _centrada(self, zona: Zona) -> bool:
+        """Centrada na página, ou na coluna dela: no meio de uma área de texto que a cobre na
+        horizontal e tem bem mais que a largura dela (`LARGURA_DA_COLUNA_DO_TITULO`). O título
+        de seção da página de duas colunas ("72. Deep resources", Aagaard p. 299) fica no meio
+        da coluna, longe do meio da página."""
+        meio = (zona.x1 + zona.x2) / 2
+        if abs(meio - self.largura / 2) <= 0.1 * self.largura:
+            return True
+        largura = zona.x2 - zona.x1
+        return any(z is not zona and z.tipo == TEXTO and z.x1 <= zona.x1 and zona.x2 <= z.x2
+                   and largura <= LARGURA_DA_COLUNA_DO_TITULO * (z.x2 - z.x1)
+                   and abs(meio - (z.x1 + z.x2) / 2) <= 0.1 * (z.x2 - z.x1)
+                   for z in self.zonas)
 
     def _nota(self, zona: Zona, dentro: Sequence[BoxEntry]) -> bool:
         """No pé da página, com a letra menor que a do corpo, e sozinha."""
         return (zona.y1 >= 0.7 * self.altura
                 and median(b.y2 - b.y1 for b in dentro) <= RAZAO_DA_NOTA * self.corpo
-                and _isolada(zona, self.zonas, self.escala))
+                and _isolada(zona, self.zonas, self.escala, self.altura))
 
 
 #: As funções que a classificação local dá (as da margem vêm das páginas lidas do livro).
-FUNCOES_LOCAIS = frozenset({"texto", "titulo", "nota", "legenda", "ignorar"})
+FUNCOES_LOCAIS = frozenset({"texto", "titulo", "nota", "titulo_do_diagrama", "legenda",
+                            "ignorar"})
 
 
 def reclassificar_automaticas(zonas: Sequence[Zona], boxes: Sequence[BoxEntry],
@@ -498,6 +636,8 @@ def depois_de_ler(zonas: Sequence[Zona], boxes: Sequence[BoxEntry], tabuleiros: 
     ao diagrama e a nota chegam ao Documento e à exportação (o sumário) sem o usuário abrir
     o modo Áreas. Com áreas, as automáticas reclassificadas pelo texto lido; a do usuário
     fica como está."""
+    tabuleiros = list(tabuleiros)
+    zonas = sem_diagramas_vencidos(zonas, tabuleiros)
     if zonas:
         return reclassificar_automaticas(zonas, boxes, largura, altura)
     lidos = [b for b in boxes if b.char]
@@ -508,19 +648,35 @@ def depois_de_ler(zonas: Sequence[Zona], boxes: Sequence[BoxEntry], tabuleiros: 
 
 def _continuacoes_da_legenda(zonas: List[Zona], boxes: Sequence[BoxEntry],
                              escala: float) -> List[Zona]:
-    """A zona de texto curta logo embaixo de uma legenda, sobrepondo-a na horizontal, é a
-    continuação dela (os jogadores, o lugar e o ano: "Gormon-Silman / Memorial Ervin,
-    1987"), que a regra da primeira linha não reconhece sozinha."""
+    """A zona de texto curta logo embaixo de uma legenda ou de um título do diagrama,
+    sobrepondo-a na horizontal, é a legenda (os jogadores, o lugar e o ano: "Diagrama 36 /
+    Gormon-Silman / Memorial Ervin, 1987"), que a regra da primeira linha não reconhece
+    sozinha. A logo em cima também, se é nome (`_parece_nome`): o cabeçalho da partida acima
+    do tabuleiro tem os jogadores em cima do lugar e do ano ("Michael Concio Jr – Tin Jingyao
+    / Internet 2021", Aagaard p. 28; "Vladislav Tarasiuk / UAPA Internet (4) 2015", p. 299);
+    a linha de lances ("36.♖e1") e a frase que apresenta a partida ("For example, this one:",
+    p. 448) ficam no texto."""
     saida = list(zonas)
     mudou = True
     while mudou:
         mudou = False
         for k, zona in enumerate(saida):
-            if _pode_continuar(zona, boxes) and any(
-                    _embaixo_da_legenda(zona, legenda, escala) for legenda in saida):
+            if _continua_a_legenda(zona, saida, boxes, escala):
                 saida[k] = replace(zona, funcao="legenda")
                 mudou = True
     return saida
+
+
+def _continua_a_legenda(zona: Zona, zonas: Sequence[Zona], boxes: Sequence[BoxEntry],
+                        escala: float) -> bool:
+    if not _pode_continuar(zona, boxes):
+        return False
+    if any(_embaixo_da_legenda(zona, legenda, escala) for legenda in zonas):
+        return True
+    texto = _texto_dos_boxes([b for b in boxes if zona.contem_o_centro(b)])
+    return _parece_nome(texto) and any(
+        _embaixo_da_legenda(legenda, zona, escala, VAO_DO_CABECALHO_DA_PARTIDA)
+        and legenda.funcao in FUNCOES_DO_DIAGRAMA for legenda in zonas)
 
 
 def _pode_continuar(zona: Zona, boxes: Sequence[BoxEntry]) -> bool:
@@ -531,11 +687,23 @@ def _pode_continuar(zona: Zona, boxes: Sequence[BoxEntry]) -> bool:
             <= TAMANHO_DA_CONTINUACAO)
 
 
-def _embaixo_da_legenda(zona: Zona, legenda: Zona, escala: float) -> bool:
-    """Se `legenda` é uma legenda logo acima da zona, sobrepondo-a na horizontal."""
-    return (legenda.funcao == "legenda"
+def _parece_nome(texto: str) -> bool:
+    """Os jogadores ligados por travessão, ou palavras que começam por maiúscula, sem
+    algarismo nem pontuação de frase (o autor do estudo, "Vladislav Tarasiuk")."""
+    if _sao_jogadores(texto):
+        return True
+    palavras = texto.split()
+    return (bool(palavras) and all(p[0].isupper() for p in palavras)
+            and not any(c.isdigit() or c in ",:;!?" for c in texto))
+
+
+def _embaixo_da_legenda(zona: Zona, legenda: Zona, escala: float, vao: float = 1.5) -> bool:
+    """Se `legenda` está logo acima da zona (a até `vao` alturas), sobrepondo-a na
+    horizontal, e é uma legenda (ou um título do diagrama), ou a zona é (a continuação para
+    cima)."""
+    return ((legenda.funcao in FUNCOES_DO_DIAGRAMA or zona.funcao in FUNCOES_DO_DIAGRAMA)
             and min(zona.x2, legenda.x2) - max(zona.x1, legenda.x1) > 0
-            and -escala <= zona.y1 - legenda.y2 <= 1.5 * escala)
+            and -escala <= zona.y1 - legenda.y2 <= vao * escala)
 
 
 def _texto_dos_boxes(boxes: Sequence[BoxEntry]) -> str:
@@ -619,6 +787,15 @@ def _parece_legenda(texto: str) -> bool:
                 or _comeca_como(texto, ("diagrama", "diagram")))
 
 
+def _parece_rotulo_do_diagrama(texto: str) -> bool:
+    """Só o rótulo que numera o diagrama ("Diagrama 36", "Exercício 1", "12"), também com a
+    palavra mal lida ("Dia9rama 5."): o título do diagrama, não a legenda."""
+    if _ROTULO_DO_DIAGRAMA.fullmatch(texto):
+        return True
+    achado = _PALAVRA_E_NUMERO.fullmatch(texto.strip())
+    return bool(achado) and _comeca_como(achado.group(1), ("diagrama", "diagram"))
+
+
 def _vizinha_do_diagrama(zona: Zona, diagrama, escala: float) -> bool:
     """Embaixo ou em cima do diagrama (sobrepondo na horizontal), ou ao lado dele
     (sobrepondo na vertical), a até `DISTANCIA_DA_LEGENDA` alturas de letra."""
@@ -640,14 +817,23 @@ def _distancia_ao_diagrama(zona: Zona, caixa: Caixa) -> float:
     return float("inf")
 
 
-def _isolada(zona: Zona, zonas: Sequence[Zona], escala: float) -> bool:
-    outras = [z for z in zonas if z is not zona and z.tipo == TEXTO]
+def _isolada(zona: Zona, zonas: Sequence[Zona], escala: float, altura: int) -> bool:
+    """Longe, na vertical, das outras áreas de texto que a encaram (sobrepondo-a na
+    horizontal): no miolo da página, a coluna do lado, na mesma altura, não conta (a prosa
+    da direita encostava no título da coluna da esquerda e ele deixava de ser título). Na
+    margem de cima e na de baixo (as do número de página) contam todas: o cabeçalho corrido
+    tem o número ao lado, e o "Solution on page 45" do pé de cada coluna de exercícios, as
+    das outras colunas."""
+    na_margem = zona.y1 < 0.15 * altura or zona.y2 > 0.85 * altura
+    outras = [z for z in zonas if z is not zona and z.tipo == TEXTO
+              and (na_margem or min(z.x2, zona.x2) > max(z.x1, zona.x1))]
     distancia = min((max(z.y1 - zona.y2, zona.y1 - z.y2, 0) for z in outras), default=float("inf"))
     return distancia >= 1.5 * escala
 
 
 def vincular_legendas(zonas: Sequence[Zona], diagramas: Sequence) -> List[Zona]:
-    """Liga cada legenda ao diagrama `dN` geometricamente mais próximo.
+    """Liga cada legenda e cada título do diagrama ao diagrama `dN` geometricamente mais
+    próximo.
 
     O vínculo usa os diagramas lidos, cuja caixa é a do tabuleiro, e por isso sobrevive
     à reordenação das listas. Uma ligação existente a um diagrama da página é autoridade e
@@ -656,7 +842,7 @@ def vincular_legendas(zonas: Sequence[Zona], diagramas: Sequence) -> List[Zona]:
     ids = {d.id for d in diagramas if getattr(d, "id", "")}
     saida = []
     for zona in zonas:
-        if zona.funcao != "legenda":
+        if zona.funcao not in FUNCOES_DO_DIAGRAMA:
             saida.append(replace(zona, diagrama_id=None) if zona.diagrama_id else zona)
         elif zona.diagrama_id in ids:
             saida.append(zona)
@@ -705,63 +891,6 @@ def _funcao_de_todos(indices: Sequence[int], funcoes: dict) -> Optional[str]:
     return votos[0] if indices and len(votos) == len(indices) and len(set(votos)) == 1 else None
 
 
-def _linhas(boxes: Sequence[BoxEntry]) -> List[List[int]]:
-    """As linhas de texto, como caixas [x1, y1, x2, y2], de cima para baixo.
-
-    Um box entra na linha cujo meio da altura ele cobre. Basta para agrupar em
-    blocos; a ordem de leitura de verdade é a do `BoxService`.
-    """
-    linhas: List[List[int]] = []
-    membros: List[List[BoxEntry]] = []
-    for b in sorted(boxes, key=lambda b: (b.y1 + b.y2) / 2):
-        meio = (b.y1 + b.y2) / 2
-        for linha, dela in zip(reversed(linhas[-3:]), reversed(membros[-3:])):
-            if linha[1] <= meio <= linha[3] or b.y1 <= (linha[1] + linha[3]) / 2 <= b.y2:
-                linha[0], linha[1] = min(linha[0], b.x1), min(linha[1], b.y1)
-                linha[2], linha[3] = max(linha[2], b.x2), max(linha[3], b.y2)
-                dela.append(b)
-                break
-        else:
-            linhas.append([b.x1, b.y1, b.x2, b.y2])
-            membros.append([b])
-    saida: List[List[int]] = []
-    for dela in membros:
-        saida.extend(_partir_no_vao(dela))
-    return saida
-
-
-def _partir_no_vao(boxes: Sequence[BoxEntry]) -> List[List[int]]:
-    """A linha partida onde o vão entre dois glifos passa de `VAO_QUE_PARTE` alturas, com
-    ao menos `GLIFOS_DE_CADA_LADO` glifos de cada lado: as legendas de dois diagramas lado a
-    lado ("Diagrama 6…   Diagrama 7…") ficam numa linha só da mesma altura, e viravam uma
-    zona só ligada a um diagrama só (a mesma regra da `layout.partir_nos_vaos`)."""
-    ordem = sorted(boxes, key=lambda b: b.x1)
-    altura = max(1, median(b.y2 - b.y1 for b in ordem))
-    partes = partes_pelo_vao(ordem, lambda atual, b: b.x1 - max(x.x2 for x in atual),
-                             VAO_QUE_PARTE * altura, GLIFOS_DE_CADA_LADO)
-    return [[min(x.x1 for x in p), min(x.y1 for x in p), max(x.x2 for x in p), max(x.y2 for x in p)]
-            for p in partes]
-
-
-def _blocos(linhas: List[List[int]], escala: float) -> List[Caixa]:
-    """Junta linhas seguidas que se sobrepõem na horizontal e não têm vão grande."""
-    blocos: List[List[int]] = []
-    for linha in sorted(linhas, key=lambda c: c[1]):
-        alvo = None
-        for bloco in blocos:
-            vao = linha[1] - bloco[3]
-            recuo = linha[0] - bloco[0]
-            if (vao <= escala * VAO_ENTRE_BLOCOS and recuo < escala * RECUO_DE_PARAGRAFO
-                    and min(linha[2], bloco[2]) > max(linha[0], bloco[0])):
-                alvo = bloco
-        if alvo is None:
-            blocos.append(list(linha))
-        else:
-            alvo[0], alvo[1] = min(alvo[0], linha[0]), min(alvo[1], linha[1])
-            alvo[2], alvo[3] = max(alvo[2], linha[2]), max(alvo[3], linha[3])
-    return [tuple(b) for b in blocos]
-
-
 # ----------------------------------------------------------------------
 # Reconhecer com as áreas
 # ----------------------------------------------------------------------
@@ -784,6 +913,26 @@ def filtrar(boxes: Sequence[BoxEntry], tabuleiros: Sequence[Caixa],
     texto = [b for b in boxes
              if tipo_no_ponto(zonas, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2) == TEXTO]
     return texto, _tabuleiros_das_areas(tabuleiros, zonas)
+
+
+def sem_diagramas_vencidos(zonas: Sequence[Zona], tabuleiros: Sequence[Caixa]) -> List[Zona]:
+    """As áreas sem as automáticas de diagrama em que a detecção não acha mais tabuleiro.
+
+    **A área automática guardava o erro da detecção para sempre.** Ela nasce de um tabuleiro
+    achado (`automaticas`); se ele era falso, como o "ryt" em negrito do título da p. 10 do
+    Aagaard (*A Matter of Endgame Technique*), a área ficava gravada, e a de diagrama sem
+    tabuleiro dentro vira, ela mesma, o tabuleiro (`_tabuleiros_das_areas`): reconhecer a
+    página de novo, já com a detecção corrigida, devolvia o mesmo diagrama de 25 peças.
+
+    Cai só a automática. A do usuário (desenhada, movida, esticada ou com o tipo trocado, que
+    deixa de ser automática) diz que ali há diagrama mesmo que a detecção não ache."""
+    tabuleiros = list(tabuleiros)
+
+    def vencida(z: Zona) -> bool:
+        return (z.automatica and z.tipo == DIAGRAMA
+                and not any(z.contem((t[0] + t[2]) / 2, (t[1] + t[3]) / 2) for t in tabuleiros))
+
+    return [z for z in zonas if not vencida(z)]
 
 
 def _tabuleiros_das_areas(tabuleiros: Sequence[Caixa], zonas: Sequence[Zona]) -> List[Caixa]:
@@ -829,5 +978,8 @@ def segmentar_com_zonas(imagem, zonas: Sequence[Zona], leitor=None):
     if not any(z.tipo in (TEXTO, DIAGRAMA) for z in zonas):     # só figura e ignorar: nada a ler
         return PaginaSegmentada([], [])
     bruta = segmentar_tudo(imagem, leitor)
+    # A automática vencida sai já aqui, e não só ao gravar (`depois_de_ler`): o texto que ela
+    # cobria é lido nesta mesma leitura.
+    zonas = sem_diagramas_vencidos(zonas, bruta.tabuleiros)
     boxes, tabuleiros = filtrar(bruta.boxes, bruta.tabuleiros, zonas)
     return PaginaSegmentada(BoxService.sort_boxes_reading_order(boxes), tabuleiros)

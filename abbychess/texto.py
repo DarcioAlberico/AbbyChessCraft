@@ -44,7 +44,7 @@ import numpy as np
 from abbychess import marcas_do_diagrama
 from abbychess import tabelas as tb
 from abbychess import zonas as zn
-from abbychess.layout import FIM_DE_FRASE, OrdemDeLeitura, lugares_da_pilha
+from abbychess.layout import FIM_DE_FRASE, OrdemDeLeitura, lugares_da_pilha, partes_pelas_areas
 from abbychess.modelo import Decisoes, Pagina
 
 IMPRESSO = "impresso"
@@ -201,6 +201,7 @@ def montar(pagina: Pagina, *, com_os_nao_lidos: bool = False) -> Documento:
     chars = chars_dos_gids(pagina, lidos, entries)
     linhas, topos, trechos, ordem, tabelas = _linhas_na_ordem(pagina, lidos, entries, chars)
     por_gid = {b.gid: e for b, e in zip(lidos, entries)}
+    linhas, topos, trechos = _partidas_pelas_areas(linhas, topos, trechos, pagina.zonas, por_gid)
     if ordem.coluna_da_pilha is None:
         antes_da_linha = _diagramas_antes_da_linha(pagina.diagramas, ordem, linhas, topos, trechos,
                                                    chars, por_gid, entries)
@@ -349,6 +350,46 @@ def _lugares_da_pilha(pagina: Pagina, ordem: OrdemDeLeitura, linhas, topos, trec
     return lugares_da_pilha(ordem, _caixas_dos_diagramas(pagina),
                             list(zip(trechos, topos, _textos_das_linhas(linhas, chars))),
                             _altura_mediana(entries))
+
+
+def _partidas_pelas_areas(linhas, topos, trechos, zonas: Sequence, por_gid) -> tuple:
+    """As linhas, os topos e os trechos com cada linha partida pelas áreas de texto ordenadas
+    (`layout.partes_pelas_areas`): a das estrelas sobre três diagramas lado a lado, cada um num
+    snip, vira uma linha em cada snip, e vai com ele na ordem das áreas. O topo da parte é o
+    dos glifos dela. Sem área ordenada, as linhas como estão."""
+    de_texto = [z for z in zonas if z.tipo == zn.TEXTO]
+    if not any(z.ordem is not None for z in de_texto):
+        return linhas, topos, trechos
+    saida: Tuple[list, list, list] = ([], [], [])
+    for ln, topo, trecho in zip(linhas, topos, trechos):
+        for palavras, topo_da_parte in _partes_da_linha(ln, topo, de_texto, por_gid):
+            saida[0].append(palavras)
+            saida[1].append(topo_da_parte)
+            saida[2].append(trecho)
+    return saida
+
+
+def _partes_da_linha(ln, topo, de_texto: Sequence, por_gid) -> List[tuple]:
+    """(as palavras, o topo) de cada parte da linha; a linha que não se parte guarda o topo."""
+    partes = partes_pelas_areas([[_ordem_do_glifo(por_gid.get(g), de_texto) for g in p]
+                                 for p in ln])
+    if len(partes) == 1:
+        return [(ln, topo)]
+    saida = []
+    for parte in partes:
+        palavras = [ln[k] for k in parte]
+        caixas = _caixas_da_linha(palavras, por_gid)
+        saida.append((palavras, min((e.y1 for e in caixas), default=topo)))
+    return saida
+
+
+def _ordem_do_glifo(entry, de_texto: Sequence) -> Optional[int]:
+    """A ordem da área de texto que vale no centro do glifo (`None`: o virtual, sem caixa, ou
+    fora de área ordenada)."""
+    if entry is None:
+        return None
+    zona = zn.zona_que_vale(de_texto, (entry.x1 + entry.x2) / 2, (entry.y1 + entry.y2) / 2)
+    return None if zona is None else zona.ordem
 
 
 def _textos_das_linhas(linhas, chars: Dict[int, str]) -> List[str]:

@@ -200,9 +200,10 @@ def _simbolo(boxes: Sequence, caixa: Caixa, tabuleiros: Sequence[Caixa]) -> Opti
     """O índice do símbolo da vez de `caixa`: fora do tabuleiro, a menos de
     `ALCANCE_DO_SIMBOLO` casas dele, longe dos outros caracteres da linha e mais perto deste
     tabuleiro que de outro. Dois símbolos que dizem lados diferentes não dizem nada."""
+    coordenadas = {k for t in tabuleiros for k in _coordenadas(boxes, t)}
     achados = [(_distancia(*_centro(b), caixa), k) for k, b in enumerate(boxes)
                if b.char in SIMBOLOS_DO_LADO and _do_tabuleiro(b, caixa, tabuleiros)
-               and _isolado(k, boxes, (caixa[2] - caixa[0]) / 8)]
+               and _isolado(k, boxes, (caixa[2] - caixa[0]) / 8, coordenadas)]
     if not achados or len({SIMBOLOS_DO_LADO[boxes[k].char] for _d, k in achados}) > 1:
         return None
     return min(achados)[1]
@@ -228,11 +229,11 @@ def _distancia(cx: float, cy: float, caixa: Caixa) -> float:
     return (dx * dx + dy * dy) ** 0.5
 
 
-def _isolado(k: int, boxes: Sequence, casa: float) -> bool:
+def _isolado(k: int, boxes: Sequence, casa: float, coordenadas=()) -> bool:
     """Nenhum caractere a menos de `VAO_DO_SIMBOLO` casas na linha do box `k`."""
     b = boxes[k]
     for j, o in enumerate(boxes):
-        if j == k or not o.char:
+        if j == k or j in coordenadas or not o.char:
             continue
         if o.y2 < b.y1 or o.y1 > b.y2:                 # outra linha
             continue

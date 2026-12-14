@@ -94,6 +94,15 @@ def test_o_simbolo_vai_ao_tabuleiro_mais_perto():
     assert md.lado_do_simbolo([pretas], segundo, [TABULEIRO, segundo]) == (None, "")
 
 
+def test_simbolo_proximo_das_coordenadas_do_tabuleiro_vizinho():
+    segundo = (1510, 1000, 1910, 1400)
+    simbolo = _box("△", 1410, 1355, 1440, 1385)
+    numeros = _numeros(x=1475, faltando=())
+    boxes = [simbolo] + numeros
+    assert md.lado_do_simbolo(boxes, TABULEIRO, [TABULEIRO, segundo]) == ("w", "△")
+    assert md.sem_as_marcas(boxes, [TABULEIRO, segundo]) == []
+
+
 # ----------------------------------------------------------------------
 # Na imagem
 # ----------------------------------------------------------------------

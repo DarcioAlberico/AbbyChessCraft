@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Mapping
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 from abbychess import exportar
+from abbychess import formatacao_editorial as fe
+from abbychess.marcacao import trechos_marcados
 from abbychess.escritor_docx import conferir as conferir_docx
 from abbychess.validacao_do_epub import conferir as conferir_epub
 from abbychess.relatorio_editorial import analisar
@@ -46,10 +48,7 @@ def paginas_do_projeto_editorial(projeto, fonte, *, caminho=None):
 def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes]):
     props = elemento.propriedades
     if elemento.tipo in {"paragraph", "heading", "note", "caption", "text_run"}:
-        return Paragrafo(str(props.get("text", "")), titulo=elemento.tipo == "heading",
-                         nivel=int(props.get("nivel", 2)), papel=str(props.get("papel", "")),
-                         negrito=[tuple(x) for x in props.get("negrito", [])],
-                         italico=[tuple(x) for x in props.get("italico", [])])
+        return _paragrafo(elemento)
     if elemento.tipo == "table":
         return Tabela([list(linha) for linha in props.get("rows", [])])
     if elemento.tipo in {"diagram", "image"}:
@@ -62,6 +61,36 @@ def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes]):
     if elemento.tipo == "section":
         return None
     raise ValueError(f"tipo não exportável: {elemento.tipo}")
+
+def _paragrafo(elemento: ElementoEditorial) -> Paragrafo:
+    """O parágrafo com a formatação do editor: os trechos (negrito, itálico, sublinhado), a
+    formatação direta (``formatos``) e a de parágrafo (``formato_do_paragrafo``)."""
+    props = elemento.propriedades
+    paragrafo = Paragrafo(str(props.get("text", "")), titulo=elemento.tipo == "heading",
+                          nivel=int(props.get("nivel", 2)), papel=str(props.get("papel", "")),
+                          negrito=[tuple(x) for x in props.get("negrito", [])],
+                          italico=[tuple(x) for x in props.get("italico", [])])
+    paragrafo.sublinhado = [tuple(x) for x in props.get("sublinhado", [])]
+    paragrafo.formatos = fe.formatos_das_props(props)
+    paragrafo.formato_do_paragrafo = fe.paragrafo_das_props(props)
+    return paragrafo
+
+def _html_formatado(elemento: ElementoEditorial) -> str:
+    """O texto do elemento em HTML, com negrito, itálico, sublinhado e a formatação direta."""
+    paragrafo = _paragrafo(elemento)
+    saida = []
+    for cru, marca, atributos in fe.com_formatos(trechos_marcados(
+            paragrafo.texto, "", paragrafo.negrito, paragrafo.italico, (), (), paragrafo.sublinhado),
+            paragrafo.formatos):
+        pedaco = html.escape(cru)
+        if marca[5]:
+            pedaco = f"<u>{pedaco}</u>"
+        if marca[1]:
+            pedaco = f"<em>{pedaco}</em>"
+        if marca[0]:
+            pedaco = f"<strong>{pedaco}</strong>"
+        saida.append(fe.com_css(pedaco, atributos))
+    return "".join(saida)
 
 def carregar_recursos(pasta: str | Path, documento: DocumentoEditorial) -> dict[str, bytes]:
     """Carrega somente recursos referenciados por ``resource`` no elemento."""
@@ -232,8 +261,8 @@ def exportar_todos(documento: DocumentoEditorial, pasta: str | Path, *, titulo: 
 
 def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -> str:
     props = elemento.propriedades
-    texto = html.escape(str(props.get("text", "")))
-    classe = " class='editorial-style'"
+    texto = _html_formatado(elemento) if elemento.tipo in fe.TIPOS_COM_TEXTO else ""
+    classe = " class='editorial-style'" + fe.atributo_style(fe.paragrafo_das_props(props))
     marcador = f"<span data-style='{html.escape(elemento.estilo or 'Corpo')}'></span>"
     if elemento.tipo in {"heading", "section"}:
         return _html_estrutura(elemento, classe, texto, marcador)

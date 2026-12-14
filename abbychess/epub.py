@@ -49,6 +49,7 @@ from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
 from abbychess import tabelas as tb
+from abbychess import formatacao_editorial as fe
 from abbychess import marcacao
 from abbychess.marcacao import trechos_marcados
 from abbychess.validacao_do_epub import conferir
@@ -214,13 +215,14 @@ def xhtml_do_texto(paragrafo: Paragrafo, simbolos: str,
     texto = aspas_curvas(sem_proibidos(texto))
     duvidosos = getattr(paragrafo, "duvidosos", ()) if realce else ()
     saida = []
-    for cru, (negrito, italico, simbolo, link, duvidoso, sublinhado) in trechos_marcados(
-            texto, simbolos, paragrafo.negrito, paragrafo.italico, duvidosos, links,
-            getattr(paragrafo, "sublinhado", ())):
+    for cru, (negrito, italico, simbolo, link, duvidoso, sublinhado), atributos in fe.com_formatos(
+            trechos_marcados(texto, simbolos, paragrafo.negrito, paragrafo.italico, duvidosos, links,
+                             getattr(paragrafo, "sublinhado", ())), getattr(paragrafo, "formatos", ())):
         pedaco = html.escape(cru, quote=False)
         if quebras:
             pedaco = pedaco.replace("\n", "<br/>")
-        pedaco = _com_estilo(pedaco, negrito, italico, simbolo, duvidoso, sublinhado)
+        pedaco = fe.com_css(_com_estilo(pedaco, negrito, italico, simbolo, duvidoso, sublinhado),
+                            atributos)
         if link >= 0:
             pedaco = f'<a href="{html.escape(links[link][2], quote=True)}">{pedaco}</a>'
         saida.append(pedaco)
@@ -464,7 +466,8 @@ class _EscritaDosCapitulos:
         if bloco.titulo:
             self.titulo(bloco, corpo)
         else:
-            self.atual.partes.append(f"<p>{corpo}</p>")
+            estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
+            self.atual.partes.append(f"<p{estilo}>{corpo}</p>")
         self.atual.tamanho += len(bloco.texto)
 
     def titulo(self, bloco: Paragrafo, corpo: str) -> None:

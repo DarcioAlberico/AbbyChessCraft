@@ -331,7 +331,8 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
     lidos, entries, separadas = _separar_as_tabelas(pagina, lidos, entries)
     caixas = _caixas_dos_diagramas(pagina)
     linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, caixas)
-    linhas, topos, trechos = _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, caixas)
+    if caixas and any(z.tipo == zn.TEXTO and z.ordem is not None for z in pagina.zonas):
+        linhas, topos, trechos = _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, caixas)
     linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, pagina.decisoes)
     if ordem.coluna_da_pilha is None:
         return linhas, topos, trechos, ordem, tabelas

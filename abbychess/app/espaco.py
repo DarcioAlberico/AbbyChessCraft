@@ -895,7 +895,9 @@ def _restaurar_a_pagina(janela, dados: dict) -> None:
         pela_sequencia = janela.projeto.ordem.posicao_de(dados["pid"])
         if pela_sequencia is not None:          # a página aberta, onde ela estiver agora
             pagina = pela_sequencia
-    if 0 <= pagina < total and pagina != p.indice:
+    # Ao abrir pelo `trocar_projeto`, o índice ainda é o do projeto anterior (ou o 0 da janela
+    # nova) e nenhuma página está aberta: a gravada abre mesmo se o número for o mesmo.
+    if 0 <= pagina < total and (pagina != p.indice or p.imagem is None):
         p.ir_para(pagina)
 
 

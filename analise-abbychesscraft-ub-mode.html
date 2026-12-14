@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AbbyChessCraft — auditoria ub-mode</title>
+<style>
+:root { color-scheme: light; font: 17px/1.6 system-ui, sans-serif; color: #1b292d; background: #f4f6f4; }
+body { margin: auto; max-width: 70rem; padding: 2rem clamp(1rem, 4vw, 4rem); }
+h1,h2,h3 { line-height: 1.2; color: #163e37; }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); margin: .4em 0; }
+article, aside { padding: 1rem 1.3rem; margin: 1rem 0; background: white; border: 1px solid #d2dfd9; border-radius: .6rem; }
+article h3 { margin-top: .4rem; }
+a { color: #065847; } a:focus-visible { outline: 2px solid #086850; }
+nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding-left: 1.2rem; }
+.meta { color: #3d5551; }
+.alta { color: #932b21; } .media { color: #77510b; }
+code { overflow-wrap: anywhere; }
+.rolagem { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: white; }
+th,td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid #d2dfd9; vertical-align: top; }
+th { background: #e4eee8; }
+@media print { :root { background: white; } body { padding: 0; } article { break-inside: avoid; } }
+</style>
+<main>
+<header>
+<p class="meta">14 de dezembro de 2026 · Revisão de qualidade em somente leitura</p>
+<h1>Auditoria do AbbyChessCraft</h1>
+<p>Dois comportamentos merecem prioridade: o PDF editorial pode omitir parte do texto após preencher a folha, e “Limpar snips” pode remover áreas desenhadas manualmente com outra ferramenta. Ambos foram reproduzidos com dados sintéticos.</p>
+<p class="meta">Base executada: <code>d835cdf5</code>, branch <code>correcao-snip-diagramas</code>. Referência comparada por diff: <code>origin/main</code>, <code>21fb3ee6</code>.</p>
+</header>
+<nav aria-label="Seções do relatório"><ul>
+<li><a href="#reanalise-20">20 passagens da reanálise</a></li><li><a href="#escopo">Escopo</a></li><li><a href="#achados">Achados</a></li><li><a href="#medidas">Medições</a></li><li><a href="#ordem">Ordem de trabalho</a></li><li><a href="#registro">Registro</a></li>
+</ul></nav>
+<section id="escopo">
+<h2>Escopo e arquitetura</h2>
+<p>A interface PySide6 encaminha ações aos controladores. O reconhecimento combina segmentação do core PyBoxEditor, áreas, glifos e detecção de tabuleiros. A página salva guarda estado e decisões. Documento e exportação derivam sua saída desse estado. O editor de texto acrescenta um modelo editorial com rotas próprias de exportação.</p>
+<div class="rolagem"><table><thead><tr><th>Área</th><th>Fronteira revisada</th></tr></thead><tbody>
+<tr><td>Interface e OCR</td><td>Aplicação e limpeza de snips, captura de áreas no F5, filtro de tabuleiros e marcas.</td></tr>
+<tr><td>Modelo e persistência</td><td>Origem e ordem de áreas, leitura de formatos anteriores, caminho de gravação com arquivo temporário e substituição atômica, separação de F5 e lote.</td></tr>
+<tr><td>Montagem e exportação</td><td>Ordenação de textos e figuras, saída editorial HTML/PDF e diferenças locais em relação à main.</td></tr>
+<tr><td>Entrega e verificação</td><td>Dependências fixadas no lock, suíte rápida, recortes de cobertura, duplicação e mutação.</td></tr>
+</tbody></table></div>
+<p>A <code>ub-mode</code> guiou a ordem da análise: reproduzir o comportamento, localizar a decisão no modelo e propor um critério observável. Os testes usam o checkout local. A comparação encontrou sete arquivos diferentes em relação à main, incluindo mudanças de ordenação e de retorno à última página. As medições locais não se aplicam automaticamente à main.</p>
+</section>
+<section id="achados"><h2>Achados e critérios de aceitação</h2>
+<article><h3><span class="alta">A01 · Alta · Reproduzido</span> — PDF editorial perde parágrafos</h3>
+<p><code>abbychess/exportador_editorial.py:148–176</code> cria uma folha por página lógica e encerra o laço de blocos quando ultrapassa a altura. A continuação dos blocos fica sem destino. Um documento sintético com 25 parágrafos distintos gerou uma folha com apenas os marcadores de 00 a 12. A captura usou o gravador real com um destino em memória.</p>
+<p><strong>Aceitação.</strong> Os 25 marcadores devem sair na ordem original, exatamente uma vez. Um parágrafo que sozinho excede o espaço disponível também deve continuar na folha seguinte. A validação atual do PDF verifica abertura e existência de páginas. Um teste do conteúdo exportado é necessário para detectar o truncamento.</p></article>
+<article><h3><span class="alta">A02 · Alta · Reproduzido</span> — Limpar snips remove áreas manuais</h3>
+<p><code>abbychess/snip.py:54–61</code> usa função e tipo para decidir quais áreas manter, além da marca <code>snip</code>. A reprodução entregou um título manual com <code>snip=False</code> e recebeu uma lista vazia. A ação grava a substituição como transação de layout.</p>
+<p><strong>Aceitação.</strong> Num cenário com título manual, snip aplicado e diagrama automático, limpar deve preservar o título e o diagrama. Desfazer deve recompor as áreas e a ordem originais. Para arquivos antigos, a ausência da marca exige tratamento explícito ou confirmação com as áreas candidatas visíveis.</p></article>
+<article><h3><span class="media">A03 · Média · Caminho confirmado no código</span> — Mudar de página descarta o rascunho do Snip</h3>
+<p><code>abbychess/app/paginas_na_janela.py:91–102</code> aplica ao desligar a ferramenta. <code>abbychess/snip.py:407–410</code> limpa as seleções no evento de troca. É uma diferença relevante para quem espera que sair da página também grave. O F5 captura as áreas já presentes no modelo em <code>abbychess/ponte_de_leitura.py:113–126</code>.</p>
+<p><strong>Aceitação.</strong> Testar a navegação com snips pendentes, a confirmação e o cancelamento, verificando o arquivo da página de origem. Testar F5 acionado com snips pendentes e definir na interface se a ação aplica ou pede confirmação.</p></article>
+<article><h3><span class="media">A04 · Média · Compatibilidade confirmada</span> — Snips anteriores à marca não entram no mesmo fluxo</h3>
+<p><code>abbychess/zonas.py:234–249</code> lê a ausência da marca como <code>False</code>. O teste em memória confirmou esse valor. A recuperação de tabuleiro dentro da área depende da marca em <code>zonas.py:912</code>. A posição dentro do trecho, junto das estrelas e da solução, também depende dela em <code>texto.py:219</code>. Um retângulo legado e uma área comum de texto podem ter a mesma forma e função.</p>
+<p><strong>Aceitação.</strong> Abrir um projeto legado com uma grade de exercícios e uma área de texto comum. Ao reconhecer novamente, manter o texto comum e oferecer uma forma explícita de recuperar a associação dos trechos antigos, sem confundir a origem das áreas.</p></article>
+<article><h3><span class="media">A05 · Média · Risco estrutural</span> — Ordem tem caminhos parcialmente independentes</h3>
+<p><code>texto.py:196–216</code> combina linhas, áreas e posições dos tabuleiros. <code>montagem.py:838–890</code> tem uma montagem própria para extração e exportação. A main acrescenta a divisão por áreas em ambos os caminhos. O checkout medido também tem recortes geométricos em <code>texto.py:349</code>. Uma linha dividida por múltiplas regras pode chegar em ordem diferente conforme a saída.</p>
+<p><strong>Aceitação.</strong> Usar a mesma grade de três colunas para comparar Documento e exportações, incluindo estrela, tabuleiro, solução, prosa que atravessa várias áreas e seleção em ordem diferente da geométrica. O teste deve conferir a sequência dos blocos.</p></article>
+<article><h3><span class="media">A06 · Média · Custo estrutural</span> — Repetição da busca de coordenadas</h3>
+<p><code>abbychess/marcas_do_diagrama.py:199–256</code> recalcula as coordenadas de todos os tabuleiros quando busca o símbolo de um tabuleiro. A chamada de <code>marcas</code> repete esse conjunto em cada iteração. A isolação de candidatos percorre os glifos. O custo aumenta com o número de tabuleiros. A latência em uma página real não foi medida nesta auditoria.</p>
+<p><strong>Aceitação.</strong> Medir em uma grade de nove tabuleiros e reaproveitar o conjunto de coordenadas dentro de uma única chamada. Preservar os resultados dos triângulos perto de tabuleiros vizinhos e de símbolos incorporados na prosa.</p></article>
+<article><h3><span class="media">A07 · Média · Código e contrato de teste</span> — Validação editorial e idioma</h3>
+<p><code>exportador_editorial.py:117–137</code> rejeita documentos vazios, enquanto <code>tests/test_cinco_acabamento.py:10</code> usa um documento vazio para verificar <code>lang</code>. O teste conflita com a pré-condição atual. No mesmo módulo, <code>_validar_pdf</code> captura <code>Exception</code> e devolve uma mensagem, o que contraria o portão arquitetural. O texto da exceção chega à resposta, mas o fluxo não diferencia PDF inválido de erro inesperado.</p>
+<p><strong>Aceitação.</strong> Fixar o contrato de documento vazio, testar o idioma com um documento válido e distinguir erros esperados de leitura do PDF de falhas inesperadas.</p></article>
+<article><h3>A08 · Baixa · Inventário de entrega — Dados de treino no Git</h3>
+<p>Há 52.447 caminhos rastreados no checkout, dos quais 51.435 correspondem ao padrão <code>training_data*</code>. Nenhum arquivo foi enviado ou removido nesta análise. O volume deve ser considerado ao medir clone, empacotamento e ferramentas que copiam a árvore. A distribuição dos dados precisa ser avaliada com base na origem e na autorização de uso de cada conjunto.</p></article>
+<article><h3>A09 · Baixa · Portões de manutenção reprovados</h3>
+<p>O teste de complexidade lista cinco funções acima do limite permitido sem registro de exceção: <code>_simbolo</code> (CC 10), <code>_posicionar_diagramas_dos_snips</code> (15), <code>_partir_linhas_dos_diagramas</code> (24), <code>ordem_do_tabuleiro</code> (14) e <code>filtrar</code> (13). Os testes de tamanho também apontam 1.005 linhas em <code>zonas.py</code> para um teto de 1.000 e 302 acessos entre objetos a membros privados para um teto de 300.</p>
+<p><strong>Aceitação.</strong> Revalidar os portões na main e reduzir as violações reais com as correções de comportamento. A divisão de módulos deve seguir responsabilidades, com os testes da grade e da persistência já em execução.</p></article>
+</section>
+<section id="medidas"><h2>Medições da ub-mode</h2>
+<div class="rolagem"><table><thead><tr><th>Verificação</th><th>Resultado e alcance</th></tr></thead><tbody>
+<tr id="suite"><td>Suíte rápida</td><td>3.718 passaram, 5 falharam e 15 foram pulados em 167,42 s, com quatro trabalhadores. As cinco falhas são as duas do A07 e as três do A09. Os 15 pulos incluem 10 por falta de uma fatia de livro, 2 por falta de gabaritos e 3 por validadores externos sem configuração. As camadas lentas ficam fora da seleção padrão.</td></tr>
+<tr><td>Testes focados com cobertura</td><td>156 passaram e 1 foi deselecionado. Inclui Snip, zonas, marcas, ordem, reconhecimento, diagramas, persistência v2 e exportação editorial.</td></tr>
+<tr><td>Crapper</td><td>4.142 funções no inventário AST. Na cobertura focada, 28 de 224 funções ficaram com CRAP ≥ 10 nos cinco módulos medidos. <code>exportar_pdf</code> ficou em 80,7 (CC 9, cobertura 4%), <code>_inserir_virtual</code> em 73,9 (CC 9, 7%), <code>SnipDaPagina.concluir</code> em 62,9 (CC 8, 5%) e <code>_partir_linhas_dos_diagramas</code> em 24,0 (CC 24, 100%). Cobertura focada e cobertura total respondem perguntas diferentes.</td></tr>
+<tr id="dryer"><td>Dryer</td><td>Com mínimo de 60 nós AST, examinou 2.509 funções e encontrou 13 pares ≥ 0,80. O recorte de 100 nós ficou com 1.492 funções e dois pares. A lista completa abaixo preserva candidatos cuja semelhança é legítima, como wrappers de formatos distintos e operações inversas de desfazer e refazer.</td></tr>
+<tr><td>Mutador</td><td>Gerou 1.584 candidatos nos cinco módulos focados. Rodou seis mutações da condição de limpeza em memória contra o teste existente. O teste detectou as seis, embora não cubra o título manual removido no comportamento de base. Sem escore de mutação global.</td></tr>
+</tbody></table></div>
+<details><summary>13 pares encontrados pelo Dryer</summary>
+<ol>
+<li>0,98 — <code>exportador_editorial.exportar_docx</code> / <code>exportar_epub</code></li>
+<li>0,95 — <code>modelo_editorial.desfazer</code> / <code>refazer</code></li>
+<li>0,94 — <code>snip.refazer</code> / <code>desfazer</code></li>
+<li>0,93 — <code>montagem.dentro</code> / <code>geometria_do_modelo.dentro</code></li>
+<li>0,91 — <code>verificacao.caixa_da_palavra</code> / <code>camada._caixa_pela_mediana</code></li>
+<li>0,90 — <code>marcas_do_diagrama._lugar_da_fila</code> / <code>_lugar_da_coluna</code></li>
+<li>0,88 — <code>gemma_na_verificacao._descarregar</code> / <code>gemma_depois_do_lote._descarregar</code></li>
+<li>0,88 — <code>texto._caixa_de</code> / <code>verificacao.caixa_da_palavra</code></li>
+<li>0,85 — <code>camada._ordem_de_leitura</code> / <code>gemma._linhas</code></li>
+<li>0,85 — <code>gemma._caixa_de</code> / <code>texto._caixa_de</code></li>
+<li>0,84 — <code>barra_de_busca._botao</code> / <code>_acao_simples</code></li>
+<li>0,83 — <code>tabelas._palavras_pelo_vao</code> / <code>_trechos</code></li>
+<li>0,83 — <code>edicao_na_janela.refazer</code> / <code>desfazer</code></li>
+</ol></details>
+<p>O recorte de CRAP abrangeu <code>snip.py</code>, <code>zonas.py</code>, <code>marcas_do_diagrama.py</code>, <code>texto.py</code> e <code>exportador_editorial.py</code>. Medições de latência, camadas lentas, compatibilidade visual e exportações completas de livros reais ficam fora do resultado medido.</p>
+</section>
+<section id="ordem"><h2>Ordem sugerida de correção</h2>
+<ol><li>Fechar os dois casos de perda de conteúdo com testes que comparem o artefato final e o estado persistido.</li><li>Definir a aplicação na saída do Snip e a recuperação de marcações antigas, com verificação de navegação, F5 e desfazer.</li><li>Usar uma grade de referência para comparar Documento e exportação. Consolidar somente a regra que os dois caminhos precisam compartilhar.</li><li>Medir o custo das marcas em páginas densas. Repetir cobertura e mutação após os testes de comportamento.</li></ol></section>
+<section id="registro"><h2>Registro da análise</h2>
+<ol><li>Localizei e li a skill <code>ub-mode</code> instalada e usei a análise anterior em <code>docs/SPEC-qualidade.md</code> como referência histórica.</li><li>Conferi os commits e comparei checkout e main para atribuir cada resultado à versão efetivamente inspecionada.</li><li>Tracei o caminho da interface à leitura e à gravação, e comparei a montagem do Documento com a exportação.</li><li>Executei a suíte rápida e testes focados. Rodei Dryer e apliquei o algoritmo do Crapper à cobertura coletada em memória.</li><li>Reproduzi a limpeza de uma área manual e o PDF truncado em memória. Usei os mutantes gerados pelo Mutador no recorte da limpeza.</li><li>Registrei evidência, impacto e critérios de aceitação neste HTML, sem aplicar as correções.</li></ol></section>
+<section id="reanalise-20">
+<h2>Reanálise · 20 passagens com ub-mode</h2>
+<p>Passagens por contratos, integridade dos dados, testes e limites de manutenção. Cada passagem cruza um grupo de testes com o comportamento que o grupo consegue verificar.</p>
+<p><strong>Base da reanálise.</strong> <code>d835cdf5</code> no checkout e <code>21fb3ee6</code> na referência local de <code>origin/main</code>. Os 40 recortes foram agrupados em uma única execução Pytest de 51 arquivos, com resultados coletados por arquivo. A execução conjunta teve 835 aprovações, 5 falhas e 4 deseleções. Esses totais são desta rodada focada e não substituem o resultado anterior da suíte rápida.</p>
+<h3>Sondas de integridade em memória</h3>
+<p>O PDF foi serializado em um buffer e lido pelo PyMuPDF. A coluna final de PDF mostra os índices dos parágrafos ausentes. Para a limpeza, o booleano após a função indica a marca Snip e o último indica se a área foi preservada.</p>
+<pre style="overflow:auto">PDF 1 1 1 []
+PDF 12 12 1 []
+PDF 13 13 1 []
+PDF 14 13 1 [13]
+PDF 25 13 1 [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+LIMPAR texto False False
+LIMPAR titulo False False
+LIMPAR nota False False
+LIMPAR cabecalho False True
+LIMPAR cabecalho True False
+LIMPAR diagrama False True</pre>
+<article id="revisao-U01">
+<h3>U01 · Snip e origem das áreas</h3>
+<p>A condição de limpeza mistura a origem do retângulo com sua função.</p>
+<ul><li><a href="tests/test_snip.py"><code>tests/test_snip.py</code></a> · 15 aprovações</li></ul>
+<p>A matriz em memória removeu texto, título e nota manuais. Preservou cabeçalho comum e diagrama, mas removeu cabeçalho marcado como Snip. O teste futuro deve distinguir origem e função.</p>
+</article>
+<article id="revisao-U02">
+<h3>U02 · Segmentação por áreas</h3>
+<p>A segmentação aceita tabuleiro dentro de Snip e respeita uma exclusão explícita.</p>
+<ul><li><a href="tests/test_zonas.py"><code>tests/test_zonas.py</code></a> · 68 aprovações</li></ul>
+<p>Conservar teste com um tabuleiro da mesma geometria dentro e fora da exclusão.</p>
+</article>
+<article id="revisao-U03">
+<h3>U03 · Marcas e coordenadas</h3>
+<p>O desacoplamento das coordenadas evita tratar triângulos legítimos como prosa em grades.</p>
+<ul><li><a href="tests/test_marcas_do_diagrama.py"><code>tests/test_marcas_do_diagrama.py</code></a> · 15 aprovações</li></ul>
+<p>Os testes incluem o tabuleiro vizinho e o símbolo colado ao lance, duas condições que precisam continuar distintas.</p>
+</article>
+<article id="revisao-U04">
+<h3>U04 · Ordem compartilhada</h3>
+<p>A montagem e a exportação aplicam a ordem a blocos e diagramas.</p>
+<ul><li><a href="tests/test_ordem_das_areas.py"><code>tests/test_ordem_das_areas.py</code></a> · 12 aprovações</li></ul>
+<p>O teste sintético deve ser complementado pela grade real da página 16, pois um diagrama isolado não reproduz a junção de soluções.</p>
+</article>
+<article id="revisao-U05">
+<h3>U05 · Reconciliação da leitura</h3>
+<p>F5 e lote convergem no modelo aplicando o resultado da leitura.</p>
+<ul><li><a href="tests/test_aplicar_lida.py"><code>tests/test_aplicar_lida.py</code></a> · 1 aprovações</li>
+<li><a href="tests/test_releitura.py"><code>tests/test_releitura.py</code></a> · 3 aprovações</li></ul>
+<p>O caso de releitura detecta regressões em glifos e decisões preservadas. A igualdade testada cobre o cenário da fixture.</p>
+</article>
+<article id="revisao-U06">
+<h3>U06 · Definição de diagramas</h3>
+<p>O diagrama lido contém dados suficientes para distinguir lado e posição.</p>
+<ul><li><a href="tests/test_diagramas.py"><code>tests/test_diagramas.py</code></a> · 27 aprovações, 1 deseleções</li></ul>
+<p>Conservar casos de tabuleiro vizinho, legenda e símbolo impresso em conjunto com a validação de marcações.</p>
+</article>
+<article id="revisao-U07">
+<h3>U07 · Serialização de projetos</h3>
+<p>O modelo depende da identidade persistida e da interpretação de campos ausentes.</p>
+<ul><li><a href="tests/test_projeto_json.py"><code>tests/test_projeto_json.py</code></a> · 22 aprovações</li>
+<li><a href="tests/test_projeto_v2.py"><code>tests/test_projeto_v2.py</code></a> · 13 aprovações</li></ul>
+<p>A leitura legada aceita marca Snip ausente. Não há evidência de que um retângulo manual permita inferir sua origem.</p>
+</article>
+<article id="revisao-U08">
+<h3>U08 · Migração de versões</h3>
+<p>Os leitores atravessam formatos anteriores do projeto.</p>
+<ul><li><a href="tests/test_migracao_v1.py"><code>tests/test_migracao_v1.py</code></a> · 10 aprovações</li>
+<li><a href="tests/test_migracao_v3.py"><code>tests/test_migracao_v3.py</code></a> · 26 aprovações</li></ul>
+<p>Usar as fixtures de migração como prova de compatibilidade para formatos representados, com abertura e regravação de dados sintéticos.</p>
+</article>
+<article id="revisao-U09">
+<h3>U09 · Ordem estável do livro</h3>
+<p>A sequência do livro separa posição visível de identidade persistente.</p>
+<ul><li><a href="tests/test_sequencia.py"><code>tests/test_sequencia.py</code></a> · 52 aprovações</li>
+<li><a href="tests/test_sequencia_no_projeto.py"><code>tests/test_sequencia_no_projeto.py</code></a> · 14 aprovações</li></ul>
+<p>Conferir movimentos e inserções pelo identificador da página. Igualdade de índice não comprova que o conteúdo pertence à página certa.</p>
+</article>
+<article id="revisao-U10">
+<h3>U10 · Gravação e trocas de revisão</h3>
+<p>O gravador precisa ter resultado determinístico também na troca de revisão.</p>
+<ul><li><a href="tests/test_gravador.py"><code>tests/test_gravador.py</code></a> · 22 aprovações</li>
+<li><a href="tests/test_persistencia.py"><code>tests/test_persistencia.py</code></a> · 105 aprovações</li></ul>
+<p>A rodada exercita as fixtures de persistência e gravador. Falhas forçadas de processo são uma camada separada.</p>
+</article>
+<article id="revisao-U11">
+<h3>U11 · Persistência da janela</h3>
+<p>A janela restaura estado de edição conforme sua persistência.</p>
+<ul><li><a href="tests/test_janela_persistencia.py"><code>tests/test_janela_persistencia.py</code></a> · 9 aprovações</li></ul>
+<p>O teste cobre a restauração disponível no checkout. A mudança de retorno à última página presente na main exige base separada.</p>
+</article>
+<article id="revisao-U12">
+<h3>U12 · Falhas de gravação na exportação</h3>
+<p>A gravação da exportação precisa proteger os dados de destino em caso de erro.</p>
+<ul><li><a href="tests/test_gravacao_da_exportacao.py"><code>tests/test_gravacao_da_exportacao.py</code></a> · 9 aprovações</li></ul>
+<p>Os cenários de gravação e substituição exercitam o contrato em arquivo temporário. O truncamento de conteúdo é uma falha independente e exige abrir a saída.</p>
+</article>
+<article id="revisao-U13">
+<h3>U13 · Contrato HTML editorial</h3>
+<p>O teste de idioma cria um documento vazio, enquanto a função exige um documento com conteúdo.</p>
+<ul><li><a href="tests/test_cinco_acabamento.py"><code>tests/test_cinco_acabamento.py</code></a> · 3 aprovações, 1 falhas</li>
+<li><a href="tests/test_gravar_html_editorial.py"><code>tests/test_gravar_html_editorial.py</code></a> · 1 aprovações</li></ul>
+<p>Falhas observadas nesta passagem.</p>
+<ul><li><code>tests/test_cinco_acabamento.py::test_html_respeita_idioma</code></li></ul>
+<p>Separar a expectativa de idioma da política sobre exportar um documento vazio.</p>
+</article>
+<article id="revisao-U14">
+<h3>U14 · Validação PDF e arquitetura</h3>
+<p>O validador do PDF aceita o arquivo quando ele abre e contém páginas.</p>
+<ul><li><a href="tests/test_validar_exportacao_editorial.py"><code>tests/test_validar_exportacao_editorial.py</code></a> · 1 aprovações</li>
+<li><a href="tests/test_arquitetura.py"><code>tests/test_arquitetura.py</code></a> · 6 aprovações, 1 falhas</li></ul>
+<p>Falhas observadas nesta passagem.</p>
+<ul><li><code>tests/test_arquitetura.py::test_nenhum_except_amplo_engole_o_erro</code></li></ul>
+<p>Também há uma regra arquitetural sobre exceções amplas. Nenhuma das duas detecta parágrafos omitidos. A decisão de aceitação deve incluir o conteúdo do PDF.</p>
+</article>
+<article id="revisao-U15">
+<h3>U15 · Complexidade</h3>
+<p>O portão de complexidade é diferente da cobertura e da correção funcional.</p>
+<ul><li><a href="tests/test_complexidade.py"><code>tests/test_complexidade.py</code></a> · 2 aprovações, 1 falhas</li></ul>
+<p>Falhas observadas nesta passagem.</p>
+<ul><li><code>tests/test_complexidade.py::test_toda_funcao_com_cc_de_10_ou_mais_esta_na_lista</code></li></ul>
+<p>Manter a lista dos cinco pontos fora do limite observados na auditoria anterior como referência da mesma revisão.</p>
+</article>
+<article id="revisao-U16">
+<h3>U16 · Limites de módulos</h3>
+<p>O limite de tamanho e o limite de acessos privados são dois contratos independentes.</p>
+<ul><li><a href="tests/test_tamanho_dos_modulos.py"><code>tests/test_tamanho_dos_modulos.py</code></a> · 6 aprovações, 2 falhas</li></ul>
+<p>Falhas observadas nesta passagem.</p>
+<ul><li><code>tests/test_tamanho_dos_modulos.py::test_nenhum_arquivo_nem_classe_passa_do_limite_nem_do_teto</code></li><li><code>tests/test_tamanho_dos_modulos.py::test_os_acessos_a_privados_nao_passam_do_teto</code></li></ul>
+<p>A revisão anterior encontrou zonas.py com 1.005 linhas e 302 acessos privados, para limites de 1.000 e 300.</p>
+</article>
+<article id="revisao-U17">
+<h3>U17 · Histórico editorial</h3>
+<p>Desfazer e refazer precisam restaurar o conteúdo editorial e suas decisões.</p>
+<ul><li><a href="tests/test_historico_editorial.py"><code>tests/test_historico_editorial.py</code></a> · 2 aprovações</li></ul>
+<p>A prova deve se basear no estado resultante e conservar operações legítimas ao refatorar os auxiliares.</p>
+</article>
+<article id="revisao-U18">
+<h3>U18 · Formatação exportada</h3>
+<p>A formatação editada precisa sobreviver à exportação.</p>
+<ul><li><a href="tests/test_exportacao_formatada.py"><code>tests/test_exportacao_formatada.py</code></a> · 4 aprovações</li></ul>
+<p>Comparar o conteúdo exportado em cada formato testado. A paridade das estrelas não prova a preservação de estilos.</p>
+</article>
+<article id="revisao-U19">
+<h3>U19 · Busca e indexação</h3>
+<p>A busca depende da relação entre os glifos montados e a posição das ocorrências.</p>
+<ul><li><a href="tests/test_busca.py"><code>tests/test_busca.py</code></a> · 63 aprovações, 3 deseleções</li></ul>
+<p>Conferir o resultado e a navegação por ocorrências quando houver alterações na montagem das linhas.</p>
+</article>
+<article id="revisao-U20">
+<h3>U20 · Portão e revisão da entrega</h3>
+<p>O portão da entrega depende do ambiente e da seleção de testes.</p>
+<ul><li><a href="tests/test_portao.py"><code>tests/test_portao.py</code></a> · 3 aprovações</li>
+<li><a href="tests/test_revisao_da_entrega.py"><code>tests/test_revisao_da_entrega.py</code></a> · 14 aprovações</li></ul>
+<p>Uma rodada focada não certifica modelos externos, a suíte noturna ou todos os livros reais. Contar separadamente os testes deselecionados.</p>
+</article>
+</section>
+</main>
+</html>

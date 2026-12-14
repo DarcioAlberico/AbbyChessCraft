@@ -35,6 +35,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Localizar | Ctrl+F | Ctrl+F | global | B |
 | Marcar a página verificada e abrir a próxima | Ctrl+T | Ctrl+T | global | A2 |
 | Marcar glifo à mão (quadro) | Ctrl+M | Ctrl+M | global | A2 |
+| Modo de Edição de Texto | F12 | F12 | global | M4 |
 | Mostrar ou esconder a Linha | Ctrl+F5 | Ctrl+F5 | global | A3 |
 | Mostrar ou esconder Páginas | F9 | F5 | global | A2 |
 | Novo projeto | Ctrl+N | Ctrl+N | global | A2 |

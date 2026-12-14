@@ -1,0 +1,454 @@
+"""Modelo editorial persistente, independente de Qt (roadmap ED-M1)."""
+from __future__ import annotations
+
+import json
+import hashlib
+import os
+import shutil
+import tempfile
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+from uuid import uuid4
+from copy import deepcopy
+
+TIPOS = {"section", "paragraph", "heading", "note", "caption", "text_run",
+         "diagram", "image", "table", "page_break"}
+SCHEMA_VERSION = 1
+ESTILOS_INICIAIS = ("Corpo", "Título 1", "Título 2", "Nota", "Legenda",
+                    "Cabeçalho", "Rodapé", "Tabela")
+
+@dataclass
+class ElementoEditorial:
+    tipo: str
+    id: str = field(default_factory=lambda: str(uuid4()))
+    propriedades: dict[str, Any] = field(default_factory=dict)
+    estilo: str | None = None
+    origem: dict[str, Any] | None = None
+    metadados: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self):
+        if self.tipo not in TIPOS:
+            raise ValueError(f"tipo editorial desconhecido: {self.tipo}")
+        if not self.id:
+            raise ValueError("elemento editorial sem id")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "tipo": self.tipo, "properties": self.propriedades,
+                "style": self.estilo, "origin": self.origem, "metadata": self.metadados}
+
+    @property
+    def texto(self) -> str:
+        return str(self.propriedades.get("text", ""))
+
+    def definir_texto(self, texto: str) -> None:
+        self.propriedades["text"] = str(texto)
+
+    @property
+    def tem_texto(self) -> bool:
+        return bool(self.texto)
+
+    @property
+    def tem_recurso(self) -> bool:
+        return bool(self.propriedades.get("resource"))
+
+    @property
+    def tem_estilo(self) -> bool:
+        return bool(self.estilo)
+
+    @property
+    def tipo_e_origem(self) -> tuple[str, str | None]:
+        return self.tipo, self.tipo_de_origem
+
+    @property
+    def tipo_de_origem(self) -> str | None:
+        return self.origem.get("kind") if self.origem else None
+
+    @property
+    def ancora(self) -> str:
+        return self.id
+
+    @property
+    def papel(self) -> str:
+        return str(self.propriedades.get("papel", ""))
+
+    @property
+    def nao_revisado(self) -> bool:
+        return bool(self.metadados.get("nao_revisada"))
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "ElementoEditorial":
+        if not isinstance(data, Mapping):
+            raise ValueError("elemento editorial deve ser objeto")
+        return cls(tipo=data.get("tipo", ""), id=data.get("id", ""),
+                   propriedades=dict(data.get("properties") or {}), estilo=data.get("style"),
+                   origem=dict(data["origin"]) if data.get("origin") else None,
+                   metadados=dict(data.get("metadata") or {}))
+
+@dataclass
+class DocumentoEditorial:
+    project_id: str
+    source_revision: dict[int, str] = field(default_factory=dict)
+    styles: dict[str, dict[str, Any]] = field(default_factory=dict)
+    elements: list[ElementoEditorial] = field(default_factory=list)
+    schema_version: int = SCHEMA_VERSION
+    modified_at: str = ""
+
+    def __post_init__(self):
+        if not self.project_id:
+            raise ValueError("project_id obrigatório")
+        if self.schema_version < 1:
+            raise ValueError("schema editorial inválido")
+        if self.schema_version != SCHEMA_VERSION:
+            raise ValueError(f"schema editorial não suportado: {self.schema_version}")
+        ids = [e.id for e in self.elements]
+        if len(ids) != len(set(ids)):
+            raise ValueError("ids editoriais repetidos")
+        self.source_revision = {int(k): str(v) for k, v in self.source_revision.items()}
+        if any(pid < 0 for pid in self.source_revision):
+            raise ValueError("pid de source_revision não pode ser negativo")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"schema_version": self.schema_version, "project_id": self.project_id,
+                "source_revision": {str(k): v for k, v in sorted(self.source_revision.items())},
+                "modified_at": self.modified_at, "styles": self.styles,
+                "elements": [e.to_dict() for e in self.elements]}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "DocumentoEditorial":
+        obrigatorios = {"schema_version", "project_id", "source_revision", "modified_at",
+                        "styles", "elements"}
+        faltantes = obrigatorios - set(data) if isinstance(data, Mapping) else obrigatorios
+        if faltantes:
+            raise ValueError("documento editorial incompleto: " + ", ".join(sorted(faltantes)))
+        return cls(project_id=str(data["project_id"]), schema_version=int(data["schema_version"]),
+                   source_revision=data["source_revision"], modified_at=str(data["modified_at"]),
+                   styles=dict(data["styles"]),
+                   elements=[ElementoEditorial.from_dict(e) for e in data["elements"]])
+
+    def inserir(self, elemento: ElementoEditorial, indice: int | None = None) -> None:
+        if any(e.id == elemento.id for e in self.elements):
+            raise ValueError(f"id editorial repetido: {elemento.id}")
+        if indice is not None and not 0 <= indice <= len(self.elements):
+            raise IndexError(indice)
+        if indice is None:
+            self.elements.append(elemento)
+        else:
+            self.elements.insert(indice, elemento)
+
+    def apagar(self, elemento_id: str) -> ElementoEditorial:
+        for i, elemento in enumerate(self.elements):
+            if elemento.id == elemento_id:
+                return self.elements.pop(i)
+        raise KeyError(elemento_id)
+
+    def elemento(self, elemento_id: str) -> ElementoEditorial:
+        for elemento in self.elements:
+            if elemento.id == elemento_id:
+                return elemento
+        raise KeyError(elemento_id)
+
+    def clonar(self) -> "DocumentoEditorial":
+        return DocumentoEditorial.from_dict(deepcopy(self.to_dict()))
+
+    @property
+    def ordem_ids(self) -> tuple[str, ...]:
+        return tuple(elemento.id for elemento in self.elements)
+
+    @property
+    def paginas(self) -> int:
+        return 1 + sum(e.tipo == "page_break" for e in self.elements)
+
+    @property
+    def tem_elementos(self) -> bool:
+        return bool(self.elements)
+
+    def elementos_do_tipo(self, tipo: str) -> tuple[ElementoEditorial, ...]:
+        if tipo not in TIPOS:
+            raise ValueError(tipo)
+        return tuple(e for e in self.elements if e.tipo == tipo)
+
+    def secoes(self) -> tuple[ElementoEditorial, ...]:
+        return self.elementos_do_tipo("section")
+
+    def titulos(self) -> tuple[ElementoEditorial, ...]:
+        return self.elementos_do_tipo("heading")
+
+    def recursos_referenciados(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(e.propriedades["resource"] for e in self.elements
+                                   if e.propriedades.get("resource")))
+
+    def elementos_da_pagina(self, pid: int) -> tuple[ElementoEditorial, ...]:
+        return tuple(e for e in self.elements if e.origem and e.origem.get("pid") == pid)
+
+    def ids_da_pagina(self, pid: int) -> tuple[str, ...]:
+        return tuple(e.id for e in self.elementos_da_pagina(pid))
+
+    def elementos_com_origem(self, tipo: str | None = None) -> tuple[ElementoEditorial, ...]:
+        return tuple(e for e in self.elements if tem_origem(e) and (tipo is None or e.tipo == tipo))
+
+    def elemento_por_origem(self, pid: int, gid: int | None = None) -> ElementoEditorial | None:
+        candidatos = self.elementos_da_pagina(pid)
+        if gid is None:
+            return candidatos[0] if candidatos else None
+        return next((e for e in candidatos
+                     if e.origem.get("gid_inicio", gid) <= gid <= e.origem.get("gid_fim", gid)), None)
+
+    def elementos_com_estilo(self, nome: str) -> tuple[ElementoEditorial, ...]:
+        return tuple(e for e in self.elements if e.estilo == nome)
+
+    @property
+    def estilos_em_uso(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(e.estilo for e in self.elements if e.estilo))
+
+    def elementos_manuais(self) -> tuple[ElementoEditorial, ...]:
+        return tuple(e for e in self.elements if e.tipo != "page_break" and not tem_origem(e))
+
+    def elementos_nao_revisados(self) -> tuple[ElementoEditorial, ...]:
+        return tuple(e for e in self.elements if e.nao_revisado)
+
+    def validar(self) -> list[str]:
+        return validar_documento(self)
+
+    @property
+    def ids_sem_origem(self) -> tuple[str, ...]:
+        return tuple(e.id for e in self.elements if e.tipo != "page_break" and not tem_origem(e))
+
+class HistoricoEditorial:
+    """Desfazer/refazer por snapshots do documento, sem depender do Qt ou do OCR."""
+    def __init__(self, documento: DocumentoEditorial):
+        self.documento = documento
+        self._antes: list[dict[str, Any]] = []
+        self._depois: list[dict[str, Any]] = []
+
+    def executar(self, operacao, *args, **kwargs):
+        antes = deepcopy(self.documento.to_dict())
+        resultado = operacao(self.documento, *args, **kwargs)
+        self._antes.append(antes)
+        self._depois.clear()
+        self.documento.modified_at = _agora()
+        return resultado
+
+    def desfazer(self) -> bool:
+        if not self._antes:
+            return False
+        atual = deepcopy(self.documento.to_dict())
+        self._depois.append(atual)
+        estado = self._antes.pop()
+        _restaurar(self.documento, estado)
+        self.documento.modified_at = _agora()
+        return True
+
+    def refazer(self) -> bool:
+        if not self._depois:
+            return False
+        atual = deepcopy(self.documento.to_dict())
+        self._antes.append(atual)
+        estado = self._depois.pop()
+        _restaurar(self.documento, estado)
+        self.documento.modified_at = _agora()
+        return True
+
+    def limpar(self) -> None:
+        self._antes.clear()
+        self._depois.clear()
+
+    @property
+    def tem_desfazer(self) -> bool:
+        return bool(self._antes)
+
+    @property
+    def tem_refazer(self) -> bool:
+        return bool(self._depois)
+
+def mover(documento: DocumentoEditorial, elemento_id: str, indice: int) -> None:
+    if indice < 0 or indice >= len(documento.elements):
+        raise IndexError(indice)
+    elemento = documento.apagar(elemento_id)
+    documento.elements.insert(indice, elemento)
+
+def formatar(documento: DocumentoEditorial, elemento_id: str, **propriedades) -> None:
+    elemento = next((e for e in documento.elements if e.id == elemento_id), None)
+    if elemento is None:
+        raise KeyError(elemento_id)
+    elemento.propriedades.update(propriedades)
+
+def aplicar_estilo(documento: DocumentoEditorial, elemento_id: str, nome: str) -> None:
+    if nome not in documento.styles:
+        raise KeyError(nome)
+    elemento = next((e for e in documento.elements if e.id == elemento_id), None)
+    if elemento is None:
+        raise KeyError(elemento_id)
+    elemento.estilo = nome
+
+def adicionar_estilo(documento: DocumentoEditorial, nome: str, definicao: dict[str, Any]) -> None:
+    if not nome or nome in documento.styles:
+        raise ValueError("nome de estilo vazio ou já existente")
+    documento.styles[nome] = dict(definicao)
+
+def remover_estilo(documento: DocumentoEditorial, nome: str) -> None:
+    if nome not in documento.styles:
+        raise KeyError(nome)
+    if any(elemento.estilo == nome for elemento in documento.elements):
+        raise ValueError("não é possível remover um estilo em uso")
+    del documento.styles[nome]
+
+def dividir_paragrafo(documento: DocumentoEditorial, elemento_id: str, posicao: int) -> tuple[str, str]:
+    """Divide um bloco textual, preservando a identidade da parte esquerda."""
+    indice = next((i for i, e in enumerate(documento.elements) if e.id == elemento_id), None)
+    if indice is None:
+        raise KeyError(elemento_id)
+    original = documento.elements[indice]
+    texto = str(original.propriedades.get("text", ""))
+    if original.tipo not in {"paragraph", "heading", "note", "caption", "text_run"}:
+        raise ValueError("só blocos textuais podem ser divididos")
+    if not 0 < posicao < len(texto):
+        raise ValueError("a divisão precisa ficar dentro do texto")
+    original.propriedades["text"] = texto[:posicao]
+    novo = ElementoEditorial(original.tipo, propriedades={**original.propriedades, "text": texto[posicao:]},
+                              estilo=original.estilo, origem=None)
+    documento.elements.insert(indice + 1, novo)
+    return original.id, novo.id
+
+def juntar_blocos(documento: DocumentoEditorial, primeiro_id: str, segundo_id: str,
+                  separador: str = " ") -> str:
+    if primeiro_id == segundo_id:
+        raise ValueError("um bloco não pode juntar-se consigo mesmo")
+    i, j = _indices_dos(documento, primeiro_id, segundo_id)
+    a, b = documento.elements[i], documento.elements[j]
+    if not _mesmo_bloco_textual(a, b):
+        raise ValueError("só blocos textuais do mesmo tipo podem ser juntados")
+    a.propriedades["text"] = str(a.propriedades.get("text", "")) + separador + str(b.propriedades.get("text", ""))
+    documento.elements.pop(j)
+    return a.id
+
+def _mesmo_bloco_textual(a: ElementoEditorial, b: ElementoEditorial) -> bool:
+    return a.tipo in {"paragraph", "heading", "note", "caption", "text_run"} and b.tipo == a.tipo
+
+def _indices_dos(documento: DocumentoEditorial, primeiro_id: str, segundo_id: str) -> tuple[int, int]:
+    indices = {e.id: i for i, e in enumerate(documento.elements)}
+    if primeiro_id not in indices:
+        raise KeyError(primeiro_id)
+    if segundo_id not in indices:
+        raise KeyError(segundo_id)
+    return indices[primeiro_id], indices[segundo_id]
+
+def inserir_diagrama(documento: DocumentoEditorial, *, fen: str, lado_a_jogar: str = "w",
+                     legenda: str = "", texto_alternativo: str = "", indice: int | None = None) -> str:
+    elemento = ElementoEditorial("diagram", propriedades={
+        "fen": fen, "lado_a_jogar": lado_a_jogar, "caption": legenda,
+        "alt": texto_alternativo or f"Diagrama de xadrez: {fen}"})
+    documento.inserir(elemento, indice)
+    return elemento.id
+
+def inserir_imagem(documento: DocumentoEditorial, recurso: str, *, alt: str,
+                   indice: int | None = None) -> str:
+    caminho = Path(recurso)
+    if caminho.is_absolute() or caminho.name != recurso:
+        raise ValueError("recurso deve ser um nome relativo de edicao/recursos")
+    elemento = ElementoEditorial("image", propriedades={"resource": recurso, "alt": alt})
+    documento.inserir(elemento, indice)
+    return elemento.id
+
+def inserir_tabela(documento: DocumentoEditorial, linhas: list[list[str]], *,
+                   indice: int | None = None) -> str:
+    if not linhas or any(len(linha) != len(linhas[0]) for linha in linhas):
+        raise ValueError("tabela precisa ter linhas retangulares")
+    elemento = ElementoEditorial("table", propriedades={"rows": linhas})
+    documento.inserir(elemento, indice)
+    return elemento.id
+
+def inserir_quebra_de_pagina(documento: DocumentoEditorial, indice: int | None = None) -> str:
+    elemento = ElementoEditorial("page_break")
+    documento.inserir(elemento, indice)
+    return elemento.id
+
+def _restaurar(documento: DocumentoEditorial, estado: Mapping[str, Any]) -> None:
+    restaurado = DocumentoEditorial.from_dict(estado)
+    documento.project_id = restaurado.project_id
+    documento.source_revision = restaurado.source_revision
+    documento.styles = restaurado.styles
+    documento.elements = restaurado.elements
+    documento.schema_version = restaurado.schema_version
+    documento.modified_at = restaurado.modified_at
+
+def novo_documento(project_id: str, source_revision: Mapping[int, str] | None = None) -> DocumentoEditorial:
+    return DocumentoEditorial(project_id, dict(source_revision or {}), estilos_iniciais(),
+                              modified_at=_agora())
+
+def estilos_iniciais() -> dict[str, dict[str, Any]]:
+    return {nome: {"font": "Georgia", "size": 11, "bold": nome.startswith("Título"),
+                   "italic": nome in {"Nota", "Legenda"}, "align": "left",
+                   "spacing": 1.0} for nome in ESTILOS_INICIAIS}
+
+def salvar(documento: DocumentoEditorial, caminho: str | Path, *, backup: bool = True) -> Path:
+    """Valida e grava atomicamente; o backup usa ``.bak`` e nunca sobrescreve o original."""
+    documento.modified_at = _agora()
+    problemas = validar_documento(documento)
+    if problemas:
+        raise ValueError("documento editorial inválido: " + "; ".join(problemas))
+    dados = documento.to_dict()
+    DocumentoEditorial.from_dict(dados)
+    destino = Path(caminho)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    (destino.parent / "recursos").mkdir(exist_ok=True)
+    if backup and destino.exists():
+        shutil.copy2(destino, destino.with_suffix(destino.suffix + ".bak"))
+    fd, temporario = tempfile.mkstemp(prefix=destino.name + ".", suffix=".tmp", dir=destino.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as arquivo:
+            json.dump(dados, arquivo, ensure_ascii=False, indent=2, sort_keys=True)
+            arquivo.write("\n")
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        os.replace(temporario, destino)
+    finally:
+        if os.path.exists(temporario):
+            os.unlink(temporario)
+    return destino
+
+def abrir(caminho: str | Path) -> DocumentoEditorial:
+    try:
+        with Path(caminho).open(encoding="utf-8") as arquivo:
+            data = json.load(arquivo)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"JSON editorial inválido: {exc.msg}") from exc
+    return DocumentoEditorial.from_dict(data)
+
+def validar_documento(documento: DocumentoEditorial) -> list[str]:
+    """Retorna avisos estruturais; não acessa o projeto OCR."""
+    problemas = []
+    for elemento in documento.elements:
+        if elemento.estilo and elemento.estilo not in documento.styles:
+            problemas.append(f"estilo inexistente: {elemento.estilo}")
+        recurso = elemento.propriedades.get("resource")
+        if recurso:
+            caminho = Path(str(recurso))
+            if caminho.is_absolute() or caminho.name != str(recurso):
+                problemas.append(f"recurso não relativo: {recurso}")
+        if any(isinstance(valor, (bytes, bytearray)) for valor in elemento.propriedades.values()):
+            problemas.append(f"binário embutido no elemento: {elemento.id}")
+    return problemas
+
+def mudou_desde_origem(elemento: ElementoEditorial) -> bool:
+    """Indica edição editorial sem confundir com alteração do OCR."""
+    if "texto_origem" not in elemento.metadados:
+        return False
+    return elemento.propriedades.get("text", "") != elemento.metadados["texto_origem"]
+
+def documento_vazio(documento: DocumentoEditorial) -> bool:
+    return not any(elemento.tipo != "page_break" for elemento in documento.elements)
+
+def checksum_documento(documento: DocumentoEditorial) -> str:
+    bruto = json.dumps(documento.to_dict(), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(bruto.encode("utf-8")).hexdigest()
+
+def source_revision_da_pagina(texto: str) -> str:
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+def tem_origem(elemento: ElementoEditorial) -> bool:
+    return bool(elemento.origem and elemento.origem.get("pid") is not None)
+
+def _agora() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")

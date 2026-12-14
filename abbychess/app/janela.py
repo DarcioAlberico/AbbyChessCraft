@@ -45,6 +45,7 @@ from abbychess.app.paginas_na_janela import PaginasNaJanela
 from abbychess.app.busca_na_janela import BuscaNaJanela
 from abbychess.app.galeria_na_janela import GaleriaNaJanela
 from abbychess.app.substituir_na_janela import SubstituirNaJanela
+from abbychess.app.edicao_texto_na_janela import EdicaoTextoNaJanela
 from abbychess.app.desenho import DesenhoDaJanela
 from abbychess.app.diagramas_na_janela import DiagramasNaJanela
 from abbychess.app.edicao_na_janela import EdicaoNoDocumento
@@ -75,7 +76,7 @@ def configuracao() -> QSettings:
 
 class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, LoteNaJanela,
                       EdicaoNoDocumento, BuscaNaJanela, SubstituirNaJanela, GaleriaNaJanela,
-                      PaginasNaJanela, QMainWindow):
+                      PaginasNaJanela, EdicaoTextoNaJanela, QMainWindow):
     #: Da thread do gravador: a página `indice` não gravou (o erro).
     falha_de_gravacao = Signal(object, object)
     pagina_ilegivel = Signal(object, object)

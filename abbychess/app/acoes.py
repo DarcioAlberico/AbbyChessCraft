@@ -27,6 +27,9 @@ def montar(janela) -> None:
     j.acao_novo = acao(j, "novo_projeto", j.novo_projeto, texto="Novo projeto…", barra=barra)
     j.acao_abrir = acao(j, "abrir_projeto", j.abrir_projeto, texto="Abrir projeto…", barra=barra)
     j.acao_exportar = acao(j, "exportar", j.exportar, texto="Exportar…")
+    j.acao_modo_edicao_texto = acao(
+        j, "modo_edicao_texto", getattr(j, "abrir_modo_edicao_texto", lambda: None),
+        texto="Modo de Edição de Texto")
     j.acao_localizar = acao(j, "localizar", j.localizar, texto="Localizar…")
     j.acao_proxima_ocorrencia = acao(j, "proxima_ocorrencia", j.proxima_ocorrencia)
     j.acao_ocorrencia_anterior = acao(j, "ocorrencia_anterior", j.ocorrencia_anterior)
@@ -392,7 +395,8 @@ def _menus(j) -> None:
              j.acao_areas_auto,
              j.acao_reconhecer_zona, j.acao_ordenar_areas,
              j.acao_salvar_modelo_areas, j.acao_aplicar_modelo_areas,
-             j.acao_verificar, j.acao_relatorio_de_lances, j.acao_listar_as_imagens, None,
+             j.acao_modo_edicao_texto, j.acao_verificar, j.acao_relatorio_de_lances,
+             j.acao_listar_as_imagens, None,
              j.acao_lote, None,
              j.acao_opcoes, j.acao_teclado))
     menu = j.menuBar().addMenu("Aj&uda")

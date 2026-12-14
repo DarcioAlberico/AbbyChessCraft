@@ -20,7 +20,7 @@
 
 versao: 1
 perfis: [padrao, finereader]
-passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5, SNIP, CAP]
+passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5, SNIP, CAP, M4]
 
 escopos:
   global:       {widgets: [], editavel: false}
@@ -70,6 +70,7 @@ acoes:
   - {id: novo_projeto, descricao: Novo projeto, escopo: [global], padrao: Ctrl+N, desde_passo: A2}
   - {id: abrir_projeto, descricao: Abrir projeto, escopo: [global], padrao: Ctrl+O, desde_passo: A2}
   - {id: exportar, descricao: Exportar, escopo: [global], padrao: Ctrl+E, desde_passo: A2}
+  - {id: modo_edicao_texto, descricao: Modo de Edição de Texto, escopo: [global], padrao: F12, desde_passo: M4}
   - {id: opcoes, descricao: Opções do livro, escopo: [global], padrao: "Ctrl+,", desde_passo: A2}
   - {id: sair, descricao: Sair, escopo: [global], padrao: Ctrl+Q, desde_passo: A2}
   - {id: cancelar_lote, descricao: Cancelar o lote (também o ✕ da barra de status),

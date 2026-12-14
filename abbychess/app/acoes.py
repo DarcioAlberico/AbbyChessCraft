@@ -234,6 +234,7 @@ def montar(janela) -> None:
     j.acao_snip = acao(j, "snip", j.modo_snip, texto="Snip", barra=barra, marcavel=True)
     teclado.dica(j.acao_snip, "Snip ({snip}): arraste em volta de cada pedaço da página na "
                               "ordem em que ela se lê; Enter aplica, Backspace tira o último, "
+                              "ou desligue o Snip para gravar automaticamente; "
                               "{fechar_sobreposicao} cancela. Cada pedaço vira uma área, e o "
                               "Documento passa a ler nessa ordem; {desfazer} desfaz. A seta "
                               "ao lado escolhe a função dos próximos pedaços (capítulo, "

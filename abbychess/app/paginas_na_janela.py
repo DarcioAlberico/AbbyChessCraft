@@ -89,8 +89,9 @@ class PaginasNaJanela:
             "devolve.") if sim else "Borracha: desligada.", AVISO_LONGO_MS)
 
     def modo_snip(self, sim: bool) -> None:
-        """O Snip: o arraste marca os pedaços da página na ordem de leitura; desligar (o botão,
-        Enter) aplica, e o Esc cancela antes de desligar (`ModoDoArraste.sair`)."""
+        """O Snip: o arraste marca os pedaços da página na ordem de leitura; desligar (o botão)
+        grava automaticamente, Enter aplica na hora, e o Esc cancela antes de desligar
+        (`ModoDoArraste.sair`)."""
         if sim:
             self._so_um_modo(self.acao_snip)
             self.visor.definir_modo_do_quadro("snip")

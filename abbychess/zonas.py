@@ -197,6 +197,8 @@ class Zona:
     ordem: Optional[int] = None
     #: Veio das áreas automáticas (o layout pode dividi-la; a do usuário, não).
     automatica: bool = False
+    #: Área de texto criada pelo Snip; permite detectar diagramas dentro dela na releitura.
+    snip: bool = False
     #: O diagrama `dN` ao qual esta legenda (ou título do diagrama) pertence; vazio nas
     #: outras funções (`FUNCOES_DO_DIAGRAMA`).
     diagrama_id: Optional[str] = None
@@ -225,6 +227,7 @@ class Zona:
     def como_dict(self) -> dict:
         return {"id": self.id, "tipo": self.tipo, "funcao": self.funcao, "caixa": list(self.caixa),
                 "ordem": self.ordem, "automatica": self.automatica,
+                "snip": self.snip,
                 "diagrama_id": self.diagrama_id}
 
     @classmethod
@@ -242,6 +245,7 @@ class Zona:
                    funcao=funcao,
                    ordem=None if ordem is None else int(ordem),
                    automatica=bool(dados.get("automatica", False)),
+                   snip=bool(dados.get("snip", False)),
                    diagrama_id=str(dados.get("diagrama_id") or "") or None)
 
 
@@ -323,6 +327,10 @@ def ordem_do_tabuleiro(zonas: Sequence[Zona], caixa) -> Optional[int]:
     diagrama. Os itens com a mesma vez guardam a ordem em que já estavam
     (`na_ordem_das_areas` é estável)."""
     area = area_do_tabuleiro(zonas, caixa)
+    if area is None:
+        x, y = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
+        area = zona_que_vale([z for z in zonas if z.snip and z.tipo == TEXTO], x, y)
+        return area.ordem if area is not None else None
     if area is None or area.ordem is None:
         return None
     x, y = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
@@ -912,7 +920,19 @@ def filtrar(boxes: Sequence[BoxEntry], tabuleiros: Sequence[Caixa],
     """
     texto = [b for b in boxes
              if tipo_no_ponto(zonas, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2) == TEXTO]
-    return texto, _tabuleiros_das_areas(tabuleiros, zonas)
+    saida = _tabuleiros_das_areas(tabuleiros, zonas)
+    for zona in zonas:
+        if zona.snip:
+            for tabuleiro in tabuleiros:
+                centro = ((tabuleiro[0] + tabuleiro[2]) / 2,
+                          (tabuleiro[1] + tabuleiro[3]) / 2)
+                if (zona.contem(*centro) and tipo_no_ponto(zonas, *centro) == TEXTO
+                        and tuple(tabuleiro) not in saida):
+                    saida.append(tuple(tabuleiro))
+    texto = [b for b in texto if not any(t[0] <= (b.x1 + b.x2) / 2 <= t[2]
+                                          and t[1] <= (b.y1 + b.y2) / 2 <= t[3]
+                                          for t in saida)]
+    return texto, saida
 
 
 def sem_diagramas_vencidos(zonas: Sequence[Zona], tabuleiros: Sequence[Caixa]) -> List[Zona]:

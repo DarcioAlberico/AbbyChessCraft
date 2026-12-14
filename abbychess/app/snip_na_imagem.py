@@ -112,6 +112,10 @@ def montar_o_menu(janela, barra) -> QMenu:
         grupo.addAction(acao)
         acao.triggered.connect(lambda _=False, f=funcao: _escolher(janela, f))
         janela.acoes_do_menu_do_snip[funcao] = acao
+    menu.addSeparator()
+    limpar = menu.addAction("Limpar snips da página")
+    limpar.triggered.connect(lambda _=False: janela.snip.limpar())
+    janela.acao_limpar_snips = limpar
     janela.acao_snip.setMenu(menu)
     botao = barra.widgetForAction(janela.acao_snip)
     if isinstance(botao, QToolButton):

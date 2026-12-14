@@ -137,3 +137,33 @@ def test_snip_pequeno_demais_e_recusado():
 
     with pytest.raises(ValueError):
         snip.aplicar(TRES, [(10, 10, 12, 12)], BLOCOS, LARGURA, ALTURA, {})
+
+
+def test_limpar_snips_preserva_automaticas_diagramas_e_margens():
+    zonas = [
+        zn.Zona(zn.TEXTO, 0, 0, 10, 10, id="auto", automatica=True),
+        zn.Zona(zn.TEXTO, 0, 10, 10, 20, id="cab", funcao="cabecalho"),
+        zn.Zona(zn.TEXTO, 0, 20, 10, 30, id="snip", funcao="texto"),
+        zn.Zona(zn.DIAGRAMA, 0, 30, 10, 40, id="diag", funcao="diagrama"),
+    ]
+    restantes = snip.sem_snips(zonas)
+    assert [z.id for z in restantes] == ["auto", "cab", "diag"]
+
+
+def test_diagrama_detectado_depois_do_snip_fica_entre_estrelas_e_solucao():
+    caixa = (100, 300, 500, 700)
+    entries = _linha("estrelas", 100, 200) + _linha("solucao", 100, 750)
+    zonas = zn.com_ids(snip.aplicar([], [(60, 150, 900, 820)], entries,
+                                    LARGURA, ALTURA, {}))
+    assert _documento(entries, zonas, [_lido(caixa=caixa)]) == ["estrelas", "d0", "solucao"]
+    assert zn.ordem_do_tabuleiro(zonas, caixa) == zonas[0].ordem
+
+
+def test_snip_reconhece_tabuleiro_sem_desrespeitar_area_ignorada():
+    caixa = (100, 300, 500, 700)
+    zona = zn.Zona(zn.TEXTO, 50, 100, 900, 800, snip=True)
+    dentro = BoxEntry("x", 200, 400, 210, 420)
+    fora = BoxEntry("a", 100, 200, 110, 220)
+    assert zn.filtrar([dentro, fora], [caixa], [zona]) == ([fora], [caixa])
+    ignorada = zn.Zona(zn.IGNORAR, 90, 290, 510, 710)
+    assert zn.filtrar([dentro, fora], [caixa], [zona, ignorada]) == ([fora], [])

@@ -47,6 +47,19 @@ Caixa = Tuple[int, int, int, int]
 #: As funções que o usuário pode dar a um snip: as de texto (o snip é uma área de texto).
 FUNCOES_DO_SNIP = tuple(f for f in zn.FUNCOES if zn.TIPO_DA_FUNCAO[f] == zn.TEXTO)
 
+# Áreas manuais que pertencem à moldura da página, e não ao conteúdo reordenado pelo Snip.
+FUNCOES_DA_MARGEM = frozenset({"cabecalho", "rodape", "numero_de_pagina"})
+
+
+def sem_snips(zonas: Sequence[zn.Zona]) -> List[zn.Zona]:
+    """Tira as áreas de texto manuais do corpo criadas pelo Snip.
+
+    As áreas automáticas e as áreas que não são de texto ficam; cabeçalho, rodapé e número
+    de página também ficam, pois são moldura da página e não trechos reordenados pelo Snip.
+    """
+    return [z for z in zonas
+            if not z.snip and (z.automatica or z.tipo != zn.TEXTO or z.funcao in FUNCOES_DA_MARGEM)]
+
 
 def aplicar(zonas: Sequence[zn.Zona], caixas: Sequence[Caixa], boxes: Sequence[BoxEntry],
             largura: int, altura: int, numeros: Dict[str, int],
@@ -58,7 +71,8 @@ def aplicar(zonas: Sequence[zn.Zona], caixas: Sequence[Caixa], boxes: Sequence[B
     é de texto."""
     antigas = list(zonas)
     escolhidas = list(funcoes) + [None] * (len(caixas) - len(funcoes))
-    snips = [_com_a_escolhida(zn.nova(zn.TEXTO, c, largura, altura), f, antigas, boxes)
+    snips = [replace(_com_a_escolhida(zn.nova(zn.TEXTO, c, largura, altura), f, antigas, boxes),
+                     snip=True)
              for c, f in zip(caixas, escolhidas)]
     ficam, cobertas = _as_que_ficam(antigas, snips, boxes)
     grupo = _o_grupo(snips, ficam)
@@ -241,7 +255,8 @@ class SnipDaPagina:
         self.ligado = True
         self.pagina.eventos.emitir("snip_mudou")
         self.pagina._avisar("Snip: arraste em volta de cada pedaço da página na ordem de "
-                            "leitura; Enter aplica, {desfazer} ou Backspace tira o último, o "
+                            "leitura; Enter aplica, ou desligue o Snip para gravar; "
+                            "{desfazer} ou Backspace tira o último, o "
                             "clique escolhe um e {snip_tirar_pedaco} o tira, "
                             "{fechar_sobreposicao} cancela. " + AS_LETRAS, 0)
 
@@ -272,7 +287,8 @@ class SnipDaPagina:
         self._fazer(("pôs", len(self.caixas), z.caixa, self.funcao_seguinte))
         como = (f" como {zn.NOMES_DAS_FUNCOES[self.funcao_seguinte].lower()}"
                 if self.funcao_seguinte else "")
-        p._avisar(f"Snip {len(self.caixas)} marcado{como} · o próximo, ou Enter aplica · "
+        p._avisar(f"Snip {len(self.caixas)} marcado{como} · o próximo; Enter aplica ou "
+                  "desligue o Snip para gravar · "
                   "{desfazer} tira o último · {fechar_sobreposicao} cancela.", 0)
 
     def escolher(self, x: float, y: float) -> bool:
@@ -372,6 +388,20 @@ class SnipDaPagina:
         self.layout.substituir(zn.vincular_legendas(zn.com_ids(zonas), diagramas),
                                "Snip: ordem de leitura")
         p._avisar(f"Snip: {len(caixas)} área(s) na ordem marcada · {{desfazer}} desfaz.", 8000)
+        return True
+
+    def limpar(self) -> bool:
+        """Remove os snips já aplicados e deixa a página pronta para marcá-los de novo."""
+        self.cancelar()
+        zonas = sem_snips(self.layout.zonas)
+        if len(zonas) == len(self.layout.zonas):
+            self.pagina._avisar("Snip: não havia áreas do corpo para limpar.", 5000)
+            return False
+        self.layout.substituir(zn.vincular_legendas(zn.com_ids(zonas),
+                                                    list(self.pagina.diagramas)),
+                               "Limpar snips")
+        self.pagina._avisar("Snip: áreas do corpo limpas; marque-as de novo na ordem de leitura.",
+                            8000)
         return True
 
     def _pagina_trocou(self) -> None:

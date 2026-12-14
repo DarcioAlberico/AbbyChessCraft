@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import copy
 import re
+import statistics
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field, replace
@@ -206,12 +207,34 @@ def montar(pagina: Pagina, *, com_os_nao_lidos: bool = False) -> Documento:
                                                    chars, por_gid, entries)
     else:
         antes_da_linha = _diagramas_da_pilha(pagina, ordem, linhas, topos, trechos, chars, entries)
+    _posicionar_diagramas_dos_snips(pagina, linhas, por_gid, antes_da_linha)
     _com_as_tabelas(antes_da_linha, tabelas, pagina.diagramas, ordem, linhas, topos, trechos,
                     chars, por_gid, entries)
     blocos = _blocos(linhas, _zonas_das_linhas(linhas, pagina.zonas, por_gid),
                      _paragrafos_novos(linhas, pagina.decisoes), antes_da_linha)
     return Documento(tuple(_na_ordem_das_zonas(blocos, pagina)), chars,
                      {b.gid: b.estilo for b in lidos})
+
+
+def _posicionar_diagramas_dos_snips(pagina, linhas, por_gid, lugares):
+    """Coloca o tabuleiro dentro do seu snip, entre o texto de cima e o de baixo."""
+    zonas_linhas = _zonas_das_linhas(linhas, pagina.zonas, por_gid)
+    for diagrama in pagina.diagramas:
+        x = (diagrama.caixa[0] + diagrama.caixa[2]) / 2
+        y = (diagrama.caixa[1] + diagrama.caixa[3]) / 2
+        zona = zn.zona_que_vale([z for z in pagina.zonas if z.snip and z.tipo == zn.TEXTO], x, y)
+        if zona is None:
+            continue
+        indices = [i for i, z in enumerate(zonas_linhas) if z is zona]
+        if not indices:
+            continue
+        depois = [i for i in indices if min(b.y1 for b in _caixas_da_linha(linhas[i], por_gid))
+                  >= diagrama.caixa[3]]
+        lugar = min(depois) if depois else max(indices) + 1
+        for itens in lugares.values():
+            if diagrama.id in itens:
+                itens.remove(diagrama.id)
+        lugares.setdefault(lugar, []).append(diagrama.id)
 
 
 @dataclass
@@ -305,7 +328,9 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
     as tabelas (`_TabelaLida`, à parte: a ordem de leitura as lia coluna a coluna); a legenda
     lida na coluna só de tabuleiros, junto do tabuleiro dela."""
     lidos, entries, separadas = _separar_as_tabelas(pagina, lidos, entries)
-    linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, _caixas_dos_diagramas(pagina))
+    caixas = _caixas_dos_diagramas(pagina)
+    linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, caixas)
+    linhas, topos, trechos = _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, caixas)
     linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, pagina.decisoes)
     if ordem.coluna_da_pilha is None:
         return linhas, topos, trechos, ordem, tabelas
@@ -319,6 +344,34 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
     novos = sorted(range(len(linhas)), key=chave)
     return ([linhas[j] for j in novos], [topos[j] for j in novos], [trechos[j] for j in novos],
             ordem, tabelas)
+
+
+def _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, diagramas):
+    """Parte linhas que atravessam colunas de diagramas lado a lado (como as estrelas)."""
+    por_gid = {b.gid: b.entry for b in lidos}
+    saida, novos_topos, novos_trechos = [], [], []
+    for linha, topo, trecho in zip(linhas, topos, trechos):
+        boxes = [por_gid[g] for palavra in linha for g in palavra if g in por_gid]
+        if len(boxes) < 2:
+            partes = [linha]
+        else:
+            altura = max(1, statistics.median(e.y2 - e.y1 for e in boxes))
+            perto = sorted((d for d in diagramas
+                            if d[1] - 1.5 * (d[2] - d[0]) / 8 <= max(e.y2 for e in boxes)
+                            and min(e.y1 for e in boxes) <= d[3] + 1.5 * (d[2] - d[0]) / 8),
+                           key=lambda d: d[0])
+            cortes = [(a[2] + b[0]) / 2 for a, b in zip(perto, perto[1:]) if b[0] > a[2]
+                      and all(abs((e.x1 + e.x2) / 2 - (a[2] + b[0]) / 2) >= altura
+                              for e in boxes)]
+            partes = [[] for _ in range(len(cortes) + 1)]
+            for palavra in linha:
+                centro = sum((por_gid[g].x1 + por_gid[g].x2) / 2 for g in palavra) / len(palavra)
+                partes[sum(centro > corte for corte in cortes)].append(palavra)
+            partes = [p for p in partes if p] or [linha]
+        saida.extend(partes)
+        novos_topos.extend([topo] * len(partes))
+        novos_trechos.extend([trecho] * len(partes))
+    return saida, novos_topos, novos_trechos
 
 
 def _com_as_tabelas(antes_da_linha: Dict[int, list], tabelas: Sequence[_TabelaLida], diagramas,

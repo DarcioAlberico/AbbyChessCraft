@@ -33,7 +33,7 @@ packages = ["abbychess", "abbychess.app"]
 # Os atalhos (a fonte única, SPEC §3.4), dentro do pacote desde o E-1.
 "abbychess" = ["atalhos.yaml"]
 # Os ícones do Lucide (ISC): só os usados, com a licença (abbychess/app/icones.py).
-"abbychess.app" = ["icones/*.svg", "icones/LICENSE"]
+"abbychess.app" = ["icones/*.svg", "icones/editor/*.svg", "icones/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -133,9 +133,7 @@ def _texto_com_estilo(paragrafo, bloco: Paragrafo, simbolos: str, familia: str,
                       realce: bool = False) -> None:
     """Os trechos do parágrafo como runs: negrito, itálico, fonte dos símbolos e o
     hiperlink interno por fora (o mesmo corte de `epub.xhtml_do_texto`)."""
-    from docx.oxml import OxmlElement
-    from docx.oxml.ns import qn
-    from docx.shared import RGBColor
+    from abbychess import docx_editorial as dx
 
     # Como no EPUB: o comprimento fica; a quebra de linha é espaço, como no XHTML, salvo com
     # `quebras` (as linhas impressas mantidas): aí ela fica, e o python-docx a escreve `w:br`.
@@ -145,25 +143,27 @@ def _texto_com_estilo(paragrafo, bloco: Paragrafo, simbolos: str, familia: str,
         texto = texto.replace("\n", " ")
     duvidosos = getattr(bloco, "duvidosos", ()) if realce else ()
     hiperlink, do_hiperlink = None, -1
-    for pedaco, marca in marcacao.trechos_marcados(
+    for pedaco, marca, atributos in dx.com_formatos(marcacao.trechos_marcados(
             texto, simbolos, bloco.negrito, bloco.italico, duvidosos, links,
-            getattr(bloco, "sublinhado", ())):
+            getattr(bloco, "sublinhado", ())), getattr(bloco, "formatos", ())):
         negrito, italico, simbolo, link, duvidoso, sublinhado = marca
         run = paragrafo.add_run(pedaco)
         run.underline = sublinhado or None
         _estilo_do_run(run, negrito, italico, duvidoso, simbolo, familia)
+        dx.formato_do_run(run, atributos)
         if link >= 0:
             if hiperlink is None or do_hiperlink != link:
-                hiperlink = OxmlElement("w:hyperlink")
-                hiperlink.set(qn("w:anchor"), links[link][2])
-                hiperlink.set(qn("w:history"), "1")
+                hiperlink = dx.OxmlElement("w:hyperlink")
+                hiperlink.set(dx.qn("w:anchor"), links[link][2])
+                hiperlink.set(dx.qn("w:history"), "1")
                 paragrafo._p.append(hiperlink)
                 do_hiperlink = link
             run.font.underline = True
-            run.font.color.rgb = RGBColor.from_string(COR_DO_LINK)
+            run.font.color.rgb = dx.RGBColor.from_string(COR_DO_LINK)
             hiperlink.append(run._r)
         else:
             hiperlink, do_hiperlink = None, -1
+    dx.formato_do_paragrafo(paragrafo, getattr(bloco, "formato_do_paragrafo", {}))
 
 
 def _estilo_do_run(run, negrito: bool, italico: bool, duvidoso: bool, simbolo: bool,

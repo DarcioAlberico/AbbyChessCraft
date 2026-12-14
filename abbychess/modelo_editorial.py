@@ -216,43 +216,67 @@ class DocumentoEditorial:
         return tuple(e.id for e in self.elements if e.tipo != "page_break" and not tem_origem(e))
 
 class HistoricoEditorial:
-    """Desfazer/refazer por snapshots do documento, sem depender do Qt ou do OCR."""
+    """Desfazer/refazer por snapshots do documento, sem depender do Qt ou do OCR.
+
+    Cada snapshot pode levar um ``contexto`` (o editor guarda a página e o cursor), que
+    ``desfazer`` e ``refazer`` deixam em ``self.contexto``."""
     def __init__(self, documento: DocumentoEditorial):
         self.documento = documento
         self._antes: list[dict[str, Any]] = []
         self._depois: list[dict[str, Any]] = []
+        self._contextos_antes: list[Any] = []
+        self._contextos_depois: list[Any] = []
+        self.contexto: Any = None
 
     def executar(self, operacao, *args, **kwargs):
         antes = deepcopy(self.documento.to_dict())
         resultado = operacao(self.documento, *args, **kwargs)
-        self._antes.append(antes)
-        self._depois.clear()
-        self.documento.modified_at = _agora()
+        self._empilhar(antes, None)
         return resultado
 
-    def desfazer(self) -> bool:
+    def marcar(self, contexto: Any = None) -> None:
+        """Guarda o estado de agora como um passo a desfazer: o editor chama antes de mudar o
+        documento por fora de ``executar`` (uma rajada de digitação, uma formatação)."""
+        self._empilhar(deepcopy(self.documento.to_dict()), contexto)
+
+    def _empilhar(self, antes: dict[str, Any], contexto: Any) -> None:
+        self._antes.append(antes)
+        self._contextos_antes.append(contexto)
+        self._depois.clear()
+        self._contextos_depois.clear()
+        self.documento.modified_at = _agora()
+
+    def desfazer(self, contexto_atual: Any = None) -> bool:
         if not self._antes:
             return False
-        atual = deepcopy(self.documento.to_dict())
-        self._depois.append(atual)
-        estado = self._antes.pop()
-        _restaurar(self.documento, estado)
+        self._depois.append(deepcopy(self.documento.to_dict()))
+        self.contexto = self._contextos_antes.pop()
+        self._contextos_depois.append(contexto_atual if contexto_atual is not None else self.contexto)
+        _restaurar(self.documento, self._antes.pop())
         self.documento.modified_at = _agora()
         return True
 
-    def refazer(self) -> bool:
+    def refazer(self, contexto_atual: Any = None) -> bool:
         if not self._depois:
             return False
-        atual = deepcopy(self.documento.to_dict())
-        self._antes.append(atual)
-        estado = self._depois.pop()
-        _restaurar(self.documento, estado)
+        self._antes.append(deepcopy(self.documento.to_dict()))
+        self.contexto = self._contextos_depois.pop()
+        self._contextos_antes.append(contexto_atual if contexto_atual is not None else self.contexto)
+        _restaurar(self.documento, self._depois.pop())
         self.documento.modified_at = _agora()
         return True
+
+    def descartar_ultimo(self) -> None:
+        """Tira o último passo marcado (o que acabou não mudando nada)."""
+        if self._antes:
+            self._antes.pop()
+            self._contextos_antes.pop()
 
     def limpar(self) -> None:
         self._antes.clear()
         self._depois.clear()
+        self._contextos_antes.clear()
+        self._contextos_depois.clear()
 
     @property
     def tem_desfazer(self) -> bool:
@@ -377,10 +401,49 @@ def novo_documento(project_id: str, source_revision: Mapping[int, str] | None = 
     return DocumentoEditorial(project_id, dict(source_revision or {}), estilos_iniciais(),
                               modified_at=_agora())
 
+#: A aparência de cada estilo inicial: (corpo em pt, negrito, itálico, alinhamento, espaço
+#: antes, espaço depois, cor). O corpo do livro em Georgia 11; os títulos maiores.
+_ASPECTO_DOS_ESTILOS = {
+    "Corpo": (11, False, False, "left", 0, 6, ""),
+    "Título 1": (20, True, False, "left", 18, 8, ""),
+    "Título 2": (15, True, False, "left", 12, 6, ""),
+    "Nota": (9.5, False, False, "left", 0, 6, ""),
+    "Legenda": (9.5, False, True, "center", 2, 8, ""),
+    "Cabeçalho": (9, False, False, "left", 0, 4, "#777777"),
+    "Rodapé": (9, False, False, "left", 4, 0, "#777777"),
+    "Tabela": (10, False, False, "left", 0, 4, ""),
+}
+
+
 def estilos_iniciais() -> dict[str, dict[str, Any]]:
-    return {nome: {"font": "Georgia", "size": 11, "bold": nome.startswith("Título"),
-                   "italic": nome in {"Nota", "Legenda"}, "align": "left",
-                   "spacing": 1.0} for nome in ESTILOS_INICIAIS}
+    saida = {}
+    for nome in ESTILOS_INICIAIS:
+        corpo, negrito, italico, alinhamento, antes, depois, cor = _ASPECTO_DOS_ESTILOS[nome]
+        saida[nome] = {"font": "Georgia", "size": corpo, "bold": negrito, "italic": italico,
+                       "align": alinhamento, "spacing": 1.0, "space_before": antes,
+                       "space_after": depois, "color": cor}
+    return saida
+
+
+def normalizar_estilos(documento: DocumentoEditorial) -> bool:
+    """Os estilos iniciais gravados pela versão que dava corpo 11 a todos (os títulos do
+    tamanho do texto) ganham a aparência de agora; um estilo que o usuário mudou fica.
+    Devolve se mudou algo."""
+    novos = estilos_iniciais()
+    mudou = False
+    for nome, definicao in novos.items():
+        atual = documento.styles.get(nome)
+        if atual is None:
+            documento.styles[nome] = dict(definicao)
+            mudou = True
+            continue
+        antigo = {"font": "Georgia", "size": 11, "bold": nome.startswith("Título"),
+                  "italic": nome in {"Nota", "Legenda"}, "align": "left", "spacing": 1.0}
+        if atual == antigo:
+            documento.styles[nome] = dict(definicao)
+            mudou = True
+    return mudou
+
 
 def salvar(documento: DocumentoEditorial, caminho: str | Path, *, backup: bool = True) -> Path:
     """Valida e grava atomicamente; o backup usa ``.bak`` e nunca sobrescreve o original."""

@@ -1,0 +1,431 @@
+"""Uma página do documento editorial no ``QTextDocument`` do editor rico, e de volta.
+
+- ``escrever_pagina``: os elementos da página viram parágrafos (o texto com a formatação),
+  tabelas (``QTextTable``) e objetos (diagramas e imagens: um parágrafo com uma imagem só,
+  U+FFFC, atômico). As seções não aparecem: o título delas é o do heading seguinte.
+- ``ler_pagina``: o editor lido de novo, item a item, com o id de cada um.
+- ``atualizar_pagina``: os itens lidos aplicados ao modelo. O elemento de id conhecido é o
+  mesmo objeto; o parágrafo novo (Enter, colar) ganha id e nenhuma origem; o que nasce de
+  dividir um parágrafo guarda ``dividido_de``; as seções voltam ao lugar.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from PySide6.QtCore import QRectF, Qt, QUrl
+from PySide6.QtGui import (QFont, QImage, QPainter, QPen, QTextBlockFormat, QTextCursor,
+                           QTextDocument, QTextFrameFormat, QTextImageFormat, QTextLength,
+                           QTextListFormat, QTextTableFormat)
+
+from abbychess.app import editor_rico as er
+from abbychess.app import estilo as tema
+from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial
+
+FIGURINAS = {**dict(zip("KQRBNP", "♔♕♖♗♘♙")), **dict(zip("kqrbnp", "♚♛♜♝♞♟"))}
+#: A largura máxima, em pontos da escala 1, do diagrama e da imagem no editor.
+LARGURA_DO_DIAGRAMA, LARGURA_DA_IMAGEM = 250, 420
+
+
+# ---------------------------------------------------------------- páginas do modelo
+
+def faixa_da_pagina(documento: DocumentoEditorial, pagina: int) -> Tuple[int, int]:
+    """Os índices ``[ini, fim)`` dos elementos da página, sem a quebra."""
+    atual, ini = 0, 0
+    for i, elemento in enumerate(documento.elements):
+        if elemento.tipo != "page_break":
+            continue
+        if atual == pagina:
+            return ini, i
+        atual += 1
+        ini = i + 1
+    if atual == pagina:
+        return ini, len(documento.elements)
+    return len(documento.elements), len(documento.elements)
+
+
+def elementos_da_pagina(documento: DocumentoEditorial, pagina: int) -> List[ElementoEditorial]:
+    ini, fim = faixa_da_pagina(documento, pagina)
+    return documento.elements[ini:fim]
+
+
+def pagina_do_elemento(documento: DocumentoEditorial, elemento_id: str) -> int:
+    pagina = 0
+    for elemento in documento.elements:
+        if elemento.id == elemento_id:
+            return pagina
+        pagina += elemento.tipo == "page_break"
+    return 0
+
+
+def _pid_pelas_quebras(documento: DocumentoEditorial, pagina: int) -> Optional[int]:
+    quebras = [e.metadados.get("source_pid") for e in documento.elements if e.tipo == "page_break"]
+    if pagina < len(quebras) and quebras[pagina] is not None:
+        return int(quebras[pagina])
+    if 0 < pagina <= len(quebras) and quebras[pagina - 1] is not None:
+        return int(quebras[pagina - 1]) + 1
+    return None
+
+
+def pid_da_pagina(documento: DocumentoEditorial, pagina: int) -> Optional[int]:
+    """O índice da página do projeto que a página ``pagina`` do editorial reproduz: a origem
+    de um elemento dela, a quebra gravada na importação ou, por último, o próprio número."""
+    for elemento in elementos_da_pagina(documento, pagina):
+        if elemento.origem and elemento.origem.get("pid") is not None:
+            return int(elemento.origem["pid"])
+    pid = _pid_pelas_quebras(documento, pagina)
+    if pid is not None:
+        return pid
+    return pagina if pagina < documento.paginas else None
+
+
+def texto_da_pagina(documento: DocumentoEditorial, pagina: int) -> str:
+    return "\n".join(e.texto for e in elementos_da_pagina(documento, pagina) if e.tipo in er.TIPOS_TEXTO)
+
+
+# ---------------------------------------------------------------- imagens dos objetos
+
+def casas_do_fen(fen: str) -> Optional[List[str]]:
+    campo = (fen or "").split()[0] if (fen or "").split() else ""
+    linhas = campo.split("/")
+    if len(linhas) != 8:
+        return None
+    casas: List[str] = []
+    for c in campo.replace("/", ""):
+        casas.extend([""] * int(c) if c.isdigit() else [c])
+    return casas if len(casas) == 64 else None
+
+
+def imagem_do_fen(fen: str, lado: int = 30) -> Optional[QImage]:
+    """O tabuleiro do FEN desenhado: casas claras e escuras e as figurinas."""
+    casas = casas_do_fen(fen)
+    if casas is None:
+        return None
+    borda = 2
+    imagem = QImage(8 * lado + 2 * borda, 8 * lado + 2 * borda, QImage.Format.Format_RGB32)
+    imagem.fill(tema.PAPEL)
+    pintor = QPainter(imagem)
+    pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+    fonte = QFont("Segoe UI Symbol")
+    fonte.setPixelSize(int(lado * 0.82))
+    pintor.setFont(fonte)
+    for n, peca in enumerate(casas):
+        linha, coluna = divmod(n, 8)
+        r = QRectF(borda + coluna * lado, borda + linha * lado, lado, lado)
+        pintor.fillRect(r, tema.CASA_ESCURA_DO_EDITORIAL if (linha + coluna) % 2
+                        else tema.CASA_CLARA_DO_EDITORIAL)
+        if peca:
+            pintor.setPen(tema.TINTA)
+            pintor.drawText(r, Qt.AlignmentFlag.AlignCenter, FIGURINAS.get(peca, "?"))
+    pintor.setPen(QPen(tema.MOLDURA_DO_EDITORIAL, 2))
+    pintor.drawRect(QRectF(1, 1, 8 * lado + 2 * borda - 2, 8 * lado + 2 * borda - 2))
+    pintor.end()
+    return imagem
+
+
+def imagem_de_espaco(texto: str, largura: int = 240, altura: int = 150) -> QImage:
+    imagem = QImage(largura, altura, QImage.Format.Format_RGB32)
+    imagem.fill(tema.FUNDO_DO_OBJETO_SEM_IMAGEM)
+    pintor = QPainter(imagem)
+    pintor.setPen(QPen(tema.BORDA_DO_OBJETO_SEM_IMAGEM, 1, Qt.PenStyle.DashLine))
+    pintor.drawRect(0, 0, largura - 1, altura - 1)
+    pintor.setPen(tema.TEXTO_DO_OBJETO_SEM_IMAGEM)
+    pintor.drawText(QRectF(0, 0, largura, altura), Qt.AlignmentFlag.AlignCenter, texto)
+    pintor.end()
+    return imagem
+
+
+def imagem_do_elemento(e: ElementoEditorial, carregar: Optional[Callable]) -> QImage:
+    """O diagrama desenhado do FEN; a imagem do recurso; ou o lugar dela, marcado."""
+    imagem = carregar(e) if carregar is not None else None
+    if (imagem is None or imagem.isNull()) and e.tipo == "diagram":
+        imagem = imagem_do_fen(str(e.propriedades.get("fen") or ""))
+    if imagem is None or imagem.isNull():
+        rotulo = "Diagrama" if e.tipo == "diagram" else "Imagem"
+        imagem = imagem_de_espaco(f"{rotulo}\n(sem imagem)")
+    return imagem
+
+
+# ---------------------------------------------------------------- escrever a página
+
+class _Escritor:
+    """Escreve os elementos, em ordem, num ``QTextDocument`` limpo."""
+
+    def __init__(self, doc: QTextDocument, estilos, escala: float, imagem_do_objeto):
+        self.doc = doc
+        self.estilos = estilos
+        self.escala = escala
+        self.imagem_do_objeto = imagem_do_objeto
+        self.cursor = QTextCursor(doc)
+        self.livre = True                  # o bloco do cursor está vazio e ainda sem elemento
+        self.lista = None
+        self.chave_da_lista = None
+
+    def escrever(self, e: ElementoEditorial) -> None:
+        if e.tipo == "table":
+            self._tabela(e)
+        elif e.tipo in er.TIPOS_TEXTO:
+            self._texto(e)
+        elif e.tipo in er.TIPOS_OBJETO:
+            self._objeto(e)
+
+    def _abrir_bloco(self, bfmt: QTextBlockFormat, base) -> None:
+        if self.livre:
+            self.cursor.setBlockFormat(bfmt)
+            self.cursor.setBlockCharFormat(base)
+        else:
+            self.cursor.insertBlock(bfmt, base)
+        self.livre = False
+
+    def _texto(self, e: ElementoEditorial) -> None:
+        nome = er.estilo_do_elemento(e)
+        asp = er.aspecto(self.estilos, nome)
+        base = er.formato_base(asp, self.escala)
+        self._abrir_bloco(er.formato_do_bloco(asp, e.propriedades, self.escala, e.id, nome), base)
+        for pedaco, atributos in er.segmentos_das_props(e.propriedades):
+            if pedaco:
+                self.cursor.insertText(pedaco.replace("\n", er.SEPARADOR_DE_LINHA),
+                                       er.formato_com(base, atributos, self.escala))
+        self._lista(e.propriedades)
+
+    def _lista(self, props: Dict[str, Any]) -> None:
+        lista = props.get("lista")
+        if lista not in er.ESTILOS_DE_LISTA:
+            self.lista, self.chave_da_lista = None, None
+            return
+        chave = (lista, int(props.get("nivel_lista") or 1))
+        if self.lista is not None and chave == self.chave_da_lista:
+            self.lista.add(self.cursor.block())
+            return
+        fmt = QTextListFormat()
+        fmt.setStyle(er.ESTILOS_DE_LISTA[lista])
+        fmt.setIndent(chave[1])
+        self.lista = self.cursor.createList(fmt)
+        self.chave_da_lista = chave
+
+    def _objeto(self, e: ElementoEditorial) -> None:
+        asp = er.aspecto(self.estilos, "Corpo")
+        bfmt = er.formato_do_bloco(asp, {"alinhamento": "center"}, self.escala, e.id, "")
+        bfmt.setProperty(er.PROP_OBJETO, e.tipo)
+        self._abrir_bloco(bfmt, er.formato_base(asp, self.escala))
+        imagem = imagem_do_elemento(e, self.imagem_do_objeto)
+        nome = f"abbychess-objeto://{e.id}"
+        self.doc.addResource(QTextDocument.ResourceType.ImageResource.value, QUrl(nome), imagem)
+        fmt = QTextImageFormat()
+        fmt.setName(nome)
+        maximo = (LARGURA_DO_DIAGRAMA if e.tipo == "diagram" else LARGURA_DA_IMAGEM) * self.escala
+        largura = min(float(imagem.width()), maximo)
+        fmt.setWidth(largura)
+        fmt.setHeight(largura * imagem.height() / max(1, imagem.width()))
+        self.cursor.insertImage(fmt)
+        self.lista, self.chave_da_lista = None, None
+
+    def _tabela(self, e: ElementoEditorial) -> None:
+        base = er.formato_base(er.aspecto(self.estilos, "Tabela"), self.escala)
+        if not self.livre:
+            self.cursor.insertBlock(QTextBlockFormat(), base)
+        linhas = [list(map(str, linha)) for linha in (e.propriedades.get("rows") or [])] or [[""]]
+        colunas = max(len(linha) for linha in linhas)
+        fmt = QTextTableFormat()
+        fmt.setProperty(er.PROP_ID, e.id)
+        fmt.setCellPadding(4)
+        fmt.setCellSpacing(0)
+        fmt.setBorder(1)
+        fmt.setBorderBrush(tema.GRADE_DA_TABELA_EDITORIAL)
+        fmt.setBorderStyle(QTextFrameFormat.BorderStyle.BorderStyle_Solid)
+        fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        tabela = self.cursor.insertTable(len(linhas), colunas, fmt)
+        for r, linha in enumerate(linhas):
+            for c in range(colunas):
+                celula = tabela.cellAt(r, c).firstCursorPosition()
+                celula.insertText(linha[c] if c < len(linha) else "", base)
+        self.cursor.setPosition(tabela.lastPosition() + 1)
+        self.livre, self.lista, self.chave_da_lista = True, None, None
+
+
+def escrever_pagina(doc: QTextDocument, elementos: Sequence[ElementoEditorial],
+                    estilos: Dict[str, Dict[str, Any]], escala: float = 1.0,
+                    imagem_do_objeto: Optional[Callable[[ElementoEditorial], Optional[QImage]]] = None
+                    ) -> None:
+    """Escreve os elementos no documento do Qt (que é limpo antes)."""
+    doc.clear()
+    escritor = _Escritor(doc, estilos, escala, imagem_do_objeto)
+    escritor.cursor.beginEditBlock()
+    for e in elementos:
+        escritor.escrever(e)
+    escritor.cursor.endEditBlock()
+
+
+# ---------------------------------------------------------------- ler a página
+
+def _texto_da_celula(celula) -> str:
+    cursor = celula.firstCursorPosition()
+    cursor.setPosition(celula.lastCursorPosition().position(), QTextCursor.MoveMode.KeepAnchor)
+    return cursor.selectedText().replace(er.SEPARADOR_DE_PARAGRAFO, "\n").replace(
+        er.SEPARADOR_DE_LINHA, "\n")
+
+
+def _ler_tabela(tabela) -> Dict[str, Any]:
+    linhas = [[_texto_da_celula(tabela.cellAt(r, c)) for c in range(tabela.columns())]
+              for r in range(tabela.rows())]
+    return {"tipo": "tabela", "id": str(tabela.format().property(er.PROP_ID) or ""),
+            "linhas": linhas, "tabela": tabela}
+
+
+def _segmentos_do_bloco(bloco, asp: er.Aspecto, escala: float) -> list:
+    segmentos = []
+    it = bloco.begin()
+    while not it.atEnd():
+        fragmento = it.fragment()
+        texto = fragmento.text().replace(er.SEPARADOR_DE_LINHA, "\n").replace(er.OBJETO, "")
+        if fragmento.isValid() and texto:
+            segmentos.append((texto, er.atributos_do_formato(fragmento.charFormat(), asp, escala)))
+        it += 1
+    return segmentos
+
+
+def _ler_bloco(bloco, estilos, escala: float) -> Optional[Dict[str, Any]]:
+    fmt = bloco.blockFormat()
+    eid = fmt.stringProperty(er.PROP_ID)
+    if fmt.stringProperty(er.PROP_OBJETO):
+        # O objeto apagado (o U+FFFC saiu) apaga o elemento.
+        return {"tipo": "objeto", "id": eid, "bloco": bloco} if er.OBJETO in bloco.text() else None
+    estilo = fmt.stringProperty(er.PROP_ESTILO) or "Corpo"
+    asp = er.aspecto(estilos, estilo)
+    item = er.props_dos_segmentos(_segmentos_do_bloco(bloco, asp, escala))
+    item.update(tipo="texto", id=eid, estilo=estilo, bloco=bloco,
+                props_bloco=er.props_do_bloco(bloco, asp, escala))
+    return item
+
+
+def ler_pagina(doc: QTextDocument, estilos: Dict[str, Dict[str, Any]],
+               escala: float = 1.0) -> List[Dict[str, Any]]:
+    """Os itens da página na ordem: ``texto``, ``objeto`` e ``tabela``, cada um com o bloco
+    (ou a tabela) do Qt de onde veio, para quem precisar gravar nele o id atribuído."""
+    itens: List[Dict[str, Any]] = []
+    tabelas = set()
+    bloco = doc.begin()
+    while bloco.isValid():
+        tabela = QTextCursor(bloco).currentTable()
+        if tabela is None:
+            item = _ler_bloco(bloco, estilos, escala)
+            if item is not None:
+                itens.append(item)
+        elif tabela.firstPosition() not in tabelas:
+            tabelas.add(tabela.firstPosition())
+            itens.append(_ler_tabela(tabela))
+        bloco = bloco.next()
+    return itens
+
+
+# ---------------------------------------------------------------- aplicar ao modelo
+
+def _gravar_texto(e: ElementoEditorial, item: Dict[str, Any]) -> None:
+    props = e.propriedades
+    props["text"] = item["text"]
+    for chave in (*er.TRECHOS, "formatos"):
+        if item.get(chave):
+            props[chave] = item[chave]
+        else:
+            props.pop(chave, None)
+    blocos = item.get("props_bloco") or {}
+    for chave in er.PROPS_DE_BLOCO:
+        if chave in blocos:
+            props[chave] = blocos[chave]
+        else:
+            props.pop(chave, None)
+
+
+class _Atualizacao:
+    """Os itens lidos de uma página aplicados aos elementos dela."""
+
+    def __init__(self, documento: DocumentoEditorial, pagina: int):
+        self.documento = documento
+        self.ini, self.fim = faixa_da_pagina(documento, pagina)
+        self.antigos = documento.elements[self.ini:self.fim]
+        self.por_id = {e.id: e for e in self.antigos}
+        self.ordem = {e.id: i for i, e in enumerate(self.antigos)}
+        self.textos_antes = {e.id: e.texto for e in self.antigos}
+        self.novos: List[ElementoEditorial] = []
+        self.vistos = set()
+        self.atribuidos: Dict[int, str] = {}
+
+    def aplicar(self, itens: List[Dict[str, Any]]) -> Dict[int, str]:
+        for n, item in enumerate(itens):
+            if item["tipo"] == "texto":
+                self._texto(n, item)
+            elif item["tipo"] == "objeto":
+                self._objeto(item)
+            elif item["tipo"] == "tabela":
+                self._tabela(n, item)
+        resultado = list(self.novos)
+        for i, e in enumerate(self.antigos):
+            if e.tipo == "section":
+                resultado.insert(self._lugar_da_secao(i, e, resultado), e)
+        self.documento.elements[self.ini:self.fim] = resultado
+        return self.atribuidos
+
+    def _aceitar(self, e: ElementoEditorial) -> None:
+        self.vistos.add(e.id)
+        self.novos.append(e)
+
+    def _id_e_pai(self, item) -> Tuple[str, Optional[str]]:
+        """O id do item; o repetido (o Enter copia o formato do bloco) ou desconhecido é
+        novo, e o elemento de onde ele veio é o pai."""
+        eid = item.get("id") or ""
+        if eid and (eid in self.vistos or eid not in self.por_id):
+            return "", (eid if eid in self.por_id else None)
+        return eid, None
+
+    def _novo_paragrafo(self, pai: Optional[str]) -> ElementoEditorial:
+        e = ElementoEditorial("paragraph", metadados={"dividido_de": pai} if pai else {})
+        origem = self.por_id[pai].origem if pai else None
+        if origem:
+            e.metadados["origem_do_pai"] = dict(origem)
+        return e
+
+    def _texto(self, n: int, item) -> None:
+        eid, pai = self._id_e_pai(item)
+        if not eid and not item["text"]:
+            if item.get("id"):
+                self.atribuidos[n] = ""          # o vazio do Enter não leva o id de outro
+            return
+        e = self.por_id.get(eid)
+        if e is None or e.tipo not in er.TIPOS_TEXTO:
+            e = self._novo_paragrafo(pai)
+            self.atribuidos[n] = e.id
+        _gravar_texto(e, item)
+        if er.estilo_do_elemento(e) != item["estilo"]:
+            er.aplicar_estilo_ao_elemento(e, item["estilo"])
+        self._aceitar(e)
+
+    def _objeto(self, item) -> None:
+        e = self.por_id.get(item.get("id") or "")
+        if e is not None and e.id not in self.vistos:
+            self._aceitar(e)
+
+    def _tabela(self, n: int, item) -> None:
+        eid = item.get("id") or ""
+        e = self.por_id.get(eid) if eid not in self.vistos else None
+        if e is None:
+            e = ElementoEditorial("table", propriedades={})
+            self.atribuidos[n] = e.id
+        e.propriedades["rows"] = item["linhas"]
+        self._aceitar(e)
+
+    def _lugar_da_secao(self, i: int, secao: ElementoEditorial, resultado) -> int:
+        """Antes do elemento que a seguia (e o título dela acompanha o do heading); sem ele,
+        onde a ordem de antes a punha."""
+        seguinte = next((x for x in self.antigos[i + 1:] if x.tipo != "section"), None)
+        if seguinte is None or seguinte not in resultado:
+            return next((k for k, x in enumerate(resultado) if self.ordem.get(x.id, -1) > i),
+                        len(resultado))
+        if seguinte.tipo == "heading" and secao.propriedades.get("title") == self.textos_antes.get(seguinte.id):
+            secao.propriedades["title"] = seguinte.texto.replace("\n", " ")
+        return resultado.index(seguinte)
+
+
+def atualizar_pagina(documento: DocumentoEditorial, pagina: int,
+                     itens: List[Dict[str, Any]]) -> Dict[int, str]:
+    """Troca os elementos da página pelos lidos do editor. Devolve, por índice do item, o id
+    que ele ganhou e que o editor deve gravar no bloco ("" para tirar um id repetido)."""
+    return _Atualizacao(documento, pagina).aplicar(itens)

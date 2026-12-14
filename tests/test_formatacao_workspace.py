@@ -7,8 +7,10 @@ def test_formatacao_direta_e_aplicada_ao_modelo(qtbot):
     doc.inserir(elemento)
     widget = WorkspaceEdicaoTexto(doc)
     qtbot.addWidget(widget)
-    widget._elemento_selecionado = elemento.id
-    widget.alinhamento.setCurrentText("center")
-    widget.recuo.setValue(20)
+    widget.paragrafos.alinhar("centro")
+    widget.paragrafos.recuo(1)
     assert doc.elements[0].propriedades["alinhamento"] == "center"
-    assert doc.elements[0].propriedades["recuo"] == 20
+    assert doc.elements[0].propriedades["recuo"] == 18
+    widget.desfazer()
+    assert "recuo" not in doc.elements[0].propriedades
+    assert doc.elements[0].propriedades["alinhamento"] == "center"

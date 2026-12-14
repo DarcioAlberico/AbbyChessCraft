@@ -20,7 +20,7 @@ from abbychess import marcas_do_diagrama
 from abbychess import tabelas as tb
 from abbychess import texto as tx
 from abbychess.diagramas import DiagramaLido, em_ordem, para_caixas
-from abbychess.layout import OrdemDeLeitura, lugares_da_pilha
+from abbychess.layout import OrdemDeLeitura, lugares_da_pilha, partes_pelas_areas
 from abbychess.projeto import ProjetoDeLivro
 
 
@@ -452,13 +452,22 @@ def _trocas_de_caixa(boxes: Sequence[BoxEntry], indices: Sequence[int], x: float
 def _linhas(boxes: Sequence[BoxEntry], leitura: Optional[OrdemDeLeitura] = None,
             estrutura: Optional[Estrutura] = None) -> List[_Linha]:
     linhas = []
-    for trecho, linha in _palavras_por_trecho(boxes, leitura, estrutura):
-        indices = [i for _, grupo in linha for i in grupo]
-        texto = " ".join(t for t, _ in linha if t).strip()
-        if not texto or not indices:
-            continue
-        linhas.append(_linha_nova(texto, indices, trecho, linha, boxes, estrutura))
+    for trecho, inteira in _palavras_por_trecho(boxes, leitura, estrutura):
+        for linha in _partes_pelas_areas(inteira, boxes, estrutura):
+            indices = [i for _, grupo in linha for i in grupo]
+            texto = " ".join(t for t, _ in linha if t).strip()
+            if texto and indices:
+                linhas.append(_linha_nova(texto, indices, trecho, linha, boxes, estrutura))
     return linhas
+
+
+def _partes_pelas_areas(linha, boxes: Sequence[BoxEntry], estrutura: Optional[Estrutura]) -> list:
+    """A linha partida pelas áreas ordenadas das palavras (`layout.partes_pelas_areas`), como
+    no Documento (`texto._partidas_pelas_areas`): cada parte vai com o snip dela."""
+    if estrutura is None or not estrutura.ordens:
+        return [linha]
+    areas = [[estrutura.ordens.get(id(boxes[i])) for i in grupo] for _t, grupo in linha]
+    return [[linha[k] for k in parte] for parte in partes_pelas_areas(areas)]
 
 
 def _linha_nova(texto: str, indices: List[int], trecho, palavras_da_linha,

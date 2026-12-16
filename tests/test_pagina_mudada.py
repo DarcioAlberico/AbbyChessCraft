@@ -10,6 +10,8 @@ from abbychess.app.workspace_edicao_texto import WorkspaceEdicaoTexto
 from abbychess.importador_editorial import importar_paginas
 from abbychess.pagina_mudada import manter_pagina, pagina_mudou, revisao_da_leitura
 
+from tests.fixturas_janela import janela  # noqa: F401
+
 
 def _paginas(*textos):
     return [PaginaExtraida(numero=n, blocos=[Paragrafo(t)]) for n, t in enumerate(textos)]
@@ -113,3 +115,32 @@ def test_recriar_a_pagina_guarda_a_revisao_da_leitura(qtbot):
     ws.substituir_pagina(0, elementos_da_pagina("livro", nova), revisao=revisao_da_leitura(nova))
     assert documento.source_revision[0] == revisao_da_leitura(nova)
     assert "corrigida" in ws.editor.toPlainText()
+
+
+# ----------------------------------------------------------------------
+# Na janela: a leitura de verdade, o foco de volta e o Recriar
+# ----------------------------------------------------------------------
+
+def _ler(janela, texto):
+    """A página do livro com `texto` na leitura, gravada no projeto."""
+    from tests.ajudantes import _escrever
+    janela.pagina._gravar(_escrever(janela, texto))
+
+
+def test_na_janela_a_pagina_corrigida_no_ocr_ganha_aviso_e_se_recria(app, janela):
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+
+    _ler(janela, "Texto da leitura")
+    janela.abrir_modo_edicao_texto()
+    edicao = janela._janela_edicao_texto
+    ws = edicao.workspace
+    assert ws.aviso_de_origem.isHidden()
+
+    _ler(janela, "Texto corrigido depois")             # na janela do OCR, com a edição aberta
+    QApplication.sendEvent(edicao, QEvent(QEvent.Type.WindowActivate))
+    assert not ws.aviso_de_origem.isHidden()
+
+    ws.aviso_de_origem.recriar.click()                 # a pergunta responde "sim" (fixture)
+    assert "corrigido" in ws.editor.toPlainText()
+    assert ws.aviso_de_origem.isHidden()

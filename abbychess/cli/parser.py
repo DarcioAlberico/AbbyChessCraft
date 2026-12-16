@@ -5,7 +5,7 @@ import logging
 import sys
 
 from abbychess.cli import status
-from abbychess.cli.erros import ArgumentosInvalidos, FALHA_INTERNA, codigo_do_erro
+from abbychess.cli.erros import ArgumentosInvalidos, FALHA_INTERNA, codigo_do_erro, mensagem_do_erro
 
 _log = logging.getLogger("abbychess.cli")
 
@@ -284,7 +284,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         codigo, erro = 8, "Operação interrompida; confira se há recuperação pendente"
     except Exception as exc:
-        codigo, erro = codigo_do_erro(exc), str(exc)
+        codigo, erro = codigo_do_erro(exc), mensagem_do_erro(exc)
         if codigo == FALHA_INTERNA:
             _log.error("Falha interna da CLI", exc_info=True)
     return _encerrar(argumentos, codigo, dados, erro)

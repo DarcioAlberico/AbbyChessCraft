@@ -15,3 +15,11 @@ FALHA_INTERNA = 9
 
 def codigo_do_erro(erro):
     return next((codigo for tipo, codigo in CODIGOS if isinstance(erro, tipo)), FALHA_INTERNA)
+
+
+def mensagem_do_erro(erro):
+    """A mensagem do envelope: a do erro, e para a dependência que falta, o que fazer."""
+    if isinstance(erro, ModuleNotFoundError) and erro.name:
+        return (f"Dependência ausente: {erro.name}. Confira com `abbychess-cli --json diagnostico` "
+                "e instale o AbbyChessCraft com as dependências (docs/CLI.md).")
+    return str(erro)

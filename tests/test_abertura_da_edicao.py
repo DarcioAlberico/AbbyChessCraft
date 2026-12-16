@@ -35,8 +35,14 @@ def test_pedir_de_novo_durante_a_importacao_nao_importa_duas_vezes(app, janela, 
     _ler(janela, "Texto da leitura")
     chamadas = []
     original = exportar.paginas_do_projeto
-    monkeypatch.setattr(exportar, "paginas_do_projeto",
-                        lambda *a, **k: chamadas.append(1) or original(*a, **k))
+    # Conta só a leitura do livro inteiro: a revisão de uma página (o aviso de página
+    # mudada) pede `indices=[pid]`.
+    def contando(*a, **k):
+        if "indices" not in k:
+            chamadas.append(1)
+        return original(*a, **k)
+
+    monkeypatch.setattr(exportar, "paginas_do_projeto", contando)
     janela.abrir_modo_edicao_texto()
     janela.abrir_modo_edicao_texto()
     _esperar(app, janela)

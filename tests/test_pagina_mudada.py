@@ -10,6 +10,7 @@ from abbychess.app.workspace_edicao_texto import WorkspaceEdicaoTexto
 from abbychess.importador_editorial import importar_paginas
 from abbychess.pagina_mudada import manter_pagina, pagina_mudou, revisao_da_leitura
 
+from tests.ajudantes import _esperar
 from tests.fixturas_janela import janela  # noqa: F401
 
 
@@ -133,6 +134,7 @@ def test_na_janela_a_pagina_corrigida_no_ocr_ganha_aviso_e_se_recria(app, janela
 
     _ler(janela, "Texto da leitura")
     janela.abrir_modo_edicao_texto()
+    _esperar(app, janela)                              # a primeira abertura importa fora da tela
     edicao = janela._janela_edicao_texto
     ws = edicao.workspace
     assert ws.aviso_de_origem.isHidden()

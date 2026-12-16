@@ -22,12 +22,14 @@ dependencies = ["PySide6>=6.6", "numpy", "opencv-python-headless>=4.8,<5", "Pill
 # (`ferramentas/qualidade.py`).
 dev = ["pytest>=8.0", "pytest-qt>=4.4", "pytest-timeout>=2.3", "hypothesis>=6.100",
        "pytest-xdist>=3.6", "pytest-cov"]
+mcp = ["mcp>=1.30,<2"]
 
 [project.scripts]
 abbychess = "abbychess.app.principal:main"
+abbychess-cli = "abbychess.cli.parser:main"
 
 [tool.setuptools]
-packages = ["abbychess", "abbychess.app"]
+packages = ["abbychess", "abbychess.app", "abbychess.cli", "abbychess.operacoes", "abbychess.ia"]
 
 [tool.setuptools.package-data]
 # Os atalhos (a fonte única, SPEC §3.4), dentro do pacote desde o E-1.

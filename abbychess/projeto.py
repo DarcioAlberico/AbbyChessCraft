@@ -68,6 +68,7 @@ import logging
 import re
 import threading
 import unicodedata
+import uuid
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -216,7 +217,7 @@ class ProjetoDeLivro:
             dados = Projeto(nome=nome, fonte=caminho_gravado(fonte, pasta),
                             criado=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                             endireitar=True, fonte_sha256=sha_da_fonte(fonte),
-                            fonte_tamanho=fonte.stat().st_size)
+                            fonte_tamanho=fonte.stat().st_size, projeto_id=str(uuid.uuid4()))
             projeto = cls(pasta, dados)
             projeto._dono_da_pasta = True
             projeto.salvar()
@@ -247,6 +248,12 @@ class ProjetoDeLivro:
                 pasta, dados, gravada, v1_vence=dados.versao < 2,
                 motivo="O projeto já está aberto em outra janela do AbbyChessCraft: este abre "
                        "só para leitura, e o que você mudar aqui não é gravado.")
+        if gv.ha_diario_cli_pendente(pasta):
+            gv.soltar_a_pasta(pasta)
+            return cls._abrir_so_para_leitura(
+                pasta, dados, gravada, v1_vence=False,
+                motivo="Há uma edição da CLI pendente de recuperação. Execute historico recuperar "
+                       "antes de abrir o projeto para gravação.")
         try:
             projeto = cls._abrir_para_gravar(pasta, dados, gravada, bytes_do_projeto, regravar)
         except BaseException:
@@ -270,11 +277,15 @@ class ProjetoDeLivro:
         # A trava por último: uma falha antes dela não deixa a pasta travada sem dono.
         projeto.somente_leitura = projeto._travado = True
         gv.proteger(pasta)
-        projeto.migracoes.guardar_a_v1_na_memoria(v1_vence=v1_vence)
         try:
-            projeto.ordem.montar()              # só leitura: nada é gravado
-        except ProjetoInvalido:         # a sequência de um formato que esta versão não lê
-            projeto.ordem.adotar(*projeto.ordem.da_v2(gravar=False))
+            projeto.migracoes.guardar_a_v1_na_memoria(v1_vence=v1_vence)
+            try:
+                projeto.ordem.montar()          # só leitura: nada é gravado
+            except ProjetoInvalido:     # a sequência de um formato que esta versão não lê
+                projeto.ordem.adotar(*projeto.ordem.da_v2(gravar=False))
+        except BaseException:
+            projeto.fechar()
+            raise
         return projeto
 
     @classmethod

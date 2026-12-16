@@ -23,16 +23,18 @@ CAIXA = re.compile(r"^\[( |x)\] (.*)$")
 
 def _inline(texto: str) -> str:
     """Escapa e aplica `código` e **negrito**."""
-    partes = re.split(r"(`[^`]*`)", texto)
-    saida = []
-    for parte in partes:
-        if parte.startswith("`") and parte.endswith("`") and len(parte) > 1:
-            saida.append(f"<code>{html.escape(parte[1:-1])}</code>")
-        else:
-            esc = html.escape(parte, quote=False)
-            esc = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc)
-            saida.append(esc)
-    return "".join(saida)
+    # O código vira marcador antes do negrito, para que **`x`** e
+    # **a `x` b** fechem o negrito por cima do código.
+    codigos: list[str] = []
+
+    def _guardar(m: re.Match) -> str:
+        codigos.append(f"<code>{html.escape(m.group(1))}</code>")
+        return f"\x00{len(codigos) - 1}\x00"
+
+    esc = re.sub(r"`([^`]+)`", _guardar, texto)
+    esc = html.escape(esc, quote=False)
+    esc = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc)
+    return re.sub(r"\x00(\d+)\x00", lambda m: codigos[int(m.group(1))], esc)
 
 
 def _ancora(titulo: str) -> str:

@@ -3,28 +3,45 @@ import json
 import sys
 from pathlib import Path
 
-
-def reconhecer(caminho, pid):
+try:
     from abbychess import arrumacao, editar_boxes, servidor_de_leitura
     from abbychess.leitor import LeitorDoLivro
     from abbychess.modelo import LIDAS, Pagina
-    from abbychess.operacoes import consulta, navegacao, projetos
+    from abbychess.operacoes import navegacao, projetos
     from abbychess.pagina_em_json import pagina_para_json
+except ImportError as erro:
+    # A falta do motor (core, pesos) volta ao processo pai no JSON, como as outras falhas.
+    _FALTA = erro
+else:
+    _FALTA = None
 
+
+def _pagina_a_ler(projeto, indice, pid, pagina):
+    if pagina is not None:
+        return pagina.instantaneo()
+    entrada = projeto.sequencia.entrada_em(indice)
+    nova = Pagina(pid=pid, indice=indice, geometria=entrada.geometria, tamanho=entrada.tamanho)
+    nova.zonas = projeto.carregar_zonas(indice)
+    return nova
+
+
+def _leitor(projeto):
+    leitor = LeitorDoLivro.com_modelos_globais(projeto.pasta_de_padroes, limiares=projeto.dados.limiares)
+    base_total = getattr(leitor.base, "total", 0) if leitor.base is not None else 0
+    if leitor.rede is None and not base_total and not leitor.total_de_padroes:
+        raise RuntimeError("Nenhum modelo ou padrão OCR está disponível")
+    return leitor, base_total
+
+
+def reconhecer(caminho, pid):
+    if _FALTA is not None:
+        raise _FALTA
     with projetos.abrir_consulta(caminho) as projeto:
         indice, pid, pagina = projetos.resolver_pagina(projeto, None, pid)
-        revisao = consulta.revisao_pagina(projeto, indice, pid, pagina)
-        entrada = projeto.sequencia.entrada_em(indice)
-        if pagina is None:
-            pagina = Pagina(pid=pid, indice=indice, geometria=entrada.geometria, tamanho=entrada.tamanho)
-            pagina.zonas = projeto.carregar_zonas(indice)
-        else:
-            pagina = pagina.instantaneo()
+        revisao = projetos.revisao_pagina(projeto, indice, pid, pagina)
+        pagina = _pagina_a_ler(projeto, indice, pid, pagina)
         imagem = navegacao.imagem_da_pagina(projeto, indice)
-        leitor = LeitorDoLivro.com_modelos_globais(projeto.pasta_de_padroes, limiares=projeto.dados.limiares)
-        base_total = getattr(leitor.base, "total", 0) if leitor.base is not None else 0
-        if leitor.rede is None and not base_total and not leitor.total_de_padroes:
-            raise RuntimeError("Nenhum modelo ou padrão OCR está disponível")
+        leitor, base_total = _leitor(projeto)
         marcados = editar_boxes.a_manter_na_releitura(pagina.boxes, pagina.estado in LIDAS)
         regua = projeto.resumo.regua_do_negrito(sem_o_pid=pid)
         lida = servidor_de_leitura.ler_pagina(imagem, list(pagina.zonas), marcados, leitor,

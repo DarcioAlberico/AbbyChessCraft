@@ -196,14 +196,19 @@ def _faixa_so_delas(boxes: Sequence, caixa: Caixa, lado: str, marcas: Sequence[i
     return dentro <= set(marcas)
 
 
+def _candidatos_a_simbolo(boxes: Sequence, caixa: Caixa, tabuleiros: Sequence[Caixa]) -> list:
+    """[(distância a `caixa`, índice)] dos símbolos da vez isolados, no alcance deste tabuleiro."""
+    coordenadas = {k for t in tabuleiros for k in _coordenadas(boxes, t)}
+    return [(_distancia(*_centro(b), caixa), k) for k, b in enumerate(boxes)
+            if b.char in SIMBOLOS_DO_LADO and _do_tabuleiro(b, caixa, tabuleiros)
+            and _isolado(k, boxes, (caixa[2] - caixa[0]) / 8, coordenadas)]
+
+
 def _simbolo(boxes: Sequence, caixa: Caixa, tabuleiros: Sequence[Caixa]) -> Optional[int]:
     """O índice do símbolo da vez de `caixa`: fora do tabuleiro, a menos de
     `ALCANCE_DO_SIMBOLO` casas dele, longe dos outros caracteres da linha e mais perto deste
     tabuleiro que de outro. Dois símbolos que dizem lados diferentes não dizem nada."""
-    coordenadas = {k for t in tabuleiros for k in _coordenadas(boxes, t)}
-    achados = [(_distancia(*_centro(b), caixa), k) for k, b in enumerate(boxes)
-               if b.char in SIMBOLOS_DO_LADO and _do_tabuleiro(b, caixa, tabuleiros)
-               and _isolado(k, boxes, (caixa[2] - caixa[0]) / 8, coordenadas)]
+    achados = _candidatos_a_simbolo(boxes, caixa, tabuleiros)
     if not achados or len({SIMBOLOS_DO_LADO[boxes[k].char] for _d, k in achados}) > 1:
         return None
     return min(achados)[1]

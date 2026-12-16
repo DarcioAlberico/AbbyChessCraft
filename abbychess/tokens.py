@@ -62,17 +62,17 @@ class Token:
 
 
 def classificar_token(token: str, letras: str = "pt") -> Token:
-    """A classe do token, por `lances._tabela(letras)`: as letras das peças (5, na ordem rei,
+    """A classe do token, por `lances.tabela_das_letras(letras)`: as letras das peças (5, na ordem rei,
     dama, torre, bispo, cavalo) ou o idioma que as dá."""
     miolo = token.strip()
     abre = miolo[:len(miolo) - len(miolo.lstrip(_ABRE))]
     resto = miolo[len(abre):]
-    corpo = resto.rstrip(_FECHA + "…") if not lc._numero(resto.rstrip(",;:\"'”’)]}")) else (
+    corpo = resto.rstrip(_FECHA + "…") if not lc.casar_numero(resto.rstrip(",;:\"'”’)]}")) else (
         resto.rstrip(",;:\"'”’)]}"))
     fecha = resto[len(corpo):]
     while fecha[:1] == ")" and corpo.count("(") > corpo.count(")"):   # "P-R8(Q)": do lance
         corpo, fecha = corpo + ")", fecha[1:]
-    numero = lc._numero(corpo)
+    numero = lc.casar_numero(corpo)
     if numero is not None:
         cru = corpo[:len(corpo) - len(numero.group(3))]
         nucleo = lc._sem_o_fecho(numero.group(3), lc._BORDA)
@@ -96,7 +96,7 @@ def _sem_lance(miolo, abre, numero, nucleo, fecha) -> Token:
 
 
 def _do_nucleo(miolo, abre, numero, nucleo, fecha, letras) -> Token:
-    tabela = lc._tabela(letras)
+    tabela = lc.tabela_das_letras(letras)
     achado = lc._em_san(nucleo, tabela) if nucleo else None
     if achado is None:
         if nucleo and lc.e_xeque_solto(nucleo, tabela):     # o "ch" da descritiva inglesa

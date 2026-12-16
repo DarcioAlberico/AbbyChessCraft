@@ -359,13 +359,13 @@ def test_areas_antes_de_ler_saem_texto_e_o_f5_as_classifica():
 
 def test_a_linha_de_lances_com_o_numero_mal_lido_nao_e_titulo():
     """No Xadrez Vitorioso o OCR leu "21.exf4" como "2lI.exf4": as casas ainda dizem lance."""
-    assert zn._parece_lances("2lI.exf4 3.Cf3 f5?")
-    assert zn._parece_lances("2lI.exf43.Cf3f5?")              # o texto da área, sem espaços
-    assert not zn._parece_lances("Partidasde1972e1980")
-    assert zn._parece_lances("exf4 Cf3 f5")
-    assert zn._parece_lances("O-O e Txe8")
-    assert not zn._parece_lances("TROCAR PEÇAS PARA TER UM FINAL VITORIOSO")
-    assert not zn._parece_lances("Capítulo 1: a abertura")
+    assert zn.parece_lances("2lI.exf4 3.Cf3 f5?")
+    assert zn.parece_lances("2lI.exf43.Cf3f5?")              # o texto da área, sem espaços
+    assert not zn.parece_lances("Partidasde1972e1980")
+    assert zn.parece_lances("exf4 Cf3 f5")
+    assert zn.parece_lances("O-O e Txe8")
+    assert not zn.parece_lances("TROCAR PEÇAS PARA TER UM FINAL VITORIOSO")
+    assert not zn.parece_lances("Capítulo 1: a abertura")
 
 
 @pytest.mark.parametrize("linha", [

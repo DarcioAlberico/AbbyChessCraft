@@ -217,25 +217,37 @@ def montar(pagina: Pagina, *, com_os_nao_lidos: bool = False) -> Documento:
                      {b.gid: b.estilo for b in lidos})
 
 
+def _lugar_no_snip(diagrama, snips, zonas_linhas, linhas, por_gid) -> Optional[int]:
+    """A linha antes da qual o tabuleiro fica no snip que vale no centro dele: a primeira linha
+    do snip abaixo do tabuleiro, ou depois da última; None fora de snip ou sem linhas nele."""
+    x = (diagrama.caixa[0] + diagrama.caixa[2]) / 2
+    y = (diagrama.caixa[1] + diagrama.caixa[3]) / 2
+    zona = zn.zona_que_vale(snips, x, y)
+    if zona is None:
+        return None
+    indices = [i for i, z in enumerate(zonas_linhas) if z is zona]
+    if not indices:
+        return None
+    depois = [i for i in indices if min(b.y1 for b in _caixas_da_linha(linhas[i], por_gid))
+              >= diagrama.caixa[3]]
+    return min(depois) if depois else max(indices) + 1
+
+
+def _mover_para(lugares: Dict[int, list], item, lugar: int) -> None:
+    for itens in lugares.values():
+        if item in itens:
+            itens.remove(item)
+    lugares.setdefault(lugar, []).append(item)
+
+
 def _posicionar_diagramas_dos_snips(pagina, linhas, por_gid, lugares):
     """Coloca o tabuleiro dentro do seu snip, entre o texto de cima e o de baixo."""
     zonas_linhas = _zonas_das_linhas(linhas, pagina.zonas, por_gid)
+    snips = [z for z in pagina.zonas if z.snip and z.tipo == zn.TEXTO]
     for diagrama in pagina.diagramas:
-        x = (diagrama.caixa[0] + diagrama.caixa[2]) / 2
-        y = (diagrama.caixa[1] + diagrama.caixa[3]) / 2
-        zona = zn.zona_que_vale([z for z in pagina.zonas if z.snip and z.tipo == zn.TEXTO], x, y)
-        if zona is None:
-            continue
-        indices = [i for i, z in enumerate(zonas_linhas) if z is zona]
-        if not indices:
-            continue
-        depois = [i for i in indices if min(b.y1 for b in _caixas_da_linha(linhas[i], por_gid))
-                  >= diagrama.caixa[3]]
-        lugar = min(depois) if depois else max(indices) + 1
-        for itens in lugares.values():
-            if diagrama.id in itens:
-                itens.remove(diagrama.id)
-        lugares.setdefault(lugar, []).append(diagrama.id)
+        lugar = _lugar_no_snip(diagrama, snips, zonas_linhas, linhas, por_gid)
+        if lugar is not None:
+            _mover_para(lugares, diagrama.id, lugar)
 
 
 @dataclass
@@ -336,6 +348,15 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
     linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, pagina.decisoes)
     if ordem.coluna_da_pilha is None:
         return linhas, topos, trechos, ordem, tabelas
+    linhas, topos, trechos = _legendas_junto_dos_tabuleiros(pagina, ordem, linhas, topos, trechos,
+                                                            chars, entries)
+    return linhas, topos, trechos, ordem, tabelas
+
+
+def _legendas_junto_dos_tabuleiros(pagina: Pagina, ordem: OrdemDeLeitura, linhas, topos, trechos,
+                                   chars: Dict[int, str], entries) -> tuple:
+    """As linhas com cada legenda lida na coluna só de tabuleiros logo antes da linha do lugar
+    do tabuleiro dela (`_lugares_da_pilha`); as outras, na ordem em que estavam."""
     _, legendas = _lugares_da_pilha(pagina, ordem, linhas, topos, trechos, chars, entries)
     posicao = {lugar: j for j, lugar in reversed(list(enumerate(zip(trechos, topos))))}
 
@@ -344,8 +365,40 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
         return j if destino is None else posicao.get(destino, len(linhas)) - 0.5
 
     novos = sorted(range(len(linhas)), key=chave)
-    return ([linhas[j] for j in novos], [topos[j] for j in novos], [trechos[j] for j in novos],
-            ordem, tabelas)
+    return [linhas[j] for j in novos], [topos[j] for j in novos], [trechos[j] for j in novos]
+
+
+def _diagramas_perto(boxes, diagramas) -> list:
+    """Os diagramas na altura da linha (com folga de 1,5 casa), da esquerda para a direita."""
+    return sorted((d for d in diagramas
+                   if d[1] - 1.5 * (d[2] - d[0]) / 8 <= max(e.y2 for e in boxes)
+                   and min(e.y1 for e in boxes) <= d[3] + 1.5 * (d[2] - d[0]) / 8),
+                  key=lambda d: d[0])
+
+
+def _cortes_entre_diagramas(perto, boxes, altura: float) -> list:
+    """O x do meio de cada vão entre dois diagramas vizinhos que nenhum glifo da linha ocupa."""
+    return [(a[2] + b[0]) / 2 for a, b in zip(perto, perto[1:]) if b[0] > a[2]
+            and all(abs((e.x1 + e.x2) / 2 - (a[2] + b[0]) / 2) >= altura for e in boxes)]
+
+
+def _partes_entre_diagramas(linha, por_gid, diagramas) -> list:
+    """A linha partida nos vãos entre diagramas lado a lado; inteira, sem vão a partir."""
+    boxes = [por_gid[g] for palavra in linha for g in palavra if g in por_gid]
+    if len(boxes) < 2:
+        return [linha]
+    altura = max(1, statistics.median(e.y2 - e.y1 for e in boxes))
+    cortes = _cortes_entre_diagramas(_diagramas_perto(boxes, diagramas), boxes, altura)
+    return _repartir(linha, por_gid, cortes)
+
+
+def _repartir(linha, por_gid, cortes) -> list:
+    """As palavras da linha em cada faixa entre os `cortes`, pelo centro delas."""
+    partes = [[] for _ in range(len(cortes) + 1)]
+    for palavra in linha:
+        centro = sum((por_gid[g].x1 + por_gid[g].x2) / 2 for g in palavra) / len(palavra)
+        partes[sum(centro > corte for corte in cortes)].append(palavra)
+    return [p for p in partes if p] or [linha]
 
 
 def _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, diagramas):
@@ -353,23 +406,7 @@ def _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, diagramas):
     por_gid = {b.gid: b.entry for b in lidos}
     saida, novos_topos, novos_trechos = [], [], []
     for linha, topo, trecho in zip(linhas, topos, trechos):
-        boxes = [por_gid[g] for palavra in linha for g in palavra if g in por_gid]
-        if len(boxes) < 2:
-            partes = [linha]
-        else:
-            altura = max(1, statistics.median(e.y2 - e.y1 for e in boxes))
-            perto = sorted((d for d in diagramas
-                            if d[1] - 1.5 * (d[2] - d[0]) / 8 <= max(e.y2 for e in boxes)
-                            and min(e.y1 for e in boxes) <= d[3] + 1.5 * (d[2] - d[0]) / 8),
-                           key=lambda d: d[0])
-            cortes = [(a[2] + b[0]) / 2 for a, b in zip(perto, perto[1:]) if b[0] > a[2]
-                      and all(abs((e.x1 + e.x2) / 2 - (a[2] + b[0]) / 2) >= altura
-                              for e in boxes)]
-            partes = [[] for _ in range(len(cortes) + 1)]
-            for palavra in linha:
-                centro = sum((por_gid[g].x1 + por_gid[g].x2) / 2 for g in palavra) / len(palavra)
-                partes[sum(centro > corte for corte in cortes)].append(palavra)
-            partes = [p for p in partes if p] or [linha]
+        partes = _partes_entre_diagramas(linha, por_gid, diagramas)
         saida.extend(partes)
         novos_topos.extend([topo] * len(partes))
         novos_trechos.extend([trecho] * len(partes))

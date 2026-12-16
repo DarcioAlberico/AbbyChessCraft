@@ -110,6 +110,8 @@ LEVAM_O_ERRO = {
     ("controlador_da_substituicao.py", "_na_de_agora"):
         "a substituição que falha vai à lista de falhas, ao usuário",
     ("escritor_docx.py", "conferir"): "o que o python-docx não abre vira problema do relatório",
+    ("exportador_editorial.py", "_validar_pdf"): "o PDF que o PyMuPDF não abre vira problema do relatório",
+    ("operacoes/ocr_worker.py", "main"): "a falha do OCR isolado volta ao processo pai no JSON de saída",
     ("lote.py", "rodar"): "a leitura que falhou volta ao lote como resultado, com o rastro",
     ("servidor_de_leitura.py", "_atender"): "a resposta leva o erro e o rastro à interface",
     ("servidor_de_leitura.py", "_principal"): "a queda do filho vai à interface com o rastro",

@@ -4,6 +4,9 @@ import os
 from pathlib import Path
 from typing import Any
 
+# NumPy/OpenCV (pelo projeto) devem carregar antes do event loop e das threads do transporte no Windows.
+from abbychess import projeto as _projeto  # noqa: F401
+from abbychess.cli.status import mcp_compativel
 from abbychess.ia import contexto
 from abbychess.operacoes import edicao, projetos
 
@@ -12,11 +15,8 @@ def _dentro(caminho, raizes):
     return any(caminho == raiz or raiz in caminho.parents for raiz in raizes)
 
 
-def _conferir_projeto(pasta, raizes):
-    pasta = Path(pasta).resolve(strict=True)
-    raizes = tuple(Path(r).resolve(strict=True) for r in raizes)
-    if not raizes or not pasta.is_dir() or not _dentro(pasta, raizes):
-        raise ValueError("Projeto fora das raízes autorizadas")
+def _conferir_arvore(pasta):
+    """Recusa links simbólicos no projeto, sem percorrer mais de 100.000 entradas."""
     total = 0
 
     def falhar(erro):
@@ -28,8 +28,10 @@ def _conferir_projeto(pasta, raizes):
             raise ValueError("Projeto excede o limite de verificação de arquivos")
         if any((Path(atual) / nome).is_symlink() for nome in diretorios + arquivos):
             raise ValueError("O projeto contém links simbólicos; acesso MCP recusado")
-    arquivo = pasta / "projeto.json"
-    bruto = json.loads(arquivo.read_text(encoding="utf-8"))
+
+
+def _conferir_fonte(pasta, raizes):
+    bruto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
     if not isinstance(bruto, dict):
         raise ValueError("Metadados de projeto inválidos")
     fonte = bruto.get("fonte")
@@ -41,15 +43,22 @@ def _conferir_projeto(pasta, raizes):
     origem = origem.resolve(strict=True)
     if not origem.is_file() or not _dentro(origem, raizes):
         raise ValueError("Fonte do projeto fora das raízes autorizadas")
+
+
+def _conferir_projeto(pasta, raizes):
+    pasta = Path(pasta).resolve(strict=True)
+    raizes = tuple(Path(r).resolve(strict=True) for r in raizes)
+    if not raizes or not pasta.is_dir() or not _dentro(pasta, raizes):
+        raise ValueError("Projeto fora das raízes autorizadas")
+    _conferir_arvore(pasta)
+    _conferir_fonte(pasta, raizes)
     return pasta
 
 
 def criar_servidor(caminho, raizes, permitir_escrita=False):
-    from abbychess.cli.status import mcp_compativel
     if not mcp_compativel():
         raise ImportError("É necessário o SDK MCP 1.30 ou posterior da série 1.x")
-    # NumPy/OpenCV devem carregar antes do event loop e das threads do transporte no Windows.
-    from abbychess import projeto as _projeto  # noqa: F401
+    # O SDK é opcional: a versão é conferida antes de importá-lo.
     from mcp.server.fastmcp import FastMCP
 
     # A cada chamada, refaz a validação: links e fontes podem mudar entre chamadas.

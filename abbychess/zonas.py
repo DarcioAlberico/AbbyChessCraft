@@ -34,7 +34,7 @@ from core.box_model import BoxEntry
 
 from abbychess import blocos_de_texto as bt
 from abbychess import marcas_do_diagrama
-from abbychess.modelo import LETRAS_DAS_PECAS
+from abbychess.textos_das_areas import parece_lances, pode_ser_titulo, sao_jogadores
 
 TEXTO = "texto"
 DIAGRAMA = "diagrama"
@@ -107,21 +107,6 @@ _ROTULO_DO_DIAGRAMA = re.compile(
 _PALAVRA_E_NUMERO = re.compile(r"(\S.{2,11}?)\s*\d{1,4}[a-z]?\s*[.:)]?\s*")
 _TEXTO_DA_LEGENDA = re.compile(r"\b(?:jogam?|joga|to\s+play|white\s+to|black\s+to)\b",
                                re.IGNORECASE)
-#: O cabeçalho da partida que acompanha o diagrama (a legenda da SPEC §4.2: "os jogadores, o
-#: lugar e o ano"): os dois jogadores ligados por travessão ("Nikita Afanasiev–Denis
-#: Khismatullin", "Ian Nepomniachtchi — Teimour Radjabov", Aagaard pp. 448 e 300; o OCR cola
-#: as palavras), ou o lugar com o ano ("UAPA Internet (4) 2015", p. 299). O hífen só vale com
-#: espaço dos dois lados: o da prosa ("well-known", "hybrid- zonal") não liga jogadores.
-_JOGADORES = re.compile(r"[^\W\d_][^\W\d]*(?:[ .'][^\W\d]+)*\.?\s*(?:[–—]|\s-\s)\s*"
-                        r"[^\W\d_][^\W\d]*(?:[ .'][^\W\d]+)*\.?")
-
-
-def _sao_jogadores(texto: str) -> bool:
-    """Dois nomes ligados por travessão, com letra de verdade dos dois lados: o resultado
-    "½–½" casava o padrão (o "½" é `\\w`)."""
-    if not _JOGADORES.fullmatch(texto.strip()):
-        return False
-    return all(sum(c.isalpha() for c in lado) >= 2 for lado in re.split(r"[–—]|\s-\s", texto))
 
 
 #: O ano, também colado à palavra pelo OCR ("Moscow2019").
@@ -133,35 +118,6 @@ _ANO = re.compile(r"(?<!\d)(?:1[89]|20)\d\d(?!\d)")
 TAMANHO_DA_LEGENDA = 80
 #: A linha que continua a legenda (os jogadores, o lugar e o ano) é mais curta ainda.
 TAMANHO_DA_CONTINUACAO = 50
-#: Um lance numerado ("1.e4", "10...Rf8"): a linha de lances não é título.
-_LANCE = re.compile(r"\b\d{1,3}\s*\.{1,3}\s*\S")
-#: Um lance pela casa de chegada ("exf4", "Cf3", "f5", "O-O"), também no texto da área,
-#: que vem sem espaços: a linha de lances com o número mal lido ("2lI.exf4") ainda tem as
-#: casas. E o que só lance tem: a peça (a letra de qualquer idioma, `modelo.LETRAS_DAS_PECAS`),
-#: a captura ou o sinal colado na casa.
-_CASA_DO_LANCE = re.compile(rf"[{LETRAS_DAS_PECAS}]?x?[a-h][1-8]|[O0]-[O0]")
-_SO_DE_LANCE = re.compile(rf"[{LETRAS_DAS_PECAS}][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]"
-                          r"|[a-h][1-8][+#?!]|[O0]-[O0]")
-
-
-def _parece_lances(texto: str) -> bool:
-    """A linha de lances: o número do lance, ou duas casas de chegada com uma peça, uma
-    captura ou um sinal ("de 1972 e 1980" tem as casas e não é lance)."""
-    return bool(_LANCE.search(texto)) or (len(_CASA_DO_LANCE.findall(texto)) >= 2
-                                          and bool(_SO_DE_LANCE.search(texto)))
-#: O número da seção que abre o título ("1. Promotion and underpromotion", "72. Deep
-#: resources", "18. Losing a tempo" no Aagaard): o número com ponto e logo uma palavra, não um
-#: lance ("1.e4", "12.Nf3", "3.Bxe4"). Com ele o título parecia lance e virava texto.
-_NUMERO_DA_SECAO = re.compile(r"^\s*\d{1,3}\s*\.\s*(?=[A-ZÀ-Ý][a-zà-ÿ]{3})")
-
-
-def _pode_ser_titulo(texto: str) -> bool:
-    """Com letra ou algarismo (as estrelas da dificuldade não) e sem lances, fora o número da
-    seção que abre o título."""
-    return (any(c.isalnum() for c in texto)
-            and not _parece_lances(_NUMERO_DA_SECAO.sub("", texto, count=1)))
-
-
 _NUMERO_DE_PAGINA = re.compile(r"^\s*(?:p(?:ág(?:ina)?|age)?\.?\s*)?\d+\s*$", re.IGNORECASE)
 
 Caixa = Tuple[int, int, int, int]
@@ -326,17 +282,19 @@ def ordem_do_tabuleiro(zonas: Sequence[Zona], caixa) -> Optional[int]:
     ele fique entre as linhas dela, no lugar em que a página o lê; senão, a da área de
     diagrama. Os itens com a mesma vez guardam a ordem em que já estavam
     (`na_ordem_das_areas` é estável)."""
+    x, y = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
     area = area_do_tabuleiro(zonas, caixa)
     if area is None:
-        x, y = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
-        area = zona_que_vale([z for z in zonas if z.snip and z.tipo == TEXTO], x, y)
-        return area.ordem if area is not None else None
-    if area is None or area.ordem is None:
+        snip = zona_que_vale([z for z in zonas if z.snip and z.tipo == TEXTO], x, y)
+        return snip.ordem if snip is not None else None
+    if area.ordem is None:
         return None
-    x, y = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
-    antes = [z.ordem for z in zonas if z.tipo == TEXTO and z.ordem is not None
-             and z.ordem < area.ordem and z.contem(x, y)]
-    return max(antes) if antes else area.ordem
+    return max((z.ordem for z in zonas if _texto_antes(z, area.ordem, x, y)), default=area.ordem)
+
+
+def _texto_antes(z: Zona, ordem: int, x: float, y: float) -> bool:
+    """`z` é uma área de texto ordenada, antes da vez `ordem`, e contém o ponto."""
+    return z.tipo == TEXTO and z.ordem is not None and z.ordem < ordem and z.contem(x, y)
 
 
 def zona_da_maioria(zonas: Sequence[Zona], boxes: Sequence[BoxEntry]) -> Optional[Zona]:
@@ -539,9 +497,9 @@ class _Classificacao:
         (SPEC §4.2). Centrada sobre o tabuleiro, e não só vizinha: o cabeçalho corrido do
         Aagaard ("Chapter 6 – Illustrative Games", p. 806) fica a 50 px do diagrama do alto,
         no meio da página, e o tabuleiro está na coluna."""
-        if len(texto) > TAMANHO_DA_CONTINUACAO or _parece_lances(texto):
+        if len(texto) > TAMANHO_DA_CONTINUACAO or parece_lances(texto):
             return False
-        if not (_sao_jogadores(texto) or _ANO.search(texto)):
+        if not (sao_jogadores(texto) or _ANO.search(texto)):
             return False
         meio = (zona.x1 + zona.x2) / 2
         return any(_vizinha_do_diagrama(zona, d, self.escala) and d.x1 <= meio <= d.x2
@@ -557,7 +515,7 @@ class _Classificacao:
         curta e centrada encostada num diagrama é o cabeçalho da partida dele ("Nikita
         Afanasiev–Denis Khismatullin / Moscow 2019", p. 448), não título
         (`_perto_do_diagrama`)."""
-        if not _pode_ser_titulo(texto):
+        if not pode_ser_titulo(texto):
             return False
         if _percentil([b.y2 - b.y1 for b in dentro], 0.9) >= RAZAO_DO_TITULO * self.maiusculas:
             return True
@@ -698,7 +656,7 @@ def _pode_continuar(zona: Zona, boxes: Sequence[BoxEntry]) -> bool:
 def _parece_nome(texto: str) -> bool:
     """Os jogadores ligados por travessão, ou palavras que começam por maiúscula, sem
     algarismo nem pontuação de frase (o autor do estudo, "Vladislav Tarasiuk")."""
-    if _sao_jogadores(texto):
+    if sao_jogadores(texto):
         return True
     palavras = texto.split()
     return (bool(palavras) and all(p[0].isupper() for p in palavras)
@@ -918,21 +876,26 @@ def filtrar(boxes: Sequence[BoxEntry], tabuleiros: Sequence[Caixa],
     que é a caixa justa das 64 casas, ou a própria área, se não achou nenhum.
     A ordem dos boxes é mantida.
     """
-    texto = [b for b in boxes
-             if tipo_no_ponto(zonas, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2) == TEXTO]
     saida = _tabuleiros_das_areas(tabuleiros, zonas)
-    for zona in zonas:
-        if zona.snip:
-            for tabuleiro in tabuleiros:
-                centro = ((tabuleiro[0] + tabuleiro[2]) / 2,
-                          (tabuleiro[1] + tabuleiro[3]) / 2)
-                if (zona.contem(*centro) and tipo_no_ponto(zonas, *centro) == TEXTO
-                        and tuple(tabuleiro) not in saida):
-                    saida.append(tuple(tabuleiro))
-    texto = [b for b in texto if not any(t[0] <= (b.x1 + b.x2) / 2 <= t[2]
-                                          and t[1] <= (b.y1 + b.y2) / 2 <= t[3]
-                                          for t in saida)]
+    for tabuleiro in _tabuleiros_dos_snips(tabuleiros, zonas):
+        if tabuleiro not in saida:
+            saida.append(tabuleiro)
+    texto = [b for b in boxes if _no_texto(b, zonas, saida)]
     return texto, saida
+
+
+def _tabuleiros_dos_snips(tabuleiros: Sequence[Caixa], zonas: Sequence[Zona]) -> List[Caixa]:
+    """Os tabuleiros com o centro num snip, onde o texto vence, um por snip que o contém."""
+    centros = [((t[0] + t[2]) / 2, (t[1] + t[3]) / 2) for t in tabuleiros]
+    return [tuple(t) for z in zonas if z.snip for t, c in zip(tabuleiros, centros)
+            if z.contem(*c) and tipo_no_ponto(zonas, *c) == TEXTO]
+
+
+def _no_texto(b: BoxEntry, zonas: Sequence[Zona], tabuleiros: Sequence[Caixa]) -> bool:
+    """O centro do box cai onde o texto vence e fora de todo tabuleiro."""
+    x, y = (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2
+    return (tipo_no_ponto(zonas, x, y) == TEXTO
+            and not any(t[0] <= x <= t[2] and t[1] <= y <= t[3] for t in tabuleiros))
 
 
 def sem_diagramas_vencidos(zonas: Sequence[Zona], tabuleiros: Sequence[Caixa]) -> List[Zona]:

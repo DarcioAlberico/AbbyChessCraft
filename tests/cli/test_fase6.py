@@ -150,7 +150,7 @@ def test_snapshot_corrompido_impede_recuperacao_sem_gravacoes_adicionais(pedido_
     monkeypatch.setattr(gravacao, "gravar_bytes", original)
     arquivos = sorted((pasta / "paginas").glob("p*.json"))
     antes = [p.read_bytes() for p in arquivos]
-    operacao = pasta / revisoes.PASTA / revisoes._chave(pedido["operacao_id"])
+    operacao = pasta / revisoes.PASTA / revisoes.chave_de(pedido["operacao_id"])
     snapshot = next(operacao.glob("depois-*.json"))
     snapshot.write_text("{}", encoding="utf-8")
     r = cli("--projeto", pasta, "--json", "historico", "recuperar")

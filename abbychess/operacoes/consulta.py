@@ -1,27 +1,10 @@
 """Consulta textual da página usando o mesmo texto da sessão de edição."""
-import hashlib
-import json
-
-from abbychess.operacoes.projetos import resolver_pagina
-
-
-def revisao_pagina(projeto, indice, pid, modelo):
-    from abbychess.pagina_em_json import pagina_para_json
-
-    entrada = projeto.sequencia.entrada_em(indice).para_json()
-    pagina = None if modelo is None else pagina_para_json(modelo)
-    if pagina is not None:
-        pagina.pop("gravado_em", None)
-    estado = {"pid": pid, "entrada": entrada, "pagina": pagina}
-    canonico = json.dumps(estado, ensure_ascii=False, sort_keys=True,
-                         separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return "sha256:" + hashlib.sha256(canonico).hexdigest()
+from abbychess.operacoes.identidade import identificar
+from abbychess.operacoes.projetos import resolver_pagina, revisao_pagina  # noqa: F401 (API)
+from abbychess.sessao import texto_e_unidades
 
 
 def consultar(projeto, numero, pid):
-    from abbychess.sessao import texto_e_unidades
-    from abbychess.operacoes.identidade import identificar
-
     indice, pid, modelo = resolver_pagina(projeto, numero, pid)
     revisao = revisao_pagina(projeto, indice, pid, modelo)
     texto, unidades = ("", []) if modelo is None else texto_e_unidades(modelo)

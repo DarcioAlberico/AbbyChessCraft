@@ -1,26 +1,37 @@
 """Consultas de projeto sem migração nem gravação."""
 from contextlib import contextmanager
 from dataclasses import asdict
+import hashlib
+import json
 from pathlib import Path
+
+from abbychess import gravacao
+from abbychess.modelo import CAMPOS_DO_BOX
+from abbychess.operacoes.identidade import identificar
+from abbychess.pagina_em_json import pagina_para_json
+from abbychess.pasta_do_projeto import VERSAO
+from abbychess.projeto import ProjetoDeLivro, _projeto_lido
+
+
+def _arquivo_do_projeto(caminho):
+    pasta = Path(caminho).resolve()
+    arquivo = pasta / "projeto.json"
+    if not arquivo.is_file():
+        raise FileNotFoundError(f"Não há projeto.json em {pasta}")
+    return pasta, arquivo
 
 
 @contextmanager
 def abrir_consulta(caminho):
     # A abertura pública normal migra e limpa temporários; esta usa o mesmo
     # caminho de leitura empregado quando outra janela possui o projeto.
-    from abbychess import gravacao
-    from abbychess.projeto import ProjetoDeLivro, _projeto_lido
-
-    pasta = Path(caminho).resolve()
-    arquivo = pasta / "projeto.json"
-    if not arquivo.is_file():
-        raise FileNotFoundError(f"Não há projeto.json em {pasta}")
+    pasta, arquivo = _arquivo_do_projeto(caminho)
     reserva = gravacao.tomar_para_consulta(pasta)
     try:
         if gravacao.ha_diario_cli_pendente(pasta):
             raise gravacao.ConflitoDeTrava("Há operação pendente; use historico recuperar")
         dados, gravada, _, _ = _projeto_lido(arquivo)
-        projeto = ProjetoDeLivro._abrir_so_para_leitura(
+        projeto = ProjetoDeLivro.abrir_so_para_leitura(
             pasta, dados, gravada, v1_vence=dados.versao < 2)
         try:
             yield projeto
@@ -33,15 +44,7 @@ def abrir_consulta(caminho):
 @contextmanager
 def abrir_edicao(caminho):
     """Abre o formato atual sob reserva exclusiva, sem migrar nem limpar arquivos."""
-    from abbychess import gravacao
-    from abbychess.modelo import CAMPOS_DO_BOX
-    from abbychess.pasta_do_projeto import VERSAO
-    from abbychess.projeto import ProjetoDeLivro, _projeto_lido
-
-    pasta = Path(caminho).resolve()
-    arquivo = pasta / "projeto.json"
-    if not arquivo.is_file():
-        raise FileNotFoundError(f"Não há projeto.json em {pasta}")
+    pasta, arquivo = _arquivo_do_projeto(caminho)
     if not (pasta / gravacao.ARQUIVO_DA_TRAVA).is_file():
         raise gravacao.ConflitoDeTrava(
             "A trava do projeto não existe; abra e feche o projeto na versão atual antes de editar.")
@@ -62,8 +65,6 @@ def abrir_edicao(caminho):
 
 
 def info(projeto):
-    from abbychess.operacoes.identidade import identificar
-
     return {"caminho": str(projeto.pasta), "projeto": asdict(projeto.dados),
             "total_paginas": len(projeto.sequencia), "somente_leitura": True,
             "fonte_ausente": projeto.origem.ausente, **identificar(projeto)}
@@ -86,10 +87,6 @@ def validar(projeto):
 
 def migrar(caminho):
     """Usa o caminho público de migração com trava e backups do domínio."""
-    from abbychess import gravacao
-    from abbychess.pasta_do_projeto import VERSAO
-    from abbychess.projeto import ProjetoDeLivro
-
     pasta = Path(caminho).resolve()
     if gravacao.ha_diario_cli_pendente(pasta):
         raise gravacao.ConflitoDeTrava("Há operação pendente; use historico recuperar")
@@ -133,38 +130,53 @@ def resolver_pagina(projeto, numero, pid):
     if indice is None or indice < 0 or indice >= len(projeto.sequencia):
         raise FileNotFoundError("Página não encontrada na sequência do livro")
     pid = projeto.ordem.pid_em(indice)
-    # _gravada reporta arquivos danificados pelo callback; não confundir com página vazia.
+    # pagina_gravada reporta arquivos danificados pelo callback; não confundir com página vazia.
     erros = []
     projeto.ao_achar_ilegivel = lambda *args: erros.append(args)
-    modelo = projeto._gravada(indice)
+    modelo = projeto.pagina_gravada(indice)
     if erros:
         raise OSError(f"Página {indice + 1} está ilegível")
     return indice, pid, modelo
 
 
-def pagina(projeto, numero, pid):
-    from abbychess.pagina_em_json import pagina_para_json
-    from abbychess.operacoes.consulta import revisao_pagina
-    from abbychess.operacoes.identidade import identificar
+def revisao_pagina(projeto, indice, pid, modelo):
+    entrada = projeto.sequencia.entrada_em(indice).para_json()
+    pagina = None if modelo is None else pagina_para_json(modelo)
+    if pagina is not None:
+        pagina.pop("gravado_em", None)
+    estado = {"pid": pid, "entrada": entrada, "pagina": pagina}
+    canonico = json.dumps(estado, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return "sha256:" + hashlib.sha256(canonico).hexdigest()
 
+
+def _gids_das_decisoes(decisoes):
+    for chave in ("quebras", "paragrafo_antes", "hifen_de_quebra"):
+        decisoes[chave] = [str(gid) for gid in decisoes[chave]]
+    decisoes["juncoes"] = [[str(gid) for gid in par] for par in decisoes["juncoes"]]
+    for virtual in decisoes["virtuais"]:
+        for posicao in (0, 2, 5):
+            if posicao < len(virtual) and virtual[posicao] is not None:
+                virtual[posicao] = str(virtual[posicao])
+
+
+def _conteudo(modelo):
+    """A página no formato do domínio, com cada gid em texto (o primeiro item de cada box)."""
+    if modelo is None:
+        return None
+    conteudo = pagina_para_json(modelo)
+    for box in conteudo["boxes"]:
+        box[0] = str(box[0])
+    for _, box in conteudo["fora"]:
+        box[0] = str(box[0])
+    _gids_das_decisoes(conteudo["decisoes"])
+    return _ids_como_texto(conteudo)
+
+
+def pagina(projeto, numero, pid):
     indice, pid, modelo = resolver_pagina(projeto, numero, pid)
     revisao = revisao_pagina(projeto, indice, pid, modelo)
-    conteudo = pagina_para_json(modelo) if modelo is not None else None
-    if conteudo is not None:
-        # No formato do domínio cada box é uma lista cujo primeiro item é o gid.
-        for box in conteudo["boxes"]:
-            box[0] = str(box[0])
-        for _, box in conteudo["fora"]:
-            box[0] = str(box[0])
-        decisoes = conteudo["decisoes"]
-        for chave in ("quebras", "paragrafo_antes", "hifen_de_quebra"):
-            decisoes[chave] = [str(gid) for gid in decisoes[chave]]
-        decisoes["juncoes"] = [[str(gid) for gid in par] for par in decisoes["juncoes"]]
-        for virtual in decisoes["virtuais"]:
-            for posicao in (0, 2, 5):
-                if posicao < len(virtual) and virtual[posicao] is not None:
-                    virtual[posicao] = str(virtual[posicao])
+    conteudo = _conteudo(modelo)
     identidade = identificar(projeto)
     return {"projeto_id": identidade["projeto_id"], "projeto_id_tipo": identidade["tipo"],
-            "pagina": indice + 1, "pid": pid, "revisao": revisao,
-            "conteudo": _ids_como_texto(conteudo)}
+            "pagina": indice + 1, "pid": pid, "revisao": revisao, "conteudo": conteudo}

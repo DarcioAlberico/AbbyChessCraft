@@ -428,6 +428,11 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
                 "A página já foi reconhecida. Reconhecer de novo lê os glifos outra vez: os "
                 "corrigidos e os revisados ficam, e os padrões ensinados também. Continuar?"):
             return
+        # O Snip ligado com pedaços marcados: eles viram as áreas antes de ler, como ao
+        # desligá-lo. Sem isso, a leitura ia pelas áreas de antes, e numa página já com
+        # snips a ordem antiga voltava (Aagaard p. 16, a grade refeita na vertical).
+        if self.acao_snip.isChecked():
+            self.acao_snip.trigger()
         p.leitura.reconhecer()
 
     def opcoes(self) -> None:

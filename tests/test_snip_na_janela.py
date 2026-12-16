@@ -117,6 +117,25 @@ def test_trocar_de_modo_aplica_o_que_foi_marcado(janela):  # noqa: F811
     assert len(_do_usuario(j)) == 1
 
 
+def test_reconhecer_com_o_snip_ligado_le_pelos_pedacos_marcados(janela, monkeypatch):  # noqa: F811
+    """Os pedaços marcados e, sem Enter, Reconhecer página (Aagaard p. 16, a grade refeita na
+    vertical): a leitura ia pelas áreas de antes, os pedaços ficavam só desenhados, e o
+    Documento voltava à ordem antiga. Eles viram as áreas antes de ler, na ordem marcada."""
+    j = janela
+    lidas = []
+    monkeypatch.setattr(j.pagina.leitura, "reconhecer",
+                        lambda: lidas.append(_do_usuario(j)))
+    _ligar(j)
+    _arrastar(j, BAIXO)                                      # o de baixo primeiro
+    _arrastar(j, ALTO)
+    j.reconhecer()
+    QApplication.processEvents()
+    assert not j.acao_snip.isChecked() and j.snip.caixas == []
+    assert len(lidas) == 1 and len(lidas[0]) == 2            # leu já com os dois snips
+    (o1, c1), (o2, c2) = lidas[0]
+    assert o1 < o2 and c1[1] > c2[1]                         # o de baixo lê antes
+
+
 def test_trocar_de_pagina_esquece_o_que_nao_foi_aplicado(janela):  # noqa: F811
     j = janela
     _ligar(j)

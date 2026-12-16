@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposta de edição por faixa 1.0",
+  "type": "object",
+  "required": ["versao_contrato", "operacao_id", "revisao_base", "alteracoes"],
+  "properties": {
+    "versao_contrato": {"const": "1.0"},
+    "operacao_id": {"type": "string", "minLength": 1, "maxLength": 200},
+    "projeto_id": {"type": "string", "minLength": 1, "maxLength": 200},
+    "origem": {"type": "string", "maxLength": 200},
+    "modelo_ia": {
+      "type": "object", "additionalProperties": false,
+      "required": ["nome", "digest", "parametros", "timeout_segundos"],
+      "properties": {
+        "nome": {"type": "string", "minLength": 1, "maxLength": 200},
+        "digest": {"type": ["string", "null"], "pattern": "^(sha256:)?[0-9a-f]{64}$"},
+        "parametros": {"type": "object", "additionalProperties": false, "required": ["temperature"],
+                       "properties": {"temperature": {"type": "number", "minimum": 0, "maximum": 2}}},
+        "timeout_segundos": {"type": "number", "exclusiveMinimum": 0, "maximum": 600}
+      }
+    },
+    "revisao_base": {"type": "string", "minLength": 1},
+    "alteracoes": {
+      "type": "array", "minItems": 1, "maxItems": 100,
+      "items": {
+        "type": "object", "required": ["pid", "antes", "depois", "contexto"],
+        "oneOf": [{"required": ["inicio", "fim"], "not": {"required": ["gids"]}},
+                  {"required": ["gids"], "not": {"anyOf": [{"required": ["inicio"]}, {"required": ["fim"]}]}}],
+        "properties": {
+          "pid": {"type": "integer", "minimum": 0},
+          "inicio": {"type": "integer", "minimum": 0},
+          "fim": {"type": "integer", "minimum": 0},
+          "gids": {"type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true,
+                   "items": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$", "maxLength": 128}},
+          "antes": {"type": "string"},
+          "depois": {"type": "string"},
+          "contexto": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

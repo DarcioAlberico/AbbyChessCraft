@@ -144,3 +144,5 @@ def test_na_janela_a_pagina_corrigida_no_ocr_ganha_aviso_e_se_recria(app, janela
     ws.aviso_de_origem.recriar.click()                 # a pergunta responde "sim" (fixture)
     assert "corrigido" in ws.editor.toPlainText()
     assert ws.aviso_de_origem.isHidden()
+    ws.sujo = False                                    # fechar sem a pergunta de gravar
+    edicao.close()

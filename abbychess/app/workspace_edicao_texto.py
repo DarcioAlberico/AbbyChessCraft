@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from typing import List, Optional
 from uuid import uuid4
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QImage, QTextCursor, QTextOption
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMainWindow, QMessageBox, QSplitter,
                                QStatusBar, QTextEdit, QVBoxLayout, QWidget)
@@ -817,6 +817,13 @@ class JanelaEdicaoTexto(QMainWindow):
         barras.menus_da_janela(self, self.workspace)
         self.workspace.salvamento_mudou.connect(self._titulo)
         self.resize(1500, 950)
+
+    def event(self, evento):
+        """De volta ao foco, a leitura pode ter mudado na janela do OCR: a página é relida."""
+        if evento.type() == QEvent.Type.WindowActivate:
+            self.workspace.aviso_de_origem.esquecer()
+            self.workspace.aviso_de_origem.conferir()
+        return super().event(evento)
 
     def _titulo(self, estado: str):
         marca = "● " if estado == "alterado" else ""

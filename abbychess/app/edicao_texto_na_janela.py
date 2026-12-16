@@ -17,6 +17,7 @@ from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_p
                                             importar_paginas)
 from abbychess import exportador_editorial as ee
 from abbychess import exportar
+from abbychess.pagina_mudada import revisao_da_leitura
 from abbychess.app.workspace_edicao_texto import JanelaEdicaoTexto
 
 log = logging.getLogger(__name__)
@@ -71,6 +72,7 @@ class EdicaoTextoNaJanela:
         janela.destroyed.connect(lambda: setattr(self, "_janela_edicao_texto", None))
         self._janela_edicao_texto = janela
         ws = janela.workspace
+        self._ler_a_revisao(ws)
         ws.origem_solicitada.connect(self._ir_para_origem_editorial)
         ws.corrigir_na_origem_solicitada.connect(self._corrigir_na_origem_editorial)
         ws.voltar_ocr_solicitado.connect(self._voltar_ao_ocr)
@@ -79,6 +81,12 @@ class EdicaoTextoNaJanela:
         ws.exportar_solicitado.connect(self._exportar_editorial)
         ws.recurso_criado.connect(lambda nome, dados: self._gravar_recursos({nome: dados}))
         janela.showMaximized()
+
+    def _ler_a_revisao(self, ws):
+        """A revisão da leitura de cada página, para o aviso de página mudada (M6)."""
+        if self.projeto is not None:
+            ws.ler_revisao = self._revisao_da_leitura
+            ws.aviso_de_origem.conferir()
 
     # ------------------------------------------------------------ importar
 
@@ -153,14 +161,26 @@ class EdicaoTextoNaJanela:
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            [extraida] = exportar.paginas_do_projeto(projeto, self.fonte, indices=[pid],
-                                                     opcoes=_opcoes_do_editorial())
+            extraida = self._pagina_da_leitura(pid)
             recursos: dict = {}
             elementos = elementos_da_pagina(project_id, extraida, recursos)
             self._gravar_recursos(recursos)
-            ws.substituir_pagina(pagina, elementos)
+            ws.aviso_de_origem.esquecer()
+            ws.substituir_pagina(pagina, elementos, revisao=revisao_da_leitura(extraida))
         finally:
             QApplication.restoreOverrideCursor()
+
+    def _pagina_da_leitura(self, pid: int):
+        [extraida] = exportar.paginas_do_projeto(self.projeto, self.fonte, indices=[pid],
+                                                 opcoes=_opcoes_do_editorial())
+        return extraida
+
+    def _revisao_da_leitura(self, pid: int):
+        """A revisão da página `pid` como a leitura a dá agora; None se ela não sai."""
+        try:
+            return revisao_da_leitura(self._pagina_da_leitura(pid))
+        except (ValueError, exportar.NadaParaExportar):
+            return None
 
     def _recurso_editorial(self, nome: str):
         pasta = self._pasta_de_recursos()

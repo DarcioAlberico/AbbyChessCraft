@@ -29,6 +29,7 @@ from abbychess.app import barras_editorial as barras
 from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import pagina_editorial as pe
+from abbychess.app.aviso_pagina_mudada import AvisoDePaginaMudada
 from abbychess.app.comandos_editorial import Busca, Caracteres, Insercao, Paragrafos
 from abbychess.app.extras_editorial import Impressao, Pincel, Tabelas
 from abbychess.app.widgets_editorial import (FUNDO_DA_MESA, BarraDeBusca, EditorRico,
@@ -123,6 +124,9 @@ class WorkspaceEdicaoTexto(QWidget):
         self.pincel = Pincel(self)
         self.tabelas = Tabelas(self)
         self.recursos_novos: dict = {}
+        #: A revisão da leitura de agora de uma página do livro (pid), dada por quem abre o
+        #: modo; sem ela, a página mudada não ganha aviso.
+        self.ler_revisao = None
         self._construir()
         self._carregar()
         self._atualizar_paineis()
@@ -175,6 +179,8 @@ class WorkspaceEdicaoTexto(QWidget):
         self._linha_da_mesa.addStretch(0)
         self._linha_da_mesa.addWidget(self.editor, 1)
         self._linha_da_mesa.addStretch(0)
+        self.aviso_de_origem = AvisoDePaginaMudada(self)
+        coluna.addWidget(self.aviso_de_origem)
         coluna.addWidget(self.mesa, 1)
         self.busca = BarraDeBusca(self)
         self.busca.hide()
@@ -255,6 +261,7 @@ class WorkspaceEdicaoTexto(QWidget):
         self._atualizar_pagina()
         self.atualizar_controles()
         self._atualizar_contagem()
+        self.aviso_de_origem.conferir()
         self._relogio_lento.start()
 
     def guardar_recurso(self, nome: str, dados: bytes):
@@ -765,9 +772,15 @@ class WorkspaceEdicaoTexto(QWidget):
 
     # ================================================================ trocar conteúdo de fora
 
-    def substituir_pagina(self, pagina: int, elementos: List[ElementoEditorial]):
-        """Os elementos da página trocados pelos de ``elementos`` (recriar do OCR)."""
+    def substituir_pagina(self, pagina: int, elementos: List[ElementoEditorial],
+                          revisao: Optional[str] = None):
+        """Os elementos da página trocados pelos de ``elementos`` (recriar do OCR); com a
+        ``revisao`` da leitura, ela passa a ser a da página."""
+        pid = self.pid_da_pagina(pagina)
+
         def mudar():
+            if revisao is not None and pid is not None:
+                self.documento.source_revision[pid] = revisao
             ini, fim = pe.faixa_da_pagina(self.documento, pagina)
             fora = {e.id for k, e in enumerate(self.documento.elements) if not ini <= k < fim}
             for e in elementos:

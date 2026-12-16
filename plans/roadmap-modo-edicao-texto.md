@@ -6,7 +6,7 @@ Versão 0.2, de 2026-12-13. Plano de execução da `docs/SPEC-modo-edicao-texto.
 
 ## Estado em 2026-12-16
 
-**A conferência de 2026-12-16 reabriu 17 itens.** Os itens voltam ao texto aceito em 13/12 (`27b9c849`): a marca de 13/12 tinha reescrito 48 deles com menos escopo e marcado os dois pontos de parada do usuário. Fica marcado o que a reescrita não estreitou. Reabre o que foi adiado na própria reescrita ou que a conferência num projeto real mostrou não cumprido, cada um com o motivo. Os próximos passos são o caminho único da exportação (Dec-ED6), o aviso de página mudada e a primeira abertura sem travar, trazidos do ramo `modo-edicao`.
+**A conferência de 2026-12-16 reabriu 16 itens.** Os itens voltam ao texto aceito em 13/12 (`27b9c849`): a marca de 13/12 tinha reescrito 48 deles com menos escopo e marcado os dois pontos de parada do usuário. Fica marcado o que a reescrita não estreitou. Reabre o que foi adiado na própria reescrita ou que a conferência num projeto real mostrou não cumprido, cada um com o motivo. Os próximos passos são o caminho único da exportação (Dec-ED6), o aviso de página mudada e a primeira abertura sem travar, trazidos do ramo `modo-edicao`.
 
 ### Estado em 2026-12-13
 
@@ -83,7 +83,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [x] `edicao/documento-editorial.json` com `schema_version`, `project_id`, `source_revision` por página, `styles` e `elements`.
 - [x] Os recursos em `edicao/recursos/`, sem binário em base64 no JSON.
 - [x] Gravação atômica, backup da versão anterior e validação antes de abrir.
-- [ ] Os comandos transacionais: inserir, apagar, mover, dividir, juntar e formatar, com o desfazer próprio. (Reaberto em 2026-12-16: dividir e juntar ficaram na tela (`app/comandos_editorial.py`), não no modelo sem Qt.)
+- [x] Os comandos transacionais: inserir, apagar, mover, dividir, juntar e formatar, com o desfazer próprio.
 - [x] A migração explícita por versão, que falha sem sobrescrever o original.
 
 **CA:** CA-ED3, CA-ED11, CA-ED12. **Pronto quando:** salvar e reabrir um documento sintético preserva estrutura, texto, estilos e origem.

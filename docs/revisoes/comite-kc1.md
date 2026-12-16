@@ -37,7 +37,7 @@
 
 **Como ler.**
 - **É exploratório.** O Seirawan já foi visto, e o `corpus_v2` não foi auditado.
-- **O alinhamento é sequencial na página inteira.** A §1 só aceita isso como exploratório; sem caixa de linha, ela pede a comparação flexível (FCA). Os 70 % de erro em prosa do Aagaard têm cara de desalinhamento, não de leitura: falta a FCA antes de qualquer tabela que decida.
+- **O alinhamento desta tabela é sequencial na página inteira.** A §1 só aceita isso como exploratório; sem caixa de linha, ela pede a comparação flexível (FCA). A FCA veio depois e está na seção abaixo: os 70 % do Aagaard **não** eram desalinhamento.
 - **No Seirawan a régua bate com 05/11:** 28 lances errados em 136, contra 26 em 135.
 - **O `m` de 5,6 % conta só marcas fortes.** Os "59 % de tokens marcados" de 05/11 incluíam o realce de confiança.
 - **Simplificação desta versão:** o erro conta na classe do token inteiro, não na do subtoken (§1), e o único motor é o programa.
@@ -77,16 +77,59 @@ O relatório está em `docs/medidas/2026-12-16-comite-inventario.json`, sem cami
 | Pixels iguais em classes diferentes | 90 grupos: o mesmo recorte com dois rótulos |
 | Quase duplicatas (pHash ≤ 2 na classe) | 553.259 a mais, e 1.116 componentes com mais de 2 % da classe |
 
+## A FCA e a deduplicação (ramo `comite-kc1-fca`)
+
+Pedido do usuário antes da KC2: "FCA e dedup antes".
+
+### A FCA na régua
+
+- **Como casa.** Cada linha da verdade casa com os trechos lidos que mais se parecem com ela, por caractere (não por palavra: uma linha de lances com erro em todo token ainda casa), em qualquer linha lida e em qualquer ordem. Gulosa, melhores pares primeiro, em até 3 passadas; uma palavra lida serve a uma linha só. Uma linha da referência às vezes é um parágrafo (até 80 palavras no `corpus_v2`) e junta muitos trechos.
+- **É o padrão.** `--alinhamento sequencial` continua para comparar, e o JSON diz qual foi (`"alinhamento"` no topo e em cada livro). A medida sequencial de 16/12 passou a `2026-12-16-motores-sequencial.json` e foi refeita no mesmo commit.
+- **Casar pela caixa** (o Seirawan tem `caixa_rel`) fica para depois.
+
+Medido no commit `bc50edf`, árvore limpa:
+
+| Livro | Lances | Errados FCA | Sequencial | Silenciosos FCA (seq.) | Prosa | Errados FCA | Sequencial | Inventados FCA (seq.) |
+|---|---|---|---|---|---|---|---|---|
+| Seirawan | 136 | 28 | 28 | 19 (19) | 1.879 | 204 | 190 | 56 (47) |
+| Aagaard | 77 | 28 | 28 | 21 (21) | 207 | 160 | 160 | 1 (1) |
+| Nunn | 55 | 23 | 23 | 21 (20) | 182 | 81 | 78 | 13 (12) |
+| Yusupov | 154 | 25 | 18 | 20 (15) | 391 | 106 | 89 | 29 (9) |
+| **Todos** | **422** | **104** | 97 | **81 (75)**: 19,2 % | 2.659 | **551** | 517 | 99 (69) |
+
+**O que isso diz.**
+- **A FCA não absolve o Aagaard.** Os 160 erros em 207 de prosa ficam iguais nos dois alinhamentos: não era desalinhamento. São faltas e espaços (51 e 70), ou seja, a leitura ou a referência; vale abrir a página antes da KC2.
+- **A FCA é um pouco mais dura** (+7 lances, +34 de prosa), quase toda no Yusupov, onde a linha da referência tem mediana de 3 palavras: uma linha curta casa com palavras soltas de outro lugar, e a ordem, que o sequencial usava, não ajuda mais. Nenhum dos dois decide sozinho; a FCA é o que a §1 pede.
+- **O lance silencioso fica em 19 %** nos quatro livros (17,8 % no sequencial). O `m` não muda (5,6 %).
+
+### A deduplicação no inventário
+
+- **Exata:** `copia_de` aponta o primeiro recorte com os mesmos pixels **na classe**. Os mesmos pixels noutra classe não são cópia: são `rotulo_em_conflito`.
+- **Quase:** os pares de pHash a até 2 (o índice multibloco de antes) só valem se a **diferença média dos pixels 32×32** for até 2,0 (`DIFERENCA_QUASE`). As componentes saem de um grafo esparso, por classe; `duplicata_de` aponta o primeiro da componente, e é o grupo de partição da KC2.
+- **Por que 2,0.** Medi antes: nos pares de mesmo pHash a diferença média tem mediana 3,4; em pares sorteados da mesma classe, 40. Até 2,0 ficam 44 % dos pares de mesmo pHash e 0,45 % dos sorteados.
+
+| Medida (manifesto `97dd8c4c…`, 82 s, 0 PNG relidos) | Valor |
+|---|---|
+| Cópias exatas na classe | **441.372 arquivos a mais**, em 29.572 grupos; **207.640 únicos** |
+| Pixels em mais de uma classe | 90 grupos, 1.581 recortes com rótulo em conflito |
+| Pares candidatos pelo pHash ≤ 2 | 4.546.909 |
+| Confirmados nos pixels | 934.115 |
+| **Quase duplicatas** | **41.029 a mais: sobram 166.611 recortes** |
+| Maior componente | 449 (`lower_e`, 7 % dos 6.051 únicos da classe), contra 27 mil no `lower_a` só pelo pHash |
+| Componentes com mais de 2 % da classe | 430, quase todas de classes pequenas |
+
+As 92 cópias exatas a menos que na primeira passada são os recortes repetidos noutra classe, que agora contam como conflito de rótulo.
+
 ## O que os números mudam no plano
 
 1. **A base é um terço do que parecia.** As cópias exatas parecem ser a sobreamostragem das classes gravada em disco. Isso precisa ser confirmado no core; os dias de cópia em massa são suspeitos. Deduplicar pelos pixels vem antes de qualquer partição (KD-2): uma cópia no treino e outra no teste é vazamento puro.
-2. **O pHash ≤ 2 não serve para quase duplicata de glifo.** O pHash de 8×8 frequências junta recortes diferentes da mesma letra: a componente do `lower_a` tem 27 mil. A quebra pela rodada, que a spec manda, não resolve isso. Proponho trocar por uma distância nos pixels 32×32 do cache, que já existe. Fica aberto para a KC2, com medida.
+2. **O pHash ≤ 2 não serve para quase duplicata de glifo.** O pHash de 8×8 frequências junta recortes diferentes da mesma letra: a componente do `lower_a` tem 27 mil. A quebra pela rodada, que a spec manda, não resolve isso. Trocado pela confirmação nos pixels 32×32 do cache (seção acima): sobram 166,6 mil recortes.
 3. **Sem livro no nome, a procedência é rodada ou grupo.** Os 80 % sem rodada (dias de cópia) dependem do grupo de estilo. A pureza passou a margem contra a rodada, mas a rodada só aproxima o livro. G0 continua no risco que a spec previu.
 4. **Os 90 recortes com dois rótulos** entram na fila de rótulos errados (KD-3, KC4).
 
 ## O que ficou aberto
 
-- **A FCA (comparação flexível)** na régua, antes de qualquer tabela que decida. Hoje o alinhamento é sequencial na página.
+- **Casar pela caixa** no Seirawan (a FCA casa pelo texto) e **abrir o Aagaard**: a prosa erra igual nos dois alinhamentos.
 - **O erro por subtoken**, e os outros motores (Tesseract), quando a L-2 chegar.
 - **A catraca** com os gabaritos continua sem rodar nesta máquina, e o `corpus_v2/` de `verdade` não está aqui. A régua usou o `corpus_v2` do core, que é o mesmo.
 - **Refazer a estimativa dos marcos:** está abaixo.

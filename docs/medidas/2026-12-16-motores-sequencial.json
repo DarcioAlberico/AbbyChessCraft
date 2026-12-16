@@ -1,7 +1,7 @@
 {
  "data": "2026-12-16",
  "ambiente": {
-  "commit": "cfcb011fc",
+  "commit": "bc50edf25",
   "arvore_suja": false,
   "arquivos_sujos": [],
   "commit_do_core": "244e23a09b41942d75365d3439caaf3488082aa8",
@@ -21,6 +21,7 @@
    "seirawan": {
     "paginas": 7,
     "letras": "pt",
+    "alinhamento": "sequencial",
     "classes": {
      "lance": {
       "n": 136,
@@ -119,6 +120,7 @@
    "aagaard": {
     "paginas": 1,
     "letras": "KQRBN",
+    "alinhamento": "sequencial",
     "classes": {
      "lance": {
       "n": 77,
@@ -217,6 +219,7 @@
    "nunn": {
     "paginas": 1,
     "letras": "KQRBN",
+    "alinhamento": "sequencial",
     "classes": {
      "lance": {
       "n": 55,
@@ -315,6 +318,7 @@
    "yusupov": {
     "paginas": 2,
     "letras": "KQRBN",
+    "alinhamento": "sequencial",
     "classes": {
      "lance": {
       "n": 154,
@@ -509,6 +513,6 @@
   }
  },
  "so_gabarito": false,
- "alinhamento": "sequencial, na página inteira: exploratório (sem caixa de linha, a §1 pede a comparação flexível)",
+ "alinhamento": "sequencial",
  "exploratorio": "Seirawan já visto; corpus_v2 sem auditoria: não aprova alvo"
 }

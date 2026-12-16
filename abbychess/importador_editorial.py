@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import MutableMapping, Sequence
 from uuid import NAMESPACE_URL, uuid5
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
+from abbychess.campos_editoriais import campos_de, classe_de
 from abbychess.edicao_fase_zero import revisoes_das_paginas, texto_da_pagina  # noqa: F401
 from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial, novo_documento
 from abbychess.modelo_editorial import salvar
@@ -43,6 +44,7 @@ def importar_paginas(project_id: str, paginas: Sequence[PaginaExtraida],
     paginas = list(paginas)
     documento = novo_documento(project_id, revisoes_das_paginas(paginas))
     for pagina in paginas:
+        documento.paginas_de_origem[pagina.numero] = campos_de(pagina, sem={"blocos"})
         for elemento in elementos_da_pagina(project_id, pagina, recursos):
             documento.inserir(elemento)
         if pagina is not paginas[-1]:
@@ -126,7 +128,8 @@ def _paragrafo(eid, pagina, indice, bloco: Paragrafo, _recursos=None) -> Element
         trechos = _trechos(valor)
         if trechos:
             props[chave] = trechos
-    return ElementoEditorial(tipo, eid, props, estilo=estilo, origem=origem)
+    return ElementoEditorial(tipo, eid, props, estilo=estilo, origem=origem,
+                             metadados=_campos(bloco))
 
 
 def _figura(eid, pagina, _indice, bloco: Figura, recursos=None) -> ElementoEditorial:
@@ -137,12 +140,18 @@ def _figura(eid, pagina, _indice, bloco: Figura, recursos=None) -> ElementoEdito
         recursos[nome] = bloco.png
         props["resource"] = nome
     return ElementoEditorial("diagram" if bloco.fen else "image", eid, props,
-                             origem={"pid": pagina.numero, "kind": "ocr"})
+                             origem={"pid": pagina.numero, "kind": "ocr"},
+                             metadados=_campos(bloco))
 
 
 def _tabela(eid, pagina, _indice, bloco: Tabela, _recursos=None) -> ElementoEditorial:
     return ElementoEditorial("table", eid, {"rows": [list(row) for row in bloco.linhas]},
                              origem={"pid": pagina.numero, "kind": "ocr"})
+
+
+def _campos(bloco) -> dict:
+    """O bloco inteiro, para a exportação pela árvore devolvê-lo como a leitura o deu."""
+    return {"campos": campos_de(bloco), "classe": classe_de(bloco)}
 
 
 _CONVERSORES = ((Paragrafo, _paragrafo), (Figura, _figura), (Tabela, _tabela))

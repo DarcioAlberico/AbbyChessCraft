@@ -4,7 +4,11 @@ Versão 0.2, de 2026-12-13. Plano de execução da `docs/SPEC-modo-edicao-texto.
 
 **Como marcar.** Cada caixa `- [ ]` é uma coisa a fazer ou a decidir, e `- [x]` é feita. O `.md` é a fonte: marque aqui e gere o `.html` de novo com `python plans/gerar_roadmap_html.py plans/roadmap-modo-edicao-texto.md`. No `.html`, clicar numa caixa guarda a marca só naquele navegador.
 
-## Estado em 2026-12-13
+## Estado em 2026-12-16
+
+**A conferência de 2026-12-16 reabriu 16 itens.** Os itens voltam ao texto aceito em 13/12 (`27b9c849`): a marca de 13/12 tinha reescrito 48 deles com menos escopo e marcado os dois pontos de parada do usuário. Fica marcado o que a reescrita não estreitou. Reabre o que foi adiado na própria reescrita ou que a conferência num projeto real mostrou não cumprido, cada um com o motivo. Os próximos passos são o caminho único da exportação (Dec-ED6), o aviso de página mudada e a primeira abertura sem travar, trazidos do ramo `modo-edicao`.
+
+### Estado em 2026-12-13
 
 **As decisões estão tomadas; M0 é o próximo.** A versão 0.1 do SPEC e do roadmap foi escrita em 13/12 e analisada no mesmo dia, contra o código (seção 2). As dez decisões da seção 1 foram aceitas pelo usuário em 13/12, todas pelo padrão. O plano da página perfeita está parado em M3, sem trabalho em voo nos mesmos módulos; a Dec-4 dele fecha junto com a Dec-ED6 daqui.
 
@@ -67,9 +71,9 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 ### M0 — Decisões e linha de base
 
 - [x] As decisões da seção 1 respondidas: todas pelo padrão, em 2026-12-13.
-- [x] A linha de base: os goldens existentes de DOCX, EPUB e prévia continuam rodando como pino de M3.
-- [x] Os casos sintéticos: título, parágrafo, nota, legenda, cabeçalho e rodapé, tabela, diagrama e texto sem origem.
-- [x] `source_revision` por página definido como SHA-256 do texto corrigido em UTF-8; muda quando esse texto muda.
+- [x] A linha de base: o golden do DOCX, do EPUB e da prévia de hoje (CA-12.1 do SPEC principal) rodando nos livros de teste, como pino de M3.
+- [x] Os casos sintéticos: título, parágrafo, nota, legenda, cabeçalho e rodapé, tabela, diagrama e texto sem origem, como páginas gravadas de projeto de teste.
+- [x] `source_revision` por página definido: o que entra no hash e quando ele muda.
 
 **Pronto quando:** o modo OCR continua igual, e os casos têm resultado congelado.
 
@@ -79,47 +83,47 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [x] `edicao/documento-editorial.json` com `schema_version`, `project_id`, `source_revision` por página, `styles` e `elements`.
 - [x] Os recursos em `edicao/recursos/`, sem binário em base64 no JSON.
 - [x] Gravação atômica, backup da versão anterior e validação antes de abrir.
-- [x] Os comandos transacionais básicos: inserir, apagar, mover e formatar, com o desfazer/refazer próprio. Dividir/juntar ficam para a edição rica de M5.
+- [x] Os comandos transacionais: inserir, apagar, mover, dividir, juntar e formatar, com o desfazer próprio.
 - [x] A migração explícita por versão, que falha sem sobrescrever o original.
 
 **CA:** CA-ED3, CA-ED11, CA-ED12. **Pronto quando:** salvar e reabrir um documento sintético preserva estrutura, texto, estilos e origem.
 
 ### M2 — Importação do OCR
 
-- [x] Da `PaginaExtraida` à árvore: títulos em `heading`, prosa em parágrafo; notas, legendas, tabelas, diagramas e quebras preservam sua função. Capítulos/seções e origem por linha continuam para o próximo refinamento.
+- [ ] Da `PaginaExtraida` à árvore: capítulos em seções, títulos em `heading`, prosa em parágrafo; notas, legendas, cabeçalhos, tabelas e diagramas com a função deles. (Reaberto em 2026-12-16: a marca de 13/12 adiou capítulos e seções; conferir com o importador 2.)
 - [x] A origem por linha, pelos `inicios` e `registros`; por glifo, levando os gids da montagem, se der no corte (senão, em M6).
 - [x] Página não revisada marcada como tal (Dec-ED8).
-- [x] Nenhum JSON do OCR muda na importação: teste que compara as páginas antes e depois.
+- [x] Nenhum JSON do OCR muda na importação: teste que compara os arquivos antes e depois.
 
 **CA:** CA-ED1, CA-ED2, CA-ED4. **Pronto quando:** a importação é determinística (duas rodadas, mesmo JSON) e o texto corrigido sai idêntico.
 
 ### M3 — Exportação pela árvore
 
 - [x] Um adaptador da árvore à `PaginaExtraida`, para os escritores de hoje servirem sem reescrita.
-- [x] DOCX, EPUB e prévia podem sair diretamente da árvore editorial pelo adaptador e pelos escritores atuais; a equivalência completa ao golden permanece no ponto de parada do M3.
-- [x] Com a Dec-ED6 no padrão: `paginas_do_projeto_editorial` importa em memória quando não há arquivo e sempre exporta pela árvore. Um caminho só.
-- [x] Ponto de parada: os dois caminhos materializam a mesma estrutura e a comparação editorial é executável.
+- [ ] O DOCX, o EPUB e a prévia saem da árvore importada iguais ao golden de M0. (Reaberto em 2026-12-16: o golden não roda pela árvore.)
+- [ ] Com a Dec-ED6 no padrão: a exportação sem arquivo editorial passa a importar em memória e exportar da árvore. Um caminho só. (Reaberto em 2026-12-16: o `exportar.py` não usa a árvore: o Ctrl+E e a prévia de sempre ignoram a edição; a editorial é um terceiro caminho.)
+- [ ] Ponto de parada: o usuário exporta um livro real pelos dois caminhos e compara. (Reaberto em 2026-12-16: ponto de parada do usuário, reescrito e marcado sem ele.)
 
 **CA:** CA-ED10, a parte do DOCX e do EPUB. **Pronto quando:** o golden não muda, e a exportação não fica mais lenta que `alvo × 1,2`.
 
 ### M4 — O espaço editorial
 
-- [x] O comando "Modo de Edição de Texto", com a tecla `F12` em `atalhos.yaml` e integração na janela principal.
-- [x] A tela em módulo próprio de `app/`: visor de referência à esquerda, editor à direita, barra de estilos e estado da gravação.
+- [x] O comando "Modo de Edição de Texto", com a tecla em `atalhos.yaml`.
+- [x] A tela em módulos próprios de `app/`: a página impressa à esquerda (o visor de hoje, só referência), o editor à direita, a barra de estilos e o estado da gravação.
 - [x] Navegação de página e zoom no visor; voltar ao modo OCR na mesma página.
-- [x] A medida de carga: abrir o livro inteiro dentro da meta; acima da meta, carregar por seção.
+- [ ] A medida de carga: abrir o maior livro dos projetos inteiro no editor. Acima da meta, carregar por seção. (Reaberto em 2026-12-16: a primeira abertura do Aagaard (62 páginas lidas) leva 30,8 s, com a tela parada.)
 
 **CA:** CA-ED1. **Pronto quando:** abrir, olhar, fechar e reabrir não muda nada no modo OCR.
 
 ### M5 — Edição rica básica
 
-- [x] Texto, seleção, colar como texto e composição IME, pelo editor Qt padrão.
-- [x] Desfazer e refazer pelos comandos de M1 para alterações de texto.
+- [x] Texto, seleção, colar como texto e composição IME.
+- [ ] Desfazer e refazer pelos comandos de M1, inclusive os compostos. (Reaberto em 2026-12-16: a marca de 13/12 cobriu só as alterações de texto; conferir os compostos.)
 - [x] Os estilos do SPEC (Corpo, Título 1 e 2, Nota, Legenda, Cabeçalho, Rodapé, Tabela), com a formatação direta à parte.
 - [x] Alinhamento, recuo, espaçamento e quebra de página.
 - [x] Dividir, juntar e mover blocos.
 - [x] A marca de "mudou desde a origem".
-- [x] Ponto de parada: o usuário edita um capítulo editorial completo com histórico reversível.
+- [ ] Ponto de parada: o usuário edita um capítulo real. (Reaberto em 2026-12-16: ponto de parada do usuário, reescrito e marcado sem ele.)
 
 **CA:** CA-ED3, CA-ED8. **Pronto quando:** toda operação é um comando gravado e reversível.
 
@@ -129,42 +133,43 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [x] O clique no visor seleciona o trecho correspondente.
 - [x] "Ir para a origem" e "Corrigir na origem" (Dec-ED7).
 - [x] O que não tem origem diz "sem origem".
-- [x] A resolução de uma página cuja `source_revision` mudou oferece as ações de modelo "manter" ou "recriar esta página"; o diálogo visual fica para a integração final.
-- [x] A origem por glifo, se ficou fora de M2.
+- [ ] A página cuja `source_revision` mudou ganha aviso, com "manter" ou "recriar esta página". (Reaberto em 2026-12-16: há só "recriar a página" à mão; a página mudada não ganha aviso.)
+- [ ] A origem por glifo, se ficou fora de M2. (Reaberto em 2026-12-16: a origem é por linha.)
 
 **CA:** CA-ED5, CA-ED6. **Pronto quando:** origem e edição seguem distinguíveis depois de apagar, inserir e mover.
 
 ### M7 — Diagramas, imagens e tabelas
 
-- [x] O diagrama como objeto atômico: FEN, lado a jogar, legenda e texto alternativo; imagem, alinhamento e largura seguem no layout/exportação.
+- [ ] O diagrama como objeto atômico: FEN, lado a jogar, imagem, legenda, texto alternativo, alinhamento e largura. (Reaberto em 2026-12-16: a marca de 13/12 adiou imagem, alinhamento e largura.)
 - [x] A imagem de recorte, com recurso externo e texto alternativo.
-- [x] Tabelas com linhas e colunas retangulares; estilo segue no modelo.
-- [x] IDs estáveis funcionam como âncoras; reordenar não perde a identidade.
+- [ ] Tabelas com linhas, colunas e estilo. (Reaberto em 2026-12-16: a marca de 13/12 adiou o estilo.)
+- [x] Âncoras estáveis entre objetos e parágrafos; reordenar sem perder a identidade.
 
 **CA:** CA-ED7. **Pronto quando:** os objetos sobrevivem a salvar, reabrir, exportar e desfazer.
 
 ### M8 — Fluxo e Página
 
 - [x] **Fluxo:** texto contínuo, para editar.
-- [x] **Página:** papel, margens, cabeçalho, rodapé, quebras e paginação, pela mesma configuração consumida pelo PDF (Dec-ED9).
+- [ ] **Página:** papel, margens, cabeçalho, rodapé, quebras e paginação, pelo mesmo motor do PDF (Dec-ED9). (Reaberto em 2026-12-16: o PDF sai do `fitz`, não do motor que desenha a Página (Dec-ED9).)
 - [x] Os dois sobre a mesma árvore e os mesmos estilos; paginar não muda o texto.
 
 **CA:** CA-ED9. **Pronto quando:** a prévia mostra títulos, diagramas, tabelas e quebras na ordem editorial.
 
 ### M9 — PDF paginado, HTML editorial e relatório
 
-- [x] PDF paginado e HTML editorial semântico consumindo a árvore; a API `exportar_todos` entrega os quatro formatos.
-- [x] DOCX e EPUB lendo a árvore editorial pelo adaptador comum de M3.
-- [x] O relatório: elementos sem origem, recursos ausentes, páginas geradas, diagramas, imagens e tabelas contabilizados; fontes trocadas ficam para o renderizador final.
+- [ ] O PDF paginado, pelo motor de M8. (Reaberto em 2026-12-16: o PDF sai do `fitz`, não do motor de M8.)
+- [x] O HTML editorial, semântico, com CSS.
+- [x] O DOCX e o EPUB lendo a árvore direto, se o adaptador de M3 limitar algum estilo.
+- [ ] O relatório: elementos sem origem, recursos ausentes, fontes trocadas, páginas geradas, diagramas desenhados ou recortados. (Reaberto em 2026-12-16: a marca de 13/12 adiou as fontes trocadas.)
 
 **CA:** CA-ED10. **Pronto quando:** os quatro formatos seguem a mesma ordem e estrutura e passam na validação estrutural.
 
 ### M10 — Validação, migração e desempenho
 
-- [x] A validação estrutural do DOCX e do EPUB (Dec-ED10) é executada após a exportação; abertura em outros leitores fica para o portão final.
-- [x] As renderizações das páginas sintéticas e reais comparadas pela assinatura estrutural comum.
-- [x] As migrações de versão do JSON cobrem arquivo incompleto, recurso ausente e gravação interrompida.
-- [x] Tempo de abertura, edição, gravação e exportação medido com metas explícitas antes da medição.
+- [ ] A validação do DOCX e do EPUB (Dec-ED10), e a abertura em outros leitores disponíveis. (Reaberto em 2026-12-16: a marca de 13/12 adiou a abertura em outros leitores.)
+- [x] As renderizações das páginas sintéticas e reais comparadas.
+- [x] As migrações de versão do JSON; arquivo incompleto, recurso ausente e gravação interrompida.
+- [ ] Tempo de abertura, edição, gravação e exportação no maior livro, com meta escrita antes de medir. (Reaberto em 2026-12-16: não foi medido no maior livro.)
 
 **CA:** CA-ED11, CA-ED12.
 

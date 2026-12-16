@@ -15,9 +15,10 @@ Nada é trocado sozinho, e lance nenhum é comparado: só as linhas com prosa v�
 `camada.opinioes` não opina na palavra com glifo de lance.
 
 O Gemma roda no Ollama (`ollama serve`, em http://127.0.0.1:11434), fora do programa: o
-pedido é HTTP, sem dependência nova. Na máquina de 16 GB e GTX 750 de 4 GB o modelo roda
-quase todo na CPU, então só pergunta quem pede (o botão da verificação), em segundo plano,
-e cada recorte já lido fica em `<projeto>/gemma.json`, para não perguntar de novo.
+pedido é HTTP, sem dependência nova. Na máquina de 32 GB e RTX 5060 de 8 GB o modelo
+divide a GPU com o LM Studio e o treino do comitê, então só pergunta quem pede (o botão da
+verificação), em segundo plano, e cada recorte já lido fica em `<projeto>/gemma.json`, para
+não perguntar de novo.
 
 O Gemma não sabe onde está cada palavra. As coordenadas saem do alinhamento da leitura dele
 com as palavras do OCR do mesmo recorte (`alinhar`): o par que o alinhamento não garante

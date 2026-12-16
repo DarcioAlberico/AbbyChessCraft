@@ -6,7 +6,7 @@ Plano de execução da `docs/SPEC-ocr-comite.md` (0.2). Base: `6a5ca72c` (`main`
 
 ## Estado em 2026-12-16
 
-**KC0 em parte (2026-12-16), no ramo `comite-kc0`; registro em `docs/revisoes/comite-kc0.md`.** A Dec-K0 está aplicada: os 51.435 arquivos de livro saíram do git e do histórico, o repositório de antes é `AbbyChessCraft-arquivo-2` (privado) e o público é novo, com os hashes trocados (mapa no backup de 16/12); os hashes `48fa5c25` e `6a5ca72c` citados aqui são da história antiga. Falta o que pede a máquina da RTX 5060 (o `.venv-treino`, o `conferir_gpu.py` passando, o recadastro): a sessão rodou numa GTX 750. Spec 0.2 e roadmap 0.2, depois de cinco revisões. As conversas com o Google AI Mode foram lidas (spec §0.1): a mais importante é a última, em que o usuário diz que os glifos estão bons e que o problema é o texto normal. Por isso os leitores de linha estão no caminho principal (KC8), não no fim.
+**KC1 feita e KC0 em parte (2026-12-16), nos ramos `comite-kc1` e `comite-kc0`; registros em `docs/revisoes/comite-kc0.md` e `comite-kc1.md`.** A KC1 achou que **441 mil dos 649 mil recortes são cópias exatas** (sobram ~207,5 mil únicos), que nenhum nome traz o livro e que o pHash ≤ 2 não serve para quase duplicata de glifo. A Dec-K0 está aplicada: os 51.435 arquivos de livro saíram do git e do histórico, o repositório de antes é `AbbyChessCraft-arquivo-2` (privado) e o público é novo, com os hashes trocados (mapa no backup de 16/12); os hashes `48fa5c25` e `6a5ca72c` citados aqui são da história antiga. Falta o que pede a máquina da RTX 5060 (o `.venv-treino`, o `conferir_gpu.py` passando, o recadastro): a sessão rodou numa GTX 750. Spec 0.2 e roadmap 0.2, depois de cinco revisões. As conversas com o Google AI Mode foram lidas (spec §0.1): a mais importante é a última, em que o usuário diz que os glifos estão bons e que o problema é o texto normal. Por isso os leitores de linha estão no caminho principal (KC8), não no fim.
 
 **A Dec-K0 foi respondida (a) e aplicada em 2026-12-16.** O commit `48fa5c25` tinha posto no repositório público texto de livro (`training_data_linhas/`) e recortes de diagrama, contra a Dec-1; os dados moram agora em `%LOCALAPPDATA%\AbbyChessCraft\comite\training_data\`.
 
@@ -16,7 +16,7 @@ Plano de execução da `docs/SPEC-ocr-comite.md` (0.2). Base: `6a5ca72c` (`main`
 
 | Marco | O que você passa a ter | Fases | Sessões | Seu tempo | Estado |
 |---|---|---|---|---|---|
-| **M1. Sei quanto o modelo de hoje vale** | A régua de token funcionando; o inventário dos 647 mil recortes (livro, duplicatas, esticados, rótulos do modelo); um número honesto da CNN atual em páginas que ela nunca viu | KC0, KC1, KC2 | 5 a 7 | Dec-K0; restaurar o backup dos gabaritos; **Dec-K5: 12 a 25 h** de conferência de páginas | KC0 em parte |
+| **M1. Sei quanto o modelo de hoje vale** | A régua de token funcionando; o inventário dos 647 mil recortes (livro, duplicatas, esticados, rótulos do modelo); um número honesto da CNN atual em páginas que ela nunca viu | KC0, KC1, KC2 | 5 a 7 | Dec-K0; restaurar o backup dos gabaritos; **Dec-K5: 12 a 25 h** de conferência de páginas | KC1 feita; KC0 em parte |
 | **M2. Cinco leitores de glifo treinados aqui** | Cinco modelos ONNX diferentes, com cartão e número cada um, e a prova de que erram em lugares diferentes | KC3, KC4, KC5, KC6 | 7 a 11, mais 1 a 2 noites de GPU | Dec-K4, Dec-K6, Dec-K8: ~1,5 h; ponto de parada G1 | Não começado |
 | **M3. O comitê e o leitor de linha acham os erros que a fila de hoje deixa passar** | O voto, o escore e os leitores de linha, medidos fora do app: quanto erro silencioso some com o mesmo número de marcas, em Prosa e em Lance | KC7, KC8, KC9 | 6 a 8, mais 1 noite de GPU | Dec-K1, Dec-K2, Dec-K3; ponto de parada G2 | Não começado |
 | **M4. Os votos na tela** | As marcas do comitê na janela, em verde, amarelo e vermelho; o modo **Comitê**; os votos na Linha; Ctrl+1 a 5 | KC10, KC11 | 5 a 6 | 200 glifos em uso real; 10 min de teclado | Não começado |
@@ -66,11 +66,11 @@ Pronto quando: `conferir_gpu.py` passa; a Dec-K0 está aplicada; registro `comit
 
 Contexto: spec KM-0, KD-1.
 
-- [ ] **`ferramentas/medir_motores.py`** (a R-1 da página perfeita, item 2 do PP2) e CA-KM0.1.
-- [ ] **`ferramentas/comite/inventario.py`**: leitura única dos PNG em 4 processos, cache de pixels, manifesto com `esticado`, `origem_do_rotulo`, livro, rodada ou grupo.
-- [ ] **Procedência** pelas quatro fontes de KD-1 (nome `pNNNN_c`, rodadas de coleta por `mtime`, `proveniencia_recusada.json`, grupo por estilo) e a **pureza do agrupamento** contra o que tem procedência.
-- [ ] **Duplicatas** por índice multi-bloco dentro da classe.
-- [ ] **Relatório** (CA-KD1.2) em `docs/medidas/AAAA-MM-DD-comite-inventario.json`; **CA-KD1.1** e **CA-KD1.3** em teste.
+- [x] **`ferramentas/medir_motores.py`** (a R-1 da página perfeita, item 2 do PP2) e CA-KM0.1. Os 395 de 05/11 reproduzidos pela regra de então; 422 por `classificar_token`, com a diferença explicada. Falta a FCA antes de tabela que decida.
+- [x] **`ferramentas/comite/inventario.py`**: leitura única dos PNG em 4 processos, cache de pixels, manifesto com `esticado`, `origem_do_rotulo`, livro, rodada ou grupo.
+- [x] **Procedência** pelas quatro fontes de KD-1 (nome `pNNNN_c`, rodadas de coleta por `mtime`, `proveniencia_recusada.json`, grupo por estilo) e a **pureza do agrupamento** contra o que tem procedência.
+- [x] **Duplicatas** por índice multi-bloco dentro da classe. As exatas são 441 mil; o pHash ≤ 2 junta letras diferentes e fica para trocar na KC2.
+- [x] **Relatório** (CA-KD1.2) em `docs/medidas/AAAA-MM-DD-comite-inventario.json`; **CA-KD1.1** e **CA-KD1.3** em teste.
 
 Pronto quando: a régua reproduz os números da página perfeita, e o relatório do inventário está no registro. **Medir aqui o tempo de KC0 e KC1 e refazer a estimativa dos marcos.**
 

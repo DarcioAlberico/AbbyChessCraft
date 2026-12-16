@@ -122,3 +122,14 @@ def test_sem_edicao_a_exportacao_nao_muda(tmp_path, projeto):
     (tmp_path / "ocr").mkdir()
     assert forma_do_docx(destino) == _formas(tmp_path / "ocr", opcoes, paginas)["docx"]
     assert not (projeto.pasta / "edicao").exists(), "exportar não grava a edição"
+
+
+def test_a_pagina_que_a_edicao_nao_tem_sai_da_leitura(tmp_path, projeto):
+    """A edição foi criada quando a página ainda não estava lida: ela entra pela leitura,
+    pela mesma árvore, em vez de sumir do livro exportado."""
+    from abbychess.modelo_editorial import novo_documento
+    salvar(novo_documento(projeto.pasta.name), projeto.pasta / "edicao" / "documento-editorial.json",
+           backup=False)
+    destino = tmp_path / "livro.txt"
+    ex.exportar(projeto, destino)
+    assert "Depois do diagrama." in forma_do_txt(destino)

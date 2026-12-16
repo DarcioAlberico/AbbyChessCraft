@@ -47,6 +47,8 @@ from abbychess import tabelas as tb
 from abbychess import links_de_analise
 from abbychess import pagina as pg
 from abbychess import sequencia as sq
+from abbychess import exportador_editorial as ee
+from abbychess.importador_editorial import importar_paginas
 from abbychess.diagramas import DiagramaLido, para_caixas
 from abbychess.layout import OrdemDeLeitura
 from abbychess.leitor import FONTE_MANUAL
@@ -275,6 +277,52 @@ def paginas_do_projeto(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDePagina
     _passadas_do_livro(paginas, nativas, opcoes)
     _paginas_no_relatorio(relatorio, projeto, paginas, estados, nativas)
     return paginas
+
+
+ARQUIVO_EDITORIAL = Path("edicao") / "documento-editorial.json"
+
+
+def paginas_para_exportacao(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDePaginas], *,
+                            pedido: Pedido, progresso: Optional[Progresso] = None,
+                            relatorio: Optional[Relatorio] = None) -> List[PaginaExtraida]:
+    """As páginas que a exportação e a prévia escrevem, sempre pela árvore editorial (Dec-ED6).
+
+    Com `edicao/documento-editorial.json`, saem dele: o que foi editado no modo de edição chega
+    ao arquivo. Sem ele, a leitura corrente é importada em memória e volta pela mesma árvore, sem
+    gravar nada; o golden (CA-12.1) prova que esse livro não muda."""
+    relatorio = relatorio if relatorio is not None else Relatorio()
+    caminho = Path(projeto.pasta) / ARQUIVO_EDITORIAL
+    if caminho.is_file():
+        return _paginas_da_edicao(projeto, caminho, pedido, progresso, relatorio)
+    paginas = paginas_do_projeto(projeto, fonte, pedido.indices, progresso=progresso,
+                                 opcoes=pedido.opcoes, relatorio=relatorio, pedido=pedido)
+    recursos: dict = {}
+    documento = importar_paginas(Path(projeto.pasta).name, paginas, recursos)
+    return ee.paginas_do_documento(documento, recursos)
+
+
+def _paginas_da_edicao(projeto: ProjetoDeLivro, caminho: Path, pedido: Pedido,
+                       progresso: Optional[Progresso], relatorio: Relatorio
+                       ) -> List[PaginaExtraida]:
+    """As páginas do pedido na edição gravada. Sem as margens pedidas, o cabeçalho e o rodapé
+    saem, como saem da leitura."""
+    alvo = set(pedido.alvo())
+    paginas = [p for p in ee.paginas_da_edicao(caminho) if p.numero in alvo]
+    if not paginas:
+        raise NadaParaExportar("Nenhuma página do pedido está na edição do livro.")
+    if not pedido.opcoes.manter_margens:
+        _sem_margens(paginas)
+    for feitas in range(1, len(paginas) + 1 if progresso else 1):
+        progresso(feitas, len(paginas))
+    estados = {i: r.get("estado") for i, r in projeto.resumo.do_livro().items()}
+    _paginas_no_relatorio(relatorio, projeto, paginas, estados, {})
+    return paginas
+
+
+def _sem_margens(paginas: Sequence[PaginaExtraida]) -> None:
+    for pagina in paginas:
+        pagina.blocos = [b for b in pagina.blocos
+                         if getattr(b, "papel", "") not in ("header", "footer")]
 
 
 def _caminhos_das_paginas(projeto: ProjetoDeLivro, pedido: Pedido, camada: str,
@@ -779,8 +827,8 @@ def previa(projeto: ProjetoDeLivro, formato: str, indices: Optional[Iterable[int
         texto = pgn_do_livro(projeto, indices, relatorio, opcoes)
         return pv.html_do_texto(texto, relatorio.texto().splitlines(), titulo, idioma), relatorio
     fonte = pg.fonte_do_projeto(projeto)
-    paginas = paginas_do_projeto(projeto, fonte, indices, progresso=progresso, opcoes=opcoes,
-                                 relatorio=relatorio, pedido=pedido)
+    paginas = paginas_para_exportacao(projeto, fonte, progresso=progresso, relatorio=relatorio,
+                                      pedido=pedido)
     linhas = relatorio.texto().splitlines()
     if formato == "txt":                        # o TXT como ele sai, não o livro formatado
         texto = texto_do_livro(paginas[:pv.LIMITE], marcas_de_pagina=opcoes.marcas_de_pagina)
@@ -836,8 +884,8 @@ def _exportar_as_paginas(projeto: ProjetoDeLivro, caminho: Path, formato: str, p
     """O TXT, o DOCX e o EPUB: das páginas do projeto, pelas opções do pedido."""
     opcoes = pedido.opcoes
     fonte = pg.fonte_do_projeto(projeto)
-    paginas = paginas_do_projeto(projeto, fonte, pedido.indices, progresso=progresso,
-                                 opcoes=opcoes, relatorio=relatorio, pedido=pedido)
+    paginas = paginas_para_exportacao(projeto, fonte, progresso=progresso, relatorio=relatorio,
+                                      pedido=pedido)
     idioma = pedido.idioma_do_arquivo
     if formato == "txt":
         _gravar_texto(caminho, texto_do_livro(paginas, marcas_de_pagina=opcoes.marcas_de_pagina))

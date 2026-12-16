@@ -3,11 +3,11 @@ from __future__ import annotations
 import html
 import fitz
 import base64
-from collections import defaultdict
 from pathlib import Path
 from typing import Mapping
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 from abbychess import exportar
+from abbychess import campos_editoriais as ce
 from abbychess import formatacao_editorial as fe
 from abbychess.marcacao import trechos_marcados
 from abbychess.escritor_docx import conferir as conferir_docx
@@ -21,19 +21,49 @@ from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial, do
 
 def paginas_do_documento(documento: DocumentoEditorial,
                          recursos: Mapping[str, bytes] | None = None) -> list[PaginaExtraida]:
-    """Materializa a árvore no intermediário comum dos exportadores atuais."""
+    """Materializa a árvore no intermediário comum dos exportadores atuais: cada página com o
+    número do livro e os campos que a leitura deu (`paginas_de_origem`), e cada bloco como a
+    leitura o deu, com o que o editor mudou por cima."""
     recursos = recursos or {}
-    grupos: dict[int, list] = defaultdict(list)
-    pagina = 0
+    grupos, quebras = _grupos_por_pagina(documento)
+    paginas = []
+    for indice, elementos in enumerate(grupos):
+        numero = _numero_da_pagina(indice, elementos, quebras)
+        blocos = [bloco for bloco in (_bloco(e, recursos) for e in elementos) if bloco is not None]
+        campos = documento.paginas_de_origem.get(numero, {})
+        paginas.append(ce.construir(PaginaExtraida, campos, numero=numero, blocos=blocos))
+    return paginas
+
+
+def _grupos_por_pagina(documento: DocumentoEditorial):
+    """Os elementos de cada página, entre as quebras, e o pid que cada quebra fecha."""
+    grupos: list[list[ElementoEditorial]] = [[]]
+    quebras: list[int | None] = []
     for elemento in documento.elements:
         if elemento.tipo == "page_break":
-            pagina += 1
-            continue
-        bloco = _bloco(elemento, recursos)
-        if bloco is not None:
-            grupos[pagina].append(bloco)
-    ultima = max(grupos, default=0)
-    return [PaginaExtraida(numero=i, blocos=grupos.get(i, [])) for i in range(ultima + 1)]
+            quebras.append(elemento.metadados.get("source_pid"))
+            grupos.append([])
+        else:
+            grupos[-1].append(elemento)
+    return grupos, quebras
+
+
+def paginas_da_edicao(caminho: str | Path) -> list[PaginaExtraida]:
+    """As páginas da edição gravada em `caminho`, com os recursos da pasta ao lado."""
+    documento = abrir(caminho)
+    return paginas_do_documento(documento,
+                                carregar_recursos(Path(caminho).parent / "recursos", documento))
+
+
+def _numero_da_pagina(indice: int, elementos, quebras) -> int:
+    """O pid da página: o da quebra que a fecha, senão o da origem de um elemento dela."""
+    if indice < len(quebras) and quebras[indice] is not None:
+        return int(quebras[indice])
+    pids = [e.origem["pid"] for e in elementos if e.origem and e.origem.get("pid") is not None]
+    if pids:
+        return int(pids[0])
+    anterior = quebras[indice - 1] if 0 < indice <= len(quebras) else None
+    return int(anterior) + 1 if anterior is not None else indice
 
 def paginas_do_projeto_editorial(projeto, fonte, *, caminho=None):
     """Único caminho de texto: usa o editorial salvo ou importa OCR em memória."""
@@ -52,12 +82,13 @@ def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes]):
     if elemento.tipo == "table":
         return Tabela([list(linha) for linha in props.get("rows", [])])
     if elemento.tipo in {"diagram", "image"}:
-        png = recursos.get(elemento.id)
+        png = recursos.get(props.get("resource") or "") or recursos.get(elemento.id)
         if png is None:
             return None
-        return Figura(png, int(props.get("largura", 1)), int(props.get("altura", 1)),
-                      fen=props.get("fen"), origem=props.get("origem_imagem", "recorte"),
-                      lado_a_jogar=props.get("lado_a_jogar"))
+        return _da_leitura(elemento, Figura, png=png, largura=int(props.get("largura", 1)),
+                           altura=int(props.get("altura", 1)), fen=props.get("fen"),
+                           origem=props.get("origem_imagem", "recorte"),
+                           lado_a_jogar=props.get("lado_a_jogar"))
     if elemento.tipo == "section":
         return None
     raise ValueError(f"tipo não exportável: {elemento.tipo}")
@@ -66,14 +97,33 @@ def _paragrafo(elemento: ElementoEditorial) -> Paragrafo:
     """O parágrafo com a formatação do editor: os trechos (negrito, itálico, sublinhado), a
     formatação direta (``formatos``) e a de parágrafo (``formato_do_paragrafo``)."""
     props = elemento.propriedades
-    paragrafo = Paragrafo(str(props.get("text", "")), titulo=elemento.tipo == "heading",
-                          nivel=int(props.get("nivel", 2)), papel=str(props.get("papel", "")),
-                          negrito=[tuple(x) for x in props.get("negrito", [])],
-                          italico=[tuple(x) for x in props.get("italico", [])])
+    texto = str(props.get("text", ""))
+    campos = elemento.metadados.get("campos") or {}
+    paragrafo = _da_leitura(
+        elemento, Paragrafo, sem=() if texto == campos.get("texto") else _DESLOCAMENTOS_DA_LEITURA,
+        texto=texto, titulo=elemento.tipo == "heading", nivel=int(props.get("nivel", 2)),
+        papel=str(props.get("papel", "")), negrito=[tuple(x) for x in props.get("negrito", [])],
+        italico=[tuple(x) for x in props.get("italico", [])])
     paragrafo.sublinhado = [tuple(x) for x in props.get("sublinhado", [])]
     paragrafo.formatos = fe.formatos_das_props(props)
     paragrafo.formato_do_paragrafo = fe.paragrafo_das_props(props)
     return paragrafo
+
+#: O que aponta para os glifos lidos: sai quando o texto do parágrafo mudou no editor.
+_DESLOCAMENTOS_DA_LEITURA = ("inicios", "registros", "pesos", "lacunas", "juncoes", "duvidosos")
+
+
+def _da_leitura(elemento: ElementoEditorial, padrao, sem=(), **do_editor):
+    """O bloco como a leitura o deu (`metadados["campos"]`), com o que o editor decide por
+    cima; sem os campos (o elemento criado no editor, ou de uma edição antiga), só o do editor."""
+    campos = dict(elemento.metadados.get("campos") or {})
+    for nome in sem:
+        campos.pop(nome, None)
+    classe = ce.classe_por_nome(elemento.metadados.get("classe", "")) or padrao
+    if not issubclass(classe, padrao):
+        classe = padrao
+    return ce.construir(classe, campos, **do_editor)
+
 
 def _html_formatado(elemento: ElementoEditorial) -> str:
     """O texto do elemento em HTML, com negrito, itálico, sublinhado e a formatação direta."""

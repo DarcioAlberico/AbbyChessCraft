@@ -20,8 +20,8 @@ from abbychess.modelo import RECONHECIDA
 from abbychess.modelo_editorial import abrir, salvar
 from abbychess.projeto import ProjetoDeLivro
 
-from tests.test_golden_exportacao import (_extraida, _pagina, forma_do_docx, forma_do_epub,
-                                          forma_do_txt)
+from tests.formas_do_golden import (_extraida, _pagina, forma_do_docx, forma_do_epub,
+                                    forma_do_txt)
 
 
 @pytest.fixture(autouse=True)

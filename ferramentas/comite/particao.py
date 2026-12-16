@@ -59,6 +59,9 @@ class Livro:
     pdf: str                      # relativo a PASTA_DOS_PDFS
     papel: str
     letras: str = LETRAS_DAS_FIGURINAS
+    #: O idioma da prosa: o léxico do app. Não muda a leitura nem as marcas fortes (que vão pelas
+    #: letras); a T0 de 16/12 rodou com o "pt" padrão, e as cópias de conferência foram para "en".
+    idioma: str = "en"
     #: Intervalos de índices (0-based, inclusivos) fora do sorteio.
     excluir: Tuple[Tuple[int, int], ...] = ()
 
@@ -157,6 +160,7 @@ def ler_em_t0(livro: Livro, indices: Sequence[int], destino: Path) -> Dict[int, 
     projeto = ProjetoDeLivro.criar(destino / "projetos", livro.nome, PASTA_DOS_PDFS / livro.pdf)
     try:
         projeto.dados.letras_das_pecas = livro.letras
+        projeto.dados.idioma = livro.idioma
         projeto.salvar()
         chave = projeto.dados.chave_das_pecas
         leitor = LeitorDoLivro.com_modelos_globais(projeto.pasta_de_padroes,

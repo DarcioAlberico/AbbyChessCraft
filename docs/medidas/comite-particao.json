@@ -1,0 +1,1000 @@
+{
+ "esquema": "abbychess.comite-particao/v1",
+ "semente": 20261216,
+ "distancia_entre_paginas": 5,
+ "palavras_minimas": 40,
+ "estratos": 4,
+ "teste": {
+  "razuvaev": {
+   "pdf": "Razuvaev Y., Murakhveri V. Akiba Rubinstein/📚Razuvaev Y., Murakhveri V. Akiba Rubinstein.pdf",
+   "pdf_sha256": "c10f1223fe09bcba17cf2dbbb8695f6723c3fa6bd326ffcfc19e2f41f0a87825",
+   "paginas_no_pdf": 604,
+   "excluir": [
+    [
+     0,
+     9
+    ],
+    [
+     585,
+     603
+    ]
+   ],
+   "letras": "KQRBN",
+   "reservatorio": [
+    10,
+    22,
+    36,
+    48,
+    54,
+    60,
+    73,
+    80,
+    88,
+    94,
+    106,
+    113,
+    124,
+    134,
+    139,
+    144,
+    152,
+    160,
+    166,
+    183,
+    193,
+    200,
+    205,
+    211,
+    216,
+    224,
+    238,
+    243,
+    253,
+    263,
+    270,
+    275,
+    300,
+    305,
+    311,
+    316,
+    332,
+    339,
+    358,
+    379,
+    386,
+    409,
+    429,
+    438,
+    443,
+    454,
+    466,
+    476,
+    481,
+    492,
+    501,
+    507,
+    516,
+    525,
+    536,
+    544,
+    550,
+    564,
+    578,
+    583
+   ],
+   "contagens": {
+    "i0010": {
+     "palavras": 465,
+     "lances": 2
+    },
+    "i0022": {
+     "palavras": 161,
+     "lances": 36
+    },
+    "i0036": {
+     "palavras": 228,
+     "lances": 10
+    },
+    "i0048": {
+     "palavras": 120,
+     "lances": 41
+    },
+    "i0054": {
+     "palavras": 459,
+     "lances": 2
+    },
+    "i0060": {
+     "palavras": 284,
+     "lances": 11
+    },
+    "i0073": {
+     "palavras": 0,
+     "lances": 0
+    },
+    "i0080": {
+     "palavras": 485,
+     "lances": 4
+    },
+    "i0088": {
+     "palavras": 980,
+     "lances": 0
+    },
+    "i0094": {
+     "palavras": 643,
+     "lances": 1
+    },
+    "i0106": {
+     "palavras": 116,
+     "lances": 36
+    },
+    "i0113": {
+     "palavras": 423,
+     "lances": 18
+    },
+    "i0124": {
+     "palavras": 115,
+     "lances": 34
+    },
+    "i0134": {
+     "palavras": 192,
+     "lances": 15
+    },
+    "i0139": {
+     "palavras": 167,
+     "lances": 29
+    },
+    "i0144": {
+     "palavras": 85,
+     "lances": 4
+    },
+    "i0152": {
+     "palavras": 186,
+     "lances": 29
+    },
+    "i0160": {
+     "palavras": 116,
+     "lances": 21
+    },
+    "i0166": {
+     "palavras": 271,
+     "lances": 20
+    },
+    "i0183": {
+     "palavras": 207,
+     "lances": 15
+    },
+    "i0193": {
+     "palavras": 172,
+     "lances": 10
+    },
+    "i0200": {
+     "palavras": 193,
+     "lances": 23
+    },
+    "i0205": {
+     "palavras": 231,
+     "lances": 25
+    },
+    "i0211": {
+     "palavras": 188,
+     "lances": 47
+    },
+    "i0216": {
+     "palavras": 211,
+     "lances": 25
+    },
+    "i0224": {
+     "palavras": 182,
+     "lances": 21
+    },
+    "i0238": {
+     "palavras": 179,
+     "lances": 14
+    },
+    "i0243": {
+     "palavras": 190,
+     "lances": 17
+    },
+    "i0253": {
+     "palavras": 175,
+     "lances": 23
+    },
+    "i0263": {
+     "palavras": 243,
+     "lances": 23
+    },
+    "i0270": {
+     "palavras": 206,
+     "lances": 25
+    },
+    "i0275": {
+     "palavras": 174,
+     "lances": 38
+    },
+    "i0300": {
+     "palavras": 198,
+     "lances": 10
+    },
+    "i0305": {
+     "palavras": 136,
+     "lances": 22
+    },
+    "i0311": {
+     "palavras": 201,
+     "lances": 46
+    },
+    "i0316": {
+     "palavras": 171,
+     "lances": 15
+    },
+    "i0332": {
+     "palavras": 297,
+     "lances": 32
+    },
+    "i0339": {
+     "palavras": 203,
+     "lances": 19
+    },
+    "i0358": {
+     "palavras": 153,
+     "lances": 28
+    },
+    "i0379": {
+     "palavras": 245,
+     "lances": 55
+    },
+    "i0386": {
+     "palavras": 162,
+     "lances": 20
+    },
+    "i0409": {
+     "palavras": 203,
+     "lances": 16
+    },
+    "i0429": {
+     "palavras": 167,
+     "lances": 27
+    },
+    "i0438": {
+     "palavras": 306,
+     "lances": 17
+    },
+    "i0443": {
+     "palavras": 189,
+     "lances": 25
+    },
+    "i0454": {
+     "palavras": 349,
+     "lances": 1
+    },
+    "i0466": {
+     "palavras": 181,
+     "lances": 60
+    },
+    "i0476": {
+     "palavras": 152,
+     "lances": 23
+    },
+    "i0481": {
+     "palavras": 209,
+     "lances": 18
+    },
+    "i0492": {
+     "palavras": 284,
+     "lances": 17
+    },
+    "i0501": {
+     "palavras": 182,
+     "lances": 11
+    },
+    "i0507": {
+     "palavras": 256,
+     "lances": 36
+    },
+    "i0516": {
+     "palavras": 198,
+     "lances": 72
+    },
+    "i0525": {
+     "palavras": 233,
+     "lances": 95
+    },
+    "i0536": {
+     "palavras": 206,
+     "lances": 59
+    },
+    "i0544": {
+     "palavras": 210,
+     "lances": 64
+    },
+    "i0550": {
+     "palavras": 320,
+     "lances": 0
+    },
+    "i0564": {
+     "palavras": 612,
+     "lances": 8
+    },
+    "i0578": {
+     "palavras": 241,
+     "lances": 24
+    },
+    "i0583": {
+     "palavras": 235,
+     "lances": 14
+    }
+   },
+   "t0_sha256": {
+    "i0010": "7fc5f35b21ff77f2791d60dd36db094f08f441fb6f5c7e9ea6e3eb955cca0366",
+    "i0022": "bcd60dbaa9b1504a6984684ad50a820111c750fc1f0e72e3459b8e716d3106a9",
+    "i0036": "a3295f689ac6719ea38de37f1cb5d824ea05891368d9014252f021945ac7183e",
+    "i0048": "1a5d778a31b84b08ee26f3a1865bbb164b95ddc61449ffe842c88b240aff55a1",
+    "i0054": "476c542b4880cf6dc411f202ec93ed89c5a4cc55ca583497140975afd7d198db",
+    "i0060": "e17e06972cdc31a7ee075ab170f1862f4683ea295a8fbbf9bd8d018ec54f159f",
+    "i0073": "65483d5c9c3af250f4b053972cbc38b9af023899eabf38ad32b83bf323d5da09",
+    "i0080": "178f6d11eba4ab79c968c2efd0b8aade068cd4ec529c55d4bd79daf6c4da5b6b",
+    "i0088": "7533be457618852a1e17d849dcaf2cf83e05cce9d17dc6a99f72dd8c0e170d67",
+    "i0094": "ece9c4a94cbdcae72b26dce3fc68f17e6ad5b22dad712a4eeee97e00f2846c6d",
+    "i0106": "3f3ca84adcc2ffdf0f0ce483ea151d8aab73f9fa4dcd325589b1ed7663b857e1",
+    "i0113": "6fffa84cb57d8ce26fc6da76047a0989d447fabf89a83ec4b5cd990989fdfc0f",
+    "i0124": "5c55e484e0a0605147c53fb088800c02715bce37812be57850bda416d7b35616",
+    "i0134": "9fcc2632f9fb4105d6f02ff1490277a1b8d755685f34075478d5190fe02597fa",
+    "i0139": "944eb3caf56b28a913b7177f9f265824547b9c2988cd670f76138fdfbb45fafe",
+    "i0144": "61c2937a139b0a449434f5bb4f7c64236baf399badfe8a74527b261093f7c237",
+    "i0152": "d86534a3b5bf301e1e12be092f592f7b259cddbb29a8f0101a7c8a7ce4a868e5",
+    "i0160": "a2b5534a391c6dcafdf17f115b1e6048396b5f8fb848d36e3c76d9624baedb6e",
+    "i0166": "85478d891d6a55b429416537688bdbbcf278325648430c288a7ab5aa59f5e412",
+    "i0183": "ca18584722c6a7d87906033d80ed9c72dbc33659ec112c41880c1d64dc84cd6e",
+    "i0193": "d81e881989334133d5b2b6bdbf86608b237908c6483f58558e026248d53f8129",
+    "i0200": "f797015f61088291ec4d4a71c104543cb72a8cf39287eff31279d23f5f14092b",
+    "i0205": "97a23374547b8ee5ce3d8affbe66559ade21459ded362d194519e2a0c8ec5c3a",
+    "i0211": "e03fdf6e98231af19d9f033fa4b53ca29a556f290cb3bd1bd08b5fdd70accefc",
+    "i0216": "053fd8c51dfaf02751667c6379a68832f64530eea40c4a088591d734a1fcebfa",
+    "i0224": "fb09e031fdf3bc000952592292671bd78d70e301481e3838ed88e562cd71a484",
+    "i0238": "cf6338ddbd2ce368aba6dcc30a789c7261da4f1944b05b1211c2ced75c52827d",
+    "i0243": "8d23c0bd87875f1f70abc57376382d353f9654eb45b185bb1ab0666c4e5cb84d",
+    "i0253": "416c8b3fa000d804eab4e902bf30280cb71afda93f6509c0786f0494d94e1984",
+    "i0263": "0941df431da68e172171633591bc1f9ad27772afe886bc44f952a9b5c16bf0dd",
+    "i0270": "c247e8712ba3bd64289c07fd305394b043f862b6fe169a2205b1e9af5405d0a1",
+    "i0275": "f377808b5400494679e3d1e81d2bd2eaa6367b351c0b10c3ba6951fd4701d38f",
+    "i0300": "7cd2efb641564470b32a2ea027e5c1513cd6533e7a482d86e1a07e5820dbeef6",
+    "i0305": "f389e826c6fa6b851458774750dd701ebc47c52467af20c0d3a7353c2a55bd99",
+    "i0311": "4dc8091cb2a5cad9662bbe4f2d1ba905bb4b1587d63535ef89ef79fcc93d90a9",
+    "i0316": "6bfb666129d9187ea7a5c886312e85252428fc66661d02efdfb9c5005cdaabbf",
+    "i0332": "7476d411908c1be561fb2f32ae9cd2611595380151eb5c6bcc7acc5e6d84fd15",
+    "i0339": "2bda49ce1b92aca335962d0cd95f50035cf29b1431535c099e503331aadc0297",
+    "i0358": "cafe3a01289534f37b6a68f237fdd15e9be0957954e454dc90ae53eec392f981",
+    "i0379": "4be557147f5593850b4f06bb083da827d4b31e7282f6c7940298c9b1df3f8be3",
+    "i0386": "3bf42c16fa9238175dfe71ad52f9b150b81d3005a982621ff5c727cfc1daf2e9",
+    "i0409": "f33c702dbe54814ab00d6ce1602d6fb5297ac0533ff1a7b505165822d36f5361",
+    "i0429": "d2f001730f2d6a0bca2f5d9293d1cc69034a4c49bda28cc740802ad3c48a7ec9",
+    "i0438": "49df29e4bb8d80831aae8deac38b833ef41fe075e268f7fafb70d4f963b27e52",
+    "i0443": "30cf4d3be65a675b8bea216e671e94886f6ce00fb588de32febc4e366221a735",
+    "i0454": "23dad6c827779081b343cd3af50ddb17e3fc8c067c29726a57c98dfea073d1f2",
+    "i0466": "caaf963daed4962965fb05791e1d12badd64e414cb809f2750a0465e9443b1e3",
+    "i0476": "e79a62917d6e29fed71190dcae397b1978f7f0b5ee7d9f305ccb19486b250e35",
+    "i0481": "43ef97b5ae12696a82a7c619acc0b019f606f5ea7e29a3a1eae310f9fc2f0843",
+    "i0492": "1be682e5942c0f73850555e359ae5516bc70c95ddbd81167744b0716fb00487e",
+    "i0501": "127c491b669fbac61393b64b7889a43943d36da6e81cf60bbbc1f1af1dc25845",
+    "i0507": "4549b7d47f3467812ed2b917cae1c76a548a2b829ff4e76dc27080d241cfea45",
+    "i0516": "0409346ba441ebfc82a52d652f9180414a76ffade9dcb5bf561593c6a89b585a",
+    "i0525": "1f668fb084c503c4c345c6c2ef2e9cc660486220e42f59eea0f7d74fc68749dc",
+    "i0536": "d9e89f5afc54bc3a6ee8e4845e79216d9ab322fc1b1a46ae7db7d6ffe3a78ea5",
+    "i0544": "7ac904d14d15384576d05b72a0fd0880cc791d5e1cd54675a5a9f7e979216b29",
+    "i0550": "8836b0fd000d9cc46f5d7fb9a92b9cacb86cd5fb245bd9244b1b761d76f23183",
+    "i0564": "65be209e77e6335a525e563c7571b222d2d0b838823f5cb8c0a6d40bcb8af5a8",
+    "i0578": "13728561f36df8069b9804873c7b8ab1bd551eeb8ebbb0ab138c467fae298229",
+    "i0583": "a2e6cc6dde6f895bf17bcec3f4964afa599c9209af97cd20f6ad931e53a49832"
+   },
+   "escolhidas": [
+    22,
+    54,
+    80,
+    88,
+    94,
+    113,
+    124,
+    139,
+    183,
+    200,
+    263,
+    275,
+    311,
+    316,
+    386,
+    429,
+    438,
+    501,
+    544,
+    578
+   ]
+  },
+  "yusupov-complete": {
+   "pdf": "Yusupov_Artur_Complete/Yusupov_Artur_Complete.pdf",
+   "pdf_sha256": "56c0e3d5cdaf06c718d08a2c7ac54ba3ef905889b375ea29d1069bd7518747d8",
+   "paginas_no_pdf": 2612,
+   "excluir": [
+    [
+     0,
+     17
+    ],
+    [
+     1720,
+     1983
+    ],
+    [
+     2611,
+     2611
+    ]
+   ],
+   "letras": "KQRBN",
+   "reservatorio": [
+    49,
+    81,
+    164,
+    180,
+    186,
+    232,
+    264,
+    314,
+    351,
+    356,
+    371,
+    392,
+    404,
+    418,
+    427,
+    442,
+    561,
+    568,
+    582,
+    628,
+    768,
+    779,
+    786,
+    810,
+    833,
+    935,
+    944,
+    1061,
+    1139,
+    1159,
+    1164,
+    1218,
+    1244,
+    1261,
+    1272,
+    1301,
+    1348,
+    1354,
+    1514,
+    1572,
+    1586,
+    1608,
+    1621,
+    1687,
+    1710,
+    2041,
+    2173,
+    2216,
+    2272,
+    2287,
+    2315,
+    2348,
+    2359,
+    2377,
+    2423,
+    2508,
+    2525,
+    2537,
+    2563,
+    2596
+   ],
+   "contagens": {
+    "i0049": {
+     "palavras": 213,
+     "lances": 68
+    },
+    "i0081": {
+     "palavras": 18,
+     "lances": 0
+    },
+    "i0164": {
+     "palavras": 9,
+     "lances": 0
+    },
+    "i0180": {
+     "palavras": 14,
+     "lances": 0
+    },
+    "i0186": {
+     "palavras": 164,
+     "lances": 40
+    },
+    "i0232": {
+     "palavras": 190,
+     "lances": 103
+    },
+    "i0264": {
+     "palavras": 153,
+     "lances": 1
+    },
+    "i0314": {
+     "palavras": 385,
+     "lances": 142
+    },
+    "i0351": {
+     "palavras": 129,
+     "lances": 22
+    },
+    "i0356": {
+     "palavras": 392,
+     "lances": 158
+    },
+    "i0371": {
+     "palavras": 36,
+     "lances": 27
+    },
+    "i0392": {
+     "palavras": 1,
+     "lances": 0
+    },
+    "i0404": {
+     "palavras": 389,
+     "lances": 121
+    },
+    "i0418": {
+     "palavras": 0,
+     "lances": 0
+    },
+    "i0427": {
+     "palavras": 333,
+     "lances": 146
+    },
+    "i0442": {
+     "palavras": 0,
+     "lances": 0
+    },
+    "i0561": {
+     "palavras": 640,
+     "lances": 0
+    },
+    "i0568": {
+     "palavras": 110,
+     "lances": 23
+    },
+    "i0582": {
+     "palavras": 8,
+     "lances": 0
+    },
+    "i0628": {
+     "palavras": 209,
+     "lances": 74
+    },
+    "i0768": {
+     "palavras": 219,
+     "lances": 71
+    },
+    "i0779": {
+     "palavras": 84,
+     "lances": 21
+    },
+    "i0786": {
+     "palavras": 23,
+     "lances": 0
+    },
+    "i0810": {
+     "palavras": 3,
+     "lances": 0
+    },
+    "i0833": {
+     "palavras": 5,
+     "lances": 0
+    },
+    "i0935": {
+     "palavras": 223,
+     "lances": 78
+    },
+    "i0944": {
+     "palavras": 355,
+     "lances": 144
+    },
+    "i1061": {
+     "palavras": 221,
+     "lances": 11
+    },
+    "i1139": {
+     "palavras": 268,
+     "lances": 79
+    },
+    "i1159": {
+     "palavras": 270,
+     "lances": 50
+    },
+    "i1164": {
+     "palavras": 2,
+     "lances": 0
+    },
+    "i1218": {
+     "palavras": 0,
+     "lances": 0
+    },
+    "i1244": {
+     "palavras": 381,
+     "lances": 220
+    },
+    "i1261": {
+     "palavras": 245,
+     "lances": 20
+    },
+    "i1272": {
+     "palavras": 211,
+     "lances": 51
+    },
+    "i1301": {
+     "palavras": 226,
+     "lances": 82
+    },
+    "i1348": {
+     "palavras": 398,
+     "lances": 163
+    },
+    "i1354": {
+     "palavras": 251,
+     "lances": 83
+    },
+    "i1514": {
+     "palavras": 280,
+     "lances": 14
+    },
+    "i1572": {
+     "palavras": 316,
+     "lances": 5
+    },
+    "i1586": {
+     "palavras": 223,
+     "lances": 59
+    },
+    "i1608": {
+     "palavras": 256,
+     "lances": 61
+    },
+    "i1621": {
+     "palavras": 230,
+     "lances": 80
+    },
+    "i1687": {
+     "palavras": 387,
+     "lances": 176
+    },
+    "i1710": {
+     "palavras": 243,
+     "lances": 83
+    },
+    "i2041": {
+     "palavras": 38,
+     "lances": 0
+    },
+    "i2173": {
+     "palavras": 160,
+     "lances": 54
+    },
+    "i2216": {
+     "palavras": 335,
+     "lances": 129
+    },
+    "i2272": {
+     "palavras": 4,
+     "lances": 0
+    },
+    "i2287": {
+     "palavras": 279,
+     "lances": 0
+    },
+    "i2315": {
+     "palavras": 203,
+     "lances": 74
+    },
+    "i2348": {
+     "palavras": 2,
+     "lances": 0
+    },
+    "i2359": {
+     "palavras": 242,
+     "lances": 60
+    },
+    "i2377": {
+     "palavras": 181,
+     "lances": 106
+    },
+    "i2423": {
+     "palavras": 335,
+     "lances": 159
+    },
+    "i2508": {
+     "palavras": 264,
+     "lances": 124
+    },
+    "i2525": {
+     "palavras": 331,
+     "lances": 122
+    },
+    "i2537": {
+     "palavras": 209,
+     "lances": 102
+    },
+    "i2563": {
+     "palavras": 390,
+     "lances": 258
+    },
+    "i2596": {
+     "palavras": 282,
+     "lances": 117
+    }
+   },
+   "t0_sha256": {
+    "i0049": "7793a49a4652984b814d68f9a5786031e24f4105ba2be4445775d8c330b9b8fc",
+    "i0081": "51cd414cba9b033822c2727616bff2b8aa9ea6c8c87a8134afabe0021f0d283a",
+    "i0164": "061ec006755b5bf8dcfd25cb92ce38ec4878b71788078e98642e37f6771f6978",
+    "i0180": "9ca24811efbe11774f4d1fea35f4b65af1d2a95d68b4d62403dc6e0d14a1a764",
+    "i0186": "0173f0e4fa0a20fcda61f57dbf1ea728aebb44d62ec4048afb5bacded2b9e7b9",
+    "i0232": "e8c5c9c15d57b23be2e8ac1ba547d518756d12041075b1b8c390ee2b72aba570",
+    "i0264": "18a8db6bed6fb15413c85c53e84bea36d4a5711021116e7a822c1e1360ea1104",
+    "i0314": "2d53383a9c0b65a733d36e55e8257712850d0ce6d871f5ccc2ec11fd50e6bf28",
+    "i0351": "06d00cf7d3791557005c9b54028a2704f31d0c9f4811244f14ed470eae2e5913",
+    "i0356": "caf08383b00b1ce44286e613b5d3fa2eee138819db9068558e675e4e7fed3230",
+    "i0371": "c84df2e89d03c8aec3e97afce8a015d48696de3e90c3ab3920a7f7d2481c512c",
+    "i0392": "73c0e9bba5740c8206cca138dc28a0d834337d5e2135e34f84afff05452f4120",
+    "i0404": "91edd53687dfaf3f07c0a552559da4fa0c8f27148fb3ae8966a63329b9955bcd",
+    "i0418": "b75a2e26e39844d780d35195290c6906825804a30e7bcc51cbe489c1a373fc86",
+    "i0427": "565ab84343738123608a712c45e1f846f671ff51e91134608aeb33af4cb8c22a",
+    "i0442": "557efcc54ea88f0162521034af3524f94a31e1e2caaffb186ada36aae258842d",
+    "i0561": "661c62482a472a4498aca2c71975b7d557fd31265aa2bd7af3bfcd1a1a5ee592",
+    "i0568": "b5a50ea5ef29bd7e44809257055b45a700d35a34b001857a46c787962975ffc7",
+    "i0582": "e94be6a173c1faa9c9b980d37cdd0fdbb70e7666c7be8828919ed9ed1a502f72",
+    "i0628": "46364f771d94e62462836f5d448f809398eee9017838f3d9b0d62d6db8aae95b",
+    "i0768": "be8faa19a136181c79d393287490e40543bf3406056741f0c475718e8a5f1fbc",
+    "i0779": "480a0bb8c9bef638ef2e51199583000789630cf527df433682a0ca6e5c224497",
+    "i0786": "cf2545682c6e6c30c1650bf4d114a506794ffbcdd5d79aa3cbf810b7144c18c7",
+    "i0810": "a42a5c1c06a85a68be19234ddbe9b297cb04cec086f5724446941fa7269a4210",
+    "i0833": "478d16eee36f62859318b185f4571a7ab139f6678977dfb14e14cc16c4fcfd32",
+    "i0935": "316be3b712e172fe27950d9d56f141c2c8df216919d366d0dbdcc6f129fcac0d",
+    "i0944": "d0a9e7ff78b1f7c33540c441101a0f1e2f3b6846c66ccdca6f603e56b7f7575b",
+    "i1061": "437e4484d69ee39af7ee6605b6a0beeaab7c3958c76e5f2db0c3f4b098f1746e",
+    "i1139": "bdb02d5db50cd16c13ff35fe0f11a3cde410fac8ea73997d2d7deb418c047489",
+    "i1159": "e84b91df8af07f7cea8e26e7aea03d8140a439445b4e5e01ea95de76a0486a6d",
+    "i1164": "e47db2b186f942dba172e184baa2d06017c788a166fee2963d1d9fece1238c44",
+    "i1218": "455bd464a8040ab9300642a9007875547511a7e34903ebe0243539d394e380ad",
+    "i1244": "89dbf321dc3a0a8554e2b174d27290e2f09ce050e78e9f32dff55b263b0dbbfd",
+    "i1261": "0b8ac62adf61367a4a531b13734cfc2021d386e936472d1a2581ef17d9f1e8db",
+    "i1272": "39e88bbe8fadb8c4c9569fbfc9135ee0c6992323ce4e657092b7bc0931fa6899",
+    "i1301": "0b78f87cf36806582166185cf79df644668b0f26d906794e05b99839adb4a517",
+    "i1348": "40e8cac8f679b01cbf2bb7553292a5bc6de648394ec4533bbdb553666b0f3284",
+    "i1354": "b97741204745daed6862e8dcce369258950d88b6f617dcafde16e624be5b2961",
+    "i1514": "9bda72e474ab07aa20288279d3b4202d5de966e2d4fe096d2e34145a9317c863",
+    "i1572": "11e171040bdcd776d50464bc418058d7980825790a6f0b8bdb510794bf94507b",
+    "i1586": "bc60ff74243920333ea345a13d8fc05755ef3efa1658a8c39794859443747da1",
+    "i1608": "8a8df94d9ce7b999fed8bc88f7a3d81aa0d3768cda454248b1f6ebcba573b355",
+    "i1621": "d2a283119074b9cb9442a6bc8890ce2980aa24f55b4d8126076617059a097905",
+    "i1687": "21f8e19024d9501cac0a75948ea232d357c840adb310c8033bffe26cc427d1ae",
+    "i1710": "d19dee694bbce76d9cb50e421a56369a288ebc948b116feeedb2cee505698fd9",
+    "i2041": "53f2ccbd33f60582ddd00c7ee08b33b5b4e1968708195d6cff9d67b6caeeff08",
+    "i2173": "e53efd52bd6243e8a2094524d5be84144e311a21cc01de88cb1173a753556de6",
+    "i2216": "850d1ce39d8b35ca2d4aa7560295ad744d7596589d7a85f1b9debfe3e609fb45",
+    "i2272": "19e2b81e3721cb7c7a053414b5ba0e511bcbddcff26df3093e870b27340c231c",
+    "i2287": "476cd9d84c3456f777b3f90e87ccf68fc6288f0d215e810335a6b4f63bd628cf",
+    "i2315": "145f842a61dc5f028ef4e2443a3672262b7987e1e0c0f88fcaf231184a852bbd",
+    "i2348": "03355efe3669ea0de62b24b924d7e7d244ef56daf97f23f14725e9410512e73e",
+    "i2359": "201d0b4f4e0d24602bfc66182858a8251730c5b56c13523934020f6f6d0a7e95",
+    "i2377": "7696294fe230672683fdb09dfca0925dd7b2046978a2cd6b361838cb409e3b27",
+    "i2423": "14b3b8156154b9f30eddd276b76ee3d48a9adaf62f91cc990e2bc79b4fe61215",
+    "i2508": "f055abaa129e703e70e96d91662155457211e38b386566d3901077d023817392",
+    "i2525": "4e3e95d24095d2a84ab0dfa959a008425befdb97f475bb9b81c9e63a95dc14ba",
+    "i2537": "f15eb9673d27b68323f1472b407036ffb8edc13df9bbb16db004fbb4138bbb14",
+    "i2563": "002504149654a95e609162f4617383fae8cf03ce908a4c74ff835ef403cd9c63",
+    "i2596": "563d1976fd0d4381ef42b2b8eff740976907f8645363ce4094e41f67da39f7dd"
+   },
+   "escolhidas": [
+    232,
+    356,
+    427,
+    561,
+    768,
+    779,
+    1061,
+    1159,
+    1261,
+    1301,
+    1348,
+    1354,
+    1572,
+    1586,
+    1608,
+    1687,
+    2173,
+    2377,
+    2537,
+    2563
+   ]
+  }
+ },
+ "selecao": {
+  "gabarito": [
+   "seirawan",
+   "aagaard",
+   "nunn",
+   "yusupov"
+  ],
+  "provisoria": [
+   "attacking-manual"
+  ]
+ },
+ "vistos": {
+  "attacking-manual": {
+   "pdf": "Jacob Aagaard - Attacking Manual I (Quality chess 2008) - editable/Jacob Aagaard - Attacking Manual I (Quality chess 2008) - editable.pdf",
+   "pdf_sha256": "66ef629bfced052f9814aa1e03109d6cb23a858f9233d8c045ec1306b99f9260"
+  }
+ },
+ "ordem_de_conferencia": [
+  [
+   "razuvaev",
+   578
+  ],
+  [
+   "yusupov-complete",
+   1354
+  ],
+  [
+   "razuvaev",
+   544
+  ],
+  [
+   "yusupov-complete",
+   2537
+  ],
+  [
+   "razuvaev",
+   386
+  ],
+  [
+   "yusupov-complete",
+   2377
+  ],
+  [
+   "razuvaev",
+   501
+  ],
+  [
+   "yusupov-complete",
+   561
+  ],
+  [
+   "razuvaev",
+   80
+  ],
+  [
+   "yusupov-complete",
+   1159
+  ],
+  [
+   "razuvaev",
+   124
+  ],
+  [
+   "yusupov-complete",
+   1301
+  ],
+  [
+   "razuvaev",
+   54
+  ],
+  [
+   "yusupov-complete",
+   356
+  ],
+  [
+   "razuvaev",
+   113
+  ],
+  [
+   "yusupov-complete",
+   2173
+  ],
+  [
+   "razuvaev",
+   22
+  ],
+  [
+   "yusupov-complete",
+   768
+  ],
+  [
+   "razuvaev",
+   139
+  ],
+  [
+   "yusupov-complete",
+   1586
+  ],
+  [
+   "razuvaev",
+   263
+  ],
+  [
+   "yusupov-complete",
+   2563
+  ],
+  [
+   "razuvaev",
+   311
+  ],
+  [
+   "yusupov-complete",
+   427
+  ],
+  [
+   "razuvaev",
+   275
+  ],
+  [
+   "yusupov-complete",
+   1572
+  ],
+  [
+   "razuvaev",
+   316
+  ],
+  [
+   "yusupov-complete",
+   1608
+  ],
+  [
+   "razuvaev",
+   183
+  ],
+  [
+   "yusupov-complete",
+   232
+  ],
+  [
+   "razuvaev",
+   200
+  ],
+  [
+   "yusupov-complete",
+   779
+  ],
+  [
+   "razuvaev",
+   429
+  ],
+  [
+   "yusupov-complete",
+   1261
+  ],
+  [
+   "razuvaev",
+   88
+  ],
+  [
+   "yusupov-complete",
+   1687
+  ],
+  [
+   "razuvaev",
+   438
+  ],
+  [
+   "yusupov-complete",
+   1348
+  ],
+  [
+   "razuvaev",
+   94
+  ],
+  [
+   "yusupov-complete",
+   1061
+  ]
+ ]
+}

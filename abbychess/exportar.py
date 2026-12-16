@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -287,36 +287,44 @@ def paginas_para_exportacao(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDeP
                             relatorio: Optional[Relatorio] = None) -> List[PaginaExtraida]:
     """As páginas que a exportação e a prévia escrevem, sempre pela árvore editorial (Dec-ED6).
 
-    Com `edicao/documento-editorial.json`, saem dele: o que foi editado no modo de edição chega
-    ao arquivo. Sem ele, a leitura corrente é importada em memória e volta pela mesma árvore, sem
-    gravar nada; o golden (CA-12.1) prova que esse livro não muda."""
+    Com `edicao/documento-editorial.json`, as páginas dele saem dele: o que foi editado no modo
+    de edição chega ao arquivo. As do pedido que ele não tem (lidas depois da edição, ou o livro
+    sem edição) são importadas da leitura em memória e voltam pela mesma árvore, sem gravar
+    nada; o golden (CA-12.1) prova que essas não mudam."""
     relatorio = relatorio if relatorio is not None else Relatorio()
-    caminho = Path(projeto.pasta) / ARQUIVO_EDITORIAL
-    if caminho.is_file():
-        return _paginas_da_edicao(projeto, caminho, pedido, progresso, relatorio)
-    paginas = paginas_do_projeto(projeto, fonte, pedido.indices, progresso=progresso,
-                                 opcoes=pedido.opcoes, relatorio=relatorio, pedido=pedido)
+    alvo = pedido.alvo()
+    da_edicao = _paginas_da_edicao(projeto, alvo, pedido.opcoes, relatorio)
+    faltam = [i for i in alvo if i not in da_edicao]
+    if faltam:
+        parte = replace(pedido, indices=tuple(faltam)) if da_edicao else pedido
+        da_edicao.update(_da_leitura_pela_arvore(projeto, fonte, parte, progresso, relatorio))
+    return [da_edicao[i] for i in alvo if i in da_edicao]
+
+
+def _da_leitura_pela_arvore(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDePaginas],
+                            pedido: Pedido, progresso: Optional[Progresso],
+                            relatorio: Relatorio) -> Dict[int, PaginaExtraida]:
+    """As páginas do pedido lidas agora, importadas em memória e devolvidas pela árvore."""
+    lidas = paginas_do_projeto(projeto, fonte, pedido.indices, progresso=progresso,
+                               opcoes=pedido.opcoes, relatorio=relatorio, pedido=pedido)
     recursos: dict = {}
-    documento = importar_paginas(Path(projeto.pasta).name, paginas, recursos)
-    return ee.paginas_do_documento(documento, recursos)
+    documento = importar_paginas(Path(projeto.pasta).name, lidas, recursos)
+    return {p.numero: p for p in ee.paginas_do_documento(documento, recursos)}
 
 
-def _paginas_da_edicao(projeto: ProjetoDeLivro, caminho: Path, pedido: Pedido,
-                       progresso: Optional[Progresso], relatorio: Relatorio
-                       ) -> List[PaginaExtraida]:
-    """As páginas do pedido na edição gravada. Sem as margens pedidas, o cabeçalho e o rodapé
-    saem, como saem da leitura."""
-    alvo = set(pedido.alvo())
-    paginas = [p for p in ee.paginas_da_edicao(caminho) if p.numero in alvo]
-    if not paginas:
-        raise NadaParaExportar("Nenhuma página do pedido está na edição do livro.")
-    if not pedido.opcoes.manter_margens:
+def _paginas_da_edicao(projeto: ProjetoDeLivro, alvo, opcoes: Opcoes,
+                       relatorio: Relatorio) -> Dict[int, PaginaExtraida]:
+    """As páginas do pedido que a edição gravada tem (nenhuma, sem edição), já no relatório.
+    Sem as margens pedidas, o cabeçalho e o rodapé saem, como saem da leitura."""
+    caminho = Path(projeto.pasta) / ARQUIVO_EDITORIAL
+    if not caminho.is_file():
+        return {}
+    paginas = [p for p in ee.paginas_da_edicao(caminho) if p.numero in set(alvo)]
+    if not opcoes.manter_margens:
         _sem_margens(paginas)
-    for feitas in range(1, len(paginas) + 1 if progresso else 1):
-        progresso(feitas, len(paginas))
     estados = {i: r.get("estado") for i, r in projeto.resumo.do_livro().items()}
     _paginas_no_relatorio(relatorio, projeto, paginas, estados, {})
-    return paginas
+    return {p.numero: p for p in paginas}
 
 
 def _sem_margens(paginas: Sequence[PaginaExtraida]) -> None:

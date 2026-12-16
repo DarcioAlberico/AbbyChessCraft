@@ -24,6 +24,8 @@ def paginas_do_documento(documento: DocumentoEditorial,
     """Materializa a árvore no intermediário comum dos exportadores atuais: cada página com o
     número do livro e os campos que a leitura deu (`paginas_de_origem`), e cada bloco como a
     leitura o deu, com o que o editor mudou por cima."""
+    if not documento.elements:
+        return []
     recursos = recursos or {}
     grupos, quebras = _grupos_por_pagina(documento)
     paginas = []

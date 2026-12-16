@@ -92,8 +92,12 @@ def test_ca_kd1_2_o_relatorio(recortes, tmp_path):
     assert r["procedencia"]["rodadas"] == 2 and r["procedencia"]["com_livro"] == 0
     assert r["procedencia"]["so_com_rodada"] == 7
     dups = r["duplicatas"]
-    assert dups["exatas_arquivos_a_mais"] == 2 and dups["exatas_entre_classes"] == 1
-    assert dups["quase_arquivos_a_mais"] >= 2
+    # Na classe, o 2.º UUID é cópia exata do 1.º; o do `sym_9814` tem os mesmos pixels noutra
+    # classe (conflito de rótulo, não cópia). O 3.º difere num pixel: quase duplicata.
+    assert dups["exatas_arquivos_a_mais"] == 1 and dups["unicos_exatos"] == 6
+    assert dups["pixels_em_mais_de_uma_classe"] == 1
+    assert dups["recortes_com_rotulo_em_conflito"] == 3
+    assert dups["quase_arquivos_a_mais"] == 1 and dups["unicos_depois_da_quase"] == 5
     assert r["grupos"]["k"] <= 2 and r["grupos"]["pureza"]["n"] == 7
     for chave in ("dias_de_copia", "recusados"):
         assert chave in r["procedencia"]
@@ -152,3 +156,31 @@ def test_a_pureza_contra_o_acaso():
     nao = inv.pureza([0, 1, 0, 1], ["r0", "r0", "r1", "r1"])
     assert sim["acerto"] == 1.0 and sim["grupo_substitui_o_livro"]
     assert nao["acerto"] == 0.5 and not nao["grupo_substitui_o_livro"]
+
+
+def test_a_deduplicacao_no_manifesto(recortes, tmp_path):
+    saida = tmp_path / "inventario"
+    inv.inventariar(recortes, saida, processos=2, k=2)
+    r = {json.loads(ln)["caminho"]: json.loads(ln)
+         for ln in (saida / "manifesto.jsonl").read_text(encoding="utf-8").splitlines()}
+    primeiro = "lower_a/00000001-aaaa-4aaa-8aaa-000000000001.png"
+    assert r[primeiro]["copia_de"] is None and r[primeiro]["duplicata_de"] is None
+    copia = r["lower_a/00000002-aaaa-4aaa-8aaa-000000000002.png"]
+    assert copia["copia_de"] == primeiro and copia["duplicata_de"] == primeiro
+    quase = r["lower_a/00000003-aaaa-4aaa-8aaa-000000000003.png"]
+    assert quase["copia_de"] is None and quase["duplicata_de"] == primeiro
+    outro = r["sym_9814/00000004-aaaa-4aaa-8aaa-000000000004.png"]
+    assert outro["copia_de"] is None and outro["rotulo_em_conflito"]
+    assert r["lower_a/c091_p0012_1a2b3c4d.png"]["duplicata_de"] is None
+
+
+def test_o_phash_sozinho_nao_basta_os_pixels_confirmam():
+    """Dois recortes de mesmo pHash e pixels bem diferentes não são quase duplicata."""
+    pixels = np.zeros((3, 32, 32), dtype=np.uint8)
+    pixels[1] = 1          # diferença média 1: confirma
+    pixels[2] = 90         # diferença média 90: não
+    registros = [{"classe": "a", "sha1_pixels": str(k), "phash": "0" * 16,
+                  "caminho": f"a/{k}.png"} for k in range(3)]
+    contagem = inv.marcar_duplicatas(registros, pixels)
+    assert contagem["candidatos"] == 3 and contagem["confirmados"] == 1
+    assert [r["duplicata_de"] for r in registros] == [None, "a/0.png", None]

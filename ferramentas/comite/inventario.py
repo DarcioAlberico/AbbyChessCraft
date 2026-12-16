@@ -9,7 +9,9 @@ do git):
 - `manifesto.jsonl`, uma linha por arquivo, em ordem de caminho: classe, tamanho, `mtime`, `sha1`
   dos bytes e dos pixels, pHash de 64 bits, largura, altura, modo, **`esticado`** (32×32 exato,
   sem metadado no PNG), página e confiança do nome, **`origem_do_rotulo`** (quando o nome a diz),
-  a **rodada** de coleta e o **grupo** de estilo;
+  a **rodada** de coleta, o **grupo** de estilo e a **deduplicação**: `copia_de` (o primeiro com
+  os mesmos pixels na classe), `duplicata_de` (o primeiro da componente de quase duplicatas) e
+  `rotulo_em_conflito` (os mesmos pixels noutra classe);
 - `pixels32.npy`, o recorte em 32×32 (o esticado como está), na ordem do manifesto: o cache de
   pixels.
 
@@ -22,6 +24,11 @@ livro, só pelo `_o<sha>` da M-26); o `mtime`, agrupado em rodadas (lacuna de ma
 fora dos dias de cópia em massa (mais de 20 mil arquivos); a lista de livros recusados do core; e,
 para o resto, o grupo de estilo (k-means sobre um vetor que não olha o rótulo), cuja pureza é
 conferida contra as rodadas.
+
+**Duplicatas:** exatas pelos pixels; quase, dentro da classe, pelos pares de pHash a até 2
+(índice multibloco) **confirmados nos pixels** (diferença média até `DIFERENCA_QUASE`): o pHash
+sozinho junta recortes diferentes da mesma letra (16/12: uma componente de 27 mil no `lower_a`).
+A deduplicação vem antes de qualquer partição (KD-2): o grupo de um recorte é `duplicata_de`.
 
 **Só lê** (CA-KD1.3): não move, não apaga e não reescreve recorte nenhum.
 """
@@ -54,12 +61,17 @@ LADO = 32
 LACUNA_DA_RODADA_S = 6 * 3600
 DIA_DE_COPIA = 20_000
 DISTANCIA_QUASE = 2
+#: Diferença média de pixels (0–255, no 32×32) que confirma a quase duplicata: os pares de
+#: mesmo pHash têm mediana 3,4; os sorteados da mesma classe, 40, e só 0,45 % até 2 (16/12).
+DIFERENCA_QUASE = 2.0
 COMPONENTE_GRANDE = 0.02
 GRUPOS = 45
 MARGEM_DA_PUREZA = 0.10
 RARA = 20
 AMOSTRA_DE_BYTES = 100
 SEMENTE = 0
+#: Os campos que dependem do conjunto todo, refeitos a cada passada.
+DERIVADOS = ("rodada", "grupo", "copia_de", "duplicata_de", "rotulo_em_conflito")
 NOME = re.compile(r"^(?:c(?P<c1>\d{3})_p(?P<p1>\d{4})|p(?P<p2>\d{4})_c(?P<c2>\d{3}))"
                   r"(?:_o(?P<origem>[0-9a-f]+))?_")
 _DCT = np.cos(np.pi * (2 * np.arange(LADO)[None, :] + 1) * np.arange(LADO)[:, None] / (2 * LADO))
@@ -205,7 +217,7 @@ def ler_todos(origem: Path, itens: Sequence, cache, pixels_antigos, processos: i
         if antigo is None:
             faltam.append(k)
             continue
-        registros[k] = {c: v for c, v in antigo[0].items() if c not in ("rodada", "grupo")}
+        registros[k] = {c: v for c, v in antigo[0].items() if c not in DERIVADOS}
         pixels[k] = pixels_antigos[antigo[1]]
     tarefas = [(str(origem), *itens[k]) for k in faltam]
     with Pool(processos) as pool:
@@ -241,24 +253,6 @@ def rodadas(registros: Sequence[dict], copias: Iterable[str]) -> List[Optional[s
     return saida
 
 
-class _Conjuntos:
-    """União e busca, para as componentes de duplicatas."""
-
-    def __init__(self, n: int):
-        self.pai = np.arange(n)
-
-    def raiz(self, k: int) -> int:
-        while self.pai[k] != k:
-            self.pai[k] = self.pai[self.pai[k]]
-            k = self.pai[k]
-        return k
-
-    def unir(self, a: int, b: int) -> None:
-        ra, rb = self.raiz(a), self.raiz(b)
-        if ra != rb:
-            self.pai[max(ra, rb)] = min(ra, rb)
-
-
 def _blocos(hashes: np.ndarray) -> List[np.ndarray]:
     return [(hashes >> np.uint64(16 * i)) & np.uint64(0xFFFF) for i in range(4)]
 
@@ -288,48 +282,112 @@ def _comparar(hashes, grupo, distancia) -> Iterable[Tuple[int, int]]:
             yield (min(i, j), max(i, j))
 
 
-def duplicatas(registros: Sequence[dict], rodada: Sequence[Optional[str]]) -> dict:
-    """Exatas (`sha1` dos pixels) e quase (pHash ≤ 2 dentro da classe); as componentes com mais de
-    2 % da classe, com quantas rodadas cada uma junta."""
-    exatas = Counter(r["sha1_pixels"] for r in registros)
-    por_classe: Dict[str, List[int]] = defaultdict(list)
+def _pares_candidatos(hashes: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Os pares (i, j) de recortes da classe com pHash a até `DISTANCIA_QUASE`: os de mesmo
+    pHash, e os de valores vizinhos pelo índice multibloco."""
+    valores, inversa = np.unique(hashes, return_inverse=True)
+    membros = [np.flatnonzero(inversa == v) for v in range(len(valores))] if len(valores) < 64 \
+        else _membros(inversa, len(valores))
+    pares_i, pares_j = [], []
+    for m in membros:
+        if len(m) > 1:
+            a, b = np.triu_indices(len(m), 1)
+            pares_i.append(m[a])
+            pares_j.append(m[b])
+    for a, b in pares_quase(valores):
+        ii, jj = np.meshgrid(membros[a], membros[b], indexing="ij")
+        pares_i.append(ii.ravel())
+        pares_j.append(jj.ravel())
+    if not pares_i:
+        return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
+    return np.concatenate(pares_i), np.concatenate(pares_j)
+
+
+def _membros(inversa: np.ndarray, n: int) -> List[np.ndarray]:
+    ordem = np.argsort(inversa, kind="stable")
+    return np.split(ordem, np.flatnonzero(np.diff(inversa[ordem])) + 1)[:n]
+
+
+def _diferenca_media(pixels: np.ndarray, i: np.ndarray, j: np.ndarray, lote: int = 200_000):
+    """A diferença média absoluta dos pixels 32×32 de cada par, em lotes."""
+    saida = np.empty(len(i), dtype=np.float32)
+    for k in range(0, len(i), lote):
+        a = pixels[i[k:k + lote]].astype(np.int16)
+        b = pixels[j[k:k + lote]].astype(np.int16)
+        saida[k:k + lote] = np.abs(a - b).mean(axis=(1, 2))
+    return saida
+
+
+def _componentes(n: int, i: np.ndarray, j: np.ndarray) -> np.ndarray:
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    grafo = coo_matrix((np.ones(len(i), dtype=np.int8), (i, j)), shape=(n, n))
+    return connected_components(grafo, directed=False)[1]
+
+
+def marcar_duplicatas(registros: Sequence[dict], pixels: np.ndarray) -> dict:
+    """Marca no registro: `copia_de` (o primeiro com os mesmos pixels na classe), `duplicata_de` (o
+    primeiro da componente de quase duplicatas: pHash a até 2 e diferença média de pixels até
+    `DIFERENCA_QUASE`, dentro da classe) e `rotulo_em_conflito` (os mesmos pixels noutra classe).
+    Devolve as contagens."""
+    primeiro: Dict[Tuple[str, str], int] = {}
+    classes_do_pixel: Dict[str, set] = defaultdict(set)
     for k, r in enumerate(registros):
-        por_classe[r["classe"]].append(k)
-    quase_arquivos, grandes = 0, []
-    for classe, indices in sorted(por_classe.items()):
-        conjuntos = _componentes_da_classe(registros, indices)
-        tamanhos = Counter(conjuntos.raiz(n) for n in range(len(indices)))
-        quase_arquivos += sum(t - 1 for t in tamanhos.values() if t > 1)
-        for raiz, tamanho in tamanhos.items():
-            if tamanho > 1 and tamanho > COMPONENTE_GRANDE * len(indices):
-                membros = [indices[n] for n in range(len(indices)) if conjuntos.raiz(n) == raiz]
-                grandes.append({"classe": classe, "tamanho": tamanho, "da_classe": len(indices),
-                                "rodadas": len({rodada[k] for k in membros} - {None})})
-    return {"exatas_arquivos_a_mais": sum(n - 1 for n in exatas.values()),
-            "exatas_grupos": sum(n > 1 for n in exatas.values()),
-            "exatas_entre_classes": _entre_classes(registros),
-            "quase_arquivos_a_mais": quase_arquivos,
-            "componentes_grandes": sorted(grandes, key=lambda g: -g["tamanho"])}
-
-
-def _componentes_da_classe(registros, indices) -> _Conjuntos:
-    hashes = np.array([int(registros[k]["phash"], 16) for k in indices], dtype=np.uint64)
-    conjuntos = _Conjuntos(len(indices))
-    unicos, inversa = np.unique(hashes, return_inverse=True)
-    primeiro: Dict[int, int] = {}
-    for n, u in enumerate(inversa):
-        conjuntos.unir(primeiro.setdefault(int(u), n), n)
-    for a, b in pares_quase(unicos):
-        conjuntos.unir(primeiro[a], primeiro[b])
-    return conjuntos
-
-
-def _entre_classes(registros) -> int:
-    """Pixels idênticos gravados em classes diferentes: o mesmo recorte com dois rótulos."""
-    classes: Dict[str, set] = defaultdict(set)
+        dono = primeiro.setdefault((r["classe"], r["sha1_pixels"]), k)
+        r["copia_de"] = registros[dono]["caminho"] if dono != k else None
+        classes_do_pixel[r["sha1_pixels"]].add(r["classe"])
     for r in registros:
-        classes[r["sha1_pixels"]].add(r["classe"])
-    return sum(len(c) > 1 for c in classes.values())
+        r["rotulo_em_conflito"] = len(classes_do_pixel[r["sha1_pixels"]]) > 1
+    reps: Dict[str, List[int]] = defaultdict(list)
+    for (classe, _sha), k in sorted(primeiro.items(), key=lambda x: x[1]):
+        reps[classe].append(k)
+    contagem = {"candidatos": 0, "confirmados": 0, "componentes": 0, "grandes": []}
+    for classe, indices in sorted(reps.items()):
+        _quase_da_classe(registros, pixels, classe, np.array(indices), contagem)
+    for r in registros:
+        if r["copia_de"] is not None:
+            dono = registros[primeiro[(r["classe"], r["sha1_pixels"])]]
+            r["duplicata_de"] = dono["duplicata_de"] or dono["caminho"]
+    return contagem
+
+
+def _quase_da_classe(registros, pixels, classe, indices: np.ndarray, contagem: dict) -> None:
+    hashes = np.array([int(registros[k]["phash"], 16) for k in indices], dtype=np.uint64)
+    i, j = _pares_candidatos(hashes)
+    perto = _diferenca_media(pixels, indices[i], indices[j]) <= DIFERENCA_QUASE
+    rotulo = _componentes(len(indices), i[perto], j[perto])
+    contagem["candidatos"] += len(i)
+    contagem["confirmados"] += int(perto.sum())
+    contagem["componentes"] += int(rotulo.max()) + 1 if len(rotulo) else 0
+    primeiro_da: Dict[int, int] = {}
+    for n, c in enumerate(rotulo):
+        dono = primeiro_da.setdefault(int(c), n)
+        registros[indices[n]]["duplicata_de"] = (registros[indices[dono]]["caminho"]
+                                                 if dono != n else None)
+    tamanhos = Counter(int(c) for c in rotulo)
+    for c, tamanho in tamanhos.items():
+        if tamanho > 1 and tamanho > COMPONENTE_GRANDE * len(indices):
+            contagem["grandes"].append({"classe": classe, "tamanho": tamanho,
+                                        "unicos_da_classe": len(indices)})
+
+
+def duplicatas(registros: Sequence[dict], contagem: dict) -> dict:
+    """O relatório das duplicatas, depois de `marcar_duplicatas`."""
+    exatas = sum(r["copia_de"] is not None for r in registros)
+    unicos = len(registros) - exatas
+    grupos_exatos = Counter((r["classe"], r["sha1_pixels"]) for r in registros)
+    return {"exatas_arquivos_a_mais": exatas,
+            "exatas_grupos": sum(n > 1 for n in grupos_exatos.values()),
+            "unicos_exatos": unicos,
+            "pixels_em_mais_de_uma_classe": len({r["sha1_pixels"] for r in registros
+                                                 if r["rotulo_em_conflito"]}),
+            "recortes_com_rotulo_em_conflito": sum(r["rotulo_em_conflito"] for r in registros),
+            "quase_pares_candidatos_phash": contagem["candidatos"],
+            "quase_pares_confirmados_pixels": contagem["confirmados"],
+            "quase_arquivos_a_mais": unicos - contagem["componentes"],
+            "unicos_depois_da_quase": contagem["componentes"],
+            "componentes_grandes": sorted(contagem["grandes"], key=lambda g: -g["tamanho"])}
 
 
 def grupos_de_estilo(registros: Sequence[dict], k: int = GRUPOS) -> np.ndarray:
@@ -454,8 +512,9 @@ def inventariar(origem: Path, saida: Path, processos: int = 4, k: int = GRUPOS) 
     grupos = grupos_de_estilo(registros, k)
     for r, d, g in zip(registros, rodada, grupos):
         r["rodada"], r["grupo"] = d, int(g)
+    contagem = marcar_duplicatas(registros, pixels)
     sha = gravar(saida, registros, pixels)
-    resultado = relatorio(registros, rodada, grupos, duplicatas(registros, rodada), copias,
+    resultado = relatorio(registros, rodada, grupos, duplicatas(registros, contagem), copias,
                           origem, sha)
     resultado["lidos_agora"] = lidos
     resultado["segundos"] = round(time.perf_counter() - inicio, 1)

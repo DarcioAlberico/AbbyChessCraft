@@ -187,3 +187,46 @@ def test_a_leitura_de_um_documento_montado():
     medida = mm.medir_pagina(["12.Nf3 Bb4+", "o bispo branco"], leitura, "KQRBN")
     assert _classe(medida, tk.LANCE)["errados"] == 1 and _classe(medida, tk.LANCE)["silenciosos"] == 0
     assert _classe(medida, tk.PROSA)["silenciosos"] == 1
+
+
+def _errados(medida) -> int:
+    return sum(c.relatorio()["errados"] for c in medida.classes.values())
+
+
+def test_fca_a_ordem_das_linhas_nao_conta():
+    """A §1: a ordem é só o Kendall. Lidas fora de ordem, as linhas certas não viram erro."""
+    verdade = ["o bispo branco ataca", "12.Nf3 Bb4+ 13.O-O"]
+    lida = _leitura("12.Nf3 Bb4+ 13.O-O\no bispo branco ataca")
+    assert _errados(mm.medir_pagina(verdade, lida, "KQRBN")) == 0
+    assert _errados(mm.medir_pagina(verdade, lida, "KQRBN", mm.SEQUENCIAL)) > 0
+
+
+def test_fca_uma_linha_partida_em_duas_e_duas_juntas_numa():
+    verdade = ["o bispo branco ataca a torre", "12.Nf3 Bb4+", "13.O-O ganha"]
+    lida = _leitura("o bispo branco\n12.Nf3 Bb4+ 13.O-O ganha\nataca a torre")
+    medida = mm.medir_pagina(verdade, lida, "KQRBN")
+    assert _errados(medida) == 0 and medida.inventados == 0
+
+
+def test_fca_linha_inventada_e_linha_perdida():
+    verdade = ["o bispo branco ataca", "12.Nf3 Bb4+ 13.O-O"]
+    lida = _leitura("xq zz wv\no bispo branco ataca")
+    medida = mm.medir_pagina(verdade, lida, "KQRBN")
+    assert _classe(medida, tk.LANCE)["por_tipo"]["sumiu"] == 3
+    assert medida.inventados == 3 and _classe(medida, tk.PROSA)["errados"] == 0
+
+
+def test_fca_com_erro_em_todo_lance_a_linha_ainda_casa():
+    verdade = ["12.Nf3 Bb4+ 13.Qd1", "o bispo branco"]
+    medida = mm.medir_pagina(verdade, _leitura("o bispo branco\n12.Nf5 Bb4t 13.Qd7"), "KQRBN")
+    assert _classe(medida, tk.LANCE)["por_tipo"]["troca"] == 3 and medida.inventados == 0
+
+
+def test_fca_um_paragrafo_da_referencia_contra_linhas_do_livro():
+    """No `corpus_v2`, uma linha da referência é às vezes um parágrafo inteiro (até 80 palavras),
+    que o livro quebra em várias linhas."""
+    paragrafo = "o bispo branco ataca a torre preta e as brancas ganham material depois de 12.Nf3"
+    lida = _leitura("e as brancas ganham material\no bispo branco ataca a torre preta\n"
+                    "depois de 12.Nf3")
+    medida = mm.medir_pagina([paragrafo], lida, "KQRBN")
+    assert _errados(medida) == 0 and medida.inventados == 0

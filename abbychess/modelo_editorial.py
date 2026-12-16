@@ -94,6 +94,9 @@ class DocumentoEditorial:
     elements: list[ElementoEditorial] = field(default_factory=list)
     schema_version: int = SCHEMA_VERSION
     modified_at: str = ""
+    #: Os campos de cada `PaginaExtraida` importada (`campos_editoriais`), pelo pid: o que a
+    #: exportação pela árvore devolve aos escritores além dos blocos (Dec-ED6).
+    paginas_de_origem: dict[int, dict[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self):
         if not self.project_id:
@@ -105,7 +108,12 @@ class DocumentoEditorial:
         ids = [e.id for e in self.elements]
         if len(ids) != len(set(ids)):
             raise ValueError("ids editoriais repetidos")
+        self._normalizar_paginas()
+
+    def _normalizar_paginas(self) -> None:
+        """As chaves por página como int (o JSON as grava como texto)."""
         self.source_revision = {int(k): str(v) for k, v in self.source_revision.items()}
+        self.paginas_de_origem = {int(k): dict(v) for k, v in self.paginas_de_origem.items()}
         if any(pid < 0 for pid in self.source_revision):
             raise ValueError("pid de source_revision não pode ser negativo")
 
@@ -113,7 +121,9 @@ class DocumentoEditorial:
         return {"schema_version": self.schema_version, "project_id": self.project_id,
                 "source_revision": {str(k): v for k, v in sorted(self.source_revision.items())},
                 "modified_at": self.modified_at, "styles": self.styles,
-                "elements": [e.to_dict() for e in self.elements]}
+                "elements": [e.to_dict() for e in self.elements],
+                **({"source_pages": {str(k): v for k, v in sorted(self.paginas_de_origem.items())}}
+                   if self.paginas_de_origem else {})}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "DocumentoEditorial":
@@ -125,7 +135,8 @@ class DocumentoEditorial:
         return cls(project_id=str(data["project_id"]), schema_version=int(data["schema_version"]),
                    source_revision=data["source_revision"], modified_at=str(data["modified_at"]),
                    styles=dict(data["styles"]),
-                   elements=[ElementoEditorial.from_dict(e) for e in data["elements"]])
+                   elements=[ElementoEditorial.from_dict(e) for e in data["elements"]],
+                   paginas_de_origem=dict(data.get("source_pages") or {}))
 
     def inserir(self, elemento: ElementoEditorial, indice: int | None = None) -> None:
         if any(e.id == elemento.id for e in self.elements):

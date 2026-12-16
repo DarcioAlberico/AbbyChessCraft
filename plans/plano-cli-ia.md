@@ -133,10 +133,10 @@ Registro persistente: ID, data UTC, origem, p?ginas, hashes, resultado e caminho
 
 ### Fase 5 ? OCR, exporta??o e livro
 
-- [ ] Implementar OCR de p?gina e lote a partir do motor existente, definindo adaptador para execu??o sem GUI, depend?ncias, timeout, progresso e cancelamento; testar com servidor falso e um teste opcional de modelos reais.
-- [ ] Implementar exporta??o OCR e editorial com valida??o e relat?rios; testar formatos dispon?veis, arquivo existente, destinos com acento e erros parciais.
-- [ ] Implementar sequ?ncia de p?ginas, ?reas e diagramas em opera??es separadas, preservando PID, gid, geometria e estado; testar reordena??o e FEN inv?lido.
-- [ ] Aceite: projeto sint?tico ? lido, editado e exportado sem janela; OCR real s? ? declarado validado ap?s teste no ambiente com core e pesos.
+- [x] Implementar OCR de p?gina e lote a partir do motor existente, definindo adaptador para execu??o sem GUI, depend?ncias, timeout, progresso e cancelamento; testar com servidor falso e um teste opcional de modelos reais.
+- [x] Implementar exporta??o OCR e editorial com valida??o e relat?rios; testar formatos dispon?veis, arquivo existente, destinos com acento e erros parciais.
+- [x] Implementar sequ?ncia de p?ginas, ?reas e diagramas em opera??es separadas, preservando PID, gid, geometria e estado; testar reordena??o e FEN inv?lido.
+- [x] Aceite: projeto sint?tico ? lido, editado e exportado sem janela; OCR real s? ? declarado validado ap?s teste no ambiente com core e pesos.
 
 ### Fase 6 ? opera??es maiores e integra??o viva
 

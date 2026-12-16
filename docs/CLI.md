@@ -123,3 +123,24 @@ O servidor fixa um projeto, exige ao menos uma raiz autorizada e verifica també
 ## Fixtures
 
 `tests/cli/conftest.py` cria um PDF de duas páginas em branco e um projeto temporário: a palavra inventada `pharmacia`, um glifo virtual, um diagrama não lido e páginas reordenadas. Nenhum conteúdo de livro real ou privado integra a fixture. Os testes de subprocesso exercitam a CLI em caminhos com acentos e comparam os arquivos antes e depois da consulta.
+
+
+## OCR, exporta??o e organiza??o do livro
+
+```powershell
+# Uma p?gina ou um intervalo de p?ginas na ordem atual do livro.
+abbychess-cli --projeto "C:\Livros\Meu Livro" --json ocr --de 1 --timeout 300 --previa
+abbychess-cli --projeto "C:\Livros\Meu Livro" --json ocr --de 1 --ate 10 --timeout 300 --aplicar
+abbychess-cli --projeto "C:\Livros\Meu Livro" --json exportar --origem ocr --formato txt --saida "C:\Saida\livro.txt"
+abbychess-cli --projeto "C:\Livros\Meu Livro" --json exportar --origem editorial --formato html --saida "C:\Saida\editorial.html"
+```
+
+O OCR usa o core e os modelos globais ou padr?es do livro j? instalados, sem baixar pesos. Cada p?gina ? reconhecida em processo separado, com timeout de at? 3.600 segundos por p?gina; o progresso vai para stderr e o JSON para stdout. Ctrl+C encerra o processo de reconhecimento. O lote interrompe na primeira falha e devolve em `dados.itens` as p?ginas j? conclu?das, com `ok: false` e c?digo 6; n?o ? uma transa??o multip?gina. A grava??o confere novamente a revis?o sob trava exclusiva. A releitura de p?gina j? gravada usa o hist?rico e permite restaura??o; a primeira leitura usa a grava??o at?mica do dom?nio e n?o tem snapshot anterior. O resultado identifica a rede e a quantidade de amostras carregadas e informa decis?es que n?o puderam ser reconciliadas.
+
+Os formatos OCR s?o `txt`, `docx`, `epub`, `pdf` e `pgn`; os editoriais s?o `html`, `docx`, `epub` e `pdf`. A exporta??o usa o documento editorial salvo, quando essa origem ? escolhida. O destino deve ficar fora do projeto, ter a extens?o correspondente e n?o ser a fonte. Um arquivo existente s? ? substitu?do com `--sobrescrever`. A sa?da ? produzida em arquivo tempor?rio no diret?rio de destino, validada quando o formato disp?e de validador e publicada apenas ap?s sucesso; o resultado inclui relat?rio e avisos.
+
+`livro sequencia` fornece a revis?o da sequ?ncia. `livro mover`, `livro apagar` e `livro restaurar` recebem `--pid` repet?vel, `--revisao` e `--previa` ou `--aplicar`; mover aceita `--depois-pid`, cuja omiss?o move para o come?o. `livro apagadas` lista os PIDs removidos. Essas opera??es alteram a sequ?ncia preservando as p?ginas; n?o existe transa??o multip?gina.
+
+`pagina area-criar` e `pagina area-definir` recebem `--arquivo` com JSON da ?rea (`id`, `tipo`, `caixa` e campos opcionais); `pagina area-apagar` recebe `--id`. `pagina diagrama-criar` recebe `--id`, `--caixa X0 Y0 X1 Y1` e `--fen`; `pagina diagrama-fen` altera a posi??o existente e `pagina diagrama-apagar` remove o diagrama. Todas exigem `--pid`, `--revisao`, `--operacao-id` e `--previa` ou `--aplicar`, e usam o hist?rico de uma p?gina. O FEN deve ser completo e representar posi??o v?lida; estados de captura en passant e rel?gio de meio lance diferentes do que o modelo suporta s?o recusados. Um diagrama vinculado a uma ?rea n?o pode ser removido antes de retirar o v?nculo.
+
+O teste opcional `ABBY_TESTAR_OCR_REAL=1 python -m pytest tests/cli/test_fase5.py::test_ocr_real_sintetico_e_exportacao` usa uma imagem sint?tica e pesos instalados. Foi executado neste ambiente com o core e a rede presentes; a qualidade em outras fontes e modelos deve ser avaliada separadamente.

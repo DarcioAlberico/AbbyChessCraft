@@ -17,6 +17,7 @@ from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_p
                                             importar_paginas)
 from abbychess import exportador_editorial as ee
 from abbychess import exportar
+from abbychess.app.preparo_da_edicao import PreparoDaEdicao
 from abbychess.app.workspace_edicao_texto import JanelaEdicaoTexto
 
 log = logging.getLogger(__name__)
@@ -40,22 +41,28 @@ class EdicaoTextoNaJanela:
             self._janela_edicao_texto.raise_()
             self._janela_edicao_texto.activateWindow()
             return
-        projeto = self.projeto
-        pasta = getattr(projeto, "pasta", None)
-        if pasta is None:
-            project_id, caminho = "sem-projeto", None
-        else:
-            pasta = Path(pasta)
-            project_id, caminho = pasta.name, pasta / "edicao" / "documento-editorial.json"
+        preparo = getattr(self, "preparo_da_edicao", None)
+        if preparo is None:
+            preparo = self.preparo_da_edicao = PreparoDaEdicao(self.pagina)
+        if preparo.em_curso():
+            self.statusBar().showMessage("A edição do livro está sendo preparada…", 4000)
+            return
+        project_id, caminho = _caminho_da_edicao(self.projeto)
+        if self.projeto is None or caminho is None or caminho.is_file():
+            self._abrir_edicao_gravada(project_id, caminho)
+            return
+        self.statusBar().showMessage("Preparando a edição do livro…", 4000)
+        preparo.comecar(project_id, caminho, _opcoes_do_editorial(),
+                        gravar_recursos=self._gravar_recursos, mostrar=self._mostrar_edicao,
+                        avisar=lambda m: QMessageBox.warning(self, "Edição de Texto", m))
+
+    def _abrir_edicao_gravada(self, project_id: str, caminho):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             if caminho and caminho.is_file():
                 documento = abrir(caminho)
                 if documento_de_importador_antigo(documento):
                     documento = self._atualizar_documento_antigo(documento, project_id, caminho)
-            elif projeto is not None:
-                documento = self._importar_livro(project_id)
-                salvar(documento, caminho, backup=False)
             else:
                 documento = novo_documento(project_id)
         except ValueError as erro:
@@ -65,6 +72,9 @@ class EdicaoTextoNaJanela:
         finally:
             if QApplication.overrideCursor() is not None:
                 QApplication.restoreOverrideCursor()
+        self._mostrar_edicao(documento)
+
+    def _mostrar_edicao(self, documento):
         janela = JanelaEdicaoTexto(documento, self, self._pixmap_da_pagina_editorial,
                                    self._recurso_editorial)
         janela.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -242,3 +252,12 @@ class EdicaoTextoNaJanela:
             self.pagina.ir_para(indice if pid is None else pid)
         if janela is not None:
             janela.close()
+
+
+
+def _caminho_da_edicao(projeto):
+    """(o id do projeto, o arquivo da edição); sem projeto, nenhum arquivo."""
+    pasta = getattr(projeto, "pasta", None)
+    if pasta is None:
+        return "sem-projeto", None
+    return Path(pasta).name, Path(pasta) / "edicao" / "documento-editorial.json"

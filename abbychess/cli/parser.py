@@ -22,6 +22,18 @@ def parser():
     p.add_argument("--projeto")
     p.add_argument("--json", action="store_true")
     comandos = p.add_subparsers(dest="comando", required=True)
+    exportar = comandos.add_parser("exportar")
+    exportar.add_argument("--origem", choices=("ocr", "editorial"), required=True)
+    exportar.add_argument("--formato", choices=("txt", "pgn", "pdf", "docx", "epub", "html"), required=True)
+    exportar.add_argument("--saida", required=True)
+    exportar.add_argument("--sobrescrever", action="store_true")
+    ocr = comandos.add_parser("ocr")
+    ocr.add_argument("--de", type=int, required=True)
+    ocr.add_argument("--ate", type=int)
+    ocr.add_argument("--timeout", type=float, default=300)
+    modo_ocr = ocr.add_mutually_exclusive_group(required=True)
+    modo_ocr.add_argument("--previa", action="store_true")
+    modo_ocr.add_argument("--aplicar", action="store_true")
     for nome in ("versao", "capacidades", "diagnostico"):
         comandos.add_parser(nome)
     projeto = comandos.add_parser("projeto").add_subparsers(dest="acao", required=True)
@@ -43,12 +55,37 @@ def parser():
         if acao == "imagem":
             sub.add_argument("--saida", required=True)
             sub.add_argument("--recorte", nargs=4, type=int, metavar=("X0", "Y0", "X1", "Y1"))
+    for acao in ("area-definir", "area-criar", "area-apagar", "diagrama-fen", "diagrama-criar", "diagrama-apagar"):
+        sub = pagina.add_parser(acao)
+        sub.add_argument("--pid", type=int, required=True)
+        sub.add_argument("--revisao", required=True)
+        sub.add_argument("--operacao-id", required=True)
+        if acao in ("area-definir", "area-criar"):
+            sub.add_argument("--arquivo", required=True)
+        else:
+            sub.add_argument("--id", required=True)
+        if acao in ("diagrama-fen", "diagrama-criar"):
+            sub.add_argument("--fen", required=True)
+        if acao == "diagrama-criar":
+            sub.add_argument("--caixa", nargs=4, type=int, required=True)
+        escolha = sub.add_mutually_exclusive_group(required=True)
+        escolha.add_argument("--previa", action="store_true")
+        escolha.add_argument("--aplicar", action="store_true")
     livro = comandos.add_parser("livro").add_subparsers(dest="acao", required=True)
-    for acao in ("resumo", "sequencia", "pendencias"):
+    for acao in ("resumo", "sequencia", "pendencias", "apagadas"):
         sub = livro.add_parser(acao)
         if acao != "resumo":
             sub.add_argument("--limite", type=int, default=100)
             sub.add_argument("--cursor", type=int, default=0)
+    for acao in ("mover", "apagar", "restaurar"):
+        sub = livro.add_parser(acao)
+        sub.add_argument("--pid", type=int, action="append", required=True)
+        if acao == "mover":
+            sub.add_argument("--depois-pid", type=int)
+        sub.add_argument("--revisao", required=True)
+        modo = sub.add_mutually_exclusive_group(required=True)
+        modo.add_argument("--previa", action="store_true")
+        modo.add_argument("--aplicar", action="store_true")
     texto = comandos.add_parser("texto").add_subparsers(dest="acao", required=True)
     for acao in ("mostrar", "buscar", "contexto"):
         sub = texto.add_parser(acao)
@@ -149,6 +186,31 @@ def executar(a):
     if a.comando == "ia" and a.acao == "contexto" and a.imagem != bool(a.saida_imagem):
         raise ArgumentosInvalidos("Use --imagem e --saida-imagem juntos")
     from abbychess.operacoes import projetos
+    if a.comando == "ocr":
+        from abbychess.operacoes import ocr
+        inicio = getattr(a, "de")
+        return ocr.executar(a.projeto, inicio, a.ate if a.ate is not None else inicio,
+                            a.timeout, a.aplicar)
+    if a.comando == "pagina" and a.acao in ("area-definir", "area-criar", "area-apagar",
+                                              "diagrama-fen", "diagrama-criar", "diagrama-apagar"):
+        from abbychess.operacoes import estrutura
+        if a.acao in ("area-definir", "area-criar"):
+            with open(a.arquivo, encoding="utf-8-sig") as arquivo:
+                dados = json.load(arquivo)
+        else:
+            dados = {"id": a.id}
+            if a.acao in ("diagrama-fen", "diagrama-criar"):
+                dados["fen"] = a.fen
+            if a.acao == "diagrama-criar":
+                dados["caixa"] = a.caixa
+        abrir = projetos.abrir_edicao if a.aplicar else projetos.abrir_consulta
+        with abrir(a.projeto) as projeto:
+            return estrutura.alterar(projeto, a.pid, a.revisao, a.operacao_id, a.acao, dados, a.aplicar)
+    if a.comando == "livro" and a.acao in ("mover", "apagar", "restaurar"):
+        from abbychess.operacoes import livro
+        abrir = projetos.abrir_edicao if a.aplicar else projetos.abrir_consulta
+        with abrir(a.projeto) as projeto:
+            return livro.alterar(projeto, a.acao, a.pid, getattr(a, "depois_pid", None), a.revisao, a.aplicar)
     if a.comando == "projeto" and a.acao == "identificar":
         from abbychess.operacoes.identidade import fixar
         with projetos.abrir_edicao(a.projeto) as projeto:
@@ -170,6 +232,9 @@ def executar(a):
         with projetos.abrir_edicao(a.projeto) as projeto:
             return edicao.aplicar(projeto, proposta, "agente" if a.comando == "ia" else "cli")
     with projetos.abrir_consulta(a.projeto) as projeto:
+        if a.comando == "exportar":
+            from abbychess.operacoes import exportacao
+            return exportacao.exportar(projeto, a.saida, a.origem, a.formato, a.sobrescrever)
         if a.comando == "ia":
             if a.acao == "aplicar":
                 from abbychess.operacoes import edicao
@@ -233,6 +298,8 @@ def main(argv=None):
                 return 9
             return 0
         dados = executar(a)
+        if a.comando == "ocr" and not dados["concluida"]:
+            codigo, erro = 6, "OCR interrompido; confira o resultado por página"
     except ArgumentosInvalidos as exc:
         codigo, erro = 2, str(exc)
     except FileNotFoundError as exc:

@@ -35,6 +35,10 @@ def estrutura(projeto, numero, pid, tipo, limite, cursor):
 
 
 def livro(projeto, tipo, limite, cursor):
+    from abbychess.operacoes.livro import revisao_sequencia
+    if tipo == "apagadas":
+        itens = [entrada.para_json() for entrada in projeto.sequencia.apagadas]
+        return {"revisao": revisao_sequencia(projeto), **fatia(itens, limite, cursor)}
     resumo = projeto.resumo.do_livro()
     if tipo == "resumo":
         estados = Counter(r.get("estado", "desconhecido") for r in resumo.values())
@@ -52,7 +56,7 @@ def livro(projeto, tipo, limite, cursor):
             continue
         itens.append({"pagina": indice + 1, "pid": entrada.pid,
                       "origem": entrada.para_json(), "resumo": r})
-    return {"fonte_conteudo": "ocr", "fonte_contagens": "cache livro.json ou reconstrução em memória",
+    return {"revisao": revisao_sequencia(projeto), "fonte_conteudo": "ocr", "fonte_contagens": "cache livro.json ou reconstrução em memória",
             **fatia(itens, limite, cursor)}
 
 

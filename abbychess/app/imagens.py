@@ -59,6 +59,27 @@ def ampliado(pixmap: QPixmap, altura: int) -> QPixmap:
     return pixmap.scaledToHeight(altura, Qt.TransformationMode.FastTransformation)
 
 
+#: O maior lado da figura (a área de imagem) no Documento, em pixels.
+LADO_DA_FIGURA = 360
+
+
+def imagem_da_area(caixa, matriz: Optional[np.ndarray]) -> QImage:
+    """O recorte da página na caixa de uma área de imagem, reduzido até `LADO_DA_FIGURA`
+    (nunca ampliado); sem a página (ou com a caixa fora dela), um quadro vazio."""
+    x1, y1, x2, y2 = (int(v) for v in caixa)
+    recorte = (matriz[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
+               if matriz is not None else None)
+    if recorte is None or recorte.size == 0:
+        imagem = QImage(8 * LADO_DA_CASA, 8 * LADO_DA_CASA, QImage.Format.Format_RGB32)
+        imagem.fill(estilo.FUNDO_SEM_IMAGEM)
+        return imagem
+    imagem = pixmap_de_cinza(recorte).toImage()
+    if max(imagem.width(), imagem.height()) <= LADO_DA_FIGURA:
+        return imagem
+    return imagem.scaled(LADO_DA_FIGURA, LADO_DA_FIGURA, Qt.AspectRatioMode.KeepAspectRatio,
+                         Qt.TransformationMode.SmoothTransformation)
+
+
 def imagem_do_diagrama(diagrama, matriz: Optional[np.ndarray]) -> QImage:
     """A posição lida desenhada (casas e figurinas); sem leitura, o recorte da página."""
     if not diagrama.lido:

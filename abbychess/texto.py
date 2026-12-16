@@ -23,6 +23,8 @@ precisa do texto monta de novo.
 - **Diagramas** entram como bloco próprio (`_lugar_do_diagrama`): no trecho (a coluna)
   deles, antes da primeira linha na altura deles ou abaixo. Quando essa linha fica ao lado
   do tabuleiro (o parágrafo que o contorna), só num fim de frase; sem fim de frase, no fim.
+- **Imagens**: cada área de imagem entra como bloco `figura`, sem linhas, pela mesma regra
+  (a vista mostra o recorte da página; o texto não a tem).
 
 **O texto** (`texto`) tem dois modos: `impresso` (♘ como impresso; a vista, a busca, o DOCX
 e o EPUB) e `san` (as figurinhas como letras, ♘ → N; o PGN, a validação e o texto de hoje,
@@ -51,6 +53,8 @@ from abbychess.modelo import Decisoes, Pagina
 IMPRESSO = "impresso"
 SAN = "san"
 MODOS = (IMPRESSO, SAN)
+#: A função do bloco de uma área de imagem (sem linhas: a vista mostra o recorte da área).
+FIGURA = zn.FUNCAO_DO_TIPO[zn.IMAGEM]
 
 #: Ligaduras tipográficas que ocupam um box, mas têm mais de uma letra no texto.
 #: O Documento repete o gid do box para cada letra resultante.
@@ -79,6 +83,8 @@ class Bloco:
     diagrama_id: Optional[str] = None
     #: Na legenda, o diagrama ao qual ela pertence.
     referencia_id: Optional[str] = None
+    #: Na figura (a área de imagem), a caixa da área na página.
+    caixa: Optional[Tuple[int, int, int, int]] = None
 
 
 @dataclass(frozen=True)
@@ -209,8 +215,8 @@ def montar(pagina: Pagina, *, com_os_nao_lidos: bool = False) -> Documento:
     else:
         antes_da_linha = _diagramas_da_pilha(pagina, ordem, linhas, topos, trechos, chars, entries)
     _posicionar_diagramas_dos_snips(pagina, linhas, por_gid, antes_da_linha)
-    _com_as_tabelas(antes_da_linha, tabelas, pagina.diagramas, ordem, linhas, topos, trechos,
-                    chars, por_gid, entries)
+    _com_as_tabelas(antes_da_linha, tabelas, _figuras(pagina.zonas), pagina.diagramas, ordem,
+                    linhas, topos, trechos, chars, por_gid, entries)
     blocos = _blocos(linhas, _zonas_das_linhas(linhas, pagina.zonas, por_gid),
                      _paragrafos_novos(linhas, pagina.decisoes), antes_da_linha)
     return Documento(tuple(_na_ordem_das_zonas(blocos, pagina)), chars,
@@ -376,22 +382,37 @@ def _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, diagramas):
     return saida, novos_topos, novos_trechos
 
 
-def _com_as_tabelas(antes_da_linha: Dict[int, list], tabelas: Sequence[_TabelaLida], diagramas,
-                    ordem: OrdemDeLeitura, linhas, topos, trechos, chars: Dict[int, str],
-                    por_gid, entries) -> None:
-    """Cada tabela como bloco no lugar dela entre as linhas, pela regra do diagrama
-    (`_lugar_do_diagrama`, pela caixa dos glifos dela); no mesmo lugar, de cima para baixo."""
-    if not tabelas:
+def _figuras(zonas: Sequence) -> list:
+    """As áreas de imagem da página."""
+    return [z for z in zonas if z.tipo == zn.IMAGEM]
+
+
+def _blocos_das_tabelas(tabelas: Sequence[_TabelaLida]) -> list:
+    """(o bloco, a caixa dos glifos) de cada tabela."""
+    return [(Bloco("", getattr(t.zona, "id", None) or None, "tabela",
+                   tuple(Linha(tuple(Palavra(tuple(p)) for p in ln), tuple(colunas))
+                         for ln, colunas in t.linhas)), t.caixa) for t in tabelas]
+
+
+def _blocos_das_figuras(figuras: Sequence) -> list:
+    """(o bloco `figura`, sem linhas, e a caixa da área) de cada área de imagem."""
+    return [(Bloco("", z.id or None, FIGURA, caixa=z.caixa), z.caixa) for z in figuras]
+
+
+def _com_as_tabelas(antes_da_linha: Dict[int, list], tabelas: Sequence[_TabelaLida],
+                    figuras: Sequence, diagramas, ordem: OrdemDeLeitura, linhas, topos, trechos,
+                    chars: Dict[int, str], por_gid, entries) -> None:
+    """Cada tabela (pela caixa dos glifos dela) e cada área de imagem (pela caixa da área, um
+    bloco `figura` sem linhas) como bloco no lugar dela entre as linhas, pela regra do
+    diagrama (`_lugar_do_diagrama`); no mesmo lugar, de cima para baixo."""
+    if not tabelas and not figuras:
         return
     texto_das_linhas = _textos_das_linhas(linhas, chars)
     altura = _altura_mediana(entries)
     topo = {d.id: d.caixa[1] for d in diagramas}
-    for t in tabelas:
-        bloco = Bloco("", getattr(t.zona, "id", None) or None, "tabela",
-                      tuple(Linha(tuple(Palavra(tuple(p)) for p in ln), tuple(colunas))
-                            for ln, colunas in t.linhas))
-        topo[id(bloco)] = t.caixa[1]
-        lugar = _lugar_do_diagrama(t.caixa, ordem, linhas, topos, trechos, texto_das_linhas,
+    for bloco, caixa in _blocos_das_tabelas(tabelas) + _blocos_das_figuras(figuras):
+        topo[id(bloco)] = caixa[1]
+        lugar = _lugar_do_diagrama(caixa, ordem, linhas, topos, trechos, texto_das_linhas,
                                    por_gid, altura)
         antes_da_linha.setdefault(lugar, []).append(bloco)
     for itens in antes_da_linha.values():

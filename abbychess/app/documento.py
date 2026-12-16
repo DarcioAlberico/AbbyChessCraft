@@ -50,7 +50,8 @@ from abbychess import sessao as ss
 from abbychess import texto as tx
 from abbychess import tokens as tk
 from abbychess.app import estilo, teclado
-from abbychess.app.formatos_do_documento import escrever_as_linhas, formato_novo
+from abbychess.app.formatos_do_documento import (duvidosos, escrever_a_figura, escrever_as_linhas,
+                                                 formato_novo)
 from abbychess.app.imagens import FONTE, imagem_do_diagrama
 from abbychess.app import vazios
 
@@ -235,7 +236,7 @@ class VistaDoDocumento(QTextEdit):
             self.setDocument(novo)
             self.setReadOnly(documento is None)
             self._guardar_as_unidades(virtuais)
-            self._duvidosos = _duvidosos(estados, desconhecidos)
+            self._duvidosos = duvidosos(estados, desconhecidos)
             self._voltar_ao_lugar(lugar)
             self.verticalScrollBar().setValue(rolagem)
             self.marcar_atual(self._gid_atual)
@@ -343,15 +344,18 @@ class VistaDoDocumento(QTextEdit):
         for bloco in documento.blocos:
             if bloco.funcao in MARGENS and not self.mostrar_margens:
                 continue
-            if bloco.diagrama_id is not None:
+            if bloco.diagrama_id is not None or bloco.funcao == tx.FIGURA:
                 if not primeiro:
                     cursor.insertBlock()
                 primeiro = False
                 formato_do_diagrama = self._formato_do_bloco(bloco.funcao)
                 formato_do_diagrama.setNonBreakableLines(False)
                 cursor.setBlockFormat(formato_do_diagrama)
-                self._por_diagrama(doc, cursor, self._diagramas.get(bloco.diagrama_id),
-                                   numero.get(bloco.diagrama_id, 0), matriz)
+                if bloco.diagrama_id is None:       # a figura de uma área de imagem
+                    escrever_a_figura(doc, cursor, bloco, matriz)
+                else:
+                    self._por_diagrama(doc, cursor, self._diagramas.get(bloco.diagrama_id),
+                                       numero.get(bloco.diagrama_id, 0), matriz)
                 continue
             primeiro = escrever_as_linhas(self, cursor, bloco, primeiro, documento, normal,
                                           estados, desconhecidos, virtuais, margens)
@@ -967,13 +971,6 @@ def _unidades_do_bloco(unidades: list, texto: str, mapa, virtuais) -> None:
             unidades.append(ss.Unidade(letra, gid, ss.VIRTUAL if gid in virtuais else ss.GLIFO))
         else:
             unidades.append(ss.Unidade(letra, None, ss.ESPACO))
-
-
-def _duvidosos(estados, desconhecidos) -> Set[int]:
-    """Os glifos aonde o Enter leva: pendentes, sem leitura, aguardando e fora do léxico."""
-    duvidosos = {g for g, e in (estados or {}).items()
-                 if e in (gd.PENDENTE, gd.SEM_LEITURA, gd.AGUARDANDO, gd.FORTE)}
-    return duvidosos | set(desconhecidos)
 
 
 def _lugares_dos_gids(doc: QTextDocument) -> Dict[int, tuple]:

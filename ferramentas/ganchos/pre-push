@@ -4,7 +4,11 @@
 # Ele vai para .git/hooks, que as worktrees dividem.
 #
 # 1. Recusa o push que levaria texto de livro (gabaritos ou fatias) ao GitHub: os dois moram
-#    fora do git desde 07/11/2026 (ferramentas/comum.py: ABBY_VERDADE, ABBY_FATIAS).
+#    fora do git desde 07/11/2026 (ferramentas/comum.py: ABBY_VERDADE, ABBY_FATIAS). Desde
+#    16/12/2026 (Dec-K0, CA-KD5.3 da SPEC-ocr-comite) recusa também os dados de treino de livro
+#    (training_data*/, agora em %LOCALAPPDATA%\AbbyChessCraft\comite\training_data), qualquer
+#    *.png, *.npy ou *.npz, os votos_* e o correcoes.jsonl do comitê, e o que não for .onnx ou
+#    .json em models/comite/. Só olha os arquivos que o remoto ainda não tem.
 # 2. Roda a suíte rápida na worktree que empurra, uma vez por push; vermelha, o push não sai.
 #    Apagar um ramo no remoto não roda a suíte. Para empurrar assim mesmo: git push --no-verify.
 #
@@ -16,13 +20,19 @@
 remoto="$1"
 zero=0000000000000000000000000000000000000000
 empurra_algo=0
+proibido='^blob (tests/verdade/|tests/dados/fatia/|training_data[^/]*/)'
+proibido="$proibido|^blob .*\.(png|npy|npz)$|^blob (.*/)?(votos_[^/]*|correcoes\.jsonl)$"
+proibido="$proibido|^blob models/comite/"
 while read -r ref_local sha_local ref_remoto sha_remoto; do
   [ "$sha_local" = "$zero" ] && continue
   empurra_algo=1
-  if git rev-list --objects "$sha_local" --not --remotes="$remoto" \
-      | grep -qE ' tests/verdade/| tests/dados/fatia/'; then
-    echo "pre-push: $ref_local traz tests/verdade ou tests/dados/fatia (texto de livro)." >&2
-    echo "pre-push: é do histórico antigo; o push foi recusado." >&2
+  achados="$(git rev-list --objects "$sha_local" --not --remotes="$remoto" \
+      | git cat-file --batch-check='%(objecttype) %(rest)' \
+      | grep -E "$proibido" | grep -vE '^blob models/comite/.*\.(onnx|json)$' | head -5)"
+  if [ -n "$achados" ]; then
+    echo "pre-push: $ref_local traz texto de livro ou dados do comitê, que moram fora do git:" >&2
+    echo "$achados" | sed 's/^blob /pre-push:   /' >&2
+    echo "pre-push: o push foi recusado (%LOCALAPPDATA%\\AbbyChessCraft guarda esses dados)." >&2
     exit 1
   fi
 done

@@ -6,9 +6,9 @@ Plano de execução da `docs/SPEC-ocr-comite.md` (0.2). Base: `6a5ca72c` (`main`
 
 ## Estado em 2026-12-16
 
-**Não começado. Spec 0.2 e roadmap 0.2, depois de cinco revisões.** As conversas com o Google AI Mode foram lidas (spec §0.1): a mais importante é a última, em que o usuário diz que os glifos estão bons e que o problema é o texto normal. Por isso os leitores de linha estão no caminho principal (KC8), não no fim.
+**KC0 em parte (2026-12-16), no ramo `comite-kc0`; registro em `docs/revisoes/comite-kc0.md`.** A Dec-K0 está aplicada: os 51.435 arquivos de livro saíram do git e do histórico, o repositório de antes é `AbbyChessCraft-arquivo-2` (privado) e o público é novo, com os hashes trocados (mapa no backup de 16/12); os hashes `48fa5c25` e `6a5ca72c` citados aqui são da história antiga. Falta o que pede a máquina da RTX 5060 (o `.venv-treino`, o `conferir_gpu.py` passando, o recadastro): a sessão rodou numa GTX 750. Spec 0.2 e roadmap 0.2, depois de cinco revisões. As conversas com o Google AI Mode foram lidas (spec §0.1): a mais importante é a última, em que o usuário diz que os glifos estão bons e que o problema é o texto normal. Por isso os leitores de linha estão no caminho principal (KC8), não no fim.
 
-**Antes de tudo: a Dec-K0.** O repositório público já tem texto de livro (`training_data_linhas/`) e recortes de diagrama, do commit `48fa5c25`, contra a Dec-1. Ela pede a resposta do usuário antes do KC0.
+**A Dec-K0 foi respondida (a) e aplicada em 2026-12-16.** O commit `48fa5c25` tinha posto no repositório público texto de livro (`training_data_linhas/`) e recortes de diagrama, contra a Dec-1; os dados moram agora em `%LOCALAPPDATA%\AbbyChessCraft\comite\training_data\`.
 
 **O que a leitura do código e do disco mostrou** (spec §2): 646.984 recortes, 42 % com página no nome e o resto sem livro; ~608 mil gravados já esticados em 32×32; parte rotulada pelo próprio modelo antigo; 118 classes com menos de 20; uma CNN só, numa cascata sem voto; nenhum ONNX; a régua R-1 e a F-1 só no papel; a pasta de gabaritos ausente; RTX 5060 de 8 GB, mas o venv do app é só CPU; 38 GB livres no disco; 54 processos órfãos de testes.
 
@@ -16,7 +16,7 @@ Plano de execução da `docs/SPEC-ocr-comite.md` (0.2). Base: `6a5ca72c` (`main`
 
 | Marco | O que você passa a ter | Fases | Sessões | Seu tempo | Estado |
 |---|---|---|---|---|---|
-| **M1. Sei quanto o modelo de hoje vale** | A régua de token funcionando; o inventário dos 647 mil recortes (livro, duplicatas, esticados, rótulos do modelo); um número honesto da CNN atual em páginas que ela nunca viu | KC0, KC1, KC2 | 5 a 7 | Dec-K0; restaurar o backup dos gabaritos; **Dec-K5: 12 a 25 h** de conferência de páginas | Não começado |
+| **M1. Sei quanto o modelo de hoje vale** | A régua de token funcionando; o inventário dos 647 mil recortes (livro, duplicatas, esticados, rótulos do modelo); um número honesto da CNN atual em páginas que ela nunca viu | KC0, KC1, KC2 | 5 a 7 | Dec-K0; restaurar o backup dos gabaritos; **Dec-K5: 12 a 25 h** de conferência de páginas | KC0 em parte |
 | **M2. Cinco leitores de glifo treinados aqui** | Cinco modelos ONNX diferentes, com cartão e número cada um, e a prova de que erram em lugares diferentes | KC3, KC4, KC5, KC6 | 7 a 11, mais 1 a 2 noites de GPU | Dec-K4, Dec-K6, Dec-K8: ~1,5 h; ponto de parada G1 | Não começado |
 | **M3. O comitê e o leitor de linha acham os erros que a fila de hoje deixa passar** | O voto, o escore e os leitores de linha, medidos fora do app: quanto erro silencioso some com o mesmo número de marcas, em Prosa e em Lance | KC7, KC8, KC9 | 6 a 8, mais 1 noite de GPU | Dec-K1, Dec-K2, Dec-K3; ponto de parada G2 | Não começado |
 | **M4. Os votos na tela** | As marcas do comitê na janela, em verde, amarelo e vermelho; o modo **Comitê**; os votos na Linha; Ctrl+1 a 5 | KC10, KC11 | 5 a 6 | 200 glifos em uso real; 10 min de teclado | Não começado |
@@ -53,11 +53,11 @@ Plano de execução da `docs/SPEC-ocr-comite.md` (0.2). Base: `6a5ca72c` (`main`
 
 Contexto: spec §2, Dec-K0, KT-1.
 
-- [ ] **Dec-K0 respondida** (o texto de livro no repositório público). Aplicar a resposta, ou o padrão: estender o `pre-push` a `training_data*/` e aos arquivos do comitê (CA-KD5.3), com teste de push de fumaça.
+- [x] **Dec-K0 respondida** (o texto de livro no repositório público). Resposta a), aplicada em 2026-12-16 (registro `comite-kc0.md`). Aplicar a resposta, ou o padrão: estender o `pre-push` a `training_data*/` e aos arquivos do comitê (CA-KD5.3), com teste de push de fumaça.
 - [ ] **Encerrar os processos órfãos** dos testes (54 `python.exe` em 2026-12-16, 4 a 100 % de CPU), com o ok do usuário, e registrar de onde vieram (`test_ca_e1_o_pacote_construido`, o mutante).
 - [ ] **Recadastrar a máquina** em `docs/medidas/maquina.json` (nome, Windows 11, RTX 5060) e refazer a linha de base de `tests/desempenho`; sem isso, nenhuma meta de tempo reprova (`tests/desempenho/conftest.py:95`). Corrigir a GTX 750 do `gemma.py:18`.
-- [ ] **Criar o `.venv-treino`** (`torch==2.14.0` cu128 ou cu130, `--no-cache-dir`), pôr `.venv-treino/` no `.gitignore` e prender em `requirements-treino.lock`.
-- [ ] **`ferramentas/comite/conferir_gpu.py`** (CA-KT1.1) e a suíte rápida sem o `.venv-treino` (CA-KT1.2).
+- [ ] **Criar o `.venv-treino`** (`torch==2.14.0` cu128 ou cu130, `--no-cache-dir`), pôr `.venv-treino/` no `.gitignore` e prender em `requirements-treino.lock`. O `.gitignore` já tem a linha; o venv e o lock esperam a máquina da RTX 5060.
+- [x] **`ferramentas/comite/conferir_gpu.py`** (CA-KT1.1) e a suíte rápida sem o `.venv-treino` (CA-KT1.2). Escrito e testado; passar de verdade espera a RTX 5060.
 - [ ] **Restaurar `%LOCALAPPDATA%\AbbyChessCraft\verdade\`** do backup (`xv/`, `corpus_v2/`) e rodar `ferramentas/catraca.py` uma vez. Exigido só antes do KC1; não trava o resto do KC0.
 
 Pronto quando: `conferir_gpu.py` passa; a Dec-K0 está aplicada; registro `comite-kc0.md` com o tempo real da sessão.

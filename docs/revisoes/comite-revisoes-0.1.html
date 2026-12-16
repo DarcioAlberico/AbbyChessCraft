@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revisões da spec e do roadmap do OCR por comitê, versão 0.1</title><style>
+:root{--fundo:#fbfaf7;--papel:#fff;--tinta:#1f2328;--fraco:#5c6370;--linha:#d9d6cf;
+--destaque:#1d5c8f;--feito:#2f7d4f;--aberto:#b5530f;--codigo:#f1efe9}
+@media (prefers-color-scheme:dark){:root{--fundo:#16181c;--papel:#1d2025;--tinta:#e3e5e8;
+--fraco:#9aa1ab;--linha:#363a42;--destaque:#7fb6e6;--feito:#6cc28f;--aberto:#f0a060;--codigo:#2a2e35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.55 system-ui,"Segoe UI",sans-serif}
+nav{position:fixed;top:0;left:0;bottom:0;width:290px;overflow:auto;padding:1rem .8rem;
+border-right:1px solid var(--linha);background:var(--papel);font-size:13px}
+nav a{display:flex;justify-content:space-between;gap:.5rem;color:var(--tinta);text-decoration:none;
+padding:.2rem .4rem;border-radius:4px}
+nav a:hover{background:var(--codigo)}
+nav a.n3{padding-left:1.3rem;color:var(--fraco)}
+nav .cont{color:var(--fraco);font-variant-numeric:tabular-nums;white-space:nowrap}
+nav .cont.zero{color:var(--feito)}
+main{margin-left:290px;padding:1.5rem 2.5rem 4rem;max-width:1180px}
+.barra{position:sticky;top:0;z-index:2;background:var(--fundo);padding:.6rem 0;
+border-bottom:1px solid var(--linha);display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.medidor{flex:1;min-width:200px;height:8px;background:var(--linha);border-radius:4px;overflow:hidden}
+.medidor div{height:100%;background:var(--feito);width:0}
+button{font:inherit;padding:.3rem .7rem;border:1px solid var(--linha);border-radius:5px;
+background:var(--papel);color:var(--tinta);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--destaque);color:var(--destaque)}
+h1{margin:.4rem 0 1rem;font-size:1.7rem}
+h2{margin:2.2rem 0 .8rem;padding-top:.4rem;border-top:2px solid var(--linha);font-size:1.3rem}
+h3{margin:1.6rem 0 .6rem;font-size:1.08rem}
+h2,h3{display:flex;align-items:baseline;gap:.7rem;scroll-margin-top:3.5rem}
+.progresso{font-size:.8rem;font-weight:500;color:var(--fraco)}
+.progresso.aberto{color:var(--aberto)}.progresso.completo{color:var(--feito)}
+code{background:var(--codigo);padding:.05rem .3rem;border-radius:3px;font-size:.9em}
+pre{background:var(--codigo);padding:.7rem 1rem;border-radius:6px;overflow:auto}
+pre code{background:none;padding:0}
+.tabela{overflow-x:auto;margin:.8rem 0}
+table{border-collapse:collapse;width:100%;background:var(--papel);font-size:14px}
+th,td{border:1px solid var(--linha);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--codigo)}
+ul,ol{padding-left:1.4rem}
+li{margin:.25rem 0}
+li.tarefa{list-style:none;margin-left:-1.4rem}
+li.tarefa>label{display:flex;gap:.55rem;align-items:flex-start;cursor:pointer;padding:.2rem .35rem;
+border-radius:5px}
+li.tarefa>label:hover{background:var(--codigo)}
+li.tarefa input{margin-top:.3rem;width:1.05rem;height:1.05rem;accent-color:var(--feito);flex:none}
+li.tarefa.feita>label>span{color:var(--fraco)}
+li.tarefa.mudada>label{outline:1px dashed var(--aberto)}
+body.so-falta li.tarefa.feita{display:none}
+body.so-falta .secao.sem-tarefa,body.so-falta .secao.completa{display:none}
+@media (max-width:900px){nav{display:none}main{margin-left:0;padding:1rem}}
+@media print{nav,.barra{display:none}main{margin:0}}
+</style></head>
+<body><nav><strong>Sumário</strong><a class="n2" href="#r1-ml-e-comite"><span>R1. ML e comitê</span><span class="cont"></span></a><a class="n2" href="#r2-fidelidade-ao-codigo"><span>R2. Fidelidade ao código</span><span class="cont"></span></a><a class="n2" href="#r3-medida-e-estatistica"><span>R3. Medida e estatística</span><span class="cont"></span></a><a class="n2" href="#r4-maquina-local-e-desempenho"><span>R4. Máquina local e desempenho</span><span class="cont"></span></a><a class="n2" href="#r5-execucao-e-fidelidade-ao-pedido"><span>R5. Execução e fidelidade ao pedido</span><span class="cont"></span></a><a class="n2" href="#achados-fora-do-escopo-do-plano-levados-ao-usuario"><span>Achados fora do escopo do plano, levados ao usuário</span><span class="cont"></span></a></nav>
+<main><div class="barra"><span id="total"></span><div class="medidor"><div></div></div>
+<button id="so-falta" aria-pressed="false">Só o que falta</button>
+<button id="restaurar" title="Volta às marcas do .md">Voltar ao .md</button>
+<span id="mudadas" style="color:var(--aberto)"></span></div>
+<p style="color:var(--fraco);font-size:13px">Gerado de <code>comite-revisoes-0.1.md</code> por
+<code>plans/gerar_roadmap_html.py</code>. O .md é a fonte: marcas feitas aqui ficam só neste
+navegador.</p>
+<h1 id="revisoes-da-spec-e-do-roadmap-do-ocr-por-comite-versao-0-1">Revisões da spec e do roadmap do OCR por comitê, versão 0.1</h1>
+<p>2026-12-16. Cinco revisões independentes, em paralelo, da <code>docs/SPEC-ocr-comite.md</code> 0.1 e do <code>plans/roadmap-ocr-comite.md</code> 0.1. Cada revisor leu as duas peças e o código do app e do core, sem ver as outras revisões. Cada um entregou 15 achados verificados, com severidade e correção proposta. Este registro diz para onde cada achado foi na versão 0.2.</p>
+<ul><li><strong>R1. ML e comitê:</strong> se o desenho do voto, da calibração e dos dados mede o que promete.</li><li><strong>R2. Fidelidade ao código:</strong> se o que a spec dá como existente existe, e se a integração cabe no app como ele é.</li><li><strong>R3. Medida e estatística:</strong> se os portões têm definição, tamanho e poder.</li><li><strong>R4. Máquina local e desempenho:</strong> Ryzen 5 3600, 16 GB, RTX 5060 de 8 GB, Windows 11. R4 rodou medidas (scripts <code>bench*.py</code> no rascunho da sessão).</li><li><strong>R5. Execução e fidelidade ao pedido:</strong> se o roadmap se executa na ordem, se cada caixa se marca, e se o plano faz o que o usuário pediu.</li></ul>
+<p><strong>Destino:</strong> <strong>Aceito</strong> (entrou como o revisor propôs), <strong>Ajustado</strong> (entrou com mudança, dita na linha), <strong>Adiado</strong> ou <strong>Não adotado</strong> (com o motivo). Nenhum achado ficou sem destino.</p>
+<p><strong>Totais:</strong> 75 achados: 30 de severidade alta, 37 média e 8 baixa. 70 aceitos e 5 ajustados. Fora da conta, as duas notas sem número da R1: uma adiada, uma não adotada.</p>
+<section class="secao" id="s-r1-ml-e-comite">
+<h2 id="r1-ml-e-comite">R1. ML e comitê<span class="progresso"></span></h2>
+<div class="tabela"><table><tr><th>Id</th><th>Sev.</th><th>Achado</th><th>Destino na 0.2</th></tr><tr><td>R1-1</td><td>alta</td><td>Parte dos recortes foi rotulada pelo próprio modelo (<code>learning_service.py:413-428</code>): os votantes aprendem os erros dele, e os erros ficam correlacionados</td><td>Aceito. KD-3 "Origem dos rótulos"; manifesto com <code>origem_do_rotulo</code> (KD-1); risco em §15</td></tr><tr><td>R1-2</td><td>alta</td><td>Calibração em recortes soltos não serve para a página (T = 1,825 na página contra ~1 em recortes)</td><td>Aceito, junto com R3-2. KD-2: a Seleção é de páginas com verdade por token</td></tr><tr><td>R1-3</td><td>alta</td><td>Agrupar por pHash ≤ 4 liga glifos de livros diferentes e não pega o mesmo livro com deslocamento</td><td>Aceito, junto com R4-12. KD-1: pHash dentro da classe, componente gigante quebrado e listado; o grupo é livro ou rodada de coleta</td></tr><tr><td>R1-4</td><td>alta</td><td>Buracos no KG-1: 4 iguais e 1 abstenção não cabem em desfecho nenhum; abstenção do V5 tratada como voto ausente</td><td>Aceito. KG-1 com regras para 4 votantes e desfecho "fora do padrão" quando o V5 se abstém</td></tr><tr><td>R1-5</td><td>alta</td><td>Bagging de 80 % zera classes raras em alguns votantes</td><td>Aceito. KV-1: bagging estratificado, raras inteiras em todos os sacos; bagging não conta como eixo de diversidade</td></tr><tr><td>R1-6</td><td>alta</td><td>Recortes já esticados anulam as receitas com proporção</td><td>Aceito, junto com R2-2. KD-5 e KV-1; votante com proporção vai para KV-4</td></tr><tr><td>R1-7</td><td>alta</td><td>Quarentena aplicada a todas as partes contamina a medida</td><td>Aceito. KD-3: quarentena só no Treino; as partes de medida não se filtram pelo modelo</td></tr><tr><td>R1-8</td><td>média</td><td>Falta ajuste de prior entre a amostra de treino e o uso</td><td>Aceito. KV-2: ajuste de logit por prior e temperatura, os dois na Seleção</td></tr><tr><td>R1-9</td><td>alta</td><td>O risco real é a rara lida como comum por unanimidade; KD-7 sem derruba com recortes reais</td><td>Aceito. KD-4 e KD-7; teste de classe retida em KV-2</td></tr><tr><td>R1-10</td><td>média</td><td>Aceitar a sugestão com Enter vira auto-rotulagem no pool</td><td>Aceito. KA-1: origem de cada correção; Enter com peso reduzido ou fora</td></tr><tr><td>R1-11</td><td>média</td><td>G1 e G2 sem poder declarado; G2 sem saída para "não decidido"</td><td>Ajustado, junto com R3-9. G2 com corte de 30 % provado e meta de 50 %; "não decidido" conta como reprovado (KM-5)</td></tr><tr><td>R1-12</td><td>média</td><td>Alinhar a CTC 1:1 falha no <code>rn</code>/<code>m</code>, o caso que o leitor de linha devia resolver</td><td>Aceito. KL-1: a CRNN pontua as combinações candidatas, sem alinhar picos</td></tr><tr><td>R1-13</td><td>média</td><td>Livro novo derruba a similaridade do V5, e a abstenção sobe</td><td>Aceito. KV-2: OOD de três tipos, limiar da Seleção, meta verificada no teste</td></tr><tr><td>R1-14</td><td>média</td><td>Somar log-probs superconfia; <code>τ_u</code> global ruim para grupos confundíveis</td><td>Aceito. KG-1: média dos log-probs calibrados; <code>τ_u</code> por grupo de KG-2</td></tr><tr><td>R1-15</td><td>baixa</td><td>Aumento do V1 (±15°) diferente do declarado (±3°)</td><td>Aceito. KV-1: tabela de aumento por votante; V1 fica como linha de base</td></tr><tr><td>R1, nota</td><td>—</td><td>Prior por livro em tempo de uso (EM de Saerens)</td><td>Adiado para depois de G2 (§14), como variante medida se a notação do livro aparecer como causa</td></tr><tr><td>R1, nota</td><td>—</td><td>TTA (várias passadas por glifo)</td><td>Não adotado: não cabe no orçamento de KI-3, e os votantes já diferem na entrada (§14)</td></tr></table></div>
+</section>
+<section class="secao" id="s-r2-fidelidade-ao-codigo">
+<h2 id="r2-fidelidade-ao-codigo">R2. Fidelidade ao código<span class="progresso"></span></h2>
+<div class="tabela"><table><tr><th>Id</th><th>Sev.</th><th>Achado</th><th>Destino na 0.2</th></tr><tr><td>R2-1</td><td>alta</td><td>O repositório público já tem texto de livro e recortes (commit <code>48fa5c25</code>), contra a Dec-1</td><td>Aceito. §2, Dec-K0 (decidir antes de KC0), <code>pre-push</code> estendido (CA-KD5.3), caixa em KC0</td></tr><tr><td>R2-2</td><td>alta</td><td>~608 mil recortes já estão esticados em 32×32 (<code>core/learner.py:474</code>)</td><td>Aceito. §2, KD-5, CA-KD5.4 (o app estica igual ao treino)</td></tr><tr><td>R2-3</td><td>alta</td><td>R-1, F-1 e a régua de token não existem; sem eles G0 a G2 não se medem</td><td>Aceito. KM-0 e a régua em KC1</td></tr><tr><td>R2-4</td><td>alta</td><td>O servidor de leitura tem só duas prioridades e um escritor; o comitê não cabe nele</td><td>Ajustado, junto com R4-2. KI-1: processo próprio <code>servidor_do_comite</code>, sem torch, em prioridade IDLE; a UI segue escritora única</td></tr><tr><td>R2-5</td><td>alta</td><td>Os motivos de evidência são só de glifo; não há entrada para evidência assíncrona; não existe fila "Dúvidas"</td><td>Aceito. §2, KF-1, caixa do escore no app em KC10</td></tr><tr><td>R2-6</td><td>média</td><td><code>opinioes/</code>, <code>PICO_DO_MOTOR</code>, <code>FONTE_OPINIAO</code> e o escore de F-1 só especificados</td><td>Aceito. §2 lista o que não está implementado; KI-2 e KF-1 constroem</td></tr><tr><td>R2-7</td><td>média</td><td>A §11 da página perfeita põe "trocar a rede de glifos" em "não fazer"</td><td>Aceito. §0.2 diz o que esta spec reabre, a pedido do usuário</td></tr><tr><td>R2-8</td><td>média</td><td>42 % dos nomes têm página e confiança; a data agrupa rodadas de coleta. Ressalva tardia: 2026-02-16 tem 242 mil arquivos UUID num dia, que é cópia</td><td>Aceito. §2 e KD-1, fontes de procedência; dias com mais de 20 mil arquivos ficam sem procedência por data</td></tr><tr><td>R2-9</td><td>média</td><td>O gabarito de 7 páginas não existe; a catraca lê <code>verdade/xv</code></td><td>Aceito. G3 pela catraca real; KC0 restaura o backup dos gabaritos</td></tr><tr><td>R2-10</td><td>média</td><td>Teclas propostas já usadas no app</td><td>Aceito. KF-2: Ctrl+1 a 5 e Ctrl+Shift+V</td></tr><tr><td>R2-11</td><td>média</td><td>A grade de rótulos pode sair do alinhamento 1:1 de <code>core/ocr14.py</code></td><td>Aceito. KD-6 e grade em KC4</td></tr><tr><td>R2-12</td><td>média</td><td><code>maquina.json</code> é de outra máquina; nenhuma meta de tempo reprova hoje</td><td>Aceito. Caixa em KC0 para recadastrar a máquina e refazer a linha de base</td></tr><tr><td>R2-13</td><td>média</td><td>X-1 marcado 0 de 107; a legalidade do KG-3 depende dele</td><td>Aceito. KG-3, P2, com a dependência dita</td></tr><tr><td>R2-14</td><td>baixa</td><td>Ferramentas do core reaproveitáveis citadas pelo nome errado</td><td>Aceito. Citações corrigidas em KD-3, KG-2, KA-2 e KM-4</td></tr><tr><td>R2-15</td><td>baixa</td><td>Citações e detalhes (<code>padroes.py:191</code>, <code>FONTES_CONFIRMADAS</code> em quatro lugares)</td><td>Aceito. KV-3 e KF-3</td></tr></table></div>
+</section>
+<section class="secao" id="s-r3-medida-e-estatistica">
+<h2 id="r3-medida-e-estatistica">R3. Medida e estatística<span class="progresso"></span></h2>
+<div class="tabela"><table><tr><th>Id</th><th>Sev.</th><th>Achado</th><th>Destino na 0.2</th></tr><tr><td>R3-1</td><td>alta</td><td>"Silencioso @ m" não tem definição no comitê</td><td>Aceito. KM-1.1 em tokens, com as bases B0 (a fila de hoje cortada em m) e B1 (o escore F-1 sem o comitê)</td></tr><tr><td>R3-2</td><td>alta</td><td>A calibração não tem verdade por token</td><td>Aceito. KD-2: Seleção de páginas, leave-one-book-out aninhado, mínimo da Seleção</td></tr><tr><td>R3-3</td><td>alta</td><td>A meta de 50 % em m = 10 % pode ser impossível</td><td>Aceito. §1, viabilidade <code>e ≤ (2p₁ − p₀)m</code>, medida antes de G0</td></tr><tr><td>R3-4</td><td>alta</td><td>O teste congelado é pequeno demais</td><td>Aceito. CA-KD6.1 em erros: ≥ 160 silenciosos de B0 por classe</td></tr><tr><td>R3-5</td><td>alta</td><td>Com 3 livros, o bootstrap em dois níveis degenera</td><td>Aceito. KM-2: bootstrap de páginas dentro de cada livro, abaixo de 8 livros; afirmação "nestes livros"</td></tr><tr><td>R3-6</td><td>alta</td><td>O padrão da Dec-K5 (só gabarito) reprova o G0 por construção</td><td>Aceito. Dec-K5 com padrão a; com b, o plano para em M1</td></tr><tr><td>R3-7</td><td>alta</td><td>"Olhar o teste uma vez" não está imposto</td><td>Aceito. Votos do teste lacrados, só <code>portao.py</code> os lê, no máximo 3 usos (KD-2)</td></tr><tr><td>R3-8</td><td>média</td><td>A mesma parte ajusta e escolhe: números otimistas</td><td>Aceito. Quatro partes (Treino, Validação interna, Seleção, Teste congelado)</td></tr><tr><td>R3-9</td><td>média</td><td>Portões incoerentes entre si e com CA-F1.1</td><td>Ajustado. Tabela de KM-5 refeita com a régua da casa; uma só regra para "não decidido"</td></tr><tr><td>R3-10</td><td>média</td><td>5 % de glifos sem maioria viram ~20 % de tokens marcados</td><td>Aceito. CA-KF1.2 conta em tokens</td></tr><tr><td>R3-11</td><td>média</td><td>A verificação de contaminação não tem controle</td><td>Aceito. CA-KD2.3 com controle negativo e positivo</td></tr><tr><td>R3-12</td><td>média</td><td>A verdade do teste herda o viés do programa</td><td>Aceito. Teste lido uma vez em T0, com instantâneo no pré-registro; verdade por linha</td></tr><tr><td>R3-13</td><td>média</td><td>As 10 páginas do core só servem à Seleção com condições</td><td>Aceito. KD-6, com as duas condições</td></tr><tr><td>R3-14</td><td>média</td><td>CA sem medida possível e CA circulares</td><td>Aceito. CA reescritas com IC ou validação cruzada por grupo</td></tr><tr><td>R3-15</td><td>média</td><td>Falta pré-registro, multiplicidade e estratificação</td><td>Aceito. Princípio 8 (§3) e caixa em KC2</td></tr></table></div>
+</section>
+<section class="secao" id="s-r4-maquina-local-e-desempenho">
+<h2 id="r4-maquina-local-e-desempenho">R4. Máquina local e desempenho<span class="progresso"></span></h2>
+<div class="tabela"><table><tr><th>Id</th><th>Sev.</th><th>Achado</th><th>Destino na 0.2</th></tr><tr><td>R4-1</td><td>alta</td><td>O orçamento não fecha por 2 a 4 vezes (medido: SimpleCNN 9,7 MMACs, 0,64 a 0,95 s por página; ViT-Tiny 22 s)</td><td>Aceito. KI-3 em tempo de parede (≤ 3 s, ≤ 1,8 s típico); KV-1 com teto de 10 MMACs; ViT fora</td></tr><tr><td>R4-2</td><td>alta</td><td>Pools de threads brigam; "abaixo do lote" não se faz no mesmo processo</td><td>Ajustado, junto com R2-4. Processo próprio em IDLE; intra-op = núcleos físicos − 2; <code>KMP_BLOCKTIME=0</code></td></tr><tr><td>R4-3</td><td>alta</td><td>Banco do kNN sem limite pode travar a máquina</td><td>Aceito. V5 com protótipos (≤ 64 por classe, fp16), kNN em numpy por blocos</td></tr><tr><td>R4-4</td><td>alta</td><td>memmap e DataLoader quebram no Windows</td><td>Aceito. Dados do treino na VRAM, aumento no GPU, <code>num_workers=0</code></td></tr><tr><td>R4-5</td><td>alta</td><td>Detectar carga pelo nome do processo não funciona</td><td>Aceito. Vigia pela linha de comando, com limites de RAM, commit e VRAM (KT-2)</td></tr><tr><td>R4-6</td><td>alta</td><td>As arenas do ORT estouram 600 MB</td><td>Aceito. Lote 256, sem arena (KI-3, KT-3)</td></tr><tr><td>R4-7</td><td>média</td><td>"≤ 10 % no lote" não é medido sob concorrência</td><td>Aceito. CA-KI3.1 medida com o lote rodando</td></tr><tr><td>R4-8</td><td>média</td><td>60 MB em JSON é impossível</td><td>Aceito. KI-2: <code>.npz</code> por página</td></tr><tr><td>R4-9</td><td>média</td><td>Roda CUDA e espaço em disco</td><td>Aceito. KT-1: <code>.venv-treino</code> à parte, torch 2.14.0 cu128 ou cu130 (sm_120)</td></tr><tr><td>R4-10</td><td>média</td><td>Armadilhas de exportação ONNX</td><td>Aceito. KT-4: <code>dynamo=True</code>, opset 18; o que não é rede fica em numpy</td></tr><tr><td>R4-11</td><td>média</td><td>DirectML como reserva automática</td><td>Aceito. §14: fora</td></tr><tr><td>R4-12</td><td>média</td><td>pHash ≤ 4 entre 647 mil glifos</td><td>Aceito, junto com R1-3. KD-1</td></tr><tr><td>R4-13</td><td>baixa</td><td>INT8 no Zen 2</td><td>Aceito. KT-4 e CA-KT4.2; INT8 é o último degrau, citado em KC10</td></tr><tr><td>R4-14</td><td>baixa</td><td>"3 a 6 noites de GPU" é demais; o gargalo é outro</td><td>Aceito. Roadmap: 2 a 3 noites de GPU em M1 a M4</td></tr><tr><td>R4-15</td><td>baixa</td><td><code>onnxruntime</code> num lock <code>--no-deps</code></td><td>Aceito. Dec-K1 e caixa em KC10</td></tr></table></div>
+</section>
+<section class="secao" id="s-r5-execucao-e-fidelidade-ao-pedido">
+<h2 id="r5-execucao-e-fidelidade-ao-pedido">R5. Execução e fidelidade ao pedido<span class="progresso"></span></h2>
+<div class="tabela"><table><tr><th>Id</th><th>Sev.</th><th>Achado</th><th>Destino na 0.2</th></tr><tr><td>R5-1</td><td>alta</td><td>G1 usa um voto e um escore que só KC7 constrói</td><td>Aceito. Regra provisória em KM-3; ponto de parada G1 em KC6 com tabela em palavras</td></tr><tr><td>R5-2</td><td>alta</td><td>O plano troca a regra do usuário sem dizer; KG-1 contradiz KF-1</td><td>Ajustado. §0.2 diz onde se afasta do pedido; Dec-K2 com as três regras e o padrão c ao lado da leitura literal b</td></tr><tr><td>R5-3</td><td>alta</td><td>G0 dificilmente passa no padrão, e não há saída se falhar</td><td>Aceito. KM-5: G0 reprovado ou não decidido para e volta ao usuário</td></tr><tr><td>R5-4</td><td>alta</td><td>As marcas fracas e o escore nunca chegam ao app</td><td>Aceito. Caixa "Escore KF-1 no app" em KC10</td></tr><tr><td>R5-5</td><td>média</td><td>KC4 se contradiz e o custo do treino não está no orçamento</td><td>Aceito. KC4 com validação cruzada em 5 dobras, uma noite de GPU</td></tr><tr><td>R5-6</td><td>média</td><td>A defesa contra "os cinco errados juntos" só vinha numa fase opcional</td><td>Aceito. §15 aponta para KD-3, bagging, receitas, KM-3 e KG-2</td></tr><tr><td>R5-7</td><td>média</td><td>Três CA sem fase que as rode</td><td>Aceito. Caixas em KC10 (CA-KV3.1, 3.2); conferência literal das 77 CA contra o roadmap</td></tr><tr><td>R5-8</td><td>média</td><td>Referências de seção erradas e uma afirmação falsa no início da spec</td><td>Aceito. §0 e §2 corrigidos</td></tr><tr><td>R5-9</td><td>média</td><td>O teste congelado usado fora dos portões</td><td>Aceito, junto com R3-7</td></tr><tr><td>R5-10</td><td>média</td><td>Material de livro pode vazar para o repositório público</td><td>Aceito, junto com R2-1. O banco do V5 guarda só imersões, fora do repositório</td></tr><tr><td>R5-11</td><td>média</td><td>Sem seção de desfazer, sem resumo dos pontos de parada, sem como retomar</td><td>Aceito. Roadmap §6</td></tr><tr><td>R5-12</td><td>média</td><td>Sem glossário</td><td>Aceito. Spec §16</td></tr><tr><td>R5-13</td><td>média</td><td>Markdown cru no HTML gerado</td><td>Aceito. Sem citações em bloco nem itálico; parágrafo "Critérios." entre listas; HTML gerado de novo e conferido</td></tr><tr><td>R5-14</td><td>baixa</td><td>Duas famílias de caixas sem regra; caixas impossíveis de marcar</td><td>Aceito. §0 "Caixas": a spec marca a prova, o roadmap marca o passo</td></tr><tr><td>R5-15</td><td>baixa</td><td>Estimativas e tempo do usuário um pouco fora</td><td>Aceito. Dec-K5 e marcos refeitos; KC1 mede e refaz a conta</td></tr></table></div>
+</section>
+<section class="secao" id="s-achados-fora-do-escopo-do-plano-levados-ao-usuario">
+<h2 id="achados-fora-do-escopo-do-plano-levados-ao-usuario">Achados fora do escopo do plano, levados ao usuário<span class="progresso"></span></h2>
+<ul><li><strong>Repositório público com texto de livro</strong> (R2-1): é a Dec-K0, e precisa de resposta antes de KC0.</li><li><strong>54 processos <code>python.exe</code> órfãos de testes</strong>, 4 deles a 100 % de CPU (R4): não foram encerrados. Esperam o OK do usuário.</li></ul>
+</section>
+</main><script>
+const CHAVE = 'roadmap:' + document.title + ':';
+const memoria = new Map();
+let guarda;
+try { guarda = window.localStorage; guarda.getItem(CHAVE); }
+catch (e) {  // file aberto como data: ou com o armazenamento bloqueado: só na memória
+  guarda = {getItem: k => memoria.has(k) ? memoria.get(k) : null,
+            setItem: (k, v) => memoria.set(k, v), removeItem: k => memoria.delete(k)};
+}
+const caixas = [...document.querySelectorAll('li.tarefa input')];
+function aplicar(c){
+  const li = c.closest('li');
+  li.classList.toggle('feita', c.checked);
+  li.classList.toggle('mudada', String(+c.checked) !== c.dataset.md);
+}
+function contar(raiz){
+  const cs = [...raiz.querySelectorAll('li.tarefa input')];
+  return [cs.filter(c => c.checked).length, cs.length];
+}
+function atualizar(){
+  caixas.forEach(aplicar);
+  const [f, t] = contar(document);
+  document.querySelector('.medidor div').style.width = (t ? 100 * f / t : 0) + '%';
+  document.getElementById('total').textContent = f + ' de ' + t + ' feitos';
+  const mudadas = caixas.filter(c => String(+c.checked) !== c.dataset.md).length;
+  document.getElementById('mudadas').textContent = mudadas ?
+    mudadas + ' marca(s) só neste navegador' : '';
+  document.querySelectorAll('h2, h3').forEach(h => {
+    const raiz = h.tagName === 'H2' ? h.closest('section') : trechoDe(h);
+    const [a, b] = contar(raiz);
+    const p = h.querySelector('.progresso');
+    p.textContent = b ? a + '/' + b : '';
+    p.className = 'progresso' + (b ? (a === b ? ' completo' : ' aberto') : '');
+    const link = document.querySelector('nav a[href="#' + h.id + '"] .cont');
+    if (link) { link.textContent = b ? (b - a ? 'faltam ' + (b - a) : '✓') : '';
+                link.className = 'cont' + (b && a === b ? ' zero' : ''); }
+    if (h.tagName === 'H2') {
+      raiz.classList.toggle('sem-tarefa', !b);
+      raiz.classList.toggle('completa', b > 0 && a === b);
+    }
+  });
+}
+function trechoDe(h){
+  const div = document.createElement('div');
+  let n = h.nextElementSibling;
+  while (n && !/^H[23]$/.test(n.tagName)) { div.appendChild(n.cloneNode(true)); n = n.nextElementSibling; }
+  return div;
+}
+caixas.forEach(c => {
+  const guardado = guarda.getItem(CHAVE + c.id);
+  if (guardado !== null) c.checked = guardado === '1';
+  c.addEventListener('change', () => {
+    if (String(+c.checked) === c.dataset.md) guarda.removeItem(CHAVE + c.id);
+    else guarda.setItem(CHAVE + c.id, c.checked ? '1' : '0');
+    atualizar();
+  });
+});
+const so = document.getElementById('so-falta');
+so.addEventListener('click', () => {
+  const ligado = document.body.classList.toggle('so-falta');
+  so.setAttribute('aria-pressed', ligado);
+});
+document.getElementById('restaurar').addEventListener('click', () => {
+  caixas.forEach(c => { guarda.removeItem(CHAVE + c.id); c.checked = c.dataset.md === '1'; });
+  atualizar();
+});
+atualizar();
+if (!caixas.length) document.querySelector('.barra').style.display = 'none';
+</script></body></html>

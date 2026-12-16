@@ -100,6 +100,21 @@ def ha_diario_cli_pendente(pasta: Caminho) -> bool:
     return raiz.is_symlink() or pendente.exists() or pendente.is_symlink()
 
 
+def diario_cli_multipagina(pasta: Caminho) -> bool:
+    """Um diário multipágina (ou ilegível) não permite leitura parcial pela GUI."""
+    raiz = Path(pasta) / ".cli-historico"
+    pendente = raiz / "pendente.json"
+    if raiz.is_symlink() or pendente.is_symlink():
+        return True
+    try:
+        ponteiro = json.loads(pendente.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, UnicodeError):
+        return True
+    return not isinstance(ponteiro, dict) or ponteiro.get("versao") != 1
+
+
 def _tomar_coordenacao(pasta: Path) -> int:
     """Trava externa persistente; nunca remover o arquivo, para não dividir a trava."""
     raiz = Path(tempfile.gettempdir()) / "abbychesscraft-travas-v1"

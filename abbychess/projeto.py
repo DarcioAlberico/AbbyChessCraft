@@ -212,6 +212,9 @@ class ProjetoDeLivro:
         (pasta / PASTA_DE_PADROES).mkdir(parents=True, exist_ok=True)
         (pasta / PASTA_DE_PAGINAS).mkdir(parents=True, exist_ok=True)
         if not gv.tomar_a_pasta(pasta):
+            if gv.diario_cli_multipagina(pasta):
+                raise ProjetoInvalido("Há uma edição da CLI pendente de recuperação. Execute historico recuperar "
+                                      "antes de abrir o projeto, inclusive para leitura.")
             raise ProjetoInvalido(f"Outra janela do AbbyChessCraft está criando {pasta}.")
         try:
             dados = Projeto(nome=nome, fonte=caminho_gravado(fonte, pasta),
@@ -250,6 +253,9 @@ class ProjetoDeLivro:
                        "só para leitura, e o que você mudar aqui não é gravado.")
         if gv.ha_diario_cli_pendente(pasta):
             gv.soltar_a_pasta(pasta)
+            if gv.diario_cli_multipagina(pasta):
+                raise ProjetoInvalido("Há uma edição da CLI pendente de recuperação. Execute historico recuperar "
+                                      "antes de abrir o projeto, inclusive para leitura.")
             return cls._abrir_so_para_leitura(
                 pasta, dados, gravada, v1_vence=False,
                 motivo="Há uma edição da CLI pendente de recuperação. Execute historico recuperar "
@@ -408,6 +414,8 @@ class ProjetoDeLivro:
         """A página da posição `indice` como está gravada, lida de novo (fora do cache): o
         `p<pid>.json`, ou a v1 de um projeto só para leitura; None se nada foi gravado dela,
         ou se o arquivo é ilegível (`_isolar_a_ilegivel`). O `OSError` sobe: quem lê decide."""
+        if self.somente_leitura and gv.diario_cli_multipagina(self.pasta):
+            raise gv.ConflitoDeTrava("Há uma edição da CLI pendente; execute historico recuperar")
         pid = self.ordem.pid_em(indice)
         if pid is None:
             return None

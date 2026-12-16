@@ -144,3 +144,35 @@ Os formatos OCR s?o `txt`, `docx`, `epub`, `pdf` e `pgn`; os editoriais s?o `htm
 `pagina area-criar` e `pagina area-definir` recebem `--arquivo` com JSON da ?rea (`id`, `tipo`, `caixa` e campos opcionais); `pagina area-apagar` recebe `--id`. `pagina diagrama-criar` recebe `--id`, `--caixa X0 Y0 X1 Y1` e `--fen`; `pagina diagrama-fen` altera a posi??o existente e `pagina diagrama-apagar` remove o diagrama. Todas exigem `--pid`, `--revisao`, `--operacao-id` e `--previa` ou `--aplicar`, e usam o hist?rico de uma p?gina. O FEN deve ser completo e representar posi??o v?lida; estados de captura en passant e rel?gio de meio lance diferentes do que o modelo suporta s?o recusados. Um diagrama vinculado a uma ?rea n?o pode ser removido antes de retirar o v?nculo.
 
 O teste opcional `ABBY_TESTAR_OCR_REAL=1 python -m pytest tests/cli/test_fase5.py::test_ocr_real_sintetico_e_exportacao` usa uma imagem sint?tica e pesos instalados. Foi executado neste ambiente com o core e a rede presentes; a qualidade em outras fontes e modelos deve ser avaliada separadamente.
+
+
+## Transa??es de p?ginas e receitas
+
+`transacao aplicar --arquivo pedido.json --previa` valida todas as propostas de p?ginas diferentes sem gravar; `--aplicar` prepara os snapshots e o di?rio antes de trocar qualquer p?gina. O arquivo tem esta estrutura (cada proposta usa o contrato habitual de `texto aplicar`):
+
+```json
+{
+  "versao": 1,
+  "operacao_id": "transacao-001",
+  "propostas": [
+    {"versao_contrato": "1.0", "operacao_id": "pagina-a", "revisao_base": "sha256:...", "alteracoes": [{"pid": 1, "inicio": 0, "fim": 1, "antes": "a", "depois": "A", "contexto": "a..."}]},
+    {"versao_contrato": "1.0", "operacao_id": "pagina-b", "revisao_base": "sha256:...", "alteracoes": [{"pid": 2, "inicio": 0, "fim": 1, "antes": "b", "depois": "B", "contexto": "b..."}]}
+  ]
+}
+```
+
+Os trechos e hashes s?o ilustrativos: obtenha valores reais pela consulta. S?o aceitas 2 a 100 p?ginas j? gravadas, uma proposta por PID. Mesma `operacao_id` com o mesmo pedido devolve o resultado anterior; com outro conte?do ? conflito. O hist?rico inclui as p?ginas e os hashes dos snapshots. `transacao restaurar --operacao-id transacao-001 --id-restauracao restaura-001 --aplicar` s? restaura se todas as p?ginas ainda corresponderem ao resultado conclu?do; a restaura??o tamb?m usa o di?rio multip?gina.
+
+A prepara??o grava snapshots e manifesto e, antes da primeira p?gina, um ponteiro de recupera??o. Ap?s falha ou encerramento for?ado, use `historico recuperar`: a recupera??o verifica todos os snapshots, hashes, p?ginas e revis?es antes de retomar a grava??o. Se algo divergir, ela recusa e mant?m o di?rio. A GUI normal e as consultas CLI bloqueiam a abertura enquanto o di?rio est? pendente; consulte [a investiga??o da integra??o viva](INTEGRACAO_GUI_CLI.md) para os limites de leitores concorrentes. N?o h? garantia contra programas que leiam arquivos diretamente ignorando as travas.
+
+No Windows, cada arquivo ? escrito com sincroniza??o e substitui??o individual; o di?rio permite retomada ap?s interrup??o, mas n?o transforma v?rias substitui??es em uma transa??o NTFS. H? limita??es em falhas de energia, dispositivos e sistemas de arquivos que n?o respeitem a sincroniza??o ou a ordem das grava??es; mantenha backups independentes. Uma falha pode deixar p?ginas fisicamente em estados diferentes at? a recupera??o ser conclu?da.
+
+`receita executar --arquivo receita.json --previa` valida as etapas sem gravar, e `--aplicar` executa uma p?gina por etapa. O formato ? `{"versao":1,"receita_id":"id","politica":"parar","etapas":[{"tipo":"texto","proposta":{...}}]}`; a pol?tica pode ser `parar` ou `continuar`, e cada PID aparece no m?ximo uma vez. A receita n?o executa comandos arbitr?rios. O progresso persistente ? consultado com `receita status --receita-id id`. Ao repetir exatamente a receita, etapas conclu?das n?o s?o reaplicadas e etapas falhas s?o tentadas novamente; reutilizar o ID com outro conte?do ? conflito. Se houver di?rio pendente, recupere-o antes de retomar. Resultado parcial retorna c?digo 7 e os estados por p?gina.
+
+## Padr?es, l?xico e migra??o
+
+`lexico listar` retorna palavras do livro e uma revis?o; `lexico adicionar PALAVRA --revisao HASH --previa|--aplicar` e `lexico remover` alteram apenas o l?xico do livro. Uma revis?o obsoleta ? recusada. A inclus?o usa as regras de normaliza??o do verificador. Altera??es do l?xico s?o gravadas atomicamente em um arquivo, sem snapshot no hist?rico de p?ginas.
+
+`padroes listar` lista as amostras particulares do livro. `padroes ensinar --pid PID --gid GID --caractere C --revisao HASH --previa|--aplicar` recorta o glifo da fonte e usa o mecanismo de padr?es do livro; `padroes remover --caminho CAMINHO --sha256 HASH --previa|--aplicar` remove uma amostra listada somente se o hash ainda corresponder. Os padr?es influenciam leituras futuras e n?o alteram a base global. O PNG e os metadados de padr?o s?o arquivos distintos: essas opera??es n?o fazem parte da transa??o multip?gina e n?o t?m restaura??o autom?tica pelo hist?rico da CLI.
+
+`projeto validar` l? as p?ginas da sequ?ncia e informa erros sem corrigir nem migrar; fonte ausente ? informada ? parte. `projeto migrar --aplicar` usa a abertura p?blica do dom?nio com trava e backups de migra??o. A migra??o n?o ? parte do di?rio multip?gina e pode exigir interven??o se a fonte estiver ausente ou ocorrer erro de disco. Confira os backups retornados.

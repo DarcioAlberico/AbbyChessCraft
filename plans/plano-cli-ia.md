@@ -140,10 +140,10 @@ Registro persistente: ID, data UTC, origem, p?ginas, hashes, resultado e caminho
 
 ### Fase 6 ? opera??es maiores e integra??o viva
 
-- [ ] Projetar e testar di?rio de recupera??o multip?gina com escrita preparat?ria, commit, retomada ap?s queda e restaura??o; documentar limites do sistema de arquivos Windows. S? ent?o oferecer transa??o multip?gina.
-- [ ] Implementar receitas, hist?rico de opera??es e processamento em lote com status por p?gina, pol?tica de parada e retomada idempotente; testar falha no meio e execu??o repetida.
-- [ ] Investigar integra??o com projeto aberto: comunica??o autenticada local, execu??o na thread correta, grava??o pendente, eventos e desfazer da pr?pria GUI. At? existir e ser testada, exigir modo offline para escrita.
-- [ ] Implementar outras fun??es do cat?logo (padr?es, l?xico, diagn?stico, migra??o e organiza??o) em entregas menores com testes de dom?nio espec?ficos. Aceite: nenhuma capacidade ? anunciada antes de estar implementada e testada.
+- [x] Projetar e testar di?rio de recupera??o multip?gina com escrita preparat?ria, commit, retomada ap?s queda e restaura??o; documentar limites do sistema de arquivos Windows. S? ent?o oferecer transa??o multip?gina.
+- [x] Implementar receitas, hist?rico de opera??es e processamento em lote com status por p?gina, pol?tica de parada e retomada idempotente; testar falha no meio e execu??o repetida.
+- [x] Investigar integra??o com projeto aberto: comunica??o autenticada local, execu??o na thread correta, grava??o pendente, eventos e desfazer da pr?pria GUI. At? existir e ser testada, exigir modo offline para escrita.
+- [x] Implementar outras fun??es do cat?logo (padr?es, l?xico, diagn?stico, migra??o e organiza??o) em entregas menores com testes de dom?nio espec?ficos. Aceite: nenhuma capacidade ? anunciada antes de estar implementada e testada.
 
 ## 8. Verifica??o e entrega
 

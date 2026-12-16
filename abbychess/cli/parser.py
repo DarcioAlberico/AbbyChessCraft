@@ -22,6 +22,53 @@ def parser():
     p.add_argument("--projeto")
     p.add_argument("--json", action="store_true")
     comandos = p.add_subparsers(dest="comando", required=True)
+    lexico = comandos.add_parser("lexico").add_subparsers(dest="acao", required=True)
+    listar_lexico = lexico.add_parser("listar")
+    listar_lexico.add_argument("--limite", type=int, default=100)
+    listar_lexico.add_argument("--cursor", type=int, default=0)
+    for acao in ("adicionar", "remover"):
+        sub = lexico.add_parser(acao)
+        sub.add_argument("palavra")
+        sub.add_argument("--revisao", required=True)
+        modo = sub.add_mutually_exclusive_group(required=True)
+        modo.add_argument("--previa", action="store_true")
+        modo.add_argument("--aplicar", action="store_true")
+    padroes = comandos.add_parser("padroes").add_subparsers(dest="acao", required=True)
+    listar_padroes = padroes.add_parser("listar")
+    listar_padroes.add_argument("--limite", type=int, default=100)
+    listar_padroes.add_argument("--cursor", type=int, default=0)
+    ensinar = padroes.add_parser("ensinar")
+    ensinar.add_argument("--pid", type=int, required=True)
+    ensinar.add_argument("--gid", required=True)
+    ensinar.add_argument("--caractere", required=True)
+    ensinar.add_argument("--revisao", required=True)
+    modo = ensinar.add_mutually_exclusive_group(required=True)
+    modo.add_argument("--previa", action="store_true")
+    modo.add_argument("--aplicar", action="store_true")
+    remover = padroes.add_parser("remover")
+    remover.add_argument("--caminho", required=True)
+    remover.add_argument("--sha256", required=True)
+    modo = remover.add_mutually_exclusive_group(required=True)
+    modo.add_argument("--previa", action="store_true")
+    modo.add_argument("--aplicar", action="store_true")
+    receitas = comandos.add_parser("receita").add_subparsers(dest="acao", required=True)
+    receita = receitas.add_parser("executar")
+    receita.add_argument("--arquivo", required=True)
+    modo_receita = receita.add_mutually_exclusive_group(required=True)
+    modo_receita.add_argument("--previa", action="store_true")
+    modo_receita.add_argument("--aplicar", action="store_true")
+    receita_status = receitas.add_parser("status")
+    receita_status.add_argument("--receita-id", required=True)
+    transacoes = comandos.add_parser("transacao").add_subparsers(dest="acao", required=True)
+    transacao = transacoes.add_parser("aplicar")
+    transacao.add_argument("--arquivo", required=True)
+    modo_transacao = transacao.add_mutually_exclusive_group(required=True)
+    modo_transacao.add_argument("--previa", action="store_true")
+    modo_transacao.add_argument("--aplicar", action="store_true")
+    restauracao = transacoes.add_parser("restaurar")
+    restauracao.add_argument("--operacao-id", required=True)
+    restauracao.add_argument("--id-restauracao", required=True)
+    restauracao.add_argument("--aplicar", action="store_true", required=True)
     exportar = comandos.add_parser("exportar")
     exportar.add_argument("--origem", choices=("ocr", "editorial"), required=True)
     exportar.add_argument("--formato", choices=("txt", "pgn", "pdf", "docx", "epub", "html"), required=True)
@@ -38,6 +85,9 @@ def parser():
         comandos.add_parser(nome)
     projeto = comandos.add_parser("projeto").add_subparsers(dest="acao", required=True)
     projeto.add_parser("info")
+    projeto.add_parser("validar")
+    migrar = projeto.add_parser("migrar")
+    migrar.add_argument("--aplicar", action="store_true", required=True)
     identificar = projeto.add_parser("identificar", help="fixar identidade persistente em projeto antigo")
     identificar.add_argument("--aplicar", action="store_true", required=True)
     paginas = projeto.add_parser("paginas")
@@ -186,6 +236,52 @@ def executar(a):
     if a.comando == "ia" and a.acao == "contexto" and a.imagem != bool(a.saida_imagem):
         raise ArgumentosInvalidos("Use --imagem e --saida-imagem juntos")
     from abbychess.operacoes import projetos
+    if a.comando == "projeto" and a.acao == "migrar":
+        return projetos.migrar(a.projeto)
+    if a.comando in ("lexico", "padroes"):
+        from abbychess.operacoes import catalogo
+        gravar = a.acao != "listar" and a.aplicar
+        abrir = projetos.abrir_edicao if gravar else projetos.abrir_consulta
+        with abrir(a.projeto) as projeto:
+            if a.comando == "lexico":
+                if a.acao == "listar":
+                    return catalogo.listar_lexico(projeto, a.limite, a.cursor)
+                return catalogo.editar_lexico(projeto, a.acao, a.palavra, a.revisao, a.aplicar)
+            if a.acao == "listar":
+                return catalogo.listar_padroes(projeto, a.limite, a.cursor)
+            if a.acao == "ensinar":
+                return catalogo.ensinar(projeto, a.pid, a.gid, a.caractere, a.revisao, a.aplicar)
+            return catalogo.remover_padrao(projeto, a.caminho, a.sha256, a.aplicar)
+    if a.comando == "receita":
+        from abbychess.operacoes import edicao, receitas
+        if a.acao == "status":
+            with projetos.abrir_consulta(a.projeto) as projeto:
+                return receitas.status(projeto, a.receita_id)
+        from pathlib import Path
+        arquivo = Path(a.arquivo)
+        if arquivo.stat().st_size > 10_000_000:
+            raise ValueError("A receita excede o limite de 10 MB")
+        pedido = json.loads(arquivo.read_text(encoding="utf-8-sig"),
+                            object_pairs_hook=edicao._objeto_sem_duplicatas,
+                            parse_constant=edicao._constante_invalida)
+        abrir = projetos.abrir_edicao if a.aplicar else projetos.abrir_consulta
+        with abrir(a.projeto) as projeto:
+            return receitas.executar(projeto, pedido, a.aplicar)
+    if a.comando == "transacao":
+        from abbychess.operacoes import edicao, transacao
+        if a.acao == "restaurar":
+            with projetos.abrir_edicao(a.projeto) as projeto:
+                return transacao.restaurar(projeto, a.operacao_id, a.id_restauracao)
+        from pathlib import Path
+        arquivo = Path(a.arquivo)
+        if arquivo.stat().st_size > 10_000_000:
+            raise ValueError("A transação excede o limite de 10 MB")
+        pedido = json.loads(arquivo.read_text(encoding="utf-8-sig"),
+                            object_pairs_hook=edicao._objeto_sem_duplicatas,
+                            parse_constant=edicao._constante_invalida)
+        abrir = projetos.abrir_edicao if a.aplicar else projetos.abrir_consulta
+        with abrir(a.projeto) as projeto:
+            return transacao.aplicar(projeto, pedido, a.aplicar)
     if a.comando == "ocr":
         from abbychess.operacoes import ocr
         inicio = getattr(a, "de")
@@ -269,6 +365,8 @@ def executar(a):
                                   getattr(a, "cursor", 0))
         if a.acao == "info":
             return projetos.info(projeto)
+        if a.acao == "validar":
+            return projetos.validar(projeto)
         return projetos.paginas(projeto, a.limite, a.cursor)
 
 
@@ -300,6 +398,10 @@ def main(argv=None):
         dados = executar(a)
         if a.comando == "ocr" and not dados["concluida"]:
             codigo, erro = 6, "OCR interrompido; confira o resultado por página"
+        if a.comando == "receita" and a.acao == "executar" and a.aplicar and not dados["concluida"]:
+            codigo, erro = 7, "Receita parcial; confira o estado de cada etapa"
+        if a.comando == "projeto" and a.acao == "validar" and not dados["valido"]:
+            codigo, erro = 5, "O projeto contém páginas inválidas"
     except ArgumentosInvalidos as exc:
         codigo, erro = 2, str(exc)
     except FileNotFoundError as exc:

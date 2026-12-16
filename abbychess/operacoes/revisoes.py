@@ -127,7 +127,7 @@ def recuperar(projeto):
     try:
         ponteiro = json.loads((raiz / PENDENTE).read_text(encoding="utf-8"))
         chave = ponteiro["chave"]
-        if (ponteiro.get("versao") != 1 or not isinstance(chave, str) or len(chave) != 64
+        if (ponteiro.get("versao") not in (1, 2) or not isinstance(chave, str) or len(chave) != 64
                 or any(c not in "0123456789abcdef" for c in chave)):
             raise ValueError("ponteiro inválido")
     except FileNotFoundError:
@@ -136,6 +136,9 @@ def recuperar(projeto):
         raise OSError("Registro pendente inválido") from erro
     pasta = _operacao(projeto, chave)
     manifesto = _manifesto(pasta)
+    if ponteiro["versao"] == 2:
+        from abbychess.operacoes import transacao
+        return transacao.recuperar(projeto, pasta, manifesto)
     if _chave(manifesto.get("operacao_id")) != chave or manifesto.get("versao") != 1:
         raise OSError("Identificação do histórico inválida")
     if manifesto.get("estado") not in ("preparada", "concluida"):
@@ -182,6 +185,9 @@ def listar(projeto, limite, cursor):
         item["snapshot"] = f"{PASTA}/{pasta.name}/antes.json"
         item["revisao"] = (dados.get("resultado") or {}).get("revisao")
         item["modelo_ia"] = dados.get("modelo_ia")
+        if dados.get("versao") == 2:
+            item["paginas"] = dados.get("paginas")
+            item["snapshot"] = f"{PASTA}/{pasta.name}/"
         itens.append(item)
     itens.sort(key=lambda d: (d.get("criado_utc") or "", d.get("operacao_id") or ""))
     fatia = itens[cursor:cursor + limite]

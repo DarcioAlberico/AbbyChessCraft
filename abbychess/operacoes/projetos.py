@@ -69,6 +69,47 @@ def info(projeto):
             "fonte_ausente": projeto.origem.ausente, **identificar(projeto)}
 
 
+def validar(projeto):
+    """Lê as páginas da sequência sem reparar nem migrar o projeto."""
+    problemas = []
+    gravadas = 0
+    for numero in range(1, len(projeto.sequencia) + 1):
+        try:
+            _, _, pagina = resolver_pagina(projeto, numero, None)
+            gravadas += pagina is not None
+        except (ValueError, OSError, KeyError, TypeError) as erro:
+            problemas.append({"pagina": numero, "erro": str(erro)})
+    return {"valido": not problemas, "total_paginas": len(projeto.sequencia),
+            "paginas_gravadas": gravadas, "fonte_ausente": projeto.origem.ausente,
+            "problemas": problemas}
+
+
+def migrar(caminho):
+    """Usa o caminho público de migração com trava e backups do domínio."""
+    from abbychess import gravacao
+    from abbychess.pasta_do_projeto import VERSAO
+    from abbychess.projeto import ProjetoDeLivro
+
+    pasta = Path(caminho).resolve()
+    if gravacao.ha_diario_cli_pendente(pasta):
+        raise gravacao.ConflitoDeTrava("Há operação pendente; use historico recuperar")
+    with abrir_consulta(pasta) as projeto:
+        anterior = projeto.dados.versao
+    projeto = ProjetoDeLivro.abrir(pasta)
+    try:
+        if projeto.somente_leitura:
+            raise gravacao.ConflitoDeTrava(projeto.motivo_so_leitura or "Projeto disponível somente para leitura")
+        if projeto.dados.versao != VERSAO:
+            raise ValueError("Migração incompleta; confira a fonte e os backups do projeto")
+        resultado = {"versao_anterior": anterior, "versao": projeto.dados.versao,
+                     "backups": [str(p) for p in projeto.backups_da_migracao],
+                     "gravado": anterior != VERSAO}
+    finally:
+        if not projeto.fechar():
+            raise OSError("Não foi possível concluir a migração")
+    return resultado
+
+
 def paginas(projeto, limite, cursor):
     entradas = projeto.sequencia.entradas
     itens = [{"pagina": i + 1, "pid": entrada.pid, "origem": entrada.para_json()}

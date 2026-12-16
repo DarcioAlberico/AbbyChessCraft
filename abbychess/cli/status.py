@@ -39,12 +39,15 @@ def versao():
 
 
 def capacidades():
-    consultas = ["projeto info", "projeto paginas", "projeto identificar", "pagina mostrar",
+    consultas = ["projeto info", "projeto paginas", "projeto identificar", "projeto validar", "projeto migrar", "pagina mostrar",
                  "pagina imagem", "pagina regioes", "pagina glifos", "pagina diagramas",
                  "livro resumo", "livro sequencia", "livro pendencias", "livro apagadas",
                  "livro mover", "livro apagar", "livro restaurar", "pagina area-definir",
                  "pagina area-criar", "pagina area-apagar", "pagina diagrama-fen",
                  "pagina diagrama-criar", "pagina diagrama-apagar", "ocr", "exportar",
+                 "transacao aplicar", "transacao restaurar", "receita executar", "receita status",
+                 "lexico listar", "lexico adicionar", "lexico remover",
+                 "padroes listar", "padroes ensinar", "padroes remover",
                  "texto mostrar", "texto buscar", "texto contexto", "texto aplicar --previa",
                  "texto aplicar --aplicar", "historico listar", "historico restaurar",
                  "historico recuperar", "ia contexto", "ia revisar", "ia aplicar --previa",
@@ -54,7 +57,7 @@ def capacidades():
     return {"operacoes": ["versao", "capacidades", "diagnostico"] + consultas + ["ia mcp"],
             "disponibilidade": {**{nome: core for nome in consultas}, "ia mcp": core and mcp},
             "permissoes": {"leitura": True, "escrita": True, "gravar_imagem_externa": True,
-                           "escopo_escrita": "páginas ou sequência no formato atual, sob trava exclusiva; exportação externa"},
+                           "escopo_escrita": "páginas, sequência, padrões e léxico sob trava exclusiva; exportação externa"},
             "limites": {"limite_paginacao_maximo": 1000, "texto_maximo": 10000,
                         "contexto_maximo": 10000, "margem_contexto_maxima": 1000,
                         "imagem_maximo_pixels": 80000000},

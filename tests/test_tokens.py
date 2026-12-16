@@ -139,3 +139,18 @@ def test_dois_tokens_colados_e_erro_de_espaco_nos_dois():
 
 def test_um_token_partido_e_erro_de_espaco():
     assert _erros("abcd", "ab cd") == [("abcd", "espaco")]
+
+
+@pytest.mark.parametrize("token, letras, classe", [
+    ("d2–d4", "KQRBN", tk.LANCE), ("♘b1–c3", "KQRBN", tk.LANCE), ("1.d2-d4", "KQRBN", tk.LANCE),
+    ("Cb1-c3", "pt", tk.LANCE), ("e7-e8=Q+", "KQRBN", tk.LANCE), ("Nb1–c3,", "KQRBN", tk.LANCE),
+    ("a2-g8", "pt", tk.PROSA), ("a1-h8", "KQRBN", tk.PROSA), ("d4–c5", "KQRBN", tk.PROSA),
+    ("2–3", "KQRBN", tk.PROSA), ("1–0", "KQRBN", tk.PROSA), ("difficu1t", "KQRBN", tk.PROSA),
+    ("Kb1", "KQRBN", tk.LANCE), ("12.", "KQRBN", tk.NUMERO),
+])
+def test_classe_da_verdade_conta_o_lance_longo(token, letras, classe):
+    """A medida conta o lance longo como lance; a leitura (`classificar_token`) ainda não o aceita
+    (CA-X1.7), e não muda."""
+    assert tk.classe_da_verdade(token, letras) == classe
+    if token == "d2–d4":
+        assert tk.classificar_token(token, letras).classe == tk.PROSA

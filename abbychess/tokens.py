@@ -37,6 +37,9 @@ _ASPAS = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'"})
 _FIGURINA_NA_LETRA = {f: p for f, p in zip(_BRANCAS + _PRETAS, "KQRBNPKQRBNP")}
 #: O lance longo (`e2-e4`), hoje não aceito por `lances`: só contado (CA-X1.7).
 _LANCE_LONGO = re.compile(r"^[a-h][1-8][-–—x:×][a-h][1-8]")
+#: O lance longo inteiro, com as letras já em inglês: a peça, a casa de saída e a de chegada.
+_LANCE_LONGO_INTEIRO = re.compile(r"^(?P<peca>[KQRBN]?)(?P<de>[a-h][1-8])(?P<sep>[-–—x:×])"
+                                  r"(?P<para>[a-h][1-8])(?:=?[QRBN])?[+#]*[!?‼⁇⁈⁉]*$")
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,29 @@ def classificar_token(token: str, letras: str = "pt") -> Token:
     else:
         cru, nucleo = "", corpo
     return _do_nucleo(miolo, abre, cru, nucleo.lstrip(lc._BORDA), fecha, letras)
+
+
+def classe_da_verdade(token: str, letras: str = "pt") -> str:
+    """A classe para a medida (a régua e o comitê): a de `classificar_token`, mais o lance longo
+    (`d2–d4`, `♘b1–c3`, `1.e2-e4`) como lance. `lances` ainda não o aceita (CA-X1.7), e por isso a
+    leitura o trata como prosa; a medida não pode, ou os lances de um livro inteiro somem."""
+    achado = classificar_token(token, letras)
+    if achado.classe != PROSA or not achado.nucleo:
+        return achado.classe
+    tabela = lc.tabela_das_letras(letras)
+    nucleo = "".join(tabela.get(c, c) for c in
+                     (_FIGURINA_NA_LETRA.get(c, c) for c in achado.nucleo))
+    achado = _LANCE_LONGO_INTEIRO.match(nucleo)
+    return LANCE if achado and (achado["peca"] or _passo_de_peao(achado)) else PROSA
+
+
+def _passo_de_peao(achado: re.Match) -> bool:
+    """Sem a letra da peça, só um passo de peão é lance: a diagonal `a2-g8` da prosa não é."""
+    colunas = abs(ord(achado["de"][0]) - ord(achado["para"][0]))
+    fileiras = abs(int(achado["de"][1]) - int(achado["para"][1]))
+    if achado["sep"] in "x:×":
+        return colunas == 1 and fileiras == 1
+    return colunas == 0 and fileiras in (1, 2)
 
 
 def _sem_lance(miolo, abre, numero, nucleo, fecha) -> Token:

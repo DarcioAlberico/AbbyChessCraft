@@ -37,3 +37,6 @@ tests/dados/fatia/
 training_data_*/
 # O ambiente de treino do comitê (SPEC-ocr-comite, KT-1): torch CUDA, fora do venv do app.
 .venv-treino/
+# Os PDFs dos livros (direito autoral) e o pacote que leva à outra máquina o que não fica no git.
+/PDF/
+/AbbyChessCraft-para-casa-*.zip

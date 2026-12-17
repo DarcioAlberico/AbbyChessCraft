@@ -1,0 +1,30 @@
+# O venv de treino do comitê (docs/SPEC-ocr-comite.md, KT-1): o torch do app, da linha cu130
+# (a RTX 5060 é sm_120, que a cu126 não tem), mais onnx e onnxruntime para exportar e conferir.
+# O venv do app não ganha torch CUDA. Gerado de pip freeze em 2026-12-16 (KC0); ~5 GB.
+#
+#   py -3.13 -m venv C:\Python-Chess2\AbbyChessCraft-treino\.venv-treino
+#   <venv>\Scripts\python.exe -m pip install --no-cache-dir --no-deps -r requirements-treino.lock --extra-index-url https://download.pytorch.org/whl/cu130
+#   <venv>\Scripts\python.exe ferramentas\comite\conferir_gpu.py
+#
+# Fica fora da pasta do repositório (numa pasta irmã) para não aparecer como não rastreado
+# em outro checkout; dentro dele, o nome .venv-treino/ está no .gitignore.
+filelock==4.2.4
+flatbuffers==26.12.11
+fsspec==2026.9.0
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+ml_dtypes==0.7.0
+mpmath==1.3.0
+networkx==3.7
+numpy==2.2.6
+onnx==1.23.2
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+packaging==26.4
+pillow==13.0.0
+protobuf==7.37.0
+psutil==7.2.2
+PyYAML==6.0.5
+sympy==1.14.0
+torch==2.14.0+cu130
+typing_extensions==4.16.0

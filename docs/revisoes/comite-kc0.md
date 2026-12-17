@@ -64,3 +64,25 @@ Outros itens abertos:
 - **Sessão:** cerca de 30 min de agente para o KC0, de 18:20 às 18:50, contando a Dec-K0 e a reescrita.
 - **Tempo do usuário:** duas decisões.
 - **Estimativa do roadmap:** 1 sessão.
+
+## A parte da RTX 5060 (2026-12-17, máquina de casa)
+
+Máquina `DarcioAlberico`: Ryzen 5 8400F (Zen 4, AVX-512 com VNNI), 31,6 GB, **RTX 5060 de 8 GB** (driver 610.88), Windows 11 Pro 10.0.26300. Ramo `comite-kc0-casa`, sobre a `main` nova (`6ea9732`). Os quatro commits de código vêm da sessão de 16/12 nesta máquina, que trabalhava no histórico antigo (guardado no ramo local `casa-ocr-comite-kc0`); a parte dela que registrava a **Dec-K0 = c** ficou de fora, porque a resposta aplicada é a **a**.
+
+- **Recadastro:** `docs/medidas/maquina.json` passa a esta máquina, com `gpu` e `vram_gb`; a anterior (DESKTOP-E025G20) fica citada na nota. `gemma.py` deixa de citar a GTX 750. Teste: `tests/test_cadastro_da_maquina.py` (o cadastro traz a placa e a memória dela; o código só cita a placa cadastrada). **Consequência:** as metas de tempo de `tests/desempenho` passam a reprovar aqui, e na máquina do trabalho só reportam.
+- **`.venv-treino`** em `C:\Python-Chess2\AbbyChessCraft-treino\.venv-treino`, fora da pasta do repositório: `torch 2.14.0+cu130` (a cu128 só chega à 2.11), `onnx 1.23.2`, `onnxruntime 1.32.0`, `numpy 2.2.6` (o do app). Preso em `requirements-treino.lock`, com o modo de instalar no cabeçalho. Teste: `tests/test_comite_venv_treino.py` (torch da mesma versão do app, na linha cu128/cu130; o mesmo `numpy`; `onnx` e `onnxruntime` presos; `.venv-treino/` ignorado).
+- **`conferir_gpu.py` passa** (o "pronto quando" do KC0), com o script da `main`: `sm_120` na lista, treino em precisão mista de 1.524 passos em 10 s, 6,74 de 7,96 GB de VRAM livres, 25,0 GB livres em `%LOCALAPPDATA%`.
+- **Os dados de fora do git chegaram** pelo pacote de 16/12 (gabaritos, a T0 da KC2, a fatia, os 51 mil recortes, os PDFs e as fontes). O inventário (1,1 GB) não veio: refaz-se com `ferramentas/comite/inventario.py`.
+
+**Disco:** 25 GB livres no C:. O empacotamento pede ~3,5 GB por manifesto (KD-5) e o inventário 1,1 GB: cabe, mas a folga é pouca para várias versões; o `rodada.py` precisa apagar as arquivadas.
+
+**A linha de base de `tests/desempenho`, com a máquina recadastrada** (`docs/medidas/2026-12-17-linha-de-base-falhou.json`, commit `a6f6d13`, árvore limpa, 16 min 44 s): nenhuma meta ausente (os PDFs e a fatia chegaram), **24 passam e 2 reprovam**:
+
+| Meta | p95 aqui | Corte (alvo × 1,2) | Na máquina antiga |
+|---|---|---|---|
+| `abrir_ao_painel_de_paginas` (CA-8.3) | **416 ms** | 360 ms | 39 a 57 ms em outubro e novembro (`2026-11-05-medida.json`: 39,3 ms) |
+| `releitura_com_o_lote` | 255 ms | 180 ms | de 64 a 268 ms entre outubro e dezembro: a meta oscila também lá |
+
+A segunda é ruído conhecido. **A primeira parece regressão:** quase 10 vezes o que media em novembro, numa máquina mais rápida. Não foi investigada nesta sessão (fica fora do comitê). As outras medidas ficam dentro da meta, com folga: índice da busca em 962 ms (alvo 2 s), troca de página no cache em 70 ms (150), Enter que ensina em 89 ms (100), releitura de um glifo em 89 ms (150), pintura dos boxes em 12 ms (33).
+
+Durante a medida rodavam o Ollama e o LM Studio sem modelo carregado e 31 processos do Claude parados; nenhuma outra carga pesada.

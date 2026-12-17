@@ -1,15 +1,17 @@
 {
- "nome": "DESKTOP-E025G20",
- "cpu": "AMD Ryzen 5 3600 6-Core Processor",
+ "nome": "DarcioAlberico",
+ "cpu": "AMD Ryzen 5 8400F 6-Core Processor",
  "nucleos": 6,
  "threads": 12,
- "ram_gb": 15.9,
- "so": "Windows-10-10.0.19045-SP0",
- "python": "3.13.2",
+ "ram_gb": 31.6,
+ "gpu": "NVIDIA GeForce RTX 5060",
+ "vram_gb": 8.0,
+ "so": "Windows-11-10.0.26300-SP0",
+ "python": "3.13.10",
  "pyside6": "6.11.1",
  "pymupdf": "1.26.6",
  "torch": "2.14.0+cpu",
  "numpy": "2.2.6",
- "cadastrada_em": "2026-10-16",
- "nota": "Só nesta máquina as metas de desempenho reprovam (SPEC §15.3); noutra, o banco só reporta."
+ "cadastrada_em": "2026-12-16",
+ "nota": "Só nesta máquina as metas de desempenho reprovam (SPEC §15.3); noutra, o banco só reporta. Recadastrada no KC0 do comitê; a anterior era a DESKTOP-E025G20 (Ryzen 5 3600, 15,9 GB, Windows 10, 2026-10-16)."
 }

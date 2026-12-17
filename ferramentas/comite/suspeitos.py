@@ -9,8 +9,10 @@ aprendizagem confiante (Northcutt et al., 2021):
 - **o limiar da classe** é a média da probabilidade da própria classe nos recortes que a pasta
   diz serem dela;
 - **suspeito** é o recorte cuja probabilidade da própria classe fica abaixo do limiar dela e
-  que tem **outra classe acima do limiar daquela**. A candidata é a mais provável dessas;
-  a margem é a probabilidade da candidata menos a da própria;
+  que tem **outra classe acima do limiar daquela e mais provável que a própria**. A candidata
+  é a mais provável dessas; a margem, a probabilidade dela menos a da própria, é sempre
+  positiva. Sem a segunda condição, a classe que o modelo nunca acerta (limiar perto de zero,
+  como a `|` na primeira rodada) passava por candidata de quase todo recorte;
 - o recorte cuja classe não teve exemplo no treino da dobra (`sem_modelo.npy`) não é julgado.
 
 **A amostra da grade** (Dec-K8 a): 300 suspeitos e 200 sem suspeita de alta confiança (a
@@ -73,7 +75,7 @@ def julgar(fora: np.ndarray, rotulos: np.ndarray, sem_modelo: np.ndarray) -> Dic
     t = limiares(fora, rotulos, julgados)
     linhas = np.arange(len(rotulos))
     propria = fora[linhas, rotulos]
-    acima = fora >= np.nan_to_num(t, nan=np.inf)[None, :]
+    acima = (fora >= np.nan_to_num(t, nan=np.inf)[None, :]) & (fora > propria[:, None])
     acima[linhas, rotulos] = False
     outras = np.where(acima, fora, -1.0)
     candidata = outras.argmax(1)

@@ -98,3 +98,15 @@ def test_montar_acha_os_trocados_e_mistura_a_amostra_as_cegas():
     assert set(feito["resumo"]["por_origem"]) == {"coleta", "uuid"}
     primeiro = next(s for s in feito["suspeitos"] + feito["amostra"] if s["caminho"] == caminhos[0])
     assert primeiro["copias"] == 1
+
+
+def test_classe_de_limiar_zero_nao_vira_candidata_de_todo_recorte():
+    """A classe que o modelo nunca acerta tem limiar ~0; só é candidata se for mais provável."""
+    fora = _probs([[0.97, 0.02, 0.01], [0.99, 0.0, 0.01], [0.9, 0.05, 0.05],   # 0, um abaixo do limiar
+                   [0.05, 0.95, 0.0], [0.02, 0.98, 0.0],
+                   [0.6, 0.4, 0.0]])                                       # a classe 2 nunca acerta: limiar 0
+    rotulos = np.array([0, 0, 0, 1, 1, 2])
+    j = sus.julgar(fora, rotulos, np.zeros(6, dtype=bool))
+    assert j["limiares"][2] < 0.01
+    assert not j["suspeito"][2]                     # 0,9 < limiar de 0, mas nada é mais provável
+    assert np.all(j["margem"][j["suspeito"]] > 0)

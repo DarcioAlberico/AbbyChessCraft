@@ -75,3 +75,14 @@ Máquina `DarcioAlberico`: Ryzen 5 8400F (Zen 4, AVX-512 com VNNI), 31,6 GB, **R
 - **Os dados de fora do git chegaram** pelo pacote de 16/12 (gabaritos, a T0 da KC2, a fatia, os 51 mil recortes, os PDFs e as fontes). O inventário (1,1 GB) não veio: refaz-se com `ferramentas/comite/inventario.py`.
 
 **Disco:** 25 GB livres no C:. O empacotamento pede ~3,5 GB por manifesto (KD-5) e o inventário 1,1 GB: cabe, mas a folga é pouca para várias versões; o `rodada.py` precisa apagar as arquivadas.
+
+**A linha de base de `tests/desempenho`, com a máquina recadastrada** (`docs/medidas/2026-12-17-linha-de-base-falhou.json`, commit `a6f6d13`, árvore limpa, 16 min 44 s): nenhuma meta ausente (os PDFs e a fatia chegaram), **24 passam e 2 reprovam**:
+
+| Meta | p95 aqui | Corte (alvo × 1,2) | Na máquina antiga |
+|---|---|---|---|
+| `abrir_ao_painel_de_paginas` (CA-8.3) | **416 ms** | 360 ms | 39 a 57 ms em outubro e novembro (`2026-11-05-medida.json`: 39,3 ms) |
+| `releitura_com_o_lote` | 255 ms | 180 ms | de 64 a 268 ms entre outubro e dezembro: a meta oscila também lá |
+
+A segunda é ruído conhecido. **A primeira parece regressão:** quase 10 vezes o que media em novembro, numa máquina mais rápida. Não foi investigada nesta sessão (fica fora do comitê). As outras medidas ficam dentro da meta, com folga: índice da busca em 962 ms (alvo 2 s), troca de página no cache em 70 ms (150), Enter que ensina em 89 ms (100), releitura de um glifo em 89 ms (150), pintura dos boxes em 12 ms (33).
+
+Durante a medida rodavam o Ollama e o LM Studio sem modelo carregado e 31 processos do Claude parados; nenhuma outra carga pesada.

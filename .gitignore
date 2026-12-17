@@ -31,3 +31,9 @@ docs/medidas/mutacao/*.contextos
 # estão em %LOCALAPPDATA%\AbbyChessCraft\ (ABBY_VERDADE e ABBY_FATIAS, ferramentas/comum.py).
 tests/verdade/
 tests/dados/fatia/
+
+# Dec-K0 (16/12/2026): os dados de treino de livro (linhas com texto, recortes de diagrama e de
+# ocupação) saíram do git e do histórico; moram em %LOCALAPPDATA%\AbbyChessCraft\comite\training_data.
+training_data_*/
+# O ambiente de treino do comitê (SPEC-ocr-comite, KT-1): torch CUDA, fora do venv do app.
+.venv-treino/

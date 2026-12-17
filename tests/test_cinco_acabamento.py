@@ -7,7 +7,9 @@ def test_layout_serializa_e_reabre():
     assert LayoutEditorial.from_dict(layout.to_dict()) == layout
 
 def test_html_respeita_idioma():
-    assert "lang='en'" in exportar_html(novo_documento("p"), titulo="Book", idioma="en")
+    doc = novo_documento("p")
+    doc.inserir(ElementoEditorial("paragraph", propriedades={"text": "x"}))
+    assert "lang='en'" in exportar_html(doc, titulo="Book", idioma="en")
 
 def test_estilo_marca_workspace_sujo(qtbot):
     from abbychess.app.workspace_edicao_texto import WorkspaceEdicaoTexto

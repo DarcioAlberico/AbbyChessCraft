@@ -74,7 +74,7 @@ def test_de_reserva_a_pagina_de_outra_versao_nao_e_isolada(projeto_gravado):
     projeto = ProjetoDeLivro.abrir(projeto_gravado)
     try:
         with pytest.raises(PaginaDeOutraVersao):
-            projeto._gravada(0)
+            projeto.pagina_gravada(0)
         assert arquivo.is_file() and not list(arquivo.parent.glob("*corrompido*"))
     finally:
         projeto.fechar()

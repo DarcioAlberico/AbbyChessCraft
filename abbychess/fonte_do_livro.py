@@ -7,7 +7,7 @@ o mesmo arquivo pelo SHA-256 dos primeiros 4 MB e pelo tamanho (`procurar`, `sha
 lado do caminho antigo, na pasta do projeto e na pasta-mãe dele, e senão `ausente` diz à janela
 que peça ao usuário (`relocalizar`, que confere o conteúdo). Em só leitura, a fonte achada ou
 indicada vale só na sessão. Abrir e decidir o que fazer com a fonte achada é do projeto (`abrir`,
-`_abrir_para_gravar`, `_abrir_so_para_leitura`), e o `projeto.json` também (`self._p`); as
+`_abrir_para_gravar`, `abrir_so_para_leitura`), e o `projeto.json` também (`self._p`); as
 páginas inseridas, copiadas para `inseridas/`, também (`inserir_arquivo`): o que ele devolve são
 entradas da sequência, com `pid` novos."""
 

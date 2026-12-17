@@ -102,7 +102,7 @@ def palavras_de_texto(documento, chave: str):
 
 
 def _palavra_lida(palavra, documento, normal, chave: str) -> PalavraLida:
-    texto, gids = lc._palavra_impressa(palavra, documento, normal)
+    texto, gids = lc.palavra_impressa(palavra, documento, normal)
     return PalavraLida(tuple(gids), tk.classificar_token(texto, chave))
 
 
@@ -166,9 +166,9 @@ def _no_bloco(estado: _Posicao, saida: Decodificada, bloco, documento, chave: st
     (`lances.juntar_palavras`): o "1." sozinho daria a vez às brancas antes dos pontos, e o "1"
     sem ponto não seria número."""
     normal = tx.normalizador(tx.IMPRESSO)
-    impressas = (lc._palavra_impressa(p, documento, normal)
+    impressas = (lc.palavra_impressa(p, documento, normal)
                  for linha in bloco.linhas for p in linha.palavras)
-    for texto, gids in lc.juntar_palavras(impressas, lc._tabela(chave)):
+    for texto, gids in lc.juntar_palavras(impressas, lc.tabela_das_letras(chave)):
         _na_palavra(estado, saida, PalavraLida(tuple(gids), tk.classificar_token(texto, chave)))
 
 
@@ -211,7 +211,7 @@ def _no_fecho(estado: _Posicao, saida: Decodificada, fecha: str) -> None:
 
 
 def _no_numero(estado: _Posicao, saida: Decodificada, numero: str) -> None:
-    casado = lc._numero(numero)
+    casado = lc.casar_numero(numero)
     if casado is None:
         return
     visto = (int(casado.group(1)), casado.group(2) != ".")

@@ -66,7 +66,7 @@ class AntesDoLote:
                 raise OSError(f"a página {indice + 1} não tem cópia de antes do lote")
             dados = copia.read_bytes()
             gv.gravar_bytes(self._p._arquivo_v2(pid), dados)
-            pagina = self._p._de_json(json.loads(dados.decode("utf-8")))
+            pagina = self._p.pagina_do_json(json.loads(dados.decode("utf-8")))
             self._p.paginas_em_memoria.guardar(pagina, foto_nova=True)
             self._p.resumo.atualizar(pid, self._p.resumo.do_modelo(pagina))
             gv.apagar(copia)

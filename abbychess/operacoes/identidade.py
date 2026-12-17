@@ -4,6 +4,9 @@ import os
 from pathlib import Path
 import uuid
 
+from abbychess.gravacao import ConflitoDeTrava, ha_diario_cli_pendente
+
+
 def identificar(projeto):
     # Versões anteriores preservam campos desconhecidos dentro de extras.
     valor = projeto.dados.projeto_id or projeto.dados.extras.get("projeto_id")
@@ -24,8 +27,6 @@ def identificar(projeto):
 
 def fixar(projeto):
     """Persiste um UUID somente sob trava e autorização explícita de gravação."""
-    from abbychess.gravacao import ConflitoDeTrava, ha_diario_cli_pendente
-
     if ha_diario_cli_pendente(projeto.pasta):
         raise ConflitoDeTrava("Há operação pendente; use historico recuperar")
     atual = identificar(projeto)

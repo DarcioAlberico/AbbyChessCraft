@@ -364,7 +364,7 @@ class _ArquivoDePaginas:
             self._pdf = PDFService()
             total, erro = self._pdf.load_pdf(str(self.caminho))
             if erro:
-                raise OSError(erro)
+                raise (OSError if self.caminho.is_file() else FileNotFoundError)(erro)  # ausente: código 3 na CLI
             self.total = total
         elif sufixo not in EXTENSOES_DE_IMAGEM:
             raise OSError(f"Formato não suportado: {sufixo}")

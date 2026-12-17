@@ -31,7 +31,8 @@ abbychess = "abbychess.app.principal:main"
 abbychess-cli = "abbychess.cli.parser:main"
 
 [tool.setuptools]
-packages = ["abbychess", "abbychess.app", "abbychess.cli", "abbychess.operacoes", "abbychess.ia"]
+packages = ["abbychess", "abbychess.app", "abbychess.cli", "abbychess.operacoes", "abbychess.ia",
+            "abbychess.comite"]
 
 [tool.setuptools.package-data]
 # Os atalhos (a fonte única, SPEC §3.4), dentro do pacote desde o E-1.

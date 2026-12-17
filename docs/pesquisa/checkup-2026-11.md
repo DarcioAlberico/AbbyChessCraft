@@ -151,6 +151,7 @@ escaneados, onde a unidade é a página.
   em figurina pode conter treino sobre o mesmo material.
 - Os recortes vêm da segmentação do programa: linha que ele perdeu, ninguém lê.
 - O Dvoretsky é imagem limpa: é o melhor caso.
+- O PP-OCRv6 daqui é o medium. O small, em ONNX, lê igual e custa muito menos (§8, 16/12).
 
 ## 4. A fila de revisão
 
@@ -279,7 +280,71 @@ na fonte antes de decidir por um número.
 - A fila de hoje nos 4 livros com figurinas não foi medida.
 - O Tesseract lendo a página inteira, que é o desenho da spec: os números são por linha.
 - O tempo das opiniões é por linha, num lote pequeno, sem o custo de integrar.
-- Tesseract sem configuração controlada: não se sabe se o `tessdata` é `fast` ou `best`, sem ampliar corpo pequeno.
+- Tesseract sem configuração controlada: não se sabe se o `tessdata` é `fast` ou `best`, sem ampliar corpo pequeno. (Em
+  16/12, §8: o instalado é o `fast`.)
 - Se os livros testados, ou irmãos da mesma série, estão na base de treino da CNN. A pasta `Box/` do core tem caixas de três
   livros de Aagaard, e isso pode explicar parte da vantagem em figurina.
 - Busca, substituição e operações de página não tiveram auditoria de interface.
+
+## 8. Adendo de 2026-12-16: o PP-OCRv6 small, em ONNX
+
+O PP-OCRv6 da §3 é o `PP-OCRv6_medium_rec`, pelo pacote `paddleocr`, e o custo dele (2 GB, venv próprio) pesou na Dec-2.
+O Ruru Chess, outro programa de livros de xadrez, usa o `PP-OCRv6_small_rec` em ONNX, pelo `onnxruntime`. Esta medida
+põe o small ao lado do medium e do Tesseract, nas mesmas linhas.
+
+**Como (Medido).** Refiz as unidades da §3 com o código do commit `6d869b1` (ramo `cli-ia-fase-7`): os recortes das linhas do programa e a mesma
+verdade. São 213 linhas do Seirawan, 4 páginas do `corpus_v2` e 223 linhas do Dvoretsky, ao todo 691 recortes. Os três
+motores leram os mesmos recortes, um de cada vez:
+
+- **Tesseract:** 5.5.0, `tessdata_fast` (o `eng.traineddata` tem 4,1 MB), `--psm 7`, `por` no Seirawan e `eng` nos outros,
+  como na §3.
+- **medium:** o mesmo da §3.
+- **small:** o reconhecedor do Ruru, com o pré-processamento dele (`ppocr-worker.ts`, `readLine`): altura 48, bilinear,
+  `(x/255 − 0,5)/0,5`, largura de 320 a 3.200, CTC guloso.
+
+As contas são as de `final_resumo.py`. Os scripts estão em `experimentos/ppsmall_*.py`, e os números em
+`docs/medidas/2026-12-16-ppocr-small.json`, sem texto de livro.
+
+**A régua refeita confere com a de novembro.** O medium e o Tesseract dão os mesmos CER no Aagaard e no Dvoretsky, e
+diferem por décimos nos outros: o programa de hoje segmenta um pouco diferente.
+
+| Livro | Programa | Tesseract | medium | small |
+|---|---|---|---|---|
+| Seirawan, 213 linhas | 2,65 % | 1,20 % | **0,71 %** | 0,76 % |
+| Aagaard | 14,26 % | 8,27 % | 5,70 % | **5,42 %** |
+| Nunn (tabela) | **16,56 %** | 23,21 % | 21,80 % | 21,63 % |
+| Yusupov | 13,58 % | 26,20 % | **7,97 %** | 9,73 % |
+| Dvoretsky, digital | **1,97 %** | 5,88 % | 4,38 % | 4,40 % |
+
+Nos quatro livros com figurinas juntos:
+
+| | Programa | Tesseract | medium | small |
+|---|---|---|---|---|
+| Prosa, sem sobras | 6,27 % | 3,15 % | 1,93 % | **1,89 %** |
+| Tokens com lance, por caractere | **3,55 %** | 22,38 % | 18,69 % | 18,37 % |
+| Sobras | 345 | 595 | **77** | 143 |
+| Tokens de lance errados, por presença | **36 de 554** | 461 de 554 | 428 de 554 | 428 de 554 |
+| Discordância com o programa: marca / pega / precisão | | 7,0 % / 73,4 % / 72,7 % | 6,5 % / 81,5 % / 87,2 % | 6,3 % / 80,0 % / 87,1 % |
+
+No Seirawan, a discordância pega 97,9 % dos erros, com precisão de 86,9 %, no small. No medium são 98,4 % e 87,8 %, e no
+Tesseract 96,2 % e 82,7 %, por caractere.
+
+| Custo, por linha | Tesseract | medium | small |
+|---|---|---|---|
+| Tempo | 0,48 s | 0,52 s | **0,023 s** |
+| Pico do processo Python | 77 MB, sem o `tesseract.exe` | 1.326 MB | **166 MB** |
+
+**Os tempos só comparam entre si.** Outras sessões usavam a máquina, e a §3 deu 0,15 s por linha ao Tesseract. O
+pytesseract abre um `tesseract.exe` por linha. O small roda no próprio processo.
+
+**O que isso diz.**
+
+- **O small lê como o medium.** Empata no Seirawan, no Aagaard, no Nunn e no Dvoretsky, e lê a prosa um pouco melhor. Perde
+  no Yusupov (9,73 % contra 7,97 %), pelo dobro de sobras (131 contra 67).
+- **O custo que separava o PP-OCRv6 do Tesseract quase some:** cerca de 8 vezes menos memória e 20 vezes menos tempo que o
+  medium. O `onnxruntime` já está no venv, então não precisa de venv próprio.
+- **Nada muda em figurina:** o small também não tem a classe, e em lance com figurina o programa segue à frente.
+
+**Ressalvas.** São as mesmas da §3: 5 livros, páginas difíceis, sem treino por livro e sem revisão humana. Os recortes
+vêm da segmentação do programa. Não medi o detector do small (`PP-OCRv6_small_det`), que o Ruru usa para achar as linhas.
+Também não medi o small por token, como na §4.

@@ -68,6 +68,7 @@ from abbychess import servidor_de_leitura as sl
 from abbychess.fila_de_lances import EvidenciaNaPagina
 from abbychess.sessao_do_documento import ControladorDaSessao
 from abbychess import texto as tx
+from abbychess import zonas as zn
 from abbychess.modelo import (LIDAS, NAO_RECONHECIDA, PaginaDeOutraVersao, RECONHECIDA, VERIFICADA,
                               Diferenca, Pagina, proximo_estado)
 from abbychess.navegador import Navegador
@@ -276,8 +277,10 @@ class ControladorDePagina:
         return None if pagina is None else tx.montar(pagina, com_os_nao_lidos=True)
 
     def _pagina_do_documento(self):
-        """O instantâneo da página com os diagramas de agora; None sem nada reconhecido."""
-        if self.modelo is None or not (self.modelo.boxes or self.modelo.tabuleiros):
+        """O instantâneo da página com os diagramas de agora; None sem nada reconhecido (a
+        área de imagem conta: o Documento a mostra)."""
+        if self.modelo is None or not (self.modelo.boxes or self.modelo.tabuleiros
+                                       or any(z.tipo == zn.IMAGEM for z in self.modelo.zonas)):
             return None
         pagina = self.modelo.instantaneo()
         pagina.diagramas = self.diagramas

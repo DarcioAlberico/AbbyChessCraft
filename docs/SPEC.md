@@ -493,6 +493,9 @@ legenda, as duas ligadas ao diagrama (`tests/test_capitulo_e_titulo_do_diagrama.
 - **Diagramas inline e atômicos**: o desenho do FEN (quando lido) ou o recorte, a legenda, o
   estado ("conferido", "confiável pelos lances", "lido, não conferido", "não lido"), o FEN em
   monoespaçado e "Copiar FEN". Uma seleção que cruza um diagrama nunca o apaga.
+- **Imagens inline e atômicas**: cada área de imagem (função `figura`) entra no lugar dela
+  entre as linhas, pela regra do diagrama, como o recorte da página (reduzido até 360 px de
+  lado). A página só de imagem mostra a figura no lugar do aviso. Tocar a figura não a apaga.
 - **Realce**: baixa confiança com fundo laranja-claro (liga e desliga pela barra do painel);
   fora do léxico com ondulado; virtual com pontilhado; aguardando leitura em cinza; manual e
   revisado sem realce.

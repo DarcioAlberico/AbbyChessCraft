@@ -11,8 +11,8 @@ Roda no ambiente de treino (torch, onnx, onnxscript e onnxruntime):
 - **Paridade FP32 (CA-KT4.1)** em até `--paridade` recortes da validação interna, no ONNX
   Runtime CPU com `ORT_ENABLE_ALL`: o logit a até 1e-4 do torch, e a top-1 igual onde a margem
   top-1 − top-2 é de pelo menos 1e-4 (os empates são listados). Sem paridade, não grava.
-- **Custo:** MMACs por glifo; latência por lote de 256 e por página de 2.500 glifos, com 1 e 4
-  threads; os bytes privados que a sessão acrescenta ao processo.
+- **Custo:** MMACs por glifo; latência por lote de 256 e por página de 2.500 glifos (de uma vez
+  e em lotes de 256, como o app, KI-3), com 1 e 4 threads; os bytes privados que a sessão acrescenta ao processo.
 - **O cartão** (`<votante>.json`, `abbychess.comite.cartao`): classes, receita, aumento, prior
   de treino, os `sha256` (ONNX, manifesto, partição), commit, configuração, semente, duração,
   GPU, as métricas da validação interna e o custo. A temperatura e o ajuste de prior (KV-2) e
@@ -58,6 +58,17 @@ AUMENTOS_DECLARADOS = {
     "nenhum": {}}
 
 
+def aumento_declarado(aumento) -> dict:
+    """O aumento como o cartão o declara: o nome com as faixas do core, ou o dicionário da
+    configuração sobre a sua base (`treinar.parametros_do_aumento`)."""
+    if isinstance(aumento, str):
+        return {"nome": aumento, **AUMENTOS_DECLARADOS.get(aumento, {})}
+    parametros = treinar.parametros_do_aumento(aumento)
+    return {"nome": aumento.get("base", "core"), **{k: (list(v) if isinstance(v, tuple) else v)
+                                                    for k, v in parametros.items()},
+            "espelho": False, "giro_de_90": False}
+
+
 def commit_do_repositorio() -> Optional[str]:
     try:
         return subprocess.run(["git", "rev-parse", "HEAD"], cwd=RAIZ, capture_output=True,
@@ -73,11 +84,16 @@ def carregar_modelo(pasta_do_treino: Path) -> tuple:
     return modelo.eval(), melhor
 
 
+def nome_da_saida(modelo: torch.nn.Module) -> str:
+    return "imersao" if isinstance(modelo, redes.ImersaoArcFace) else "logits"
+
+
 def exportar_onnx(modelo: torch.nn.Module, destino: Path) -> None:
+    """Exporta `redes.para_onnx(modelo)`: os logits, ou a imersão no V5."""
     exemplo = torch.zeros(2, 1, 32, 32)
     lote = torch.export.Dim("lote", min=1, max=65536)
-    programa = torch.onnx.export(modelo, (exemplo,), dynamo=True, opset_version=18,
-                                 input_names=["entrada"], output_names=["logits"],
+    programa = torch.onnx.export(redes.para_onnx(modelo).eval(), (exemplo,), dynamo=True, opset_version=18,
+                                 input_names=["entrada"], output_names=[nome_da_saida(modelo)],
                                  dynamic_shapes=({0: lote},), optimize=True)
     temporario = destino.with_suffix(".onnx.tmp")
     programa.save(str(temporario))
@@ -97,6 +113,7 @@ def sessao(onnx: Path, threads: int = 1):
 def paridade(modelo: torch.nn.Module, onnx: Path, entradas: np.ndarray) -> dict:
     """CA-KT4.1 em `entradas` (`float32`, N×1×32×32)."""
     s = sessao(onnx, threads=4)
+    modelo = redes.para_onnx(modelo).eval()
     with torch.no_grad():
         do_torch = np.concatenate([modelo(torch.from_numpy(entradas[i:i + 2048])).numpy()
                                    for i in range(0, len(entradas), 2048)])
@@ -125,12 +142,14 @@ def custo(modelo: torch.nn.Module, onnx: Path, amostra: np.ndarray, repeticoes: 
     antes = privados()
     for threads in (1, 4):
         s = sessao(onnx, threads)
-        for nome, lote in (("lote_256", pagina[:256]), ("pagina_2500", pagina)):
-            s.run(None, {"entrada": lote})
+        for nome, lote, passo in (("lote_256", pagina[:256], 256), ("pagina_2500", pagina, 2500),
+                                  ("pagina_2500_em_lotes_de_256", pagina, 256)):
+            s.run(None, {"entrada": lote[:passo]})
             tempos = []
             for _ in range(repeticoes):
                 t0 = time.perf_counter()
-                s.run(None, {"entrada": lote})
+                for i in range(0, len(lote), passo):
+                    s.run(None, {"entrada": lote[i:i + passo]})
                 tempos.append(time.perf_counter() - t0)
             resultado[f"{nome}_{threads}t_s"] = round(float(np.median(tempos)), 4)
         resultado[f"bytes_privados_da_sessao_{threads}t"] = privados() - antes
@@ -139,7 +158,8 @@ def custo(modelo: torch.nn.Module, onnx: Path, amostra: np.ndarray, repeticoes: 
 
 
 def montar_cartao(votante: str, versao: str, onnx: Path, treino: dict, pacote: dict,
-                  melhor: dict, par: dict, gasto: dict) -> dict:
+                  melhor: dict, par: dict, gasto: dict,
+                  melhor_modelo: Optional[torch.nn.Module] = None) -> dict:
     pastas = pacote["pastas"]
     contagem = np.asarray(treino["contagem_treino"], dtype=np.float64)
     m = treino["melhor"]["metricas"]
@@ -152,8 +172,8 @@ def montar_cartao(votante: str, versao: str, onnx: Path, treino: dict, pacote: d
         "classes_vistas": [pastas[i] for i in np.flatnonzero(contagem > 0)],
         "receita": treino["config"]["receita"],
         "entrada": {"forma": [None, 1, 32, 32], "tipo": "float32", "escala": "pixel / 255"},
-        "aumento": {"nome": treino["config"]["aumento"],
-                    **AUMENTOS_DECLARADOS.get(treino["config"]["aumento"], {})},
+        "saida": nome_da_saida(melhor_modelo) if melhor_modelo is not None else "logits",
+        "aumento": aumento_declarado(treino["config"]["aumento"]),
         "prior_de_treino": (contagem / contagem.sum()).round(8).tolist(),
         "ajuste_de_prior": None, "temperatura": None, "ece_adaptativo": None,
         "sha256_do_manifesto": pacote["sha256_do_manifesto"],
@@ -202,7 +222,7 @@ def main(argv=None) -> int:
         print("sem paridade: o ONNX não foi gravado", file=sys.stderr)
         return 1
     gasto = custo(modelo, onnx, entradas[:2500])
-    cartao = montar_cartao(votante, args.versao, onnx, treino, pacote, melhor, par, gasto)
+    cartao = montar_cartao(votante, args.versao, onnx, treino, pacote, melhor, par, gasto, modelo)
     onnx.with_suffix(".json").write_text(json.dumps(cartao, ensure_ascii=False, indent=1) + "\n",
                                          encoding="utf-8", newline="\n")
     ct.ler_cartao(onnx)

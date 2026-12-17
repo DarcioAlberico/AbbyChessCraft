@@ -131,3 +131,31 @@ def test_projeto_novo_com_paginas_lidas_abre_a_ultima_lida(app, projeto, sim, li
         assert janela.pagina.indice == ULTIMA_LIDA
     finally:
         janela.close()
+
+
+def test_a_pagina_gravada_abre_depois_do_painel_de_paginas(app, projeto, sim, lida_a_30):
+    """CA-8.3: abrir a página gravada (o texto, o leiaute, a fila) dentro do `abrir` punha
+    ~250 ms antes do painel de Páginas. Quando o `abrir` volta, o painel já tem o livro todo
+    e nenhuma página abriu; ela abre na próxima volta do laço, antes dos modelos."""
+    janela = JanelaPrincipal()
+    janela.resize(1366, 768)
+    janela.show()                               # a gaveta aberta fica gravada no espaço
+    try:
+        janela.abrir_caminho(str(projeto.pasta))
+        _esperar(app, janela)
+        janela.abrir_gaveta()
+        janela.ir_para_pagina(12)
+    finally:
+        janela.close()
+    janela = JanelaPrincipal()
+    janela.resize(1366, 768)
+    janela.show()
+    try:
+        janela.abrir_caminho(str(projeto.pasta))
+        assert janela.doca_paginas.isVisible()
+        assert janela.paginas.lista.topLevelItemCount() == janela.pagina.fonte.total
+        assert janela.pagina.imagem is None
+        _esperar(app, janela)
+        assert janela.pagina.indice == 12 and janela.pagina.imagem is not None
+    finally:
+        janela.close()

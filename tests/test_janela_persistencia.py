@@ -64,6 +64,43 @@ def test_o_indice_nao_espera_a_interface_montar_o_espaco(app, projeto_lido, sem_
         janela.close()
 
 
+@pytest.mark.parametrize("no_pool", [True, False], ids=["no-pool", "neste-processo"])
+def test_o_indice_neste_processo_comeca_depois_do_painel(app, projeto_lido, sem_dialogos,  # noqa: F811
+                                                         monkeypatch, no_pool):
+    """CA-8.3: montado neste processo, o índice é Python puro e disputa o GIL com a interface
+    (de 49 para 416 ms do abrir ao painel de Páginas): ele começa depois que `abrir` volta,
+    na próxima volta do laço. No pool de processos ele começa já, sem esperar (CA-7.1)."""
+    import threading
+
+    from abbychess import busca as bs
+
+    solta, chamadas = threading.Event(), []
+
+    def construir(fontes, *_a, **_k):
+        chamadas.append(sorted(fontes))
+        solta.wait(10)
+        return {}
+
+    def montando():
+        return any(t.name == "indice-da-busca" and t.is_alive() for t in threading.enumerate())
+
+    assert esperar(lambda: not montando())     # nenhum índice de outro teste em voo
+    monkeypatch.setattr(bs, "construir", construir)
+    monkeypatch.setattr(bs, "MINIMO_DO_POOL", 1)    # a página lida já iria ao pool
+    janela = JanelaPrincipal()
+    janela.busca.paralelo = no_pool
+    try:
+        janela.abrir_caminho(str(projeto_lido.pasta))
+        assert montando() is no_pool
+        solta.set()
+        _esperar(app, janela)
+        assert esperar(janela.busca.pronto.is_set)
+        assert chamadas == [janela.projeto.resumo.paginas_lidas()]   # uma vez só
+    finally:
+        solta.set()
+        janela.close()
+
+
 def test_versao_mais_nova_abre_so_para_leitura_e_nada_e_gravado(app, projeto_lido,  # noqa: F811
                                                                sem_dialogos):
     arquivo = projeto_lido.pasta / "projeto.json"

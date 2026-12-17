@@ -302,6 +302,15 @@ class PoolDoIndice:
         self._fechar(lambda: True)
 
 
+#: Com menos páginas que isto, o índice é montado neste processo mesmo com o pool.
+MINIMO_DO_POOL = 8
+
+
+def vai_ao_pool(paginas: int, paralelo: bool) -> bool:
+    """O índice de `paginas` páginas é montado nos processos do pool (e não aqui)?"""
+    return paralelo and paginas >= MINIMO_DO_POOL
+
+
 def construir(fontes: Mapping[int, Tuple[object, int]], idioma: str = "pt", *,
               paralelo: bool = True, cancelado: Callable[[], bool] = lambda: False,
               ao_indexar: Optional[Callable[[PaginaIndexada], None]] = None,
@@ -315,7 +324,7 @@ def construir(fontes: Mapping[int, Tuple[object, int]], idioma: str = "pt", *,
     if not tarefas:
         return saida
     usado = None
-    if paralelo and len(tarefas) >= 8:
+    if vai_ao_pool(len(tarefas), paralelo):
         usado = pool if pool is not None else PoolDoIndice()
     resultados = _indexadas(tarefas, usado)
     try:

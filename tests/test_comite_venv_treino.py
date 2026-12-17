@@ -29,7 +29,7 @@ def test_o_numpy_do_treino_e_o_do_app():
 
 def test_o_treino_tem_onnx_e_onnxruntime_presos():
     treino = _versoes("requirements-treino.lock")
-    assert {"onnx", "onnxruntime"} <= set(treino)
+    assert {"onnx", "onnxruntime", "onnxscript"} <= set(treino)
 
 
 def test_o_venv_de_treino_fica_fora_do_git():

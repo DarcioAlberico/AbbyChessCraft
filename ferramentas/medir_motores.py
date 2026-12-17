@@ -15,7 +15,8 @@ Por classe, por livro e por motor, os números da §1:
 (`evidencia.da_pagina`: □, palavra que desmente, lance ilegal). O realce de hoje (confiança
 abaixo de 0,90) não é marca forte. No `sumiu`, valem os tokens lidos dos vizinhos.
 
-A classe vem só da verdade, por `tokens.classificar_token`, e a normalização e o alinhamento são os
+A classe vem só da verdade, por `tokens.classe_da_verdade` (a de `classificar_token`, mais o lance
+longo, que a leitura ainda não aceita), e a normalização e o alinhamento são os
 de `tokens` (CA-R1.7): a fila, o F-3, `medir_sincronia` e a régua não discordam. Nesta versão o
 erro conta na classe do token inteiro, não na do subtoken (§1); o motor é só o `programa`.
 
@@ -145,7 +146,7 @@ def contar_verdade(verdade: Sequence[str], letras: str) -> Medida:
     medida = Medida()
     for linha in verdade:
         for palavra in tk.normalizar(linha, tk.SEMANTICA, letras).split():
-            medida.classes[tk.classificar_token(palavra, letras).classe].n += 1
+            medida.classes[tk.classe_da_verdade(palavra, letras)].n += 1
     return medida
 
 
@@ -194,7 +195,8 @@ def _avaliar_trecho(texto: str, indices: Sequence[int], palavras: List[Palavra],
     alinhadas = [{dono[j] for j in a.indices_lidos} for a in avaliados]
     for k, a in enumerate(avaliados):
         vizinhas = alinhadas[k] or _vizinhas(alinhadas, k)
-        _somar(medida.classes[a.token.classe], a, any(marcada[w] for w in vizinhas), letras)
+        _somar(medida.classes[tk.classe_da_verdade(a.token.texto, letras)], a,
+               any(marcada[w] for w in vizinhas), letras)
     return set().union(*alinhadas) if alinhadas else set()
 
 
@@ -304,7 +306,8 @@ def _somar(contagem: Contagem, a, sinalizado: bool, letras: str) -> None:
     contagem.errados[a.erro] += 1
     contagem.errados_sinalizados += sinalizado
     contagem.silenciosos += not sinalizado
-    if a.token.classe == tk.LANCE and tk.classificar_token(a.lido, letras).classe == tk.LANCE:
+    if tk.classe_da_verdade(a.token.texto, letras) == tk.LANCE and \
+            tk.classe_da_verdade(a.lido, letras) == tk.LANCE:
         contagem.forma_valida += 1
         contagem.forma_valida_silenciosos += not sinalizado
 

@@ -136,6 +136,31 @@ def test_reconhecer_com_o_snip_ligado_le_pelos_pedacos_marcados(janela, monkeypa
     assert o1 < o2 and c1[1] > c2[1]                         # o de baixo lê antes
 
 
+def test_a_tecla_i_marca_imagem_e_os_glifos_dela_saem_num_passo(janela):  # noqa: F811
+    """A capa com o título em letras grandes (Aagaard, p. 1): o pedaço marcado como imagem
+    vira área de imagem, e os glifos lidos nele saem da página no mesmo passo do desfazer."""
+    from abbychess import zonas as zn
+    from tests.ajudantes import _escrever
+
+    j = janela
+    pagina = _escrever(j, "alfa", "beta", "gama", "delta")    # linhas em y 20, 80, 140, 200
+    antes = [(b.gid, b.entry.char) for b in pagina.boxes]
+    assert j.acoes_do_menu_do_snip["figura"].text() == "Imagem\tI"
+    _ligar(j)
+    QTest.keyClick(j.visor, Qt.Key.Key_I)
+    assert j.snip.funcao_seguinte == "figura"
+    _arrastar(j, (10, 70, 500, 180))                          # beta e gama
+    assert [i.text() for i in j.visor._itens_do_snip if hasattr(i, "text")] == ["1 · Imagem"]
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    imagens = [z for z in j.areas.zonas if z.snip]
+    assert [(z.tipo, z.funcao) for z in imagens] == [(zn.IMAGEM, "figura")]
+    assert "".join(b.entry.char for b in j.pagina.modelo.boxes) == "alfadelta"
+    j.acao_desfazer.trigger()
+    assert [(b.gid, b.entry.char) for b in j.pagina.modelo.boxes] == antes
+    assert not any(z.snip for z in j.areas.zonas)
+
+
 def test_trocar_de_pagina_esquece_o_que_nao_foi_aplicado(janela):  # noqa: F811
     j = janela
     _ligar(j)

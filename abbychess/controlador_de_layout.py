@@ -9,12 +9,14 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import List, Optional, Sequence, Tuple
 
+from abbychess import geometria_do_modelo as gm
 from abbychess import historico as hs
 from abbychess import margens as mg
 from abbychess import servidor_de_leitura as sl
 from abbychess import texto as tx
 from abbychess import zonas as zn
 from abbychess.controlador import AVISO_LONGO_MS, ControladorDePagina
+from abbychess.modelo import Diferenca
 
 
 class ControladorDeLayout:
@@ -60,9 +62,10 @@ class ControladorDeLayout:
         self.eventos.emitir("layout_mudou")
 
     def _trocar(self, zonas: Sequence[zn.Zona], atual: Optional[int], descricao: str,
-                juntar=None) -> None:
+                juntar=None, sem_os_glifos_em: Sequence = ()) -> None:
         """As áreas novas da página, numa transação do desfazer (§14.2); mudar áreas não
-        muda o estado da página."""
+        muda o estado da página. Com `sem_os_glifos_em`, os glifos com o centro nessas caixas
+        saem no mesmo passo."""
         p = self.pagina
         if not zonas and p.modelo is None:
             self.atual = None                    # nada a gravar numa página que não existe
@@ -70,14 +73,18 @@ class ControladorDeLayout:
             antes = p._instantaneo()
             modelo = p._pagina_para_editar()
             modelo.zonas = list(zonas)
+            if sem_os_glifos_em:
+                _tirar_os_glifos(p, modelo, sem_os_glifos_em)
             p._mudou(modelo, p.indice, descricao, antes, evento=None, juntar=juntar)
             self.atual = atual
         self.eventos.emitir("layout_mudou")
 
-    def substituir(self, zonas: Sequence[zn.Zona], descricao: str) -> None:
-        """Todas as áreas da página trocadas de uma vez (o Snip), num passo do desfazer."""
+    def substituir(self, zonas: Sequence[zn.Zona], descricao: str,
+                   sem_os_glifos_em: Sequence = ()) -> None:
+        """Todas as áreas da página trocadas de uma vez (o Snip), num passo do desfazer; os
+        glifos com o centro nas caixas `sem_os_glifos_em` (os snips de imagem) saem junto."""
         self._parar_a_ordenacao()
-        self._trocar(zonas, None, descricao)
+        self._trocar(zonas, None, descricao, sem_os_glifos_em=sem_os_glifos_em)
 
     def automaticas(self) -> None:
         """As áreas que a segmentação sugere: pelos boxes lidos, ou segmentando agora."""
@@ -304,6 +311,18 @@ class ControladorDeLayout:
     def reconhecer_atual(self) -> None:
         if self.atual is not None and 0 <= self.atual < len(self.zonas):
             self.pagina.leitura.reconhecer_zona(self.zonas[self.atual])
+
+
+def _tirar_os_glifos(p: ControladorDePagina, modelo, caixas) -> None:
+    """A página aberta sem os glifos com o centro nas `caixas` (`sem_os_glifos`, o da
+    borracha), editada no lugar; o glifo atual e a seleção seguem os que ficaram."""
+    nova = gm.sem_os_glifos(modelo, caixas)
+    if nova is modelo:
+        return
+    vivos = {b.gid for b in nova.boxes}
+    removidos = {b.gid for b in modelo.boxes if b.gid not in vivos}
+    modelo.boxes, modelo.decisoes, modelo.estado = nova.boxes, nova.decisoes, nova.estado
+    p._seguir(Diferenca(removidos=removidos))
 
 
 def _lidos(modelo) -> list:

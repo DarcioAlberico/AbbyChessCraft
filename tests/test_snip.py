@@ -139,6 +139,33 @@ def test_snip_pequeno_demais_e_recusado():
         snip.aplicar(TRES, [(10, 10, 12, 12)], BLOCOS, LARGURA, ALTURA, {})
 
 
+def test_o_snip_de_imagem_vira_area_de_imagem_no_lugar_da_antiga():
+    """A capa com o título e o logotipo: o pedaço marcado como imagem é uma área de imagem (a
+    figura do Documento), toma o lugar da imagem automática que ele cobre e leva os glifos da
+    área de texto que estava ali."""
+    figura = (60, 370, 950, 470)                  # beta e a imagem automática
+    zonas = TRES + [zn.Zona(zn.IMAGEM, 500, 380, 900, 460, id="fig", automatica=True)]
+    novas = zn.vincular_legendas(zn.com_ids(snip.aplicar(
+        zonas, [GAMA, figura], BLOCOS, LARGURA, ALTURA, _numeros(BLOCOS, zonas),
+        [None, "figura"])), [])
+    snips = [z for z in novas if z.snip]
+    assert [(z.tipo, z.funcao) for z in snips] == [(zn.TEXTO, "texto"), (zn.IMAGEM, "figura")]
+    assert [z.caixa for z in novas if z.tipo == zn.IMAGEM] == [figura]     # uma só figura
+    assert not {"b", "fig"} & {z.id for z in novas}
+    sem_beta = _linha("alfa", 100, 100) + _linha("gama", 100, 700)   # a janela os tira
+    doc = tx.montar(tx.pagina_avulsa(sem_beta, [], novas))
+    assert [(b.funcao, tx.texto_do_bloco(doc, b)) for b in doc.blocos] == [
+        ("texto", "alfa"), ("texto", "gama"), ("figura", "")]
+
+
+def test_o_snip_nao_aceita_funcao_de_diagrama():
+    import pytest
+
+    assert snip.FIGURA in snip.FUNCOES_DO_SNIP
+    with pytest.raises(ValueError):
+        snip.aplicar(TRES, [GAMA], BLOCOS, LARGURA, ALTURA, {}, ["diagrama"])
+
+
 def test_limpar_snips_preserva_automaticas_diagramas_e_margens():
     zonas = [
         zn.Zona(zn.TEXTO, 0, 0, 10, 10, id="auto", automatica=True),

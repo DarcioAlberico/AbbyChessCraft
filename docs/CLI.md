@@ -1,6 +1,6 @@
 # CLI: contrato e abertura de projetos
 
-A CLI oferece consultas de projeto, página, livro e texto, extração de imagem, edição de uma página OCR e integração local para agentes. OCR e exportação de livro pela CLI ainda não estão disponíveis. `abbychess` e `python -m abbychess` continuam abrindo a interface gráfica.
+A CLI oferece consultas de projeto, página, livro e texto, extração de imagem, edição de páginas OCR com prévia e histórico, transações de várias páginas, receitas, OCR, exportação, organização do livro, padrões e léxico, e integração local para agentes (Ollama e MCP por stdio). As capacidades por versão estão em [Entrega](#entrega-instalação-ambientes-e-dados). `abbychess` e `python -m abbychess` continuam abrindo a interface gráfica.
 
 ```powershell
 abbychess-cli --projeto "C:\Livros\Meu Livro" --json projeto info
@@ -70,7 +70,7 @@ abbychess-cli --projeto "C:\Livros\Meu Livro" --json historico restaurar --opera
 abbychess-cli --projeto "C:\Livros\Meu Livro" --json historico recuperar
 ```
 
-`--aplicar` autoriza a gravação sem pergunta interativa. `--revisao` e `--chave-idempotencia` são opcionais e, se fornecidos, devem ser iguais a `revisao_base` e `operacao_id` da proposta. A aplicação exige projeto fechado, formato atual, sequência gravada e `projeto.lock` existente. Não migra projetos: abra e feche um projeto antigo na versão atual antes de editá-lo. A proposta é revalidada sob trava e só as unidades tocadas são marcadas como revisadas. As demais regras de estado, diagramas e organização são as do controlador. Uma proposta pode alterar somente uma página; não há transação multipágina nem integração com Ctrl+Z da GUI.
+`--aplicar` autoriza a gravação sem pergunta interativa. `--revisao` e `--chave-idempotencia` são opcionais e, se fornecidos, devem ser iguais a `revisao_base` e `operacao_id` da proposta. A aplicação exige projeto fechado, formato atual, sequência gravada e `projeto.lock` existente. Não migra projetos: abra e feche um projeto antigo na versão atual antes de editá-lo. A proposta é revalidada sob trava e só as unidades tocadas são marcadas como revisadas. As demais regras de estado, diagramas e organização são as do controlador. Uma proposta de `texto aplicar` altera somente uma página; para várias páginas de uma vez, use `transacao aplicar` (abaixo). Não há integração com o Ctrl+Z da GUI.
 
 Cada operação usa `operacao_id` persistente. Repetir o mesmo ID e conteúdo retorna o resultado anterior; reutilizá-lo com conteúdo diferente retorna conflito. Os arquivos ficam em `.cli-historico/` dentro do projeto: manifesto com identificador, origem, data UTC, hashes e resultado, e snapshots completos da página antes e depois. Portanto os snapshots contêm o texto do livro; não são removidos automaticamente. Para removê-los, feche o projeto, confirme que não há `pendente.json` e faça backup se precisar de restauração. Remover histórico elimina a restauração e a garantia de idempotência dos IDs removidos. Não apague um registro pendente para tentar corrigir uma falha.
 
@@ -125,30 +125,30 @@ O servidor fixa um projeto, exige ao menos uma raiz autorizada e verifica també
 `tests/cli/conftest.py` cria um PDF de duas páginas em branco e um projeto temporário: a palavra inventada `pharmacia`, um glifo virtual, um diagrama não lido e páginas reordenadas. Nenhum conteúdo de livro real ou privado integra a fixture. Os testes de subprocesso exercitam a CLI em caminhos com acentos e comparam os arquivos antes e depois da consulta.
 
 
-## OCR, exporta??o e organiza??o do livro
+## OCR, exportação e organização do livro
 
 ```powershell
-# Uma p?gina ou um intervalo de p?ginas na ordem atual do livro.
+# Uma página ou um intervalo de páginas na ordem atual do livro.
 abbychess-cli --projeto "C:\Livros\Meu Livro" --json ocr --de 1 --timeout 300 --previa
 abbychess-cli --projeto "C:\Livros\Meu Livro" --json ocr --de 1 --ate 10 --timeout 300 --aplicar
 abbychess-cli --projeto "C:\Livros\Meu Livro" --json exportar --origem ocr --formato txt --saida "C:\Saida\livro.txt"
 abbychess-cli --projeto "C:\Livros\Meu Livro" --json exportar --origem editorial --formato html --saida "C:\Saida\editorial.html"
 ```
 
-O OCR usa o core e os modelos globais ou padr?es do livro j? instalados, sem baixar pesos. Cada p?gina ? reconhecida em processo separado, com timeout de at? 3.600 segundos por p?gina; o progresso vai para stderr e o JSON para stdout. Ctrl+C encerra o processo de reconhecimento. O lote interrompe na primeira falha e devolve em `dados.itens` as p?ginas j? conclu?das, com `ok: false` e c?digo 6; n?o ? uma transa??o multip?gina. A grava??o confere novamente a revis?o sob trava exclusiva. A releitura de p?gina j? gravada usa o hist?rico e permite restaura??o; a primeira leitura usa a grava??o at?mica do dom?nio e n?o tem snapshot anterior. O resultado identifica a rede e a quantidade de amostras carregadas e informa decis?es que n?o puderam ser reconciliadas.
+O OCR usa o core e os modelos globais ou padrões do livro já instalados, sem baixar pesos. Cada página é reconhecida em processo separado, com timeout de até 3.600 segundos por página; o progresso vai para stderr e o JSON para stdout. Ctrl+C encerra o processo de reconhecimento. O lote interrompe na primeira falha e devolve em `dados.itens` as páginas já concluídas, com `ok: false` e código 6; não é uma transação multipágina. A gravação confere novamente a revisão sob trava exclusiva. A releitura de página já gravada usa o histórico e permite restauração; a primeira leitura usa a gravação atômica do domínio e não tem snapshot anterior. O resultado identifica a rede e a quantidade de amostras carregadas e informa decisões que não puderam ser reconciliadas.
 
-Os formatos OCR s?o `txt`, `docx`, `epub`, `pdf` e `pgn`; os editoriais s?o `html`, `docx`, `epub` e `pdf`. A exporta??o usa o documento editorial salvo, quando essa origem ? escolhida. O destino deve ficar fora do projeto, ter a extens?o correspondente e n?o ser a fonte. Um arquivo existente s? ? substitu?do com `--sobrescrever`. A sa?da ? produzida em arquivo tempor?rio no diret?rio de destino, validada quando o formato disp?e de validador e publicada apenas ap?s sucesso; o resultado inclui relat?rio e avisos.
+Os formatos OCR são `txt`, `docx`, `epub`, `pdf` e `pgn`; os editoriais são `html`, `docx`, `epub` e `pdf`. A exportação usa o documento editorial salvo, quando essa origem é escolhida. O destino deve ficar fora do projeto, ter a extensão correspondente e não ser a fonte. Um arquivo existente só é substituído com `--sobrescrever`. A saída é produzida em arquivo temporário no diretório de destino, validada quando o formato dispõe de validador e publicada apenas após sucesso; o resultado inclui relatório e avisos.
 
-`livro sequencia` fornece a revis?o da sequ?ncia. `livro mover`, `livro apagar` e `livro restaurar` recebem `--pid` repet?vel, `--revisao` e `--previa` ou `--aplicar`; mover aceita `--depois-pid`, cuja omiss?o move para o come?o. `livro apagadas` lista os PIDs removidos. Essas opera??es alteram a sequ?ncia preservando as p?ginas; n?o existe transa??o multip?gina.
+`livro sequencia` fornece a revisão da sequência. `livro mover`, `livro apagar` e `livro restaurar` recebem `--pid` repetível, `--revisao` e `--previa` ou `--aplicar`; mover aceita `--depois-pid`, cuja omissão move para o começo. `livro apagadas` lista os PIDs removidos. Essas operações alteram a sequência preservando as páginas; não existe transação multipágina.
 
-`pagina area-criar` e `pagina area-definir` recebem `--arquivo` com JSON da ?rea (`id`, `tipo`, `caixa` e campos opcionais); `pagina area-apagar` recebe `--id`. `pagina diagrama-criar` recebe `--id`, `--caixa X0 Y0 X1 Y1` e `--fen`; `pagina diagrama-fen` altera a posi??o existente e `pagina diagrama-apagar` remove o diagrama. Todas exigem `--pid`, `--revisao`, `--operacao-id` e `--previa` ou `--aplicar`, e usam o hist?rico de uma p?gina. O FEN deve ser completo e representar posi??o v?lida; estados de captura en passant e rel?gio de meio lance diferentes do que o modelo suporta s?o recusados. Um diagrama vinculado a uma ?rea n?o pode ser removido antes de retirar o v?nculo.
+`pagina area-criar` e `pagina area-definir` recebem `--arquivo` com JSON da área (`id`, `tipo`, `caixa` e campos opcionais); `pagina area-apagar` recebe `--id`. `pagina diagrama-criar` recebe `--id`, `--caixa X0 Y0 X1 Y1` e `--fen`; `pagina diagrama-fen` altera a posição existente e `pagina diagrama-apagar` remove o diagrama. Todas exigem `--pid`, `--revisao`, `--operacao-id` e `--previa` ou `--aplicar`, e usam o histórico de uma página. O FEN deve ser completo e representar posição válida; estados de captura en passant e relógio de meio lance diferentes do que o modelo suporta são recusados. Um diagrama vinculado a uma área não pode ser removido antes de retirar o vínculo.
 
-O teste opcional `ABBY_TESTAR_OCR_REAL=1 python -m pytest tests/cli/test_fase5.py::test_ocr_real_sintetico_e_exportacao` usa uma imagem sint?tica e pesos instalados. Foi executado neste ambiente com o core e a rede presentes; a qualidade em outras fontes e modelos deve ser avaliada separadamente.
+O teste opcional `ABBY_TESTAR_OCR_REAL=1 python -m pytest tests/cli/test_fase5.py::test_ocr_real_sintetico_e_exportacao` usa uma imagem sintética e pesos instalados. Foi executado neste ambiente com o core e a rede presentes; a qualidade em outras fontes e modelos deve ser avaliada separadamente.
 
 
-## Transa??es de p?ginas e receitas
+## Transações de páginas e receitas
 
-`transacao aplicar --arquivo pedido.json --previa` valida todas as propostas de p?ginas diferentes sem gravar; `--aplicar` prepara os snapshots e o di?rio antes de trocar qualquer p?gina. O arquivo tem esta estrutura (cada proposta usa o contrato habitual de `texto aplicar`):
+`transacao aplicar --arquivo pedido.json --previa` valida todas as propostas de páginas diferentes sem gravar; `--aplicar` prepara os snapshots e o diário antes de trocar qualquer página. O arquivo tem esta estrutura (cada proposta usa o contrato habitual de `texto aplicar`):
 
 ```json
 {
@@ -161,18 +161,88 @@ O teste opcional `ABBY_TESTAR_OCR_REAL=1 python -m pytest tests/cli/test_fase5.p
 }
 ```
 
-Os trechos e hashes s?o ilustrativos: obtenha valores reais pela consulta. S?o aceitas 2 a 100 p?ginas j? gravadas, uma proposta por PID. Mesma `operacao_id` com o mesmo pedido devolve o resultado anterior; com outro conte?do ? conflito. O hist?rico inclui as p?ginas e os hashes dos snapshots. `transacao restaurar --operacao-id transacao-001 --id-restauracao restaura-001 --aplicar` s? restaura se todas as p?ginas ainda corresponderem ao resultado conclu?do; a restaura??o tamb?m usa o di?rio multip?gina.
+Os trechos e hashes são ilustrativos: obtenha valores reais pela consulta. São aceitas 2 a 100 páginas já gravadas, uma proposta por PID. Mesma `operacao_id` com o mesmo pedido devolve o resultado anterior; com outro conteúdo é conflito. O histórico inclui as páginas e os hashes dos snapshots. `transacao restaurar --operacao-id transacao-001 --id-restauracao restaura-001 --aplicar` só restaura se todas as páginas ainda corresponderem ao resultado concluído; a restauração também usa o diário multipágina.
 
-A prepara??o grava snapshots e manifesto e, antes da primeira p?gina, um ponteiro de recupera??o. Ap?s falha ou encerramento for?ado, use `historico recuperar`: a recupera??o verifica todos os snapshots, hashes, p?ginas e revis?es antes de retomar a grava??o. Se algo divergir, ela recusa e mant?m o di?rio. A GUI normal e as consultas CLI bloqueiam a abertura enquanto o di?rio est? pendente; consulte [a investiga??o da integra??o viva](INTEGRACAO_GUI_CLI.md) para os limites de leitores concorrentes. N?o h? garantia contra programas que leiam arquivos diretamente ignorando as travas.
+A preparação grava snapshots e manifesto e, antes da primeira página, um ponteiro de recuperação. Após falha ou encerramento forçado, use `historico recuperar`: a recuperação verifica todos os snapshots, hashes, páginas e revisões antes de retomar a gravação. Se algo divergir, ela recusa e mantém o diário. A GUI normal e as consultas CLI bloqueiam a abertura enquanto o diário está pendente; consulte [a investigação da integração viva](INTEGRACAO_GUI_CLI.md) para os limites de leitores concorrentes. Não há garantia contra programas que leiam arquivos diretamente ignorando as travas.
 
-No Windows, cada arquivo ? escrito com sincroniza??o e substitui??o individual; o di?rio permite retomada ap?s interrup??o, mas n?o transforma v?rias substitui??es em uma transa??o NTFS. H? limita??es em falhas de energia, dispositivos e sistemas de arquivos que n?o respeitem a sincroniza??o ou a ordem das grava??es; mantenha backups independentes. Uma falha pode deixar p?ginas fisicamente em estados diferentes at? a recupera??o ser conclu?da.
+No Windows, cada arquivo é escrito com sincronização e substituição individual; o diário permite retomada após interrupção, mas não transforma várias substituições em uma transação NTFS. Há limitações em falhas de energia, dispositivos e sistemas de arquivos que não respeitem a sincronização ou a ordem das gravações; mantenha backups independentes. Uma falha pode deixar páginas fisicamente em estados diferentes até a recuperação ser concluída.
 
-`receita executar --arquivo receita.json --previa` valida as etapas sem gravar, e `--aplicar` executa uma p?gina por etapa. O formato ? `{"versao":1,"receita_id":"id","politica":"parar","etapas":[{"tipo":"texto","proposta":{...}}]}`; a pol?tica pode ser `parar` ou `continuar`, e cada PID aparece no m?ximo uma vez. A receita n?o executa comandos arbitr?rios. O progresso persistente ? consultado com `receita status --receita-id id`. Ao repetir exatamente a receita, etapas conclu?das n?o s?o reaplicadas e etapas falhas s?o tentadas novamente; reutilizar o ID com outro conte?do ? conflito. Se houver di?rio pendente, recupere-o antes de retomar. Resultado parcial retorna c?digo 7 e os estados por p?gina.
+`receita executar --arquivo receita.json --previa` valida as etapas sem gravar, e `--aplicar` executa uma página por etapa. O formato é `{"versao":1,"receita_id":"id","politica":"parar","etapas":[{"tipo":"texto","proposta":{...}}]}`; a política pode ser `parar` ou `continuar`, e cada PID aparece no máximo uma vez. A receita não executa comandos arbitrários. O progresso persistente é consultado com `receita status --receita-id id`. Ao repetir exatamente a receita, etapas concluídas não são reaplicadas e etapas falhas são tentadas novamente; reutilizar o ID com outro conteúdo é conflito. Se houver diário pendente, recupere-o antes de retomar. Resultado parcial retorna código 7 e os estados por página.
 
-## Padr?es, l?xico e migra??o
+## Padrões, léxico e migração
 
-`lexico listar` retorna palavras do livro e uma revis?o; `lexico adicionar PALAVRA --revisao HASH --previa|--aplicar` e `lexico remover` alteram apenas o l?xico do livro. Uma revis?o obsoleta ? recusada. A inclus?o usa as regras de normaliza??o do verificador. Altera??es do l?xico s?o gravadas atomicamente em um arquivo, sem snapshot no hist?rico de p?ginas.
+`lexico listar` retorna palavras do livro e uma revisão; `lexico adicionar PALAVRA --revisao HASH --previa|--aplicar` e `lexico remover` alteram apenas o léxico do livro. Uma revisão obsoleta é recusada. A inclusão usa as regras de normalização do verificador. Alterações do léxico são gravadas atomicamente em um arquivo, sem snapshot no histórico de páginas.
 
-`padroes listar` lista as amostras particulares do livro. `padroes ensinar --pid PID --gid GID --caractere C --revisao HASH --previa|--aplicar` recorta o glifo da fonte e usa o mecanismo de padr?es do livro; `padroes remover --caminho CAMINHO --sha256 HASH --previa|--aplicar` remove uma amostra listada somente se o hash ainda corresponder. Os padr?es influenciam leituras futuras e n?o alteram a base global. O PNG e os metadados de padr?o s?o arquivos distintos: essas opera??es n?o fazem parte da transa??o multip?gina e n?o t?m restaura??o autom?tica pelo hist?rico da CLI.
+`padroes listar` lista as amostras particulares do livro. `padroes ensinar --pid PID --gid GID --caractere C --revisao HASH --previa|--aplicar` recorta o glifo da fonte e usa o mecanismo de padrões do livro; `padroes remover --caminho CAMINHO --sha256 HASH --previa|--aplicar` remove uma amostra listada somente se o hash ainda corresponder. Os padrões influenciam leituras futuras e não alteram a base global. O PNG e os metadados de padrão são arquivos distintos: essas operações não fazem parte da transação multipágina e não têm restauração automática pelo histórico da CLI.
 
-`projeto validar` l? as p?ginas da sequ?ncia e informa erros sem corrigir nem migrar; fonte ausente ? informada ? parte. `projeto migrar --aplicar` usa a abertura p?blica do dom?nio com trava e backups de migra??o. A migra??o n?o ? parte do di?rio multip?gina e pode exigir interven??o se a fonte estiver ausente ou ocorrer erro de disco. Confira os backups retornados.
+`projeto validar` lê as páginas da sequência e informa erros sem corrigir nem migrar; fonte ausente é informada à parte. `projeto migrar --aplicar` usa a abertura pública do domínio com trava e backups de migração. A migração não é parte do diário multipágina e pode exigir intervenção se a fonte estiver ausente ou ocorrer erro de disco. Confira os backups retornados.
+
+## Entrega: instalação, ambientes e dados
+
+### Instalação
+
+```powershell
+python -m pip install -e .            # o programa, a GUI e a CLI, com as dependências
+python -m pip install -e ".[mcp]"     # mais o SDK MCP, para `ia mcp`
+abbychess-cli --json diagnostico      # o que este ambiente tem: core, Ollama, MCP
+```
+
+O core do PyBoxEditor não está no PyPI: ele vem do lock (`requirements.lock`) ou de um checkout em modo editável, e os pesos ficam na instalação dele. Sem dependências instaladas, a CLI ainda responde a `--help`, `versao`, `capacidades` e `diagnostico`: essas quatro não carregam o domínio. `capacidades` marca as demais como indisponíveis, e cada uma delas sai com código 6 e a mensagem `Dependência ausente: <módulo>`. O teste `tests/cli/test_fase7.py::test_instalacao_limpa_responde_sem_dependencias` (camada `processo`) instala a wheel sozinha numa pasta e confere isso com `python -S`.
+
+### Ambientes incompletos e falhas
+
+| Situação | O que a CLI faz |
+| --- | --- |
+| Ollama desligado ou inacessível | `ia revisar` sai com código 6, sem enviar texto e sem gravar nada. |
+| Sem pesos nem padrões do livro | O processo de OCR recusa a página; o lote para nela, devolve as páginas já concluídas e sai com código 6. |
+| Fonte do livro ausente ou movida | Texto, glifos, regiões, histórico e edição de texto continuam funcionando. `pagina imagem` e `exportar` precisam da imagem e saem com código 3 (`Arquivo não encontrado`); `ocr`, `padroes ensinar` e a divisão de glifos também a usam e recusam a operação. `projeto validar` e `diagnostico` informam `fonte_ausente`. |
+| Disco cheio ao exportar | Código 7; o destino existente fica intacto e o temporário é apagado. |
+| Disco cheio ao editar | O diário guarda a operação; `historico recuperar` termina ou recusa, sem perda silenciosa. |
+| Projeto aberto na GUI | Código 4: feche o projeto e repita. |
+| Projeto v1 ou de versão futura | Consultas leem em memória, sem migrar nem gravar; edição exige o formato atual (`projeto migrar --aplicar`). |
+
+### Copiar um projeto
+
+Copie a pasta inteira, inclusive `projeto.lock`: a trava é feita no sistema operacional, mas a edição exige que o arquivo exista (sem ele, código 4 pedindo para abrir e fechar o projeto na GUI). A cópia mantém o `projeto_id` e a fonte absoluta; uma fonte relativa precisa ir junto. Não copie um projeto aberto na GUI: ela pode estar gravando.
+
+### Fluxo real verificado
+
+`ferramentas/fluxo_real_da_cli.py` exercita a CLI numa cópia de um projeto de livro: consulta, imagem e contexto, prévia sem gravar, aplicação, repetição idempotente, comparação antes/depois (só o ponto corrigido muda), restauração para a mesma revisão e exportação em txt, docx, epub e pgn. No fim confere, hash a hash, que o original não mudou; o texto do livro não é impresso.
+
+```powershell
+.venv\Scripts\python.exe ferramentas\fluxo_real_da_cli.py "C:\Livros\Meu Livro" "C:\Temp\fluxo-cli"
+```
+
+Em 16/12/2026 o fluxo passou numa cópia de um livro de 602 páginas (8 gravadas). Numa segunda rodada a conferência final acusou mudança no original: a GUI tinha sido aberta nele durante a rodada e o regravou. Rode o fluxo com o projeto fechado.
+
+### Usar pelo PowerShell
+
+```powershell
+$r = abbychess-cli --projeto "C:\Livros\Meu Livro" --json texto mostrar --pagina 25 | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "código $LASTEXITCODE: $($r.erro.mensagem)" }
+$r.dados.revisao
+```
+
+O JSON sai em UTF-8; no Windows PowerShell 5.1, ajuste `[Console]::OutputEncoding = [Text.Encoding]::UTF8` antes de ler acentos.
+
+### Dados e privacidade
+
+* A CLI só lê e grava dentro do projeto, nos destinos pedidos (`--saida`, `--saida-imagem`) e na trava em `%TEMP%\abbychesscraft-travas-v1`.
+* `.cli-historico/` guarda snapshots completos das páginas editadas, portanto texto do livro; não é apagado automaticamente (ver [Aplicação e histórico](#aplicação-e-histórico)).
+* Nada sai da máquina, exceto em `ia revisar`: o trecho pedido vai ao Ollama indicado, por padrão só em loopback, sem imagens; o envio remoto exige `--permitir-remoto` e HTTPS.
+* `ia mcp` fala só por stdio com o cliente que o iniciou, restrito ao projeto e às raízes autorizadas; a escrita exige `--permitir-escrita` e `confirmar=true`.
+* Fixtures versionadas são sintéticas; nenhum livro real entra no repositório.
+
+### Capacidades por versão
+
+| Versão do programa | Contrato | Acrescentou |
+| --- | --- | --- |
+| 0.1.0, fase 1 | 1.0 | `versao`, `capacidades`, `diagnostico`, `projeto info/paginas`, `pagina mostrar` |
+| 0.1.0, fase 2 | 1.0 | `texto mostrar/buscar/contexto`, `pagina imagem/regioes/glifos/diagramas`, `livro resumo/sequencia/pendencias` |
+| 0.1.0, fase 3 | 1.0 | `texto aplicar --previa/--aplicar`, `historico listar/restaurar/recuperar` |
+| 0.1.0, fase 4 | 1.0 | `ia contexto/revisar/aplicar`, `ia mcp`, `projeto identificar` |
+| 0.1.0, fase 5 | 1.0 | `ocr`, `exportar`, `livro mover/apagar/restaurar/apagadas`, `pagina area-*` e `diagrama-*` |
+| 0.1.0, fase 6 | 1.0 | `transacao aplicar/restaurar`, `receita executar/status`, `lexico`, `padroes`, `projeto validar/migrar` |
+| 0.1.0, fase 7 | 1.0 | Nenhum comando novo: fonte ausente sai com código 3, dependência ausente diz qual é, e esta seção |
+
+A lista exata do ambiente é a de `abbychess-cli --json capacidades`, com a disponibilidade de cada operação.

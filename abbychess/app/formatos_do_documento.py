@@ -1,14 +1,37 @@
 """As partes do desenho do Documento que não precisam da classe da vista: as linhas de um bloco
-de texto e o formato do realce de um glifo (A-3: `app/documento.py` estava no limite)."""
+de texto, a figura de uma área de imagem e o formato do realce de um glifo (A-3:
+`app/documento.py` estava no limite)."""
 
 from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtGui import QFont, QFontMetricsF, QTextCharFormat, QTextOption
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import (QFont, QFontMetricsF, QTextCharFormat, QTextDocument, QTextImageFormat,
+                           QTextOption)
 
 from abbychess import grade as gd
 from abbychess.app import estilo
+from abbychess.app.imagens import imagem_da_area
+
+
+def duvidosos(estados, desconhecidos) -> set:
+    """Os glifos aonde o Enter leva: pendentes, sem leitura, aguardando e fora do léxico."""
+    saida = {g for g, e in (estados or {}).items()
+             if e in (gd.PENDENTE, gd.SEM_LEITURA, gd.AGUARDANDO, gd.FORTE)}
+    return saida | set(desconhecidos)
+
+
+def escrever_a_figura(doc: QTextDocument, cursor, bloco, matriz) -> None:
+    """A figura (o bloco de uma área de imagem): o recorte da página, num parágrafo só dela. O
+    parágrafo fica sem mapa de gids, e a sessão o trata como o diagrama: atômico (tocá-lo
+    confirma, e a figura volta)."""
+    nome = f"figura:{bloco.zona_id or bloco.id}"
+    doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(nome),
+                    imagem_da_area(bloco.caixa, matriz))
+    formato = QTextImageFormat()
+    formato.setName(nome)
+    cursor.insertImage(formato)
 
 
 def escrever_as_linhas(vista, cursor, bloco, primeiro: bool, documento,

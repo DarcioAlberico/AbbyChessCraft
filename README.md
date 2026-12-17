@@ -5,9 +5,10 @@ leitura é o `core` do PyBoxEditor, instalado como biblioteca. Este projeto acre
 PyBoxEditor não tem: um conjunto de padrões próprio para cada livro, que vale na hora, não
 contamina outros livros e é revisado numa interface em PySide6.
 
-A CLI `abbychess-cli` também permite consultar e editar uma página com prévia e histórico,
-preparar contexto para agentes e conectar um cliente MCP por stdio. Instalação, comandos,
-permissões, recuperação e limites de privacidade estão em [docs/CLI.md](docs/CLI.md).
+A CLI `abbychess-cli` também consulta e edita páginas com prévia e histórico, faz transações de
+várias páginas, OCR, exportação e organização do livro, prepara contexto para agentes e conecta
+um cliente MCP por stdio. Instalação, comandos, permissões, recuperação e limites de
+privacidade estão em [docs/CLI.md](docs/CLI.md).
 
 ## Rodar
 

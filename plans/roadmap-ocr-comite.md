@@ -126,7 +126,7 @@ Contexto: spec KV-1 a KV-3, KD-4, KD-7. **Dec-K4** antes (padrão a: tudo do zer
 - [ ] **V1**, a `SimpleCNN` com a receita do core na partição nova; comparar com a linha de base **na Seleção**: a diferença mede o vazamento do número antigo. E a variante do V1 com rotação de ±3°.
 - [ ] **V2** (ResNet pequena), **V3** (MobileNetV3-Small binarizado), **V4** (ViT d=64 ou ConvNeXt-Atto ÷ 2), **V5** (imersão ArcFace + protótipos), **V6** (HOG + linear): cada um dentro de 10 MMACs e 0,6 s por 2.500 glifos (CA-KV1.2). Construídos e treinados antes da quarentena (17/12, `comite-kc5.md`): todos dentro do custo e a no máximo 1 ponto do V1 na validação interna; o V4 ficou com d = 48 pelo tempo. Falta Lance na Seleção.
 - [ ] **Bagging estratificado** e aumento declarado por votante (CA-KV1.3). Feitos no `treinar.py` (o saco por grupo de estilo; `protegidos` para a pontuação); falta medir a revocação do grupo protegido com e sem aumento.
-- [ ] **Banco de protótipos do V5** fora do git, só imersões, e os três conjuntos fora da distribuição (CA-KV2.2).
+- [ ] **Banco de protótipos do V5** fora do git, só imersões, e os três conjuntos fora da distribuição (CA-KV2.2). Feito sobre o V5 prévio (17/12, `banco.py` e `abbychess/comite/prototipos.py`): 9.890 protótipos, k-NN com 99,05 %, abstenção de 84 % a 100 % nos conjuntos fora da distribuição, 0,16 s por página. Faltam os pedaços de tabela, o V5 sem as classes retidas e o limiar da Seleção.
 - [ ] **Prior e temperatura na Seleção** (CA-KV2.1).
 - [ ] **CA-KV1.1, CA-KD4.1, CA-KD4.3.**
 - [ ] **KD-7 (sintético)** como variante de um votante só, com o derruba (CA-KD7.1).

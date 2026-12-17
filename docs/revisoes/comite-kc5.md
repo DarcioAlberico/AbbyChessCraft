@@ -18,7 +18,7 @@ Ramo `comite-kc4` (a KC5 começou enquanto a grade da KC4 espera o usuário). Sp
 
 - **V4 com d = 48 e 3 cabeças**, não d = 64 e 4. Com d = 64, a página de 2.500 glifos leva 0,70 s no ONNX Runtime (4 threads, lote 256); o teto é 0,6 s. Com d = 48, leva 0,51 s.
 - **V6: o HOG é feito em torch,** com pesos fixos e a geometria do `cv2.HOGDescriptor` de 32×32 (324 números), não pelo OpenCV. Assim o votante inteiro vira um ONNX só e passa pela paridade. O voto de orientação usa um núcleo de cosseno, e não a interpolação linear: o opset 18 não tem `atan2`. Também não há janela gaussiana.
-- **V5: a validação interna usa a cabeça de cossenos,** não o k-NN nos protótipos. O banco de protótipos é o próximo passo.
+- **V5: a validação interna do treino usa a cabeça de cossenos.** O k-NN nos protótipos é medido à parte (seção "O banco do V5"), com acerto quase igual.
 
 ## Os números (validação interna, 30.382 recortes)
 
@@ -51,10 +51,36 @@ Os treinos rodaram na RTX 5060, um depois do outro, em cerca de 55 min de GPU. T
 
 **Os bytes privados por sessão** que o `custo` grava (de 0,6 a 2,1 GB) medem o crescimento do processo de exportação inteiro, com o torch carregado, e não só a sessão ONNX. Isso não serve para a CA-KI3.2, que mede o `servidor_do_comite`.
 
+## O banco do V5
+
+| Peça | O que faz |
+|---|---|
+| `abbychess/comite/prototipos.py` | O lado do app, só `numpy`: o banco (`float16`, só imersões), os k = 10 vizinhos em blocos de 256 com `argpartition` e poda pelo máximo de cada grupo de 64 protótipos (mesmo resultado da busca inteira, testado), o escore da classe (o maior cosseno entre os vizinhos dela, softmax com escala 30) e a abstenção pelo limiar |
+| `ferramentas/comite/banco.py` | Imersões pelo ONNX do V5 (o mesmo do app); k-means esférico por classe, até 64 protótipos, no saco de treino do votante; o limiar provisório e a medida da CA-KV2.2. Grava em `%LOCALAPPDATA%\AbbyChessCraft\comite\banco\<sha256 da partição>\v5.npz` e `.json` (com o `sha256` do ONNX e das classes) |
+| `tests/test_comite_prototipos.py` | 14 testes: os vizinhos em blocos e podados contra a conta inteira, o voto, o disco, o k-means, as classes retidas, as manchas e os livros proibidos fora das casas de diagrama |
+
+**O banco:** 9.890 protótipos de 128 números (2,5 MB), feitos de 125.660 recortes do saco do V5 em 19 s.
+
+**Na validação interna** (30.382 recortes): o k-NN acerta 99,05 %, e a cabeça de cossenos do treino acerta 99,15 %. **Limiar provisório:** cosseno de 0,894 com o vizinho mais próximo, o 1º percentil dos acertos. Com ele, o V5 se abstém em 1,3 % dos glifos: **1,0 % dos que acerta e 31,7 % dos que erra.** Entre os que ficam, acerta 99,34 %. O limiar definitivo vem da Seleção.
+
+**CA-KV2.2, provisória** (alvo: abstenção ≥ 80 % em cada tipo):
+
+| Fora da distribuição | n | Abstenção |
+|---|---:|---:|
+| Manchas e ruído (sintéticos: ruído, borrões, tinta cheia, quase branco, listras) | 2.000 | 83,8 % |
+| Casas vazias de diagrama | 769 | 98,4 % |
+| Casas ocupadas de diagrama | 629 | 100 % |
+| Casas do corpus de diagramas | 2.000 | 98,9 % |
+| 20 classes retidas (o banco sem elas; os glifos delas da validação) | 8.812 | 97,4 % |
+
+As casas vêm das pastas de diagrama do core, **sem os livros do teste e da Seleção** (pelo nome do arquivo). Faltam pedaços de tabela, que não temos recortados. **As classes retidas são a cota otimista:** a rede viu essas classes no treino e aprendeu a separá-las. A medida honesta pede um V5 treinado sem elas. Das manchas, o que passa é sobretudo o quase branco e as listras finas. A parte da CA-KV2.2 sobre livro novo (abstenção por livro, até 3 %) é do teste.
+
+**O tempo do k-NN** por página de 2.500 glifos: 0,16 s no ambiente do app e 0,27 s no de treino, com 9.890 protótipos. A busca inteira, sem a poda, levava 0,49 s. Com a imersão (0,17 s), o V5 fica em 0,33 a 0,44 s por página, dentro do teto de 0,6 s. A estimativa da spec era 0,13 s para o k-NN. O que sobra está no `matmul` (0,04 s) e no `argpartition` dos candidatos. A medida está em `docs/medidas/2026-12-17-comite-v5-banco.json`.
+
 ## O que fica aberto
 
 - **Os treinos definitivos,** depois da quarentena da KC4 (a grade está em 112 de 500).
-- **O banco de protótipos do V5** (k-means, até 64 por classe, só imersões, fora do git) e o k-NN em `numpy` (CA-KV2.2).
+- **O banco do V5 no app:** o `votantes.py` (KI-1) ainda não existe; as amostras do livro aberto (teto 5.000, KV-3) entram com ele. O limiar definitivo e a CA-KV2.2 completa (pedaços de tabela; o V5 treinado sem as classes retidas; a abstenção por livro no teste).
 - **CA-KV1.1:** os cartões existem, mas a CA pede o cartão completo, com prior, temperatura e Seleção. A paridade já passa nos sete.
 - **CA-KV1.3:** a revocação do grupo protegido, com e sem aumento, numa amostra que dê para medir.
 - **CA-KD4.1** (macro das raras em validação cruzada dentro do treino), **CA-KD4.3** (teste de classe desconhecida) e **KD-7** (sintéticos).

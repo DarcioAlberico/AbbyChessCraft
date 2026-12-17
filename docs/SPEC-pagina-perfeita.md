@@ -273,7 +273,7 @@ Sem uma leitura independente, o programa não sabe quando errou com confiança a
 
 **O que não faz.** Não toca em `BoxEntry`. Não entra no JSON da página. Não ensina padrão. **Não entra em `contexto.pendentes`** (F-1).
 
-**PP-OCRv6.** Só se Dec-2 o aprovar. `subprocess` do `python.exe` de um venv próprio, com recortes por linha pelo `stdin` e texto pelo `stdout`, e a mesma `EvidenciaDaPagina`.
+**PP-OCRv6.** Só se Dec-2 o aprovar. `subprocess` do `python.exe` de um venv próprio, com recortes por linha pelo `stdin` e texto pelo `stdout`, e a mesma `EvidenciaDaPagina`. **O venv próprio vale para o medium.** O small em ONNX roda pelo `onnxruntime`, que já está no venv, e lê como o medium (Medido em 16/12/2026, §4.3).
 
 **Custo, a medir em CA-L3.1.** De 3,5 a 15 min em 300 páginas, pelo registro do core. Por linha, de 22 a 58 min (relatório). **A precisão do Tesseract de página não foi medida.**
 
@@ -315,11 +315,14 @@ A certa do Gemma em palavra aceita é quase sempre a letra que o OCR não leu, c
 | Motor | A favor | Contra | Papel proposto |
 |---|---|---|---|
 | **Tesseract** | Instalado, leve, 0,15 s por linha, treino por livro documentado, alternativas por caractere | Pior que o PP-OCRv6 em CER nos 5 livros, e em prosa em 4 de 5. Em lance, por token, precisão de 38 % no Seirawan e 46 % nos livros com figurinas, contra 100 % e 88 % (exploratório) | **Padrão provisório, por custo.** Não marca lance até passar por CA-L3.1 |
-| **PP-OCRv6** | Melhor sinal medido: 98,4 % e 88,3 % no Seirawan, por caractere | 2 GB de RSS, dependência pesada que traz outro OpenCV, sem figurinas, sem alternativas documentadas, 0,39 s por linha | **Opcional**, em venv próprio, ligado por livro |
+| **PP-OCRv6** (medium, pacote `paddleocr`) | Melhor sinal medido: 98,4 % e 88,3 % no Seirawan, por caractere | 2 GB de RSS, dependência pesada que traz outro OpenCV, sem figurinas, sem alternativas documentadas, 0,39 s por linha | **Opcional**, em venv próprio, ligado por livro |
+| **PP-OCRv6 small** (ONNX, o do Ruru Chess; 16/12/2026) | Lê como o medium: CER de 0,76 % contra 0,71 % no Seirawan, e de 7,70 % contra 7,27 % nos livros com figurinas, com a prosa em 1,89 % contra 1,93 %. Discordância no Seirawan: pega 97,9 %, com precisão de 86,9 %. 0,023 s por linha e pico de 166 MB no processo; o `onnxruntime` já está no venv | Sem figurinas, sem alternativas documentadas. O dobro de sobras do medium no Yusupov. Tempos medidos com a máquina carregada. Detector e medida por token não medidos | A decidir de novo na Dec-2 (`checkup-2026-11.md`, §8) |
 | **EasyOCR** | Já está no core | Pior que o PP-OCRv6 em CER nos 5 livros; último lançamento em 2024 | Fora |
 | **Cadeia do core** | Existe; 0,97 % no Seirawan, sem sobras, na régua do E0 (não comparar com as outras linhas) | Privados, sem treino por livro; não medida em lance | Fora; mantém-se como referência de medida |
 
 **Em livro com figurinas, nenhum destes marca token com figurina:** para eles, o sinal vem de X-1.
+
+**A Dec-2 foi posta com o custo do medium** ("até 2,5 GB de memória, ~1 h por livro, com download grande"). O small muda a opção b: 166 MB, cerca de 20 vezes mais rápido que o medium, e os modelos têm 31 MB. A decisão continua com o usuário.
 
 - **CA-L3.1.** **Só com a ferramenta, antes de integrar.** No ajuste, fixar a configuração de cada motor num varrimento pequeno e registrado: `tessdata` `fast` e `best`, ampliação ×1 e ×2, `psm` 3, 4 e 6 **de página**, alinhados por caixa, com `OMP_THREAD_LIMIT=1` e sem a segunda passada; `psm` 7 e 13 **por linha**, como referência. O modo de página é o padrão se a revocação em Prosa ficar a menos de 5 pontos do melhor por linha. Depois, na validação, por classe e por token, em `m` igual: revocação, precisão, tempo e RAM. **O padrão é o motor mais leve cuja precisão em Lance fique ≥ 60 % e cuja revocação em Prosa fique a menos de 5 pontos da melhor.** Se nenhum leve passar em Lance, ele vale só em tokens sem forma de lance.
 

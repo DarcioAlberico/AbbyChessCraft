@@ -16,6 +16,7 @@ fonte, e os números dizem só que a rede aprendeu, não que generaliza.
 | `ferramentas/comite/exportar_linha.py` | ONNX com lote e largura dinâmicos (opset 18), paridade nas 166 linhas de validação (log-probabilidade a 1e-4, o mesmo texto) e cartão. Grava também a leitura da validação pelo ONNX, com o tempo por linha em 1 thread |
 | `abbychess/comite/ctc.py` | A decodificação em `numpy`. `gulosa` dá o texto e a confiança por caractere. `feixe` é a busca por prefixos, com `logaddexp`: o `_beam_ctc` do core usa `max` e não soma os caminhos. Testado contra a soma exata de todos os caminhos |
 | `ferramentas/comite/medir_linhas.py` | CRNN contra Tesseract (`--psm 7`, `eng`, achado como a L-2 manda), no ambiente do app: CER, CER sem as linhas com figurina e token errado por classe pela régua de `abbychess.tokens`, com IC95 de Wilson. Mede também contra a verdade corrigida |
+| `abbychess/comite/marcador.py` | O marcador da §8.1: o conjunto dos glifos de xadrez (as 12 figurinas e os sinais fora do ASCII do mapa), a troca no texto por `\ue000` e na imagem por dois blocos de tinta na diagonal. As caixas das linhas reais saem de `ferramentas/comite/caixas_de_xadrez.py`; as do sintético, do desenho |
 | `tests/test_comite_linhas.py` | 24 testes: feixe contra a probabilidade exata, repetição com branco, confiança, escolha do livro e das páginas, normalização, ida e volta do disco, livros proibidos, lances legais, desenho, troca de fonte, CRNN aprendendo um conjunto pequeno, a medida |
 
 ## As linhas reais: de onde vêm
@@ -153,6 +154,50 @@ nunca acertar sozinho aqui não quer dizer que ele não ajuda na página de verd
 decide, na Seleção, se a CRNN fica. Se ela sair, o L2 fica sozinho. A regra que junta os dois
 leitores, e o peso de cada um no escore, saem da Seleção pela KG-5.
 
+## O marcador no lugar do glifo de xadrez (§8.1)
+
+**Como é.** Antes de a linha ir ao leitor, cada figurina ou sinal de xadrez que os votantes de
+glifo leram com verde vira o marcador. No texto ele é `\ue000`, um caractere de uso privado que
+nenhum livro traz. Na imagem, a caixa do glifo é apagada com o tom do papel (percentil 90 da
+linha) e recebe dois blocos de tinta na diagonal, como `▚`, com 0,42 da altura e largura mínima de
+0,21. A tinta é o percentil 2 da linha, e no máximo o papel menos 80. A troca é feita na imagem
+já normalizada para 48 px, igual no treino e no app. `! ? + =` não entram: aparecem também na prosa.
+
+**As caixas.** No sintético, saem exatas do desenho (`getbbox` da fonte), levadas pela rotação
+e pela escala da degradação; as 60 mil linhas foram refeitas com as mesmas sementes, e as imagens
+não mudaram. Nas linhas reais, saem do alinhamento forçado do CTC (`ctc.alinhamento`, Viterbi)
+com a CRNN anterior, mais os componentes conexos da imagem: entra o componente cujo centro cai
+entre os pontos médios das colunas vizinhas e que toca a faixa do meio da linha. Foram 640
+glifos em 194 linhas, nenhum sem caixa e nenhuma linha sem alinhamento; a folha de conferência
+ficou fora do git. Numa linha, a imagem tem um `♗` que a verdade não traz: é caso para a grade.
+
+**O treino.** Cada glifo com caixa vira o marcador com chance de 0,7, sorteado a cada exemplo.
+Assim a rede aprende as duas formas: no app, o glifo que não for verde continua chegando a ela.
+A validação é medida das duas maneiras (nada marcado e tudo marcado), e a melhor época é a da
+média. O Tesseract não conhece o marcador; na pontuação das combinações, a posição dele casa com
+qualquer coisa.
+
+**Os números** (validação interna, verdade corrigida, `docs/medidas/2026-12-18-comite-kc8-marcador.json`):
+
+| | CRNN anterior | CRNN com marcador, sem marcar | CRNN com marcador, marcada |
+|---|---:|---:|---:|
+| CER de validação do treino (verdade do pacote) | 0,59 % | 0,70 % | 0,69 % |
+| Tokens disputados certos, CRNN | 1.006/1.006 | 1.006/1.006 | 1.006/1.006 |
+| Tokens disputados certos, Tesseract | 1.002/1.006 | 1.002/1.006 | 1.004/1.006 |
+| Linhas com glifo de xadrez, exatas fora do glifo | 22/22 | 19/22 | 18/22 |
+| CER fora do glifo, nessas linhas | 0,00 % | 0,69 % | 0,93 % |
+
+Com o marcador, o Tesseract lê a linha marcada e acerta 3 tokens a mais do que lendo o recorte
+original (1.001 de 1.006, com o mesmo modelo).
+
+**O que isso diz.** Neste livro, o marcador não ajuda: a CRNN anterior já lia o resto das linhas
+com figurina sem erro. O modelo novo erra 4 dessas linhas, quase tudo por espaço perdido ou a
+mais junto ao glifo ou às reticências (`c1=♕44.`, `allow...♔e2`, `5 1.f3`), e uma vez lê `=`
+como `-` ao lado do marcador. A diferença total é de 0,1 ponto no CER, com um treino de cada
+lado; não dá para separar da variação entre treinos (os dois modelos de dobra ficaram em 0,74 %
+e 0,78 %, com metade das reais). Onde o marcador pode ajudar é na fonte que a rede nunca viu,
+e isso só a Seleção mede. O modelo padrão das ferramentas continua o `kc8-previa-leve`.
+
 ## Os números (validação interna, 166 linhas, 3 páginas)
 
 A rede do core **sem BatchNorm não aprende**: em 12 épocas, a perda para em 3,4 e o CER fica
@@ -199,15 +244,17 @@ LSTM (32-64-128, 4 dilatações) leu em 4,35 ms; não foi treinada. Os detalhes 
   texto de PDFs de xadrez** da máquina, não de domínio público. O texto fica só em
   `%LOCALAPPDATA%`, e o modelo não o reproduz. Os livros do teste e da Seleção ficam de fora
   pelo nome. Colar glifos do treino continua pendente.
-- **O marcador no lugar do glifo de xadrez** não foi feito: a CRNN lê as figurinas. O marcador
-  depende do voto verde dos votantes de glifo, que espera a quarentena.
+- **O marcador** está pronto e treinado, mas no app depende do voto verde dos votantes de
+  glifo, que espera a quarentena (KC7) e a ligação do comitê (KC9). O modelo treinado com ele
+  também lê figurinas, porque no app nem todo glifo será verde.
 - **O exportador dinâmico do torch só exporta um LSTM por processo:** a segunda exportação, no
   mesmo processo, falha com uma dimensão simbólica errada. O `exportar_linha.py` exporta uma vez
   por execução, então isso não o afeta.
 
 ## O que falta na KC8
 
-- [ ] Colar glifos do treino no sintético (KL-1), e o marcador no lugar do glifo de xadrez.
+- [ ] Colar glifos do treino no sintético (KL-1).
+- [x] O marcador no lugar do glifo de xadrez (§8.1), treinado e medido. Falta ligá-lo ao voto verde no app.
 - [ ] Conferir a verdade das linhas na grade (o ruído passa para a rede), refazer o pacote e retreinar.
 - [ ] Pontuar as combinações do comitê nos dois leitores (KG-3, passo 1). Isso espera o voto da KC7.
 - [ ] CA-KL1.1 a 1.3 e CA-KL2.1, na Seleção.

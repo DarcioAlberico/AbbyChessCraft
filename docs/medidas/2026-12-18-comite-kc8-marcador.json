@@ -1,0 +1,168 @@
+{
+  "data": "2026-12-18",
+  "item": "KC8, marcador no lugar do glifo de xadrez (SPEC §8.1)",
+  "linhas": "validação interna (páginas 11, 122, 606), 166 linhas, 22 com glifo de xadrez",
+  "verdade": "corrigida",
+  "treinos": {
+    "kc8-previa-leve": {
+      "larguras": [
+        24,
+        48,
+        96
+      ],
+      "chance_do_marcador": 0.0,
+      "glifos_com_caixa": 0,
+      "melhor": {
+        "epoca": 7,
+        "cer": 0.00594
+      }
+    },
+    "kc8-marcador-leve": {
+      "larguras": [
+        24,
+        48,
+        96
+      ],
+      "chance_do_marcador": 0.7,
+      "glifos_com_caixa": 60344,
+      "melhor": {
+        "epoca": 5,
+        "cer": 0.00695,
+        "cer_sem_marcador": 0.00703,
+        "cer_marcada": 0.00688
+      }
+    }
+  },
+  "medidas": {
+    "antes_sem_marcador": {
+      "modelo": "kc8-previa-leve",
+      "onnx_sha256": "7b2d969cbe7f5fd4",
+      "marcador": false,
+      "tesseract_le": "original",
+      "tokens_disputados": 1006,
+      "crnn": {
+        "n": 1006,
+        "certas": 1006
+      },
+      "tesseract": {
+        "n": 1006,
+        "certas": 1002
+      },
+      "crnn_e_tesseract": {
+        "concordam_e_certos": 1002,
+        "so_a_crnn_certa": 4,
+        "so_o_tesseract_certo": 0,
+        "nenhum": 0
+      },
+      "so_glifo": {
+        "n": 1006,
+        "certas": 310
+      },
+      "folga_mediana_quando_certa": 14.0,
+      "linhas_com_xadrez": {
+        "n": 22,
+        "cer_crnn_fora_do_xadrez": 0.0,
+        "linha_exata_fora_do_xadrez": 22
+      }
+    },
+    "novo_sem_marcador": {
+      "modelo": "kc8-marcador-leve",
+      "onnx_sha256": "d195632100eb5574",
+      "marcador": false,
+      "tesseract_le": "original",
+      "tokens_disputados": 1006,
+      "crnn": {
+        "n": 1006,
+        "certas": 1006
+      },
+      "tesseract": {
+        "n": 1006,
+        "certas": 1002
+      },
+      "crnn_e_tesseract": {
+        "concordam_e_certos": 1002,
+        "so_a_crnn_certa": 4,
+        "so_o_tesseract_certo": 0,
+        "nenhum": 0
+      },
+      "so_glifo": {
+        "n": 1006,
+        "certas": 310
+      },
+      "folga_mediana_quando_certa": 13.04,
+      "linhas_com_xadrez": {
+        "n": 22,
+        "cer_crnn_fora_do_xadrez": 0.00694,
+        "linha_exata_fora_do_xadrez": 19
+      }
+    },
+    "novo_marcado_tesseract_marcado": {
+      "modelo": "kc8-marcador-leve",
+      "onnx_sha256": "d195632100eb5574",
+      "marcador": true,
+      "tesseract_le": "marcada",
+      "tokens_disputados": 1006,
+      "crnn": {
+        "n": 1006,
+        "certas": 1006
+      },
+      "tesseract": {
+        "n": 1006,
+        "certas": 1004
+      },
+      "crnn_e_tesseract": {
+        "concordam_e_certos": 1004,
+        "so_a_crnn_certa": 2,
+        "so_o_tesseract_certo": 0,
+        "nenhum": 0
+      },
+      "so_glifo": {
+        "n": 1006,
+        "certas": 310
+      },
+      "folga_mediana_quando_certa": 13.03,
+      "linhas_com_xadrez": {
+        "n": 22,
+        "cer_crnn_fora_do_xadrez": 0.00926,
+        "linha_exata_fora_do_xadrez": 18
+      }
+    },
+    "novo_marcado_tesseract_original": {
+      "modelo": "kc8-marcador-leve",
+      "onnx_sha256": "d195632100eb5574",
+      "marcador": true,
+      "tesseract_le": "original",
+      "tokens_disputados": 1006,
+      "crnn": {
+        "n": 1006,
+        "certas": 1006
+      },
+      "tesseract": {
+        "n": 1006,
+        "certas": 1001
+      },
+      "crnn_e_tesseract": {
+        "concordam_e_certos": 1001,
+        "so_a_crnn_certa": 5,
+        "so_o_tesseract_certo": 0,
+        "nenhum": 0
+      },
+      "so_glifo": {
+        "n": 1006,
+        "certas": 310
+      },
+      "folga_mediana_quando_certa": 13.03,
+      "linhas_com_xadrez": {
+        "n": 22,
+        "cer_crnn_fora_do_xadrez": 0.00926,
+        "linha_exata_fora_do_xadrez": 18
+      }
+    }
+  },
+  "erros_fora_do_xadrez_do_novo": {
+    "espaco_perdido_ou_a_mais": 6,
+    "igual_lido_como_hifen_com_marcador": 1,
+    "linhas": 4,
+    "observacao": "contagem de ocorrências nas leituras sem e com marcador"
+  }
+}

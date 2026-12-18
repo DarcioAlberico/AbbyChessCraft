@@ -11,6 +11,9 @@ comitê de glifo nessas linhas, então a disputa é **simulada**:
 - **pior caso:** em cada linha, um token de 6 ou mais caracteres com 6 glifos disputados contra
   uma letra qualquer (64 combinações). Mede o tempo por token (CA-KG3.2: abaixo de 2 ms).
 
+O Tesseract (o L2, `abbychess/comite/tesseract.py`) pontua as mesmas combinações, pela saída
+por caractere com as alternativas, com a linha lida uma vez.
+
 Grava só números em `docs/medidas/AAAA-MM-DD-comite-kc8-combinacoes.json`.
 """
 
@@ -34,7 +37,7 @@ sys.path.insert(0, str(RAIZ))
 import exportar_linha as el  # noqa: E402
 import linhas as ln  # noqa: E402
 from abbychess.comite import combinacoes as cb  # noqa: E402
-from abbychess.comite import ctc  # noqa: E402
+from abbychess.comite import tesseract as ts  # noqa: E402
 
 CONFUSOES = {
     "l": "1I", "1": "lI", "I": "l1", "i": "l", "d": ["cl", "a"], "m": ["rn"], "e": "c", "c": "e",
@@ -76,7 +79,16 @@ def pior_caso(palavra: str, sorteio: np.random.Generator):
             for i, c in enumerate(palavra)]
 
 
-def medir_linha(logp, alfabeto, verdade, sorteio, chance, casos, tempos_pior):
+def pelo_tesseract(leitura, verdade, inicio, fim, glifos, palavra):
+    """A combinação que o Tesseract prefere está certa? None sem leitura dele."""
+    if leitura is None:
+        return None
+    textos = ["".join(c) for c, _p in cb.enumerar(glifos)]
+    escores = leitura.pontuar(verdade, inicio, fim, textos)
+    return textos[int(np.argmax(escores))] == palavra
+
+
+def medir_linha(logp, alfabeto, verdade, sorteio, chance, casos, tempos_pior, leitura=None):
     if any(c not in alfabeto for c in verdade):
         return
     linha = cb.Linha(logp, alfabeto, verdade)
@@ -91,7 +103,8 @@ def medir_linha(logp, alfabeto, verdade, sorteio, chance, casos, tempos_pior):
         sugestao = cb.sugerir(linha, inicio, fim, glifos)
         so_glifo = "".join(cb.enumerar(glifos, 1)[0][0])
         casos.append({"disputados": disputados, "certa": bool(sugestao and sugestao.texto == palavra),
-                      "glifo_certo": so_glifo == palavra, "folga": sugestao.folga if sugestao else None})
+                      "glifo_certo": so_glifo == palavra, "folga": sugestao.folga if sugestao else None,
+                      "tesseract_certo": pelo_tesseract(leitura, verdade, inicio, fim, glifos, palavra)})
     if longas:
         inicio, fim = longas[int(sorteio.integers(len(longas)))]
         glifos = pior_caso(verdade[inicio:fim], sorteio)
@@ -104,7 +117,9 @@ def resumir(casos, tempos_pior, tempos_linha):
     def taxa(sel, chave):
         return {"n": len(sel), "certas": sum(c[chave] for c in sel)}
 
+    com_tesseract = [c for c in casos if c["tesseract_certo"] is not None]
     por_numero = {str(k): {"crnn": taxa([c for c in casos if c["disputados"] == k], "certa"),
+                           "tesseract": taxa([c for c in com_tesseract if c["disputados"] == k], "tesseract_certo"),
                            "so_glifo": taxa([c for c in casos if c["disputados"] == k], "glifo_certo")}
                   for k in sorted({c["disputados"] for c in casos})}
     folgas_certas = [c["folga"] for c in casos if c["certa"] and c["folga"] is not None]
@@ -113,6 +128,11 @@ def resumir(casos, tempos_pior, tempos_linha):
         "tokens_disputados": len(casos),
         "crnn": taxa(casos, "certa"),
         "so_glifo": taxa(casos, "glifo_certo"),
+        "tesseract": taxa(com_tesseract, "tesseract_certo"),
+        "crnn_e_tesseract": {"concordam_e_certos": sum(c["certa"] and c["tesseract_certo"] for c in com_tesseract),
+                             "so_a_crnn_certa": sum(c["certa"] and not c["tesseract_certo"] for c in com_tesseract),
+                             "so_o_tesseract_certo": sum(c["tesseract_certo"] and not c["certa"] for c in com_tesseract),
+                             "nenhum": sum(not c["certa"] and not c["tesseract_certo"] for c in com_tesseract)},
         "por_numero_de_glifos_disputados": por_numero,
         "folga_mediana_quando_certa": round(float(np.median(folgas_certas)), 2) if folgas_certas else None,
         "folgas_quando_errada": [round(f, 2) for f in sorted(folgas_erradas)],
@@ -131,6 +151,8 @@ def main(argv=None) -> int:
     analisador.add_argument("--modelo", type=Path, default=base / "modelos" / "kc8-previa-leve")
     analisador.add_argument("--reais", type=Path, default=base / "linhas" / "reais")
     analisador.add_argument("--correcoes", type=Path, default=base / "linhas" / "correcoes_validacao.json")
+    analisador.add_argument("--origem", type=Path, default=base / "training_data" / "training_data_linhas",
+                            help="os recortes originais, que o Tesseract lê")
     analisador.add_argument("--chance", type=float, default=0.5)
     analisador.add_argument("--semente", type=int, default=0)
     analisador.add_argument("--saida", type=Path,
@@ -142,7 +164,8 @@ def main(argv=None) -> int:
     reais = ln.ler_conjunto(args.reais)
     correcoes = json.loads(args.correcoes.read_text(encoding="utf-8"))["correcoes"] if args.correcoes.is_file() else {}
     sorteio = np.random.default_rng(args.semente)
-    casos, tempos_pior, tempos_linha = [], [], []
+    executavel = ts.localizar()
+    casos, tempos_pior, tempos_linha, tempos_tesseract = [], [], [], []
     for i, r in enumerate(reais["linhas"]):
         if r["parte"] != "validacao":
             continue
@@ -152,11 +175,19 @@ def main(argv=None) -> int:
         if all(c in alfabeto for c in verdade):
             cb.Linha(logp, alfabeto, verdade)
             tempos_linha.append(1000 * (time.perf_counter() - t0))
-        medir_linha(logp, alfabeto, verdade, sorteio, args.chance, casos, tempos_pior)
+        leitura = None
+        if executavel is not None:
+            t0 = time.perf_counter()
+            leitura = ts.ler_linha(executavel, (args.origem / r["nome"]).read_bytes())
+            tempos_tesseract.append(1000 * (time.perf_counter() - t0))
+        medir_linha(logp, alfabeto, verdade, sorteio, args.chance, casos, tempos_pior, leitura)
     resumo = {"data": str(datetime.date.today()), "modelo": cartao["versao"] + "-leve",
               "onnx_sha256": cartao["onnx_sha256"][:16], "linhas": "validação interna (páginas 11, 122, 606)",
               "verdade": "corrigida", "disputa": "simulada", "chance": args.chance, "semente": args.semente,
-              **resumir(casos, tempos_pior, tempos_linha)}
+              **resumir(casos, tempos_pior, tempos_linha),
+              "tesseract_ms_por_linha": ({"mediana": round(float(np.median(tempos_tesseract)), 1),
+                                          "p95": round(float(np.quantile(tempos_tesseract, 0.95)), 1)}
+                                         if tempos_tesseract else None)}
     args.saida.write_text(json.dumps(resumo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({k: v for k, v in resumo.items() if k != "folgas_quando_errada"}, ensure_ascii=False, indent=1))
     return 0

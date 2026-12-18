@@ -110,16 +110,48 @@ token. O votante dá `p` à classe certa, com `p` entre 0,2 e 0,8.
 A folga mediana entre a primeira e a segunda combinação é de 14 em log.
 
 **Tempo (CA-KG3.2), no pior caso:** um token por linha com 6 glifos disputados (64 combinações),
-em 126 linhas. A mediana é 0,86 ms, o p95 é 1,75 ms e o máximo é 4,2 ms. A medida foi feita com
-o treino das dobras rodando na mesma máquina. O alfa e o beta, feitos uma vez por linha, levam
-2,1 ms na mediana e 8,2 ms no p95. A primeira versão, em log com `logaddexp` a cada quadro,
-levava 3,2 ms por token na mediana.
+em 126 linhas. A mediana é 0,93 ms e o p95 é 1,78 ms. O máximo variou entre as rodadas: 4,2 ms
+numa e 63 ms noutra, num token só. A causa dessa ponta não foi investigada; pode ser uma pausa da
+máquina, que estava treinando as dobras. O alfa e o beta, feitos uma vez por linha, levam 2,1 ms na
+mediana e 8,2 ms no p95. A primeira versão, em log com `logaddexp` a cada quadro, levava 3,2 ms
+por token na mediana.
 
 **O que a medida não diz.** Na simulação, o par confundível é de um glifo que a CRNN lê bem. Na
 disputa de verdade, os glifos são os difíceis, e a CRNN pode estar em dúvida no mesmo lugar.
 Além disso, o resto da linha é a verdade, e na página será a leitura de hoje, com os erros dela.
-Quem decide é a CA-KL1.2 e a CA-KL1.3, na Seleção. A pontuação pelo Tesseract (a saída dele por
-caractere, com as alternativas) ainda não foi feita.
+Quem decide é a CA-KL1.2 e a CA-KL1.3, na Seleção.
+
+## O Tesseract como L2 (KL-2)
+
+`abbychess/comite/tesseract.py` faz quatro coisas:
+
+- **Localiza o motor** na ordem da L-2: `ABBY_TESSERACT`, o `PATH` e os dois `Program Files`.
+- **Lê uma linha** por `subprocess`, com `--psm 7`, a imagem pelo `stdin`, `OMP_THREAD_LIMIT=1`
+  e prazo. Motor que falha ou passa do prazo deixa a linha sem leitura.
+- **Pontua as combinações** pela saída dele por caractere. Com `lstm_choice_mode=2`, o hOCR traz,
+  em cada caractere escrito, as alternativas do LSTM e a confiança de cada uma; o espaço entre as
+  palavras também vem como caractere. O texto da página é alinhado ao que ele leu, para achar o
+  trecho do token. Cada combinação recebe o melhor alinhamento com as posições do trecho. Um
+  caractere vale o log da confiança da alternativa igual a ele, com piso em 10⁻³, e pular uma
+  posição ou um caractere custa o piso. O alinhamento anda em `numpy`, todas as combinações do
+  mesmo tamanho de uma vez.
+- **`SegundoLeitor`** localiza o motor uma vez por sessão. Sem ele, avisa uma vez, pelo
+  `registrar_aviso` que o app passar, e `ler` devolve None. O comitê segue com os votantes de
+  glifo e a CRNN (CA-KL2.1, nos testes; a ligação com o comitê no app é da KC9).
+
+Os testes usam um executável falso por `ABBY_TESSERACT`, um `.cmd` que devolve um hOCR escrito
+no teste, como a L-2 pede.
+
+**Na mesma disputa simulada:** o Tesseract acerta 1.002 de 1.006 tokens, e a CRNN acerta 1.006.
+Os dois concordam e acertam em 1.002. Nos 4 restantes, só a CRNN acerta, e o Tesseract nunca
+acerta sozinho. Os 4 erros dele são lances com figurina ou com uma letra que ele não leu (ele
+erra 55 dos 71 lances da validação). Ele lê uma linha em 139 ms na mediana e em 166 ms no p95,
+contra 5 ms da CRNN.
+
+**O que isso não diz.** A disputa simulada é fácil para os dois. Em particular, o Tesseract
+nunca acertar sozinho aqui não quer dizer que ele não ajuda na página de verdade. A CA-KL1.3
+decide, na Seleção, se a CRNN fica. Se ela sair, o L2 fica sozinho. A regra que junta os dois
+leitores, e o peso de cada um no escore, saem da Seleção pela KG-5.
 
 ## Os números (validação interna, 166 linhas, 3 páginas)
 

@@ -47,8 +47,28 @@ As 26 correções estão em `%LOCALAPPDATA%\AbbyChessCraft\comite\linhas\correco
 (texto de livro, fora do git). As linhas em que os dois leitores concordam com a verdade não
 foram revistas.
 
-**A verdade de treino tem o mesmo ruído e não foi corrigida.** Corrigir as 828 linhas é
-trabalho de conferência, como a grade.
+**A verdade de treino tem o mesmo ruído.** Para corrigi-la há a grade das linhas (abaixo).
+
+## A grade das linhas (18/12)
+
+| Peça | O que faz |
+|---|---|
+| `ferramentas/comite/ler_fora_da_dobra.py` | Divide as páginas de treino em duas dobras de tamanho parecido. Cada dobra é lida por uma CRNN leve treinada com a outra e com as sintéticas (6 épocas). Assim a leitura não decora o erro da linha. As linhas de validação vêm da CRNN leve, que não as viu. Grava `linhas/grade/leituras.json` |
+| `ferramentas/comite/grade_de_linhas.py` | A grade em Qt. Mostra a imagem original, o gabarito e a leitura com as diferenças em vermelho, e um campo com o gabarito para editar. Enter grava (`certa` ou `corrigida`), Ctrl+L põe a leitura no campo, Ctrl+D descarta, Page Up volta. Alt+K/Q/R/B/N/P e os botões põem as figurinas. As linhas em que a leitura discorda vêm primeiro |
+| `linhas.py` | Aplica `linhas/grade/decisoes.jsonl` ao refazer o pacote. A corrigida leva o texto novo e a descartada sai. Cada registro diz como foi conferido |
+| `tests/test_comite_grade_linhas.py` | A fila, a sessão (gravar, descartar, voltar, continuar), as marcas de diferença, o pacote com as decisões e as dobras |
+
+As decisões são texto de livro: ficam em `%LOCALAPPDATA%`, fora do git. A grade **não é às
+cegas**, ao contrário da dos glifos. O objetivo aqui é limpar o gabarito, não medir quantos
+suspeitos são erros.
+
+**Estado em 18/12.** A grade abre com 994 linhas. Só as 166 de validação já têm leitura, e 26
+delas discordam do gabarito; essas vêm primeiro. As 828 de treino ainda não foram lidas. A
+tradução do Ratica deixou o llama-server ocupando de 4 a 13 GB, com o commit livre abaixo de
+1 GB, e o vigia parou a dobra 0 na época 4. Ela esperou uma hora pela carga baixar e desistiu.
+`ler_fora_da_dobra.py` grava as leituras a cada dobra e pula as dobras já lidas. Rodá-lo com
+a máquina livre retoma de onde parou. Depois disso, as linhas de treino discordantes vão para o
+começo da fila quando a grade for reaberta. As decisões já gravadas valem, porque são por nome.
 
 ## Os números (validação interna, 166 linhas, 3 páginas)
 
@@ -105,7 +125,7 @@ LSTM (32-64-128, 4 dilatações) leu em 4,35 ms; não foi treinada. Os detalhes 
 ## O que falta na KC8
 
 - [ ] Colar glifos do treino no sintético (KL-1), e o marcador no lugar do glifo de xadrez.
-- [ ] Conferir a verdade das linhas de treino (o ruído passa para a rede). Decisão do usuário.
+- [ ] Conferir a verdade das linhas na grade (o ruído passa para a rede), refazer o pacote e retreinar.
 - [ ] Pontuar as combinações do comitê nos dois leitores (KG-3, passo 1). Isso espera o voto da KC7.
 - [ ] CA-KL1.1 a 1.3 e CA-KL2.1, na Seleção.
 - [ ] Dec-K7, com a CA-KL1.3.

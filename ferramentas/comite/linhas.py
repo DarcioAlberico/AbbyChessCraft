@@ -2,7 +2,7 @@ r"""KL-1 (SPEC-ocr-comite): o pacote das linhas reais para o leitor de linha (CR
 
 Roda no ambiente do app:
 
-    .venv\Scripts\python.exe ferramentas\comite\linhas.py [--origem PASTA] [--saida PASTA]
+    .venv\Scripts\python.exe ferramentas\comite\linhas.py [--origem PASTA] [--saida PASTA] [--decisoes ARQUIVO]
 
 **As linhas conferidas** (`training_data_linhas`, 1.301, `rec_gt.txt`) não dizem o livro: o nome
 é `pagina_NNNN_linha_MMMMM`, e páginas de livros diferentes se misturam. Pelo texto e pelo PDF,
@@ -16,6 +16,10 @@ entram"):
 - 9: a abertura de capítulo dos livros do Yusupov ("Contents ✓ …"), no teste e na Seleção;
 - 6: notação descritiva antiga em duas colunas, com cara do *Akiba Rubinstein* (teste);
 - 5: uma chave de símbolos sem livro identificado.
+
+**As decisões da grade** (`grade_de_linhas.py`, `linhas/grade/decisoes.jsonl`) entram se houver:
+a linha `corrigida` leva o texto novo, a `descartar` sai, e cada registro diz como foi conferido
+(`conferida`: `certa`, `corrigida` ou ausente, se a grade ainda não chegou nela).
 
 **A validação interna** são páginas inteiras do mesmo livro (11, 122 e 606): mede o ajuste, não o
 livro novo (esse é o da Seleção, CA-KL1.1).
@@ -119,14 +123,37 @@ def escolher(registros: Sequence[dict]) -> List[dict]:
     return saida
 
 
+def aplicar_decisoes(registros: Sequence[dict], decisoes: Dict[str, dict]) -> List[dict]:
+    """O texto corrigido no lugar do gabarito, sem as descartadas, e como cada uma foi conferida."""
+    saida = []
+    for r in registros:
+        d = decisoes.get(r["nome"])
+        if d is None:
+            saida.append(r)
+        elif d["decisao"] == "corrigida":
+            saida.append({**r, "texto": d["texto"], "conferida": "corrigida"})
+        elif d["decisao"] == "certa":
+            saida.append({**r, "conferida": "certa"})
+    return saida
+
+
+def ler_decisoes(caminho: Path) -> Dict[str, dict]:
+    if not caminho.is_file():
+        return {}
+    return {d["nome"]: d for d in (json.loads(linha) for linha in caminho.read_text(encoding="utf-8").splitlines()
+                                   if linha.strip())}
+
+
 def main(argv=None) -> int:
     analisador = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     analisador.add_argument("--origem", type=Path, default=pasta_base() / "training_data" / "training_data_linhas")
     analisador.add_argument("--pacote", type=Path, default=None, help="o pacote de glifos (para o alfabeto)")
     analisador.add_argument("--saida", type=Path, default=pasta_base() / "linhas" / "reais")
+    analisador.add_argument("--decisoes", type=Path, default=pasta_base() / "linhas" / "grade" / "decisoes.jsonl")
     args = analisador.parse_args(argv)
     todos = ler_manifesto(args.origem)
-    escolhidos = escolher(todos)
+    decisoes = ler_decisoes(args.decisoes)
+    escolhidos = aplicar_decisoes(escolher(todos), decisoes)
     pacotes = sorted((pasta_base() / "dados").glob("*/pacote.json"), key=lambda p: p.stat().st_mtime)
     pacote = json.loads((args.pacote / "pacote.json" if args.pacote else pacotes[-1]).read_text(encoding="utf-8"))
     imagens = []
@@ -138,6 +165,8 @@ def main(argv=None) -> int:
     extra = {"origem": "training_data_linhas, só o livro de finais do Aagaard", "alfabeto": letras,
              "classes_sha256": pacote["classes_sha256"], "lidas": len(todos), "escolhidas": len(escolhidos),
              "paginas_fora": paginas_fora,
+             "decisoes_da_grade": {k: sum(d["decisao"] == k for d in decisoes.values())
+                                   for k in ("certa", "corrigida", "descartar")},
              "treino": sum(r["parte"] == "treino" for r in escolhidos),
              "validacao": sum(r["parte"] == "validacao" for r in escolhidos)}
     gravar_conjunto(args.saida, imagens, escolhidos, extra)

@@ -46,6 +46,9 @@ sys.path.insert(0, str(AQUI))
 
 import linhas as ln  # noqa: E402
 
+sys.path.insert(0, str(AQUI.parents[1]))
+from abbychess.comite import marcador as mc  # noqa: E402
+
 FONTES = Path(r"C:\Windows\Fonts")
 FAMILIAS = (("times.ttf", "timesi.ttf", "timesbd.ttf"), ("georgia.ttf", "georgiai.ttf", "georgiab.ttf"),
             ("pala.ttf", "palai.ttf", "palab.ttf"), ("cambria.ttc", "cambriai.ttf", "cambriab.ttf"),
@@ -203,7 +206,8 @@ def pedacos(texto: str, principal: str) -> List[tuple]:
     return saida
 
 
-def desenhar(texto: str, gerador: random.Random) -> np.ndarray:
+def desenhar(texto: str, gerador: random.Random) -> tuple:
+    """(imagem na altura do leitor, `[posição, x0, y0, x1, y1]` de cada glifo de xadrez)."""
     familia = gerador.choice([f for f in FAMILIAS if (FONTES / f[0]).exists()])
     principal = str(FONTES / gerador.choice([f for f in familia if (FONTES / f).exists()]))
     corpo = gerador.randint(26, 40)
@@ -214,12 +218,26 @@ def desenhar(texto: str, gerador: random.Random) -> np.ndarray:
     desenho = ImageDraw.Draw(imagem)
     x, base = corpo // 2 + gerador.randint(0, 8), int(altura * gerador.uniform(0.72, 0.8))
     tinta = gerador.randint(0, 60)
+    caixas, posicao = [], 0
     for trecho, caminho in trechos:
         f = fonte(caminho, corpo)
         desenho.text((x, base), trecho, fill=tinta, font=f, anchor="ls")
+        caixas.extend(caixas_de_xadrez(trecho, f, x, base, posicao))
         x += f.getlength(trecho)
+        posicao += len(trecho)
     vizinhas(desenho, principal, corpo, base, altura, largura, tinta, gerador)
-    return degradar(np.asarray(imagem), gerador)
+    return degradar(np.asarray(imagem), gerador, caixas)
+
+
+def caixas_de_xadrez(trecho: str, f: ImageFont.FreeTypeFont, x: float, base: int, posicao: int) -> List[list]:
+    """A caixa da tinta de cada glifo de xadrez do trecho desenhado em (x, base)."""
+    saida = []
+    for j, c in enumerate(trecho):
+        if mc.de_xadrez(c):
+            x0, y0, x1, y1 = f.getbbox(c, anchor="ls")
+            dx = x + f.getlength(trecho[:j])
+            saida.append([posicao + j, dx + x0, base + y0, dx + x1, base + y1])
+    return saida
 
 
 def vizinhas(desenho, principal: str, corpo: int, base: int, altura: int, largura: int, tinta: int,
@@ -234,12 +252,15 @@ def vizinhas(desenho, principal: str, corpo: int, base: int, altura: int, largur
         desenho.text((gerador.randint(0, 20), base + entrelinha), texto, fill=tinta, font=f, anchor="ls")
 
 
-def degradar(imagem: np.ndarray, gerador: random.Random) -> np.ndarray:
+def degradar(imagem: np.ndarray, gerador: random.Random, caixas: Sequence[list] = ()) -> tuple:
+    """A imagem degradada na altura do leitor, e as caixas levadas junto (o giro e a escala)."""
     ruido = np.random.default_rng(gerador.randrange(2 ** 32))
     h, w = imagem.shape
+    cantos = [np.array([[x0, y0], [x1, y0], [x0, y1], [x1, y1]], dtype=np.float64) for _k, x0, y0, x1, y1 in caixas]
     if gerador.random() < 0.5:
         m = cv2.getRotationMatrix2D((w / 2, h / 2), gerador.uniform(-1.2, 1.2), 1.0)
         imagem = cv2.warpAffine(imagem, m, (w, h), borderValue=int(imagem[0, 0]))
+        cantos = [c @ m[:, :2].T + m[:, 2] for c in cantos]
     if gerador.random() < 0.5:
         imagem = cv2.GaussianBlur(imagem, (0, 0), gerador.uniform(0.3, 1.1))
     if gerador.random() < 0.3:
@@ -248,8 +269,13 @@ def degradar(imagem: np.ndarray, gerador: random.Random) -> np.ndarray:
     f = imagem.astype(np.float32)
     f = (f - 128) * gerador.uniform(0.75, 1.2) + 128 + gerador.uniform(-20, 20)
     f += ruido.normal(0, gerador.uniform(0, 9), f.shape)
-    imagem = np.clip(f, 0, 255).astype(np.uint8)
-    return ln.normalizar_imagem(imagem)
+    imagem = ln.normalizar_imagem(np.clip(f, 0, 255).astype(np.uint8))
+    retas = [(c[:, 0].min(), c[:, 1].min(), c[:, 0].max(), c[:, 1].max()) for c in cantos]
+    escaladas = mc.escalar(retas, (h, w), imagem.shape)
+    alto, largo = imagem.shape
+    novas = [[k[0], max(0, x0), max(0, y0), min(largo, x1), min(alto, y1)]
+             for k, (x0, y0, x1, y1) in zip(caixas, escaladas)]
+    return imagem, [c for c in novas if c[3] > c[1] and c[4] > c[2]]
 
 
 def gerar(n: int, prosa: Sequence[str], semente: int,
@@ -258,8 +284,9 @@ def gerar(n: int, prosa: Sequence[str], semente: int,
     imagens, registros = [], []
     for i in range(n):
         texto = sortear_texto(gerador, prosa)
-        imagens.append(desenhar(texto, gerador))
-        registros.append({"texto": texto, "parte": "treino"})
+        imagem, caixas = desenhar(texto, gerador)
+        imagens.append(imagem)
+        registros.append({"texto": texto, "parte": "treino", "xadrez": caixas})
         if progresso and (i + 1) % 5000 == 0:
             progresso(i + 1)
     return imagens, registros

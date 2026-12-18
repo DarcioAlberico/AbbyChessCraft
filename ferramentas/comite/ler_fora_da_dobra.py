@@ -70,7 +70,7 @@ def ler_com_confianca(modelo, dados: "tl.Linhas", itens, alfabeto: str, disposit
     saida = []
     with torch.no_grad():
         for i in range(0, len(itens), 32):
-            x, _a, de_entrada, _t = tl.montar_lote(dados, itens[i:i + 32])
+            x, _a, de_entrada, _t, _textos = tl.montar_lote(dados, itens[i:i + 32])
             logp = modelo(x.to(dispositivo)).float().cpu().numpy()
             for j, n in enumerate(de_entrada.tolist()):
                 texto, confiancas = ctc.gulosa(logp[j, :n], alfabeto)

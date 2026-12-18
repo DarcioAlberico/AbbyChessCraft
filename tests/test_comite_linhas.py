@@ -107,7 +107,7 @@ def test_o_conjunto_vai_e_volta_do_disco(tmp_path):
 
 
 def test_o_alfabeto_expande_as_ligaduras_e_soma_o_que_sobra():
-    assert ln.alfabeto({"0": "a", "1": "fi"}, ["a†"]) == " afi†"
+    assert ln.alfabeto({"0": "a", "1": "fi"}, ["a†"]) == " afi†\ue000"     # e o marcador (§8.1)
 
 
 # ----------------------------------------------------------------------
@@ -139,9 +139,26 @@ def test_a_linha_desenhada_tem_a_altura_do_pacote():
     pytest.importorskip("chess")
     gerador = random.Random(3)
     for texto in ("12.♘f3 ♗e7 13.0-0", "White is slightly better ±", "8"):
-        imagem = sl.desenhar(texto, gerador)
+        imagem, _caixas = sl.desenhar(texto, gerador)
         assert imagem.shape[0] == ln.ALTURA and imagem.dtype == np.uint8 and imagem.shape[1] >= 16
         assert imagem.min() < 128 < imagem.max()
+
+
+def test_a_linha_desenhada_traz_a_caixa_de_cada_glifo_de_xadrez():
+    """A caixa sai do desenho, passa pelo giro e pela escala, e cobre a tinta do glifo: apagada a
+    caixa, a linha de "♔" sozinha fica sem tinta."""
+    for semente in range(12):
+        imagem, caixas = sl.desenhar("♔", random.Random(semente))
+        assert [c[0] for c in caixas] == [0]
+        _k, x0, y0, x1, y1 = caixas[0]
+        assert 0 <= x0 < x1 <= imagem.shape[1] and 0 <= y0 < y1 <= ln.ALTURA
+        papel = np.percentile(imagem, 90)
+        apagada = imagem.copy()
+        apagada[max(0, y0 - 1):y1 + 1, max(0, x0 - 1):x1 + 1] = papel
+        miolo = apagada[8:40]       # as pontas das linhas vizinhas ficam em cima e embaixo
+        assert (miolo < papel - 90).sum() <= 3, semente
+    _imagem, caixas = sl.desenhar("12.♘f3 ♗e7 ± 13.0-0", random.Random(5))
+    assert [c[0] for c in caixas] == [3, 7, 11]
 
 
 def test_a_fonte_principal_cede_as_figurinas_a_de_simbolos():

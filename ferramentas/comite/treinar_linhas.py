@@ -17,8 +17,13 @@ de 8 mil sintéticas já chega a 0,9 %.
 curta demais para o CTC (menos de 4 colunas por caractere) é esticada até caber. Aumento no
 GPU: contraste, brilho, ruído e estica horizontal de ±10 %.
 
+**O marcador** (spec §8.1): cada glifo de xadrez com caixa (as do sintético e as de
+`caixas_de_xadrez.py` nas reais) vira o marcador de `abbychess.comite.marcador` com chance
+`--chance-do-marcador` (0,7), na imagem e no texto, a cada vez que a linha entra no lote. O
+alfabeto ganha o caractere do marcador.
+
 **A parada:** CER guloso nas linhas reais de validação (páginas inteiras, `linhas.py`), a cada
-época; grava o melhor. Precisão mista (o CTC em `float32`), retomada por época e a trava de carga
+época, sem o marcador e com todos os glifos de xadrez marcados; grava o melhor pela média dos dois. Precisão mista (o CTC em `float32`), retomada por época e a trava de carga
 com o vigia, como o `treinar.py`; a VRAM fica em metade da placa, com os segmentos expansíveis
 do alocador (as larguras variáveis o fragmentam).
 
@@ -56,9 +61,13 @@ sys.path.insert(0, str(RAIZ))
 import linhas as ln  # noqa: E402
 import trava  # noqa: E402
 from abbychess.comite import ctc  # noqa: E402
+from abbychess.comite import marcador as mc  # noqa: E402
 
 PASSO = 4
 FRACAO_DA_VRAM = 0.5
+#: A chance de cada glifo de xadrez com caixa virar o marcador no treino. No app, os que os
+#: votantes leem com verde viram; os outros chegam ao leitor como estão, e ele tem de lê-los.
+CHANCE_DO_MARCADOR = 0.7
 SAIDA_DO_VIGIA = 3
 
 
@@ -91,10 +100,16 @@ class Crnn(nn.Module):
 # ----------------------------------------------------------------------
 
 class Linhas:
-    """As linhas de um ou mais conjuntos, como (conjunto, índice), com o texto em ids."""
+    """As linhas de um ou mais conjuntos, como (conjunto, índice), com o texto em ids.
 
-    def __init__(self, conjuntos: Sequence[dict], alfabeto: str, parte: str):
+    `chance`: a de cada glifo de xadrez com caixa (`xadrez` na linha) virar o marcador em
+    `exemplo`; 1,0 marca todos, 0 nenhum."""
+
+    def __init__(self, conjuntos: Sequence[dict], alfabeto: str, parte: str, chance: float = 0.0,
+                 semente: int = 0):
         self.conjuntos = list(conjuntos)
+        self.chance = chance
+        self.sorteio = random.Random(semente)
         self.para_id = {c: i + 1 for i, c in enumerate(alfabeto)}
         self.itens = [(k, i) for k, conj in enumerate(self.conjuntos)
                       for i, r in enumerate(conj["linhas"]) if r.get("parte", "treino") == parte
@@ -112,6 +127,17 @@ class Linhas:
         k, i = item
         return ln.imagem_do_conjunto(self.conjuntos[k], i)
 
+    def exemplo(self, item) -> tuple:
+        """(imagem, texto), com os glifos de xadrez sorteados trocados pelo marcador."""
+        k, i = item
+        texto, imagem = self.texto(item), self.imagem(item)
+        caixas = self.conjuntos[k]["linhas"][i].get("xadrez") or ()
+        escolhidas = [c for c in caixas if self.chance >= 1.0 or self.sorteio.random() < self.chance]
+        if escolhidas:
+            imagem = mc.marcar(imagem, [tuple(c[1:]) for c in escolhidas])
+            texto = mc.marcar_texto(texto, [c[0] for c in escolhidas])
+        return imagem, texto
+
 
 def lotes_por_largura(itens: Sequence, larguras: Sequence[int], lote: int, gerador: random.Random) -> List[list]:
     """Embaralha, ordena por largura em blocos de 50 lotes e corta: pouco acolchoamento."""
@@ -127,13 +153,14 @@ def lotes_por_largura(itens: Sequence, larguras: Sequence[int], lote: int, gerad
 
 
 def montar_lote(dados: Linhas, itens: Sequence) -> tuple:
-    """(imagens (N, 1, 48, L) com a tinta alta, alvos, comprimentos de entrada e de alvo)."""
+    """(imagens (N, 1, 48, L) com a tinta alta, alvos, comprimentos de entrada e de alvo, e os
+    textos, com o marcador onde `dados.exemplo` o pôs)."""
     import cv2  # noqa: PLC0415
 
-    imagens, alvos, de_alvo = [], [], []
+    imagens, alvos, de_alvo, textos = [], [], [], []
     for item in itens:
-        texto = dados.texto(item)
-        imagem = dados.imagem(item)
+        imagem, texto = dados.exemplo(item)
+        textos.append(texto)
         minimo = PASSO * (len(texto) + 2)
         if imagem.shape[1] < minimo:
             imagem = cv2.resize(imagem, (minimo, ln.ALTURA), interpolation=cv2.INTER_LINEAR)
@@ -147,7 +174,7 @@ def montar_lote(dados: Linhas, itens: Sequence) -> tuple:
         lote[i, 0, :, :img.shape[1]] = 1.0 - img.astype(np.float32) / 255.0
     de_entrada = [img.shape[1] // PASSO for img in imagens]
     return (torch.from_numpy(lote), torch.tensor(alvos, dtype=torch.long),
-            torch.tensor(de_entrada, dtype=torch.long), torch.tensor(de_alvo, dtype=torch.long))
+            torch.tensor(de_entrada, dtype=torch.long), torch.tensor(de_alvo, dtype=torch.long), textos)
 
 
 def aumentar(x: torch.Tensor, de_entrada: torch.Tensor, gerador: torch.Generator) -> tuple:
@@ -184,16 +211,18 @@ def cer(lidos: Sequence[str], verdade: Sequence[str]) -> float:
 
 
 def ler(modelo: nn.Module, dados: Linhas, itens: Sequence, alfabeto: str, dispositivo: str,
-        lote: int = 32) -> List[str]:
+        lote: int = 32) -> tuple:
+    """(o que a rede leu, a verdade de cada linha como `dados.exemplo` a deu)."""
     modelo.eval()
-    saida = []
+    lidos, verdade = [], []
     with torch.no_grad():
         for i in range(0, len(itens), lote):
-            x, _a, de_entrada, _t = montar_lote(dados, itens[i:i + lote])
+            x, _a, de_entrada, _t, textos = montar_lote(dados, itens[i:i + lote])
             logp = modelo(x.to(dispositivo)).float().cpu().numpy()
+            verdade.extend(textos)
             for j, n in enumerate(de_entrada.tolist()):
-                saida.append(ctc.gulosa(logp[j, :n], alfabeto)[0])
-    return saida
+                lidos.append(ctc.gulosa(logp[j, :n], alfabeto)[0])
+    return lidos, verdade
 
 
 # ----------------------------------------------------------------------
@@ -203,16 +232,17 @@ def ler(modelo: nn.Module, dados: Linhas, itens: Sequence, alfabeto: str, dispos
 def treinar(reais: dict, sinteticas: Sequence[dict], saida: Path, dispositivo: str = "cuda",
             epocas: int = 12, lote: int = 16, repetir_reais: int = 10, larguras=(64, 128, 256),
             retomar: bool = False, semente: int = 0, parar=None, aviso=print,
-            normalizada: bool = True, lr: float = 1e-3) -> dict:
+            normalizada: bool = True, lr: float = 1e-3, chance_do_marcador: float = CHANCE_DO_MARCADOR) -> dict:
     inicio = time.perf_counter()
     saida.mkdir(parents=True, exist_ok=True)
-    alfabeto = reais["alfabeto"]
+    alfabeto = reais["alfabeto"] if mc.MARCADOR in reais["alfabeto"] else reais["alfabeto"] + mc.MARCADOR
     random.seed(semente)
     torch.manual_seed(semente)
     gerador = random.Random(semente)
     gerador_t = torch.Generator(device=dispositivo).manual_seed(semente)
-    treino = Linhas([reais, *sinteticas], alfabeto, "treino")
+    treino = Linhas([reais, *sinteticas], alfabeto, "treino", chance=chance_do_marcador, semente=semente)
     validacao = Linhas([reais], alfabeto, "validacao")
+    marcada = Linhas([reais], alfabeto, "validacao", chance=1.0)
     so_reais = [it for it in treino.itens if it[0] == 0]
     modelo = Crnn(len(alfabeto) + 1, larguras, normalizada=normalizada).to(dispositivo)
     otimizador = torch.optim.Adam(modelo.parameters(), lr=lr)
@@ -241,7 +271,7 @@ def treinar(reais: dict, sinteticas: Sequence[dict], saida: Path, dispositivo: s
             if parar is not None and parar.is_set():
                 interrompido = "vigia"
                 break
-            x, alvos, de_entrada, de_alvo = montar_lote(treino, lote_de_itens)
+            x, alvos, de_entrada, de_alvo, _textos = montar_lote(treino, lote_de_itens)
             x, de_entrada = aumentar(x.to(dispositivo), de_entrada, gerador_t)
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=mista):
                 logp = modelo(x)
@@ -257,23 +287,29 @@ def treinar(reais: dict, sinteticas: Sequence[dict], saida: Path, dispositivo: s
         if interrompido:
             break
         agenda.step()
-        lidos = ler(modelo, validacao, validacao.itens, alfabeto, dispositivo)
-        verdade = [validacao.texto(it) for it in validacao.itens]
+        lidos, verdade = ler(modelo, validacao, validacao.itens, alfabeto, dispositivo)
+        lidos_m, verdade_m = ler(modelo, marcada, marcada.itens, alfabeto, dispositivo)
         registro = {"epoca": epoca + 1, "perda": round(soma / max(1, passos), 4),
                     "cer_validacao": round(cer(lidos, verdade), 5),
+                    "cer_validacao_marcada": round(cer(lidos_m, verdade_m), 5),
                     "linha_exata": round(float(np.mean([a == b for a, b in zip(lidos, verdade)])), 4),
                     "segundos": round(time.perf_counter() - t0, 1)}
         historico.append(registro)
         aviso(json.dumps(registro, ensure_ascii=False))
-        if registro["cer_validacao"] < melhor["cer"]:
-            melhor = {"epoca": epoca + 1, "cer": registro["cer_validacao"],
+        escolha = (registro["cer_validacao"] + registro["cer_validacao_marcada"]) / 2
+        if escolha < melhor["cer"]:
+            melhor = {"epoca": epoca + 1, "cer": round(escolha, 5), "cer_sem_marcador": registro["cer_validacao"],
+                      "cer_marcada": registro["cer_validacao_marcada"],
                       "exemplos": [[a, b] for a, b in zip(lidos, verdade) if a != b][:30]}
             torch.save({"modelo": modelo.state_dict(), "alfabeto": alfabeto, "larguras": list(larguras),
-                        "normalizada": normalizada, "epoca": epoca + 1}, saida / "melhor.pt")
+                        "normalizada": normalizada, "epoca": epoca + 1, "marcador": mc.MARCADOR},
+                       saida / "melhor.pt")
         torch.save({"modelo": modelo.state_dict(), "otimizador": otimizador.state_dict(),
                     "agenda": agenda.state_dict(), "historico": historico, "melhor": melhor,
                     "epoca": epoca, "gerador": gerador.getstate()}, ponto)
-    resumo = {"alfabeto": alfabeto, "larguras": list(larguras), "normalizada": normalizada, "lr": lr, "lote": lote, "classes_sha256": reais.get("classes_sha256"),
+    resumo = {"alfabeto": alfabeto, "marcador": mc.MARCADOR, "chance_do_marcador": chance_do_marcador,
+              "glifos_com_caixa": sum(len(treino.conjuntos[k]["linhas"][i].get("xadrez") or ()) for k, i in treino.itens),
+              "larguras": list(larguras), "normalizada": normalizada, "lr": lr, "lote": lote, "classes_sha256": reais.get("classes_sha256"),
               "reais_de_treino": len(so_reais), "repetir_reais": repetir_reais,
               "sinteticas": len(treino.itens) - len(so_reais), "validacao": len(validacao.itens),
               "historico": historico, "melhor": melhor, "interrompido": interrompido,
@@ -296,6 +332,8 @@ def main(argv=None) -> int:
     analisador.add_argument("--lr", type=float, default=1e-3)
     analisador.add_argument("--sem-bn", action="store_true", help="a CRNN do core, sem BatchNorm")
     analisador.add_argument("--repetir-reais", type=int, default=10)
+    analisador.add_argument("--chance-do-marcador", type=float, default=CHANCE_DO_MARCADOR,
+                            help="0 treina sem o marcador")
     analisador.add_argument("--larguras", default="64,128,256")
     analisador.add_argument("--retomar", action="store_true")
     analisador.add_argument("--cpu", action="store_true")
@@ -309,7 +347,7 @@ def main(argv=None) -> int:
     larguras = tuple(int(v) for v in args.larguras.split(","))
     kwargs = dict(dispositivo=dispositivo, epocas=args.epocas, lote=args.lote,
                   repetir_reais=args.repetir_reais, larguras=larguras, retomar=args.retomar,
-                  normalizada=not args.sem_bn, lr=args.lr)
+                  normalizada=not args.sem_bn, lr=args.lr, chance_do_marcador=args.chance_do_marcador)
     if args.sem_trava:
         resumo = treinar(reais, sinteticas, args.saida, **kwargs)
         return 0 if not resumo["interrompido"] else SAIDA_DO_VIGIA

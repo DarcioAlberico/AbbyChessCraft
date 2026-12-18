@@ -24,6 +24,10 @@ a linha `corrigida` leva o texto novo, a `descartar` sai, e cada registro diz co
 **A validação interna** são páginas inteiras do mesmo livro (11, 122 e 606): mede o ajuste, não o
 livro novo (esse é o da Seleção, CA-KL1.1).
 
+**O marcador.** O alfabeto traz o caractere do marcador do glifo de xadrez (KL-1, §8.1). As caixas
+dos glifos de xadrez nas linhas reais saem de `caixas_de_xadrez.py`, num `xadrez.json` ao lado do
+pacote; o sintético grava as dele em cada linha.
+
 **O formato** (o mesmo do sintético, `gravar_conjunto`): as imagens em cinza `uint8`, altura 48,
 largura proporcional (até 1.280), postas lado a lado numa matriz só (`imagens.npy`), com
 `inicio.npy` e `largura.npy`; e `linhas.json` com o texto, a parte e a página de cada uma, mais o
@@ -42,6 +46,9 @@ from typing import Dict, Iterable, List, Sequence
 
 import cv2
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from abbychess.comite import marcador as mc  # noqa: E402
 
 ALTURA = 48
 LARGURA_MAXIMA = 1280
@@ -80,9 +87,10 @@ def normalizar_imagem(imagem: np.ndarray, altura: int = ALTURA, largura_maxima: 
 
 
 def alfabeto(idx_to_char: Dict[str, str], textos: Iterable[str]) -> str:
-    """Os caracteres das classes (ligaduras expandidas), o espaço e os que sobram nos textos."""
+    """Os caracteres das classes (ligaduras expandidas), o espaço, o marcador do glifo de xadrez
+    (`abbychess.comite.marcador`) e os que sobram nos textos."""
     caracteres = {c for valor in idx_to_char.values() for c in valor}
-    caracteres.add(" ")
+    caracteres.update((" ", mc.MARCADOR))
     for texto in textos:
         caracteres.update(texto)
     return "".join(sorted(caracteres))
@@ -102,7 +110,16 @@ def gravar_conjunto(pasta: Path, imagens: Sequence[np.ndarray], registros: Seque
 
 
 def ler_conjunto(pasta: Path) -> dict:
+    """O conjunto gravado. As caixas dos glifos de xadrez das linhas reais (`xadrez.json`, de
+    `caixas_de_xadrez.py`) entram em cada linha como `xadrez`, se o texto ainda for o mesmo."""
     meta = json.loads((pasta / "linhas.json").read_text(encoding="utf-8"))
+    caixas = pasta / "xadrez.json"
+    if caixas.is_file():
+        achadas = json.loads(caixas.read_text(encoding="utf-8"))
+        for r in meta["linhas"]:
+            a = achadas.get(r.get("nome", ""))
+            if a and a["texto"] == r["texto"]:
+                r["xadrez"] = a["caixas"]
     meta["imagens"] = np.load(pasta / "imagens.npy", mmap_mode="r")
     meta["inicio"] = np.load(pasta / "inicio.npy")
     meta["largura"] = np.load(pasta / "largura.npy")

@@ -16,6 +16,7 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 
+from abbychess.comite import marcador as mc  # noqa: E402
 from abbychess.comite import tesseract as ts  # noqa: E402
 
 
@@ -138,3 +139,13 @@ def test_com_o_tesseract_le_e_nao_avisa(falso, tmp_path):
     leitor = ts.SegundoLeitor(lambda *a: avisos.append(a), ambiente(tmp_path, ABBY_TESSERACT=str(falso())))
     assert leitor.ler(b"png").texto == "Cd5 ok x"
     assert avisos == []
+
+
+def test_o_marcador_casa_com_qualquer_posicao():
+    """O Tesseract não aprendeu o marcador (§8.1): no lugar do `C` lido, ele vale 0, e as
+    combinações seguem ordenadas pelo resto."""
+    leitura = ts.Leitura(ts.posicoes_do_hocr(HOCR))
+    pagina = mc.MARCADOR + "d5 ok x"
+    escores = leitura.pontuar(pagina, 0, 3, [mc.MARCADOR + "d5", mc.MARCADOR + "a5"])
+    assert escores[0] == pytest.approx(np.log(0.6) + np.log(0.95))
+    assert escores[1] == pytest.approx(np.log(0.3) + np.log(0.95))

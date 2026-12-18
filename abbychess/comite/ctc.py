@@ -74,3 +74,40 @@ def feixe(logp: np.ndarray, alfabeto: str, largura: int = 8, n: int = 3,
         feixes = dict(sorted(novos.items(), key=lambda kv: -_somar(*kv[1]))[:largura])
     melhores = sorted(feixes.items(), key=lambda kv: -_somar(*kv[1]))[:n]
     return [("".join(alfabeto[c - 1] for c in prefixo), _somar(*valores)) for prefixo, valores in melhores]
+
+
+def alinhamento(logp: np.ndarray, rotulos: Sequence[int]) -> List[Tuple[int, int]]:
+    """O caminho mais provável que escreve `rotulos` (ids, sem o branco): o primeiro e o último
+    passo de cada rótulo. Serve para achar onde cada caractere está na linha (o marcador nas
+    linhas reais, que não têm as caixas). Sem caminho possível, ValueError."""
+    rotulos = list(rotulos)
+    if not rotulos:
+        return []
+    logp = np.asarray(logp, dtype=np.float64)
+    estendido = np.zeros(2 * len(rotulos) + 1, dtype=np.int64)
+    estendido[1::2] = rotulos
+    s_total = len(estendido)
+    pode_pular = np.zeros(s_total, dtype=bool)
+    pode_pular[3::2] = np.asarray(rotulos[1:]) != np.asarray(rotulos[:-1])
+    passos = len(logp)
+    melhor = np.full(s_total, MENOS_INFINITO)
+    melhor[:2] = logp[0, estendido[:2]]
+    de_onde = np.zeros((passos, s_total), dtype=np.int8)
+    for t in range(1, passos):
+        um = np.concatenate([[MENOS_INFINITO], melhor[:-1]])
+        dois = np.where(pode_pular, np.concatenate([[MENOS_INFINITO] * 2, melhor[:-2]]), MENOS_INFINITO)
+        opcoes = np.stack([melhor, um, dois])
+        de_onde[t] = np.argmax(opcoes, axis=0)
+        melhor = opcoes[de_onde[t], np.arange(s_total)] + logp[t, estendido]
+    fim = s_total - 1 if s_total == 1 or melhor[-1] >= melhor[-2] else s_total - 2
+    if not np.isfinite(melhor[fim]):
+        raise ValueError("o texto não cabe nos passos da linha")
+    estados = np.empty(passos, dtype=np.int64)
+    for t in range(passos - 1, -1, -1):
+        estados[t] = fim
+        fim -= int(de_onde[t, fim])
+    saida = []
+    for k in range(len(rotulos)):
+        onde = np.flatnonzero(estados == 2 * k + 1)
+        saida.append((int(onde[0]), int(onde[-1])))
+    return saida

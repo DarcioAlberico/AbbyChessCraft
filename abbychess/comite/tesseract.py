@@ -11,7 +11,8 @@ cada uma (0 a 100). O espaço entre as palavras também vem como um caractere.
 - `Leitura.pontuar`: alinha o texto da página ao que ele leu, acha o trecho do token e dá a cada
   combinação o melhor alinhamento dela com as posições do trecho. Um caractere vale o log da
   confiança da alternativa igual a ele, com piso em `PISO`. Pular uma posição ou um caractere
-  custa log(`PISO`);
+  custa log(`PISO`). O marcador do glifo de xadrez (`marcador.MARCADOR`, §8.1) vale 0 em
+  qualquer posição: o Tesseract não o aprendeu, e o glifo embaixo dele não está em disputa;
 - `SegundoLeitor`: localiza uma vez por sessão; sem o motor, avisa uma vez e o comitê segue com
   os votantes de glifo e a CRNN (CA-KL2.1).
 """
@@ -28,6 +29,8 @@ from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 import numpy as np
+
+from abbychess.comite.marcador import MARCADOR
 
 PISO = 1e-3
 PRAZO_S = 30.0
@@ -159,7 +162,7 @@ class Leitura:
             matriz = np.empty((len(membros), tamanho, len(trecho)))
             for b, i in enumerate(membros):
                 for k, c in enumerate(textos[i]):
-                    matriz[b, k] = [np.log(max(p.get(c, 0.0), PISO)) for p in trecho]
+                    matriz[b, k] = 0.0 if c == MARCADOR else [np.log(max(p.get(c, 0.0), PISO)) for p in trecho]
             escores[membros] = _alinhar(matriz, pulo)
         return escores
 

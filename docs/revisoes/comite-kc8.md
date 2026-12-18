@@ -62,13 +62,64 @@ As decisões são texto de livro: ficam em `%LOCALAPPDATA%`, fora do git. A grad
 cegas**, ao contrário da dos glifos. O objetivo aqui é limpar o gabarito, não medir quantos
 suspeitos são erros.
 
-**Estado em 18/12.** A grade abre com 994 linhas. Só as 166 de validação já têm leitura, e 26
-delas discordam do gabarito; essas vêm primeiro. As 828 de treino ainda não foram lidas. A
-tradução do Ratica deixou o llama-server ocupando de 4 a 13 GB, com o commit livre abaixo de
-1 GB, e o vigia parou a dobra 0 na época 4. Ela esperou uma hora pela carga baixar e desistiu.
-`ler_fora_da_dobra.py` grava as leituras a cada dobra e pula as dobras já lidas. Rodá-lo com
-a máquina livre retoma de onde parou. Depois disso, as linhas de treino discordantes vão para o
-começo da fila quando a grade for reaberta. As decisões já gravadas valem, porque são por nome.
+**Estado em 18/12.** Todas as 994 linhas têm leitura, e **166 discordam do gabarito**: 71 na
+dobra 0, 69 na dobra 1 e 26 na validação. Essas vêm primeiro na grade. Duas coisas atrasaram a
+leitura. Primeiro, a tradução do Ratica deixou o llama-server ocupando de 4 a 13 GB, com o commit
+livre abaixo de 1 GB. Por isso o vigia parou a dobra 0 na época 4, e ela desistiu depois de uma
+hora esperando. Na segunda vez, um laço tentou de 5 em 5 minutos, e a leitura rodou assim que a
+máquina liberou: 8 épocas de ~52 s, contando o que faltava da dobra 0 e a dobra 1 inteira.
+`ler_fora_da_dobra.py` grava as leituras a cada dobra e pula as que já foram lidas.
+
+## As combinações (KG-3, passo 1)
+
+`abbychess/comite/combinacoes.py` pontua, com a CRNN, as combinações de um token disputado:
+`log P(linha | combinação)`, com a linha inteira e o token trocado. É a soma de todos os
+alinhamentos do CTC, não a posição dos picos. A conta tem três partes:
+
+- **`Linha`** faz uma vez por linha o alfa e o beta do texto que a página tem. O alfa dos
+  primeiros estados não depende do que vem depois, e o beta dos últimos não depende do que vem
+  antes. Por isso os dois servem ao prefixo e ao sufixo de qualquer token.
+- **O miolo** anda só os caracteres da combinação. Todas as combinações do mesmo tamanho andam
+  juntas, em espaço linear, com uma escala por combinação.
+- **A janela** limita o miolo aos quadros em que o prefixo pode ter acabado e o sufixo pode
+  começar, a até 25 (em log) do pico.
+
+Os testes conferem a soma por força bruta em linhas curtas e conferem que trocar o token dá a
+mesma verossimilhança que refazer a linha, com prefixo vazio, sufixo vazio e repetição na
+emenda. Também conferem que a janela não muda o escore.
+
+`enumerar` tira as 2 melhores classes de cada glifo. Se o produto cabe em 64, enumera todas;
+se passa, usa a fila de prioridade e corta as menos prováveis.
+
+**Medida fora do app** (`medir_combinacoes.py`, `docs/medidas/2026-12-18-comite-kc8-combinacoes.json`).
+Foram as 166 linhas de validação, com a verdade corrigida e a CRNN leve. Ainda não há saída do
+comitê de glifo nessas linhas, então a disputa é **simulada**. Um glifo com par confundível
+(`l`/`1`/`I`, `d`/`cl`/`a`, `m`/`rn`, `e`/`c`...) fica disputado com chance de 1/2, até 6 por
+token. O votante dá `p` à classe certa, com `p` entre 0,2 e 0,8.
+
+| Glifos disputados no token | Tokens | Leitor de linha acerta | Só o glifo acerta |
+|---:|---:|---:|---:|
+| 1 | 417 | 417 | 210 |
+| 2 | 286 | 286 | 76 |
+| 3 | 146 | 146 | 17 |
+| 4 | 84 | 84 | 5 |
+| 5 | 44 | 44 | 1 |
+| 6 | 29 | 29 | 1 |
+| **todos** | **1.006** | **1.006** | **310** |
+
+A folga mediana entre a primeira e a segunda combinação é de 14 em log.
+
+**Tempo (CA-KG3.2), no pior caso:** um token por linha com 6 glifos disputados (64 combinações),
+em 126 linhas. A mediana é 0,86 ms, o p95 é 1,75 ms e o máximo é 4,2 ms. A medida foi feita com
+o treino das dobras rodando na mesma máquina. O alfa e o beta, feitos uma vez por linha, levam
+2,1 ms na mediana e 8,2 ms no p95. A primeira versão, em log com `logaddexp` a cada quadro,
+levava 3,2 ms por token na mediana.
+
+**O que a medida não diz.** Na simulação, o par confundível é de um glifo que a CRNN lê bem. Na
+disputa de verdade, os glifos são os difíceis, e a CRNN pode estar em dúvida no mesmo lugar.
+Além disso, o resto da linha é a verdade, e na página será a leitura de hoje, com os erros dela.
+Quem decide é a CA-KL1.2 e a CA-KL1.3, na Seleção. A pontuação pelo Tesseract (a saída dele por
+caractere, com as alternativas) ainda não foi feita.
 
 ## Os números (validação interna, 166 linhas, 3 páginas)
 

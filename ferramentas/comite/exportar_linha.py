@@ -74,6 +74,7 @@ def sessao(onnx: Path, threads: int = 1):
     opcoes = ort.SessionOptions()
     opcoes.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     opcoes.intra_op_num_threads = threads
+    opcoes.log_severity_level = 3  # o aviso da forma de saída do traçado (37 quadros) não importa
     return ort.InferenceSession(str(onnx), opcoes, providers=["CPUExecutionProvider"])
 
 

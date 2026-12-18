@@ -1,0 +1,93 @@
+{
+ "data": "2026-12-18",
+ "modelo": "kc8-previa-leve",
+ "onnx_sha256": "7b2d969cbe7f5fd4",
+ "linhas": "validação interna (páginas 11, 122, 606)",
+ "verdade": "corrigida",
+ "disputa": "simulada",
+ "chance": 0.5,
+ "semente": 0,
+ "tokens_disputados": 1006,
+ "crnn": {
+  "n": 1006,
+  "certas": 1006
+ },
+ "so_glifo": {
+  "n": 1006,
+  "certas": 310
+ },
+ "por_numero_de_glifos_disputados": {
+  "1": {
+   "crnn": {
+    "n": 417,
+    "certas": 417
+   },
+   "so_glifo": {
+    "n": 417,
+    "certas": 210
+   }
+  },
+  "2": {
+   "crnn": {
+    "n": 286,
+    "certas": 286
+   },
+   "so_glifo": {
+    "n": 286,
+    "certas": 76
+   }
+  },
+  "3": {
+   "crnn": {
+    "n": 146,
+    "certas": 146
+   },
+   "so_glifo": {
+    "n": 146,
+    "certas": 17
+   }
+  },
+  "4": {
+   "crnn": {
+    "n": 84,
+    "certas": 84
+   },
+   "so_glifo": {
+    "n": 84,
+    "certas": 5
+   }
+  },
+  "5": {
+   "crnn": {
+    "n": 44,
+    "certas": 44
+   },
+   "so_glifo": {
+    "n": 44,
+    "certas": 1
+   }
+  },
+  "6": {
+   "crnn": {
+    "n": 29,
+    "certas": 29
+   },
+   "so_glifo": {
+    "n": 29,
+    "certas": 1
+   }
+  }
+ },
+ "folga_mediana_quando_certa": 14.0,
+ "folgas_quando_errada": [],
+ "pior_caso_ms_por_token": {
+  "n": 126,
+  "mediana": 0.855,
+  "p95": 1.753,
+  "maximo": 4.243
+ },
+ "alfa_e_beta_ms_por_linha": {
+  "mediana": 2.094,
+  "p95": 8.209
+ }
+}

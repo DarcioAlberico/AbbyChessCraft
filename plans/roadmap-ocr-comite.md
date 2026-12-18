@@ -168,7 +168,7 @@ Contexto: spec KL-1 a KL-3, KG-3 (passo 1). É a resposta ao que você disse: o 
 - [ ] **Marcador no lugar do glifo de xadrez** antes da linha ir ao leitor.
 - [x] **Exportar** em ONNX com largura dinâmica (ou convoluções 1D, se o LSTM não exportar ou passar de 5 ms por linha); feixe em `numpy`. *Paridade nas 166 linhas. A variante leve (convoluções 24-48-96, BiLSTM 2×128) lê uma linha em 5,3 ms com 1 thread e em 3,6 ms com 4. O feixe soma os caminhos (`abbychess/comite/ctc.py`); o do core usa `max`.*
 - [ ] **Tesseract como L2,** localizado como a L-2 manda (CA-KL2.1). *Medido fora do app (`medir_linhas.py`): na validação interna, com a verdade corrigida, erra 3,0 % dos tokens de Prosa, contra 0,8 % da CRNN leve. Falta a ligação com o comitê e a CA-KL2.1.*
-- [ ] **Pontuar as combinações** do comitê nos dois leitores (KG-3, passo 1) e a variável do leitor de linha no escore.
+- [ ] **Pontuar as combinações** do comitê nos dois leitores (KG-3, passo 1) e a variável do leitor de linha no escore. *A CRNN já pontua (`abbychess/comite/combinacoes.py`, 18/12): `log P(linha | combinação)` pelo CTC inteiro, e as 64 combinações de um token com 6 glifos disputados levam 0,9 ms na mediana e 1,75 ms no p95 (CA-KG3.2). Na disputa simulada da validação interna, o leitor acerta os 1.006 tokens, e o glifo sozinho acerta 310. Faltam o Tesseract e a variável no escore.*
 - [ ] **CA-KL1.1, CA-KL1.2, CA-KL1.3** (o derruba, na Prosa).
 - [ ] **Dec-K7** (ajuste fino do Tesseract) com a CA-KL1.3 na mão.
 

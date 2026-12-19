@@ -17,6 +17,8 @@ fonte, e os números dizem só que a rede aprendeu, não que generaliza.
 | `abbychess/comite/ctc.py` | A decodificação em `numpy`. `gulosa` dá o texto e a confiança por caractere. `feixe` é a busca por prefixos, com `logaddexp`: o `_beam_ctc` do core usa `max` e não soma os caminhos. Testado contra a soma exata de todos os caminhos |
 | `ferramentas/comite/medir_linhas.py` | CRNN contra Tesseract (`--psm 7`, `eng`, achado como a L-2 manda), no ambiente do app: CER, CER sem as linhas com figurina e token errado por classe pela régua de `abbychess.tokens`, com IC95 de Wilson. Mede também contra a verdade corrigida |
 | `abbychess/comite/marcador.py` | O marcador da §8.1: o conjunto dos glifos de xadrez (as 12 figurinas e os sinais fora do ASCII do mapa), a troca no texto por `\ue000` e na imagem por dois blocos de tinta na diagonal. As caixas das linhas reais saem de `ferramentas/comite/caixas_de_xadrez.py`; as do sintético, do desenho |
+| `ferramentas/comite/glifos_colados.py` | O banco dos recortes reais de figurinas e sinais, por classe e estilo, que o `sintetico_de_linhas.py --colar` cola nas linhas |
+| `ferramentas/comite/medir_estilos.py` | As provas com figurina de estilo que a rede não viu, sem e com o marcador |
 | `tests/test_comite_linhas.py` | 24 testes: feixe contra a probabilidade exata, repetição com branco, confiança, escolha do livro e das páginas, normalização, ida e volta do disco, livros proibidos, lances legais, desenho, troca de fonte, CRNN aprendendo um conjunto pequeno, a medida |
 
 ## As linhas reais: de onde vêm
@@ -198,6 +200,64 @@ lado; não dá para separar da variação entre treinos (os dois modelos de dobr
 e 0,78 %, com metade das reais). Onde o marcador pode ajudar é na fonte que a rede nunca viu,
 e isso só a Seleção mede. O modelo padrão das ferramentas continua o `kc8-previa-leve`.
 
+## Os glifos do treino colados no sintético (KL-1, 19/12)
+
+**Por quê.** As figurinas do sintético vinham de duas fontes de símbolos da máquina, e as das
+linhas reais são de um livro só. Cada livro traz a sua. O pacote de glifos tem recortes reais de
+muitos estilos, e a spec pede que eles sejam colados nas linhas.
+
+**O banco** (`glifos_colados.py`): só a parte de treino do pacote, só recortes não esticados (o
+esticado para 32×32 perdeu a proporção), sem os suspeitos e os recusados da KC4, sem os de
+proporção fora do comum (cavalos com o topo cortado), até 150 por classe e grupo. São 9 estilos
+com peças bastantes. `★`, `☆` e outros sinais que só têm recortes esticados continuam na fonte.
+
+**A colagem.** Em 70 % das linhas, figurinas e sinais vêm do banco, um estilo por linha, pintados
+com a tinta da linha e degradados com ela. O tamanho, o pé e o vão saem das 531 figurinas das
+linhas reais de treino: altura de 1,0 a 1,3 vez a do algarismo, o pé na linha de base. O resto
+da linha continua na fonte: colar só cobre os glifos de xadrez, não as letras. O texto, a fonte e a
+degradação são os de antes, com as mesmas sementes; sem `--colar`, a saída é a antiga (conferida em
+400 linhas).
+
+**As provas** (`medir_estilos.py`): 2.000 linhas novas, 698 com glifo de xadrez e 1.882 figurinas, em
+três versões que só diferem na figurina. Os **estilos guardados** são os da validação interna do
+pacote, grupos que nenhum treino de linha usou; só um deles tem peças bastantes para ser o estilo
+da linha. `docs/medidas/2026-12-19-comite-kc8-estilos.json`.
+
+| Figurina da prova | | `kc8-previa-leve` | `kc8-marcador-leve` | `kc8-colada-leve` |
+|---|---|---:|---:|---:|
+| Da fonte do Windows | peças certas | 1.880 | 1.870 | 1.875 |
+| | CER fora, sem / com marcador | 0,11 % / – | 0,24 % / 0,16 % | 0,09 % / 0,10 % |
+| Estilos do treino (só a colada os viu) | peças certas | 1.813 | 1.750 | 1.882 |
+| | CER fora, sem / com marcador | 0,41 % / – | 0,54 % / 0,21 % | 0,08 % / 0,06 % |
+| Estilos guardados (nenhuma viu) | peças certas | 1.864 | 1.775 | 1.881 |
+| | CER fora, sem / com marcador | 0,17 % / – | 0,35 % / 0,23 % | 0,08 % / 0,08 % |
+
+"CER fora" é o do resto da linha, sem o glifo de xadrez.
+
+Na validação interna (o livro das linhas reais), o CER contra o pacote é 0,61 %, contra 0,59 % da
+prévia e 0,70 % da que só tem o marcador. Os 1.006 tokens disputados continuam certos. Das 22 linhas
+com figurina, 21 saem exatas fora dela (20 com o marcador; a prévia, 22).
+
+**O que isso diz.**
+
+- **A figurina desconhecida estraga também o texto em volta.** Nos 9 estilos do treino, cujos recortes ela não
+  viu, a prévia erra 69 figurinas em 1.882, e o CER do resto da linha vai de 0,11 % a 0,41 %.
+- **A colagem resolve isso na prova.** Nos estilos guardados, ela erra 1 figurina (a prévia, 18), e
+  o CER do resto cai de 0,17 % para 0,08 % (diferença de −0,17 a −0,02 ponto, IC95).
+- **O marcador ajuda quando a figurina é desconhecida:** no mesmo modelo, o CER do resto cai de
+  0,54 % para 0,21 % e de 0,35 % para 0,23 %. Com a colagem, o ganho dele some, porque a rede já
+  lê a figurina.
+
+**O que isso não diz.** A prova é sintética: a letra é de fontes que a rede conhece. Os estilos
+guardados são, na prática, um só, e grupo de estilo não é fonte nem livro. É um treino de cada.
+Nenhum recorte nomeia o livro (KC1), então o banco pode ter figurinas de livros da Seleção, com a
+mesma ressalva dos votantes de glifo: se a CA-KD2.3 tirar recortes do treino, o banco e as linhas
+se refazem. Quem decide é a Seleção.
+
+**A saída 127.** O treino grava tudo, escreve o resumo e só então o processo sai com 127, em vez
+de 0, nas duas vezes em que treinou até o fim; retomado sem época a fazer, sai com 0. O
+modelo exportado dá os mesmos textos que o treinado nas 166 linhas. A causa não foi investigada.
+
 ## Os números (validação interna, 166 linhas, 3 páginas)
 
 A rede do core **sem BatchNorm não aprende**: em 12 épocas, a perda para em 3,4 e o CER fica
@@ -240,10 +300,10 @@ LSTM (32-64-128, 4 dilatações) leu em 4,35 ms; não foi treinada. Os detalhes 
   convoluções da variante leve são 24-48-96. O BiLSTM 2×128 é o do core.
 - **5 ms por linha:** a variante leve passa um pouco (5,3 ms) em 1 thread e fica dentro (3,6 ms)
   em 4. A spec não diz quantas threads; se for 1, a convolução 1D é a saída que ela prevê.
-- **O sintético desenha com fontes**, não cola glifos do treino. A **prosa vem da camada de
+- **O sintético desenha as letras com fontes** e só cola do treino as figurinas e os sinais. A **prosa vem da camada de
   texto de PDFs de xadrez** da máquina, não de domínio público. O texto fica só em
   `%LOCALAPPDATA%`, e o modelo não o reproduz. Os livros do teste e da Seleção ficam de fora
-  pelo nome. Colar glifos do treino continua pendente.
+  pelo nome.
 - **O marcador** está pronto e treinado, mas no app depende do voto verde dos votantes de
   glifo, que espera a quarentena (KC7) e a ligação do comitê (KC9). O modelo treinado com ele
   também lê figurinas, porque no app nem todo glifo será verde.
@@ -253,7 +313,7 @@ LSTM (32-64-128, 4 dilatações) leu em 4,35 ms; não foi treinada. Os detalhes 
 
 ## O que falta na KC8
 
-- [ ] Colar glifos do treino no sintético (KL-1).
+- [x] Colar as figurinas e os sinais do treino no sintético (KL-1). As letras continuam nas fontes.
 - [x] O marcador no lugar do glifo de xadrez (§8.1), treinado e medido. Falta ligá-lo ao voto verde no app.
 - [ ] Conferir a verdade das linhas na grade (o ruído passa para a rede), refazer o pacote e retreinar.
 - [ ] Pontuar as combinações do comitê nos dois leitores (KG-3, passo 1). Isso espera o voto da KC7.

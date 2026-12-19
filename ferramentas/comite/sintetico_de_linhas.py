@@ -3,7 +3,7 @@ r"""KL-1 (SPEC-ocr-comite): as linhas sintéticas para o leitor de linha.
 Roda no ambiente do app (python-chess, PyMuPDF, Pillow):
 
     .venv\Scripts\python.exe ferramentas\comite\sintetico_de_linhas.py [--n 60000] [--semente 0]
-        [--pdfs PASTA ...] [--saida PASTA]
+        [--pdfs PASTA ...] [--saida PASTA] [--colar 0.7] [--parte-dos-glifos treino|validacao]
 
 **Os textos**, em três fontes:
 
@@ -23,6 +23,11 @@ saem assim. Corpo e espaçamento sorteados; depois giro pequeno, borrão, contra
 erosão ou dilatação, e a altura de 48 pela mesma `linhas.normalizar_imagem` das reais. **Nunca com as
 fontes dos livros do teste** (não as temos: os livros usam fontes próprias embutidas).
 
+**A colagem** (`--colar`, a chance de a linha levar recortes reais): as figurinas e os sinais vêm do
+banco de `glifos_colados.py`, um estilo por linha, e o resto continua na fonte. O sorteio da
+colagem é à parte: com a mesma semente, o texto, a fonte e a degradação são os da linha sem
+colagem. Sem `--colar`, a saída é a de antes, byte a byte. As linhas coladas vão a `sinteticas_coladas`.
+
 Grava no formato de `linhas.gravar_conjunto`, em `%LOCALAPPDATA%\AbbyChessCraft\comite\linhas\
 sinteticas\<semente>`: só pixels gerados e textos curtos, fora do git.
 """
@@ -30,12 +35,13 @@ sinteticas\<semente>`: só pixels gerados e textos curtos, fora do git.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import random
 import sys
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, NamedTuple, Optional, Sequence
 
 import cv2
 import numpy as np
@@ -44,6 +50,7 @@ from PIL import Image, ImageDraw, ImageFont
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
+import glifos_colados as gc  # noqa: E402
 import linhas as ln  # noqa: E402
 
 sys.path.insert(0, str(AQUI.parents[1]))
@@ -206,27 +213,63 @@ def pedacos(texto: str, principal: str) -> List[tuple]:
     return saida
 
 
-def desenhar(texto: str, gerador: random.Random) -> tuple:
+class Colagem(NamedTuple):
+    """O banco dos recortes reais, o sorteio próprio da colagem e a chance de a linha levar recortes."""
+
+    banco: gc.Banco
+    sorteio: random.Random
+    chance: float
+
+
+def dispor(trechos: Sequence[tuple], corpo: int, algarismo: float, colagem: Optional[Colagem]) -> List[tuple]:
+    """(texto, fonte, glifo colado ou None), na ordem da linha. Sem colagem, os trechos como estão."""
+    if colagem is None or colagem.sorteio.random() >= colagem.chance:
+        return [(trecho, caminho, None) for trecho, caminho in trechos]
+    estilo, saida = colagem.banco.sortear_estilo(colagem.sorteio), []
+    for trecho, caminho in trechos:
+        for de_xadrez, grupo in itertools.groupby(trecho, key=mc.de_xadrez):
+            if not de_xadrez:
+                saida.append(("".join(grupo), caminho, None))
+                continue
+            saida.extend((c, caminho, gc.preparar(colagem.banco, c, estilo, fonte(caminho, corpo), algarismo,
+                                                  colagem.sorteio)) for c in grupo)
+    return saida
+
+
+def desenhar(texto: str, gerador: random.Random, colagem: Optional[Colagem] = None) -> tuple:
     """(imagem na altura do leitor, `[posição, x0, y0, x1, y1]` de cada glifo de xadrez)."""
     familia = gerador.choice([f for f in FAMILIAS if (FONTES / f[0]).exists()])
     principal = str(FONTES / gerador.choice([f for f in familia if (FONTES / f).exists()]))
     corpo = gerador.randint(26, 40)
-    trechos = pedacos(texto, principal)
-    largura = int(sum(fonte(c, corpo).getlength(t) for t, c in trechos)) + 2 * corpo
+    algarismo = gc.medida_da_fonte(fonte(principal, corpo), "8")[1]
+    trechos = dispor(pedacos(texto, principal), corpo, algarismo, colagem)
+    avancos = [g.avanco if g else fonte(c, corpo).getlength(t) for t, c, g in trechos]
+    largura = int(sum(avancos)) + 2 * corpo
     altura = int(corpo * gerador.uniform(1.35, 1.8))
     imagem = Image.new("L", (max(32, largura), altura), gerador.randint(238, 255))
     desenho = ImageDraw.Draw(imagem)
     x, base = corpo // 2 + gerador.randint(0, 8), int(altura * gerador.uniform(0.72, 0.8))
     tinta = gerador.randint(0, 60)
     caixas, posicao = [], 0
-    for trecho, caminho in trechos:
+    for (trecho, caminho, glifo), avanco in zip(trechos, avancos):
         f = fonte(caminho, corpo)
-        desenho.text((x, base), trecho, fill=tinta, font=f, anchor="ls")
-        caixas.extend(caixas_de_xadrez(trecho, f, x, base, posicao))
-        x += f.getlength(trecho)
+        if glifo is None:
+            desenho.text((x, base), trecho, fill=tinta, font=f, anchor="ls")
+            caixas.extend(caixas_de_xadrez(trecho, f, x, base, posicao))
+        else:
+            caixas.append([posicao, *colar(imagem, glifo, x, base, tinta)])
+        x += avanco
         posicao += len(trecho)
     vizinhas(desenho, principal, corpo, base, altura, largura, tinta, gerador)
     return degradar(np.asarray(imagem), gerador, caixas)
+
+
+def colar(imagem: Image.Image, glifo: gc.Colado, x: float, base: int, tinta: int) -> tuple:
+    """Pinta a máscara do recorte com a tinta da linha; devolve a caixa dela."""
+    x0, y0 = round(x) + glifo.antes, base + glifo.topo
+    alto, largo = glifo.mascara.shape
+    imagem.paste(tinta, (x0, y0, x0 + largo, y0 + alto), Image.fromarray(glifo.mascara))
+    return x0, y0, x0 + largo, y0 + alto
 
 
 def caixas_de_xadrez(trecho: str, f: ImageFont.FreeTypeFont, x: float, base: int, posicao: int) -> List[list]:
@@ -279,17 +322,28 @@ def degradar(imagem: np.ndarray, gerador: random.Random, caixas: Sequence[list] 
 
 
 def gerar(n: int, prosa: Sequence[str], semente: int,
-          progresso: Optional[Callable[[int], None]] = None) -> tuple:
+          progresso: Optional[Callable[[int], None]] = None, colagem: Optional[Colagem] = None) -> tuple:
     gerador = random.Random(semente)
     imagens, registros = [], []
     for i in range(n):
         texto = sortear_texto(gerador, prosa)
-        imagem, caixas = desenhar(texto, gerador)
+        imagem, caixas = desenhar(texto, gerador, colagem)
         imagens.append(imagem)
         registros.append({"texto": texto, "parte": "treino", "xadrez": caixas})
         if progresso and (i + 1) % 5000 == 0:
             progresso(i + 1)
     return imagens, registros
+
+
+def banco_do_pacote(parte: str) -> gc.Banco:
+    """O banco de glifos do pacote mais novo, sem os recusados da KC4 da mesma partição."""
+    import empacotar as ep  # noqa: PLC0415
+
+    base = ln.pasta_base()
+    pacote = max((base / "dados").iterdir(), key=lambda p: (p / "pacote.json").stat().st_mtime)
+    particao = json.loads((pacote / "pacote.json").read_text(encoding="utf-8"))["sha256_da_particao"]
+    return gc.montar(pacote, ep.pasta_de_origem(), mc.GLIFOS_DE_XADREZ, parte=int(parte == "validacao"),
+                     fora=gc.recusados(base / "kc4" / particao))
 
 
 def main(argv=None) -> int:
@@ -300,17 +354,25 @@ def main(argv=None) -> int:
                             default=[Path(r"C:\Python-Chess2\ChessVisionOFF_Puro\PDF")])
     analisador.add_argument("--reais", type=Path, default=ln.pasta_base() / "linhas" / "reais")
     analisador.add_argument("--saida", type=Path, default=None)
+    analisador.add_argument("--colar", type=float, default=0.0,
+                            help="a chance de a linha levar recortes reais nas figurinas e nos sinais")
+    analisador.add_argument("--parte-dos-glifos", choices=("treino", "validacao"), default="treino")
     args = analisador.parse_args(argv)
     letras = ln.ler_conjunto(args.reais)["alfabeto"]
     arquivos = sorted(p for pasta in args.pdfs for p in pasta.glob("*.pdf"))
     prosa = linhas_de_prosa(arquivos, letras, semente=args.semente)
     usados = sorted(p.name for p in arquivos if not pdf_proibido(p.name))
-    imagens, registros = gerar(args.n, prosa, args.semente, lambda k: print(f"{k} linhas", flush=True))
+    colagem = None
+    if args.colar > 0:
+        colagem = Colagem(banco_do_pacote(args.parte_dos_glifos), random.Random(f"colagem-{args.semente}"), args.colar)
+    imagens, registros = gerar(args.n, prosa, args.semente, lambda k: print(f"{k} linhas", flush=True), colagem)
     fora = sorted({c for r in registros for c in r["texto"]} - set(letras))
-    saida = args.saida or ln.pasta_base() / "linhas" / "sinteticas" / str(args.semente)
+    saida = args.saida or ln.pasta_base() / "linhas" / ("sinteticas_coladas" if colagem else "sinteticas") / str(args.semente)
     extra = {"origem": "sintético", "semente": args.semente, "alfabeto": letras, "linhas_de_prosa": len(prosa),
              "pdfs_usados": len(usados), "pdfs_proibidos": sorted(p.name for p in arquivos if pdf_proibido(p.name)),
              "caracteres_fora_do_alfabeto": fora}
+    if colagem:
+        extra["colagem"] = {"chance": args.colar, "parte": args.parte_dos_glifos, **colagem.banco.resumo()}
     ln.gravar_conjunto(saida, imagens, registros, extra)
     print(json.dumps({k: v for k, v in extra.items() if k not in ("alfabeto",)}, ensure_ascii=False))
     return 0

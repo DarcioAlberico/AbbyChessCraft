@@ -1,0 +1,435 @@
+{
+ "data": "2026-12-19",
+ "item": "KL-1, glifos do treino colados no sintético",
+ "provas": {
+  "fonte": {
+   "parte": "fonte do Windows"
+  },
+  "estilos_do_treino": {
+   "chance": 1.0,
+   "parte": "treino",
+   "estilos": 9,
+   "por_classe": {
+    "±": {
+     "recortes": 334,
+     "grupos": 7
+    },
+    "↑": {
+     "recortes": 104,
+     "grupos": 4
+    },
+    "→": {
+     "recortes": 155,
+     "grupos": 6
+    },
+    "⇄": {
+     "recortes": 168,
+     "grupos": 4
+    },
+    "⇗": {
+     "recortes": 11,
+     "grupos": 3
+    },
+    "∓": {
+     "recortes": 214,
+     "grupos": 8
+    },
+    "∞": {
+     "recortes": 282,
+     "grupos": 7
+    },
+    "⌓": {
+     "recortes": 63,
+     "grupos": 6
+    },
+    "□": {
+     "recortes": 3,
+     "grupos": 3
+    },
+    "△": {
+     "recortes": 7,
+     "grupos": 4
+    },
+    "▼": {
+     "recortes": 5,
+     "grupos": 2
+    },
+    "♔": {
+     "recortes": 928,
+     "grupos": 13
+    },
+    "♕": {
+     "recortes": 1106,
+     "grupos": 13
+    },
+    "♖": {
+     "recortes": 1264,
+     "grupos": 14
+    },
+    "♗": {
+     "recortes": 999,
+     "grupos": 12
+    },
+    "♘": {
+     "recortes": 795,
+     "grupos": 11
+    },
+    "♙": {
+     "recortes": 45,
+     "grupos": 5
+    },
+    "✕": {
+     "recortes": 30,
+     "grupos": 2
+    },
+    "✝": {
+     "recortes": 297,
+     "grupos": 10
+    },
+    "⩱": {
+     "recortes": 319,
+     "grupos": 8
+    },
+    "⩲": {
+     "recortes": 340,
+     "grupos": 10
+    },
+    "⬄": {
+     "recortes": 42,
+     "grupos": 4
+    },
+    "⯹": {
+     "recortes": 37,
+     "grupos": 1
+    }
+   }
+  },
+  "estilos_guardados": {
+   "chance": 1.0,
+   "parte": "validacao",
+   "estilos": 1,
+   "por_classe": {
+    "±": {
+     "recortes": 25,
+     "grupos": 1
+    },
+    "∓": {
+     "recortes": 11,
+     "grupos": 1
+    },
+    "⌓": {
+     "recortes": 12,
+     "grupos": 1
+    },
+    "△": {
+     "recortes": 4,
+     "grupos": 1
+    },
+    "♔": {
+     "recortes": 152,
+     "grupos": 2
+    },
+    "♕": {
+     "recortes": 150,
+     "grupos": 1
+    },
+    "♖": {
+     "recortes": 150,
+     "grupos": 1
+    },
+    "♗": {
+     "recortes": 155,
+     "grupos": 2
+    },
+    "♘": {
+     "recortes": 161,
+     "grupos": 4
+    },
+    "♙": {
+     "recortes": 10,
+     "grupos": 1
+    },
+    "✝": {
+     "recortes": 1,
+     "grupos": 1
+    },
+    "⩱": {
+     "recortes": 10,
+     "grupos": 1
+    },
+    "⩲": {
+     "recortes": 38,
+     "grupos": 1
+    },
+    "⬄": {
+     "recortes": 18,
+     "grupos": 1
+    }
+   }
+  }
+ },
+ "medidas": [
+  {
+   "modelo": "kc8-previa-leve",
+   "onnx_sha256": "7b2d969cbe7f5fd4",
+   "prova": "fonte",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 689,
+   "cer_fora": 0.00109,
+   "cer_fora_sem_espacos": 0.00114,
+   "pecas": 1882,
+   "pecas_certas": 1880
+  },
+  {
+   "modelo": "kc8-previa-leve",
+   "onnx_sha256": "7b2d969cbe7f5fd4",
+   "prova": "estilos_do_treino",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 647,
+   "cer_fora": 0.00407,
+   "cer_fora_sem_espacos": 0.00484,
+   "pecas": 1882,
+   "pecas_certas": 1813
+  },
+  {
+   "modelo": "kc8-previa-leve",
+   "onnx_sha256": "7b2d969cbe7f5fd4",
+   "prova": "estilos_guardados",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 679,
+   "cer_fora": 0.00168,
+   "cer_fora_sem_espacos": 0.00181,
+   "pecas": 1882,
+   "pecas_certas": 1864
+  },
+  {
+   "modelo": "kc8-marcador-leve",
+   "onnx_sha256": "d195632100eb5574",
+   "prova": "fonte",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 670,
+   "cer_fora": 0.00244,
+   "cer_fora_sem_espacos": 0.00276,
+   "pecas": 1882,
+   "pecas_certas": 1870,
+   "diferenca_do_primeiro_ic95": [
+    0.00064,
+    0.00215
+   ]
+  },
+  {
+   "modelo": "kc8-marcador-leve",
+   "onnx_sha256": "d195632100eb5574",
+   "prova": "fonte",
+   "marcador": true,
+   "linhas": 698,
+   "linhas_exatas_fora": 682,
+   "cer_fora": 0.00157,
+   "cer_fora_sem_espacos": 0.00175,
+   "diferenca_do_primeiro_ic95": [
+    -0.00011,
+    0.00106
+   ]
+  },
+  {
+   "modelo": "kc8-marcador-leve",
+   "onnx_sha256": "d195632100eb5574",
+   "prova": "estilos_do_treino",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 628,
+   "cer_fora": 0.00537,
+   "cer_fora_sem_espacos": 0.00645,
+   "pecas": 1882,
+   "pecas_certas": 1750,
+   "diferenca_do_primeiro_ic95": [
+    -5e-05,
+    0.00274
+   ]
+  },
+  {
+   "modelo": "kc8-marcador-leve",
+   "onnx_sha256": "d195632100eb5574",
+   "prova": "estilos_do_treino",
+   "marcador": true,
+   "linhas": 698,
+   "linhas_exatas_fora": 673,
+   "cer_fora": 0.00212,
+   "cer_fora_sem_espacos": 0.00155,
+   "diferenca_do_primeiro_ic95": [
+    -0.0032,
+    -0.00078
+   ]
+  },
+  {
+   "modelo": "kc8-marcador-leve",
+   "onnx_sha256": "d195632100eb5574",
+   "prova": "estilos_guardados",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 652,
+   "cer_fora": 0.00353,
+   "cer_fora_sem_espacos": 0.00417,
+   "pecas": 1882,
+   "pecas_certas": 1775,
+   "diferenca_do_primeiro_ic95": [
+    0.00095,
+    0.0028
+   ]
+  },
+  {
+   "modelo": "kc8-marcador-leve",
+   "onnx_sha256": "d195632100eb5574",
+   "prova": "estilos_guardados",
+   "marcador": true,
+   "linhas": 698,
+   "linhas_exatas_fora": 672,
+   "cer_fora": 0.00228,
+   "cer_fora_sem_espacos": 0.00141,
+   "diferenca_do_primeiro_ic95": [
+    -0.00021,
+    0.00139
+   ]
+  },
+  {
+   "modelo": "kc8-colada-leve",
+   "onnx_sha256": "cf3fb0032f7b0c56",
+   "prova": "fonte",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 687,
+   "cer_fora": 0.00087,
+   "cer_fora_sem_espacos": 0.00094,
+   "pecas": 1882,
+   "pecas_certas": 1875,
+   "diferenca_do_primeiro_ic95": [
+    -0.00082,
+    0.00028
+   ]
+  },
+  {
+   "modelo": "kc8-colada-leve",
+   "onnx_sha256": "cf3fb0032f7b0c56",
+   "prova": "fonte",
+   "marcador": true,
+   "linhas": 698,
+   "linhas_exatas_fora": 685,
+   "cer_fora": 0.00098,
+   "cer_fora_sem_espacos": 0.00101,
+   "diferenca_do_primeiro_ic95": [
+    -0.00072,
+    0.00049
+   ]
+  },
+  {
+   "modelo": "kc8-colada-leve",
+   "onnx_sha256": "cf3fb0032f7b0c56",
+   "prova": "estilos_do_treino",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 688,
+   "cer_fora": 0.00081,
+   "cer_fora_sem_espacos": 0.00081,
+   "pecas": 1882,
+   "pecas_certas": 1882,
+   "diferenca_do_primeiro_ic95": [
+    -0.00445,
+    -0.00213
+   ]
+  },
+  {
+   "modelo": "kc8-colada-leve",
+   "onnx_sha256": "cf3fb0032f7b0c56",
+   "prova": "estilos_do_treino",
+   "marcador": true,
+   "linhas": 698,
+   "linhas_exatas_fora": 690,
+   "cer_fora": 0.0006,
+   "cer_fora_sem_espacos": 0.0006,
+   "diferenca_do_primeiro_ic95": [
+    -0.00474,
+    -0.00231
+   ]
+  },
+  {
+   "modelo": "kc8-colada-leve",
+   "onnx_sha256": "cf3fb0032f7b0c56",
+   "prova": "estilos_guardados",
+   "marcador": false,
+   "linhas": 698,
+   "linhas_exatas_fora": 688,
+   "cer_fora": 0.00076,
+   "cer_fora_sem_espacos": 0.00087,
+   "pecas": 1882,
+   "pecas_certas": 1881,
+   "diferenca_do_primeiro_ic95": [
+    -0.00169,
+    -0.00022
+   ]
+  },
+  {
+   "modelo": "kc8-colada-leve",
+   "onnx_sha256": "cf3fb0032f7b0c56",
+   "prova": "estilos_guardados",
+   "marcador": true,
+   "linhas": 698,
+   "linhas_exatas_fora": 687,
+   "cer_fora": 0.00081,
+   "cer_fora_sem_espacos": 0.00094,
+   "diferenca_do_primeiro_ic95": [
+    -0.00156,
+    -0.00022
+   ]
+  }
+ ],
+ "treino": {
+  "modelo": "kc8-colada-leve",
+  "chance_de_colar": 0.7,
+  "chance_do_marcador": 0.7,
+  "glifos_com_caixa": 60344,
+  "melhor": {
+   "epoca": 8,
+   "cer": 0.00617,
+   "cer_sem_marcador": 0.0061,
+   "cer_marcada": 0.00625
+  }
+ },
+ "validacao_interna": {
+  "sem_marcador": {
+   "tokens_disputados": 1006,
+   "crnn": {
+    "n": 1006,
+    "certas": 1006
+   },
+   "tesseract": {
+    "n": 1006,
+    "certas": 1002
+   },
+   "linhas_com_xadrez": {
+    "n": 22,
+    "cer_crnn_fora_do_xadrez": 0.00231,
+    "linha_exata_fora_do_xadrez": 21
+   }
+  },
+  "marcada": {
+   "tokens_disputados": 1006,
+   "crnn": {
+    "n": 1006,
+    "certas": 1006
+   },
+   "tesseract": {
+    "n": 1006,
+    "certas": 1004
+   },
+   "linhas_com_xadrez": {
+    "n": 22,
+    "cer_crnn_fora_do_xadrez": 0.00463,
+    "linha_exata_fora_do_xadrez": 20
+   }
+  }
+ }
+}

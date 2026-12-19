@@ -180,7 +180,7 @@ def resumir(casos, tempos_pior, tempos_linha):
 def main(argv=None) -> int:
     base = ln.pasta_base()
     analisador = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    analisador.add_argument("--modelo", type=Path, default=base / "modelos" / "kc8-previa-leve")
+    analisador.add_argument("--modelo", type=Path, default=ln.modelo_padrao())
     analisador.add_argument("--reais", type=Path, default=base / "linhas" / "reais")
     analisador.add_argument("--correcoes", type=Path, default=base / "linhas" / "correcoes_validacao.json")
     analisador.add_argument("--origem", type=Path, default=base / "training_data" / "training_data_linhas",

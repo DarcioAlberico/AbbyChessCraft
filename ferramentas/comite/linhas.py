@@ -54,10 +54,16 @@ ALTURA = 48
 LARGURA_MAXIMA = 1280
 PAGINAS_DO_LIVRO_DE_FINAIS = frozenset({10, 11, 12, 121, 122, 450, *range(600, 611)})
 PAGINAS_DE_VALIDACAO = frozenset({11, 122, 606})
+MODELO_PADRAO = "kc8-colada-leve"
 
 
 def pasta_base() -> Path:
     return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "AbbyChessCraft" / "comite"
+
+
+def modelo_padrao() -> Path:
+    """A CRNN de linha que as ferramentas usam sem `--modelo`."""
+    return pasta_base() / "modelos" / MODELO_PADRAO
 
 
 def pagina_do_nome(nome: str) -> int:

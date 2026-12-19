@@ -8,14 +8,14 @@ Roda no `.venv-treino` (precisa do `onnxruntime`):
 As linhas reais (`linhas.py`) não trazem a caixa de cada caractere. Para pôr o marcador no lugar
 das figurinas e dos sinais (`abbychess.comite.marcador`) no treino, a caixa sai assim:
 
-1. a CRNN da prévia lê a linha, e o **alinhamento forçado** do CTC (`ctc.alinhamento`) diz em
+1. a CRNN de linha lê a linha, e o **alinhamento forçado** do CTC (`ctc.alinhamento`) diz em
    que passos cada caractere do gabarito foi escrito; o centro deles é a coluna do caractere;
 2. a tinta (Otsu) é partida em componentes conexos. Os do glifo são os que têm o centro entre o
    meio do caminho até o caractere anterior e até o seguinte, e que tocam a faixa do meio da
    linha (as pontas das linhas vizinhas, em cima e embaixo, não tocam);
 3. a caixa é a união deles. Glifo sem componente fica sem caixa, e o treino não o marca.
 
-A CRNN da prévia viu as linhas de treino, e por isso as alinha bem; as de validação ela não viu.
+A CRNN viu as linhas de treino, e por isso as alinha bem; as de validação ela não viu.
 `--folha` grava as linhas com as caixas desenhadas, para conferir a olho (fica fora do git: é
 imagem de livro).
 
@@ -104,7 +104,7 @@ def folha(imagens: Sequence[np.ndarray], caixas: Sequence[List[List[int]]], dest
 def main(argv=None) -> int:
     base = ln.pasta_base()
     analisador = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    analisador.add_argument("--modelo", type=Path, default=base / "modelos" / "kc8-previa-leve")
+    analisador.add_argument("--modelo", type=Path, default=ln.modelo_padrao())
     analisador.add_argument("--reais", type=Path, default=base / "linhas" / "reais")
     analisador.add_argument("--folha", type=Path, default=None)
     args = analisador.parse_args(argv)

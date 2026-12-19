@@ -172,10 +172,14 @@ com a CRNN anterior, mais os componentes conexos da imagem: entra o componente c
 entre os pontos médios das colunas vizinhas e que toca a faixa do meio da linha. Foram 640
 glifos em 194 linhas, nenhum sem caixa e nenhuma linha sem alinhamento; a folha de conferência
 ficou fora do git. Numa linha, a imagem tem um `♗` que a verdade não traz: é caso para a grade.
-**Oito caixas estão erradas** (visto em 19/12), todas de `♗` que encosta no `x` seguinte (`♗xd7`), em
+**Oito caixas saíram erradas** (visto em 19/12), todas de `♗` que encosta no `x` seguinte (`♗xd7`), em
 linhas de treino: 5 pegam também o `x`, e 3 só a cruz dentro do bispo. O `♗` e o `x` formam um
-componente só, e o centro dele cai perto do limite entre os dois. Os treinos com o marcador usaram
-essas caixas; a validação não tem nenhuma.
+componente só, e o centro dele cai perto do limite entre os dois. Corrigido no mesmo dia: o componente
+que contém os dois centros, e em que a tinta afina entre eles (até 1/12 da altura), é cortado na coluna
+mais fina. As 8 ficaram certas, conferidas a olho, as outras 632 não mudaram, e os dois modelos agora dão
+as mesmas 640 caixas. O `xadrez.json` foi refeito, e o antigo ficou ao lado (`xadrez.antes-do-corte.json`).
+Os treinos com o marcador (`kc8-marcador-leve` e `kc8-colada-leve`) usaram as caixas antigas; a validação
+não tinha nenhuma das erradas, então as medidas valem.
 
 **O treino.** Cada glifo com caixa vira o marcador com chance de 0,7, sorteado a cada exemplo.
 Assim a rede aprende as duas formas: no app, o glifo que não for verde continua chegando a ela.
@@ -262,7 +266,7 @@ se refazem. Quem decide é a Seleção.
 `medir_combinacoes.py` usam o `kc8-colada-leve` quando não recebem `--modelo`; o nome fica num lugar
 só, `MODELO_PADRAO` em `linhas.py`. Com ele, os 1.006 tokens disputados continuam certos, e 639 das 640
 caixas das linhas reais saem iguais. A que muda é uma das oito erradas: antes pegava o `x`, agora pega
-só a cruz do bispo. O `xadrez.json` do pacote não foi refeito. No app nada muda: ele ainda não usa
+só a cruz do bispo (corrigidas depois, ver a seção do marcador). No app nada muda: ele ainda não usa
 leitor de linha (KC9).
 
 **A saída 127.** O treino grava tudo, escreve o resumo e só então o processo sai com 127, em vez
@@ -326,7 +330,7 @@ LSTM (32-64-128, 4 dilatações) leu em 4,35 ms; não foi treinada. Os detalhes 
 
 - [x] Colar as figurinas e os sinais do treino no sintético (KL-1). As letras continuam nas fontes.
 - [x] O marcador no lugar do glifo de xadrez (§8.1), treinado e medido. Falta ligá-lo ao voto verde no app.
-- [ ] Separar o `♗` do `x` quando se tocam, nas caixas das linhas reais (8 de 640).
+- [x] Separar o `♗` do `x` quando se tocam, nas caixas das linhas reais (8 de 640). O próximo treino já as usa.
 - [ ] Conferir a verdade das linhas na grade (o ruído passa para a rede), refazer o pacote e retreinar.
 - [ ] Pontuar as combinações do comitê nos dois leitores (KG-3, passo 1). Isso espera o voto da KC7.
 - [ ] CA-KL1.1 a 1.3 e CA-KL2.1, na Seleção.

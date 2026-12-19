@@ -129,6 +129,35 @@ def test_a_caixa_do_glifo_pelas_colunas_do_alinhamento():
     assert cx.caixas_da_linha(imagem, [10.0, 44.0, 80.0], "ab♔")[0][1:] == [75, 20, 85, 36]
 
 
+def _encostados(ponte):
+    """Um glifo (10 a 30) e uma letra (34 a 50) ligados por uma ponte de `ponte` px de altura."""
+    imagem = np.full((48, 80), 255, np.uint8)
+    imagem[12:36, 10:30] = 0
+    imagem[20:36, 34:50] = 0
+    imagem[36 - ponte:36, 30:34] = 0
+    return imagem
+
+
+@pytest.mark.parametrize("colunas", [[20.0, 42.0], [16.0, 42.0], [20.0, 36.0]])
+def test_o_glifo_encostado_na_letra_e_separado(colunas):
+    (_k, x0, y0, x1, y1), = cx.caixas_da_linha(_encostados(2), colunas, "♗x")
+    assert (x0, y0, y1) == (10, 12, 36) and 30 <= x1 <= 34
+
+
+def test_a_letra_antes_do_glifo_tambem_e_separada():
+    (_k, x0, _y0, x1, _y1), = cx.caixas_da_linha(_encostados(2)[:, ::-1].copy(), [38.0, 60.0], "x♗")
+    assert x1 == 70 and 46 <= x0 <= 50
+
+
+def test_nao_corta_a_peca_inteira():
+    # a ligação grossa não é encosto: o desenho fica inteiro
+    assert len(cx.componentes(_encostados(16), [(20.0, 42.0)])) == 1
+    # a coluna do vizinho cai na borda da peça (o CTC adianta o pico): a caixa é a da peça
+    imagem = np.full((48, 60), 255, np.uint8)
+    imagem[12:36, 20:24] = imagem[12:36, 36:40] = imagem[34:36, 20:40] = 0
+    assert cx.caixas_da_linha(imagem, [21.0, 32.0], ".♖") == [[1, 20, 12, 40, 36]]
+
+
 def test_as_colunas_pelo_alinhamento_forcado():
     logp = np.log(np.full((12, 4), 0.01))
     for t, c in enumerate([1, 1, 0, 0, 2, 2, 0, 0, 0, 3, 3, 0]):

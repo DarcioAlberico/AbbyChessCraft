@@ -10,7 +10,9 @@ das figurinas e dos sinais (`abbychess.comite.marcador`) no treino, a caixa sai 
 
 1. a CRNN de linha lê a linha, e o **alinhamento forçado** do CTC (`ctc.alinhamento`) diz em
    que passos cada caractere do gabarito foi escrito; o centro deles é a coluna do caractere;
-2. a tinta (Otsu) é partida em componentes conexos. Os do glifo são os que têm o centro entre o
+2. a tinta (Otsu) é partida em componentes conexos. O glifo que encosta no caractere vizinho
+   (`♗x`) vem num componente só com ele, que é cortado na coluna mais fina entre os dois centros.
+   Os do glifo são os que têm o centro entre o
    meio do caminho até o caractere anterior e até o seguinte, e que tocam a faixa do meio da
    linha (as pontas das linhas vizinhas, em cima e embaixo, não tocam);
 3. a caixa é a união deles. Glifo sem componente fica sem caixa, e o treino não o marca.
@@ -30,7 +32,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -46,6 +48,8 @@ from abbychess.comite import marcador as mc  # noqa: E402
 
 PASSO = 4
 FAIXA = (0.3, 0.75)
+DENTRO = 1 / 16     # quanto o centro tem de entrar no componente para ele ser dos dois caracteres
+FINA = 1 / 12       # a altura máxima da tinta na coluna do corte (as duas são frações da altura)
 
 
 def centros(logp: np.ndarray, texto: str, alfabeto: str) -> Optional[List[float]]:
@@ -60,9 +64,38 @@ def centros(logp: np.ndarray, texto: str, alfabeto: str) -> Optional[List[float]
     return [PASSO * (a + b + 1) / 2 for a, b in passos]
 
 
-def componentes(imagem: np.ndarray) -> np.ndarray:
-    """(x0, y0, x1, y1, centro_x) de cada componente de tinta que toca a faixa do meio."""
+def vizinhos(colunas: Sequence[float], texto: str) -> List[Tuple[float, float]]:
+    """Os centros de cada par (glifo de xadrez, caractere vizinho que não é espaço)."""
+    glifos = set(mc.posicoes_de_xadrez(texto))
+    return [(colunas[k], colunas[k + 1]) for k in range(len(texto) - 1)
+            if (k in glifos or k + 1 in glifos) and " " not in texto[k:k + 2]]
+
+
+def separar(tinta: np.ndarray, pares: Sequence[Tuple[float, float]]) -> np.ndarray:
+    """A tinta com um corte de uma coluna em cada componente que junta os dois caracteres de um par.
+
+    Só corta se os dois centros entram no componente e se a tinta afina entre eles; a coluna do
+    CTC que cai na borda da própria peça não é encosto."""
+    altura = tinta.shape[0]
+    _n, rotulos, caixas, _centroides = cv2.connectedComponentsWithStats(tinta, connectivity=8)
+    saida = tinta.copy()
+    for a, b in pares:
+        for q, (x, _y, w, _h, _area) in enumerate(caixas):
+            if q == 0 or a - x < DENTRO * altura or x + w - b < DENTRO * altura:
+                continue
+            por_coluna = (rotulos[:, int(a):int(b) + 1] == q).sum(axis=0)
+            corte = int(np.argmin(por_coluna))
+            if por_coluna[corte] <= FINA * altura:
+                coluna = int(a) + corte
+                saida[rotulos[:, coluna] == q, coluna] = 0
+    return saida
+
+
+def componentes(imagem: np.ndarray, pares: Sequence[Tuple[float, float]] = ()) -> np.ndarray:
+    """(x0, y0, x1, y1, centro_x) de cada componente de tinta que toca a faixa do meio, com os
+    pares de caracteres encostados já separados."""
     _limiar, tinta = cv2.threshold(imagem, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+    tinta = separar(tinta, pares)
     n, _rotulos, caixas, centroides = cv2.connectedComponentsWithStats(tinta, connectivity=8)
     altura = imagem.shape[0]
     cima, baixo = FAIXA[0] * altura, FAIXA[1] * altura
@@ -73,7 +106,7 @@ def componentes(imagem: np.ndarray) -> np.ndarray:
 
 def caixas_da_linha(imagem: np.ndarray, colunas: Sequence[float], texto: str) -> List[List[int]]:
     """`[posição, x0, y0, x1, y1]` de cada glifo de xadrez que tem componente."""
-    pedacos = componentes(imagem)
+    pedacos = componentes(imagem, vizinhos(colunas, texto))
     saida = []
     for k in mc.posicoes_de_xadrez(texto):
         esquerda = (colunas[k - 1] + colunas[k]) / 2 if k else -1.0

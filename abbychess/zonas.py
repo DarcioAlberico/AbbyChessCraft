@@ -609,7 +609,80 @@ def depois_de_ler(zonas: Sequence[Zona], boxes: Sequence[BoxEntry], tabuleiros: 
     lidos = [b for b in boxes if b.char]
     if not lidos:
         return []
-    return vincular_legendas(automaticas(lidos, tabuleiros, largura, altura), diagramas)
+    zonas = com_os_sem_leitura(automaticas(lidos, tabuleiros, largura, altura), boxes,
+                               largura, altura)
+    return vincular_legendas(zonas, diagramas)
+
+
+#: O glifo sem leitura encostado numa área de texto automática entra nela: a até esta
+#: distância, em alturas de letra, de um lado da área, e só com tamanho de letra (até esta
+#: altura, e até 1,5 vez isso de largura, que é o par colado, o "es").
+ALCANCE_DO_SEM_LEITURA = 1.0
+TAMANHO_DO_SEM_LEITURA = 2.0
+
+
+def com_os_sem_leitura(zonas: Sequence[Zona], boxes: Sequence[BoxEntry],
+                       largura: int, altura: int) -> List[Zona]:
+    """As áreas automáticas da página lida esticadas até o glifo sem leitura encostado nelas.
+
+    **As áreas são desenhadas pelos glifos lidos**, porque é o texto lido que diz se a área é
+    título, legenda ou nota, e com os sem leitura junto o desenho muda: eles ligam blocos
+    vizinhos (o título funde com o parágrafo) e mudam a régua do título. Medido em 650
+    páginas de 6 projetos, desenhar com todos os boxes mudava o número de títulos em 31
+    delas (no Odds & Ends p. 116, de 19 para 9).
+
+    **Mas o glifo sem leitura na ponta da linha ficava de fora**, e a releitura com as áreas
+    gravadas só aceita o glifo com o centro numa área: ele sumia. No Aagaard (*A Matter of
+    Endgame Technique*, p. 10) era o "es" de "themes" e o "k" de "book" dos títulos; nas 650
+    páginas, 295 glifos do tamanho de letra. Esticada aqui, a área os cobre (sobram 81, os
+    soltos longe de toda área, como o número de um diagrama), sem nascer área nova, sem
+    fundir duas e sem mudar função nenhuma.
+
+    O glifo precisa estar encostado na área **como ela saiu**, e não na já esticada: senão a
+    área anda de glifo em glifo pelas casas hachuradas de um diagrama não reconhecido (no
+    Grau p. 156, um título engolia a fileira). E a área não estica para encostar noutra."""
+    lidos = [b for b in boxes if b.char]
+    if not lidos:
+        return list(zonas)
+    escala = median(b.y2 - b.y1 for b in lidos)
+    alcance = ALCANCE_DO_SEM_LEITURA * escala
+    maximo = TAMANHO_DO_SEM_LEITURA * escala
+    folga = max(2, int(round(escala * FOLGA_DO_BLOCO)))
+    originais = list(zonas)
+    saida = list(zonas)
+    for b in boxes:
+        if (b.char or b.y2 - b.y1 > maximo or b.x2 - b.x1 > 1.5 * maximo
+                or any(z.contem_o_centro(b) for z in saida)):
+            continue
+        perto = [(_vao(z.x1, z.x2, b.x1, b.x2) + _vao(z.y1, z.y2, b.y1, b.y2), i)
+                 for i, z in enumerate(originais) if z.tipo == TEXTO and _encostado(z, b, alcance)]
+        if not perto:
+            continue
+        _distancia, i = min(perto)
+        z = saida[i]
+        nova = replace(z, x1=max(0, min(z.x1, b.x1 - folga)), y1=max(0, min(z.y1, b.y1 - folga)),
+                       x2=min(largura, max(z.x2, b.x2 + folga)),
+                       y2=min(altura, max(z.y2, b.y2 + folga)))
+        if any(k != i and _tocam(nova, o) and not _tocam(z, o) for k, o in enumerate(saida)):
+            continue
+        saida[i] = nova
+    return saida
+
+
+def _vao(a1: float, a2: float, b1: float, b2: float) -> float:
+    """O vão entre dois intervalos; 0 quando se tocam ou se sobrepõem."""
+    return max(0, max(a1, b1) - min(a2, b2))
+
+
+def _encostado(zona: Zona, box: BoxEntry, alcance: float) -> bool:
+    """O box encostado num lado da área: dentro da faixa dela num eixo, e a até `alcance`
+    no outro."""
+    vx, vy = _vao(zona.x1, zona.x2, box.x1, box.x2), _vao(zona.y1, zona.y2, box.y1, box.y2)
+    return (vy == 0 and vx <= alcance) or (vx == 0 and vy <= alcance)
+
+
+def _tocam(a: Zona, b: Zona) -> bool:
+    return _vao(a.x1, a.x2, b.x1, b.x2) == 0 and _vao(a.y1, a.y2, b.y1, b.y2) == 0
 
 
 def _continuacoes_da_legenda(zonas: List[Zona], boxes: Sequence[BoxEntry],

@@ -262,6 +262,20 @@ def _sobras(b: BoxEntry, marcados: List[BoxEntry], tinta: np.ndarray) -> List[Bo
     o escuro, e nele nenhuma das duas coisas vale."""
     if b.angulo or b.negativo:
         return []
+    sobras = []
+    for x1, x2 in _faixas_livres(b, marcados):
+        caixa = _caixa_da_tinta(tinta, x1, max(b.y1, 0), x2, b.y2)
+        if caixa is None:
+            continue
+        largura, altura = caixa[2] - caixa[0], caixa[3] - caixa[1]
+        if largura >= max(SOBRA_LARGURA_MINIMA, SOBRA_LARGURA_RELATIVA * altura):
+            sobras.append(replace(b, char="", x1=caixa[0], y1=caixa[1],
+                                  x2=caixa[2], y2=caixa[3]))
+    return sobras
+
+
+def _faixas_livres(b: BoxEntry, marcados: List[BoxEntry]) -> List[Tuple[int, int]]:
+    """Os intervalos de x do box `b` que nenhum marcado que o toca cobre."""
     cobertos = sorted((max(b.x1, m.x1), min(b.x2, m.x2)) for m in marcados
                       if min(b.x2, m.x2) > max(b.x1, m.x1) and min(b.y2, m.y2) > max(b.y1, m.y1))
     faixas, inicio = [], b.x1
@@ -271,20 +285,19 @@ def _sobras(b: BoxEntry, marcados: List[BoxEntry], tinta: np.ndarray) -> List[Bo
         inicio = max(inicio, x2)
     if inicio < b.x2:
         faixas.append((inicio, b.x2))
-    sobras = []
-    for x1, x2 in faixas:
-        recorte = tinta[max(b.y1, 0):max(b.y2, 0), max(x1, 0):max(x2, 0)]
-        x1, y1 = max(x1, 0), max(b.y1, 0)
-        linhas, colunas = np.nonzero(recorte.any(axis=1))[0], np.nonzero(recorte.any(axis=0))[0]
-        if not len(linhas):
-            continue
-        caixa = (x1 + int(colunas[0]), y1 + int(linhas[0]),
-                 x1 + int(colunas[-1]) + 1, y1 + int(linhas[-1]) + 1)
-        largura, altura = caixa[2] - caixa[0], caixa[3] - caixa[1]
-        if largura >= max(SOBRA_LARGURA_MINIMA, SOBRA_LARGURA_RELATIVA * altura):
-            sobras.append(replace(b, char="", x1=caixa[0], y1=caixa[1],
-                                  x2=caixa[2], y2=caixa[3]))
-    return sobras
+    return faixas
+
+
+def _caixa_da_tinta(tinta: np.ndarray, x1: int, y1: int, x2: int,
+                    y2: int) -> Optional[Tuple[int, int, int, int]]:
+    """A caixa justa da tinta no retângulo dado (cortado na borda da página), ou None."""
+    x1 = max(x1, 0)
+    recorte = tinta[y1:max(y2, 0), x1:max(x2, 0)]
+    linhas, colunas = np.nonzero(recorte.any(axis=1))[0], np.nonzero(recorte.any(axis=0))[0]
+    if not len(linhas):
+        return None
+    return (x1 + int(colunas[0]), y1 + int(linhas[0]),
+            x1 + int(colunas[-1]) + 1, y1 + int(linhas[-1]) + 1)
 
 
 def _centro_dentro(b: BoxEntry, quadro: BoxEntry) -> bool:

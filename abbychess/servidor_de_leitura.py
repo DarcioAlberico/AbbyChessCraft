@@ -146,7 +146,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     imagem = tb.apagar_reguas(imagem, [z.caixa for z in zonas if z.funcao == "tabela"])
     segmentada = zn.segmentar(imagem, zonas, leitor)
     if marcados:
-        segmentada.boxes = eb.manter_marcados(segmentada.boxes, marcados)
+        segmentada.boxes = eb.manter_marcados(segmentada.boxes, marcados, imagem)
     pg.ler_boxes(imagem, segmentada.boxes, leitor, progresso=progresso, cancelado=cancelado)
     if cancelado():
         raise Cancelado

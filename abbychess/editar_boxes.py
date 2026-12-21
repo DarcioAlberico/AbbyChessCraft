@@ -212,13 +212,20 @@ def a_manter_na_releitura(boxes, lida: bool) -> List[BoxEntry]:
             if not lida or b.entry.source == FONTE_MANUAL or b.revisado]
 
 
-def manter_marcados(segmentados: List[BoxEntry], marcados: List[BoxEntry]) -> List[BoxEntry]:
+def manter_marcados(segmentados: List[BoxEntry], marcados: List[BoxEntry],
+                    imagem: Optional[Image.Image] = None) -> List[BoxEntry]:
     """Os boxes da segmentação com os glifos marcados à mão no lugar dos de baixo.
 
     É o F5 (ou o lote) numa página em que o usuário marcou glifos antes de
     reconhecer: o quadro dele vale mais que o box que a segmentação achou ali.
     Sai o box segmentado cujo centro cai dentro de um marcado, ou que tem mais
     da metade da área dentro dele. O resto fica, em ordem de leitura.
+
+    **Com a `imagem`, o que o marcado não cobre do box que sai fica** (`_sobras`). O box
+    segmentado pode ser uma colagem de vários glifos, e o usuário ter marcado só alguns:
+    no título da p. 10 do *A Matter of Endgame Technique* (Aagaard), o "ryt" de
+    "everything" sai da segmentação como "ry" e "t", com o "y" e o "t" marcados à mão. O
+    centro do "ry" cai no "y", o box saía inteiro e o "r" sumia da releitura.
     """
     def coberto(b: BoxEntry) -> bool:
         area = max((b.x2 - b.x1) * (b.y2 - b.y1), 1)
@@ -230,8 +237,54 @@ def manter_marcados(segmentados: List[BoxEntry], marcados: List[BoxEntry]) -> Li
                 return True
         return False
 
-    return BoxService.sort_boxes_reading_order(
-        [b for b in segmentados if not coberto(b)] + list(marcados))
+    ficam = [b for b in segmentados if not coberto(b)]
+    if imagem is not None:
+        tinta = np.asarray(cinza(imagem)) < LIMIAR_DE_TINTA
+        for b in segmentados:
+            if coberto(b):
+                ficam.extend(_sobras(b, marcados, tinta))
+    return BoxService.sort_boxes_reading_order(ficam + list(marcados))
+
+
+#: O pixel mais escuro que isto é tinta, para recortar a sobra (`_sobras`).
+LIMIAR_DE_TINTA = 128
+#: A sobra é glifo se a tinta dela tiver ao menos esta largura, em pixels e em fração da
+#: altura dela: a lasca de um glifo que o quadro marcado deixou de fora por um ou dois
+#: pixels não é.
+SOBRA_LARGURA_MINIMA, SOBRA_LARGURA_RELATIVA = 4, 0.2
+
+
+def _sobras(b: BoxEntry, marcados: List[BoxEntry], tinta: np.ndarray) -> List[BoxEntry]:
+    """As faixas do box `b` que nenhum marcado cobre na horizontal, cada uma recortada à
+    tinta, que têm largura de glifo. Herdam do `b` o resto (ângulo, moldura).
+
+    Box deitado ou em negativo não dá sobra: as faixas correm na horizontal e a tinta é
+    o escuro, e nele nenhuma das duas coisas vale."""
+    if b.angulo or b.negativo:
+        return []
+    cobertos = sorted((max(b.x1, m.x1), min(b.x2, m.x2)) for m in marcados
+                      if min(b.x2, m.x2) > max(b.x1, m.x1) and min(b.y2, m.y2) > max(b.y1, m.y1))
+    faixas, inicio = [], b.x1
+    for x1, x2 in cobertos:
+        if x1 > inicio:
+            faixas.append((inicio, x1))
+        inicio = max(inicio, x2)
+    if inicio < b.x2:
+        faixas.append((inicio, b.x2))
+    sobras = []
+    for x1, x2 in faixas:
+        recorte = tinta[max(b.y1, 0):max(b.y2, 0), max(x1, 0):max(x2, 0)]
+        x1, y1 = max(x1, 0), max(b.y1, 0)
+        linhas, colunas = np.nonzero(recorte.any(axis=1))[0], np.nonzero(recorte.any(axis=0))[0]
+        if not len(linhas):
+            continue
+        caixa = (x1 + int(colunas[0]), y1 + int(linhas[0]),
+                 x1 + int(colunas[-1]) + 1, y1 + int(linhas[-1]) + 1)
+        largura, altura = caixa[2] - caixa[0], caixa[3] - caixa[1]
+        if largura >= max(SOBRA_LARGURA_MINIMA, SOBRA_LARGURA_RELATIVA * altura):
+            sobras.append(replace(b, char="", x1=caixa[0], y1=caixa[1],
+                                  x2=caixa[2], y2=caixa[3]))
+    return sobras
 
 
 def _centro_dentro(b: BoxEntry, quadro: BoxEntry) -> bool:

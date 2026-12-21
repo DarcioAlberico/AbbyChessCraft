@@ -835,3 +835,63 @@ def test_as_linhas_que_so_se_encostam_na_horizontal_sao_dois_blocos():
                               escala=10)) == 2
     assert len(zn.automaticas(de_cima + _boxes_de("klmno", 263, 115), [], 2000, 1000,
                               escala=10)) == 1
+
+
+# ----------------------------------------------------------------------
+# O glifo sem leitura na ponta da área (Aagaard, A Matter of Endgame Technique, p. 10)
+# ----------------------------------------------------------------------
+
+def _titulo_e_corpo():
+    """Um título de letras de 32 px ("CAPITULO", de x 300 a 490) sobre um corpo de texto."""
+    titulo = _linha_de_boxes("CAPITULO", 300, 100, passo=24, altura=32)
+    corpo = [b for y in range(300, 700, 30) for b in _linha_de_boxes("texto corrido aqui", 100, y)]
+    return titulo, corpo
+
+
+def _centro_em_alguma(zonas, box):
+    return any(z.contem_o_centro(box) for z in zonas)
+
+
+def test_o_glifo_sem_leitura_na_ponta_do_titulo_fica_na_area():
+    """O "es" de "themes": o par colado que ninguém leu, logo depois da última letra lida.
+    A área era desenhada só pelos lidos, terminava antes dele, e a releitura com as áreas
+    gravadas o perdia."""
+    titulo, corpo = _titulo_e_corpo()
+    colado = BoxEntry("", 492, 100, 530, 132)
+
+    zonas = zn.depois_de_ler([], titulo + [colado] + corpo, [], [], 1000, 1400)
+
+    assert _centro_em_alguma(zonas, colado)
+    sem = zn.depois_de_ler([], titulo + corpo, [], [], 1000, 1400)
+    assert [z.funcao for z in zonas] == [z.funcao for z in sem]   # nenhuma função muda
+
+
+def test_o_sem_leitura_solto_longe_de_toda_area_nao_estica_nada():
+    titulo, corpo = _titulo_e_corpo()
+    solto = BoxEntry("", 850, 1200, 866, 1216)
+
+    zonas = zn.depois_de_ler([], titulo + [solto] + corpo, [], [], 1000, 1400)
+
+    assert not _centro_em_alguma(zonas, solto)
+    assert zonas == zn.depois_de_ler([], titulo + corpo, [], [], 1000, 1400)
+
+
+def test_a_area_nao_anda_de_glifo_em_glifo():
+    """Só o glifo encostado na área como ela saiu: senão ela atravessa, casa a casa, a
+    fileira hachurada de um diagrama não reconhecido (Grau, p. 156)."""
+    titulo, corpo = _titulo_e_corpo()
+    fileira = [BoxEntry("", 492 + 30 * k, 100, 520 + 30 * k, 132) for k in range(6)]
+
+    zonas = zn.depois_de_ler([], titulo + fileira + corpo, [], [], 1000, 1400)
+
+    assert _centro_em_alguma(zonas, fileira[0])
+    assert not any(_centro_em_alguma(zonas, b) for b in fileira[2:])
+
+
+def test_a_figura_sem_leitura_encostada_nao_entra_na_area():
+    titulo, corpo = _titulo_e_corpo()
+    figura = BoxEntry("", 492, 90, 700, 250)                # bem maior que uma letra
+
+    zonas = zn.depois_de_ler([], titulo + [figura] + corpo, [], [], 1000, 1400)
+
+    assert not _centro_em_alguma(zonas, figura)

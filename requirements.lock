@@ -27,7 +27,7 @@ packaging==26.4
 pillow==12.0.0
 pluggy==1.7.0
 psutil==7.1.3
-pyboxeditor @ git+https://github.com/DarcioAlberico/PyBoxEditor_Tkinter@fafbda68458312a57d902257bad4fc36ba856aa1
+pyboxeditor @ git+https://github.com/DarcioAlberico/PyBoxEditor_Tkinter@246e0744741f3db0405edb7d84b2020c15763c0b
 PyMuPDF==1.26.6
 PySide6==6.11.1
 PySide6_Addons==6.11.1

@@ -1,0 +1,14 @@
+# V1 (SPEC-ocr-comite, KV-1): a SimpleCNN de hoje, retreinada com a receita do NeuralTrainer do
+# core, mudando só a partição (KT-2): a diferença para o modelo de hoje mede o vazamento.
+votante: v1
+arquitetura: simple_cnn
+receita: r32e
+aumento: core            # apply_random_augmentation do core, no GPU (treinar.py)
+perda: {nome: entropia}
+otimizador: {nome: adam, lr: 0.001}
+agenda: {nome: step, passo: 7, gama: 0.5}
+lote: 64
+epocas: 30
+paciencia: 5             # pela macro-F1 da validação interna
+amostragem: {modo: sqrt, teto_de_repeticao: 50}
+semente: 0

@@ -6,7 +6,7 @@ Plano de execução da `docs/SPEC-ocr-comite.md` (0.2). Base: `6a5ca72c` (`main`
 
 ## Estado em 2026-12-16
 
-**KC1 feita e KC0 em parte (2026-12-16), nos ramos `comite-kc1` e `comite-kc0`; registros em `docs/revisoes/comite-kc0.md` e `comite-kc1.md`.** A KC1 achou que **441 mil dos 649 mil recortes são cópias exatas** (sobram ~207,5 mil únicos), que nenhum nome traz o livro e que o pHash ≤ 2 não serve para quase duplicata de glifo; com a confirmação nos pixels sobram **166,6 mil recortes**. A FCA entrou na régua e mostrou que a prosa do Aagaard erra igual sem a ordem. A Dec-K0 está aplicada: os 51.435 arquivos de livro saíram do git e do histórico, o repositório de antes é `AbbyChessCraft-arquivo-2` (privado) e o público é novo, com os hashes trocados (mapa no backup de 16/12); os hashes `48fa5c25` e `6a5ca72c` citados aqui são da história antiga. Falta o que pede a máquina da RTX 5060 (o `.venv-treino`, o `conferir_gpu.py` passando, o recadastro): a sessão rodou numa GTX 750. Spec 0.2 e roadmap 0.2, depois de cinco revisões. As conversas com o Google AI Mode foram lidas (spec §0.1): a mais importante é a última, em que o usuário diz que os glifos estão bons e que o problema é o texto normal. Por isso os leitores de linha estão no caminho principal (KC8), não no fim.
+**KC3 feita em 2026-12-17, adiantada** (ramo `comite-kc3`, registro `comite-kc3.md`): empacotamento, treinador, trava, cartão e exportação, e a fumaça do V1 na RTX 5060 (15 s por época, paridade ONNX). Adiantada porque a KC2 espera o seu tempo e nada nela abre o teste. **KC0 fechada em 2026-12-17 na máquina da RTX 5060** (ramo `comite-kc0-casa`): recadastro, `.venv-treino` e `conferir_gpu.py` passando. **KC2 começada no trabalho** (`comite-kc2`): partição sorteada e as 40 páginas do teste lidas em T0; falta a conferência das páginas (Dec-K5). **KC1 feita e KC0 em parte (2026-12-16), nos ramos `comite-kc1` e `comite-kc0`; registros em `docs/revisoes/comite-kc0.md` e `comite-kc1.md`.** A KC1 achou que **441 mil dos 649 mil recortes são cópias exatas** (sobram ~207,5 mil únicos), que nenhum nome traz o livro e que o pHash ≤ 2 não serve para quase duplicata de glifo; com a confirmação nos pixels sobram **166,6 mil recortes**. A FCA entrou na régua e mostrou que a prosa do Aagaard erra igual sem a ordem. A Dec-K0 está aplicada: os 51.435 arquivos de livro saíram do git e do histórico, o repositório de antes é `AbbyChessCraft-arquivo-2` (privado) e o público é novo, com os hashes trocados (mapa no backup de 16/12); os hashes `48fa5c25` e `6a5ca72c` citados aqui são da história antiga. Falta o que pede a máquina da RTX 5060 (o `.venv-treino`, o `conferir_gpu.py` passando, o recadastro): a sessão rodou numa GTX 750. Spec 0.2 e roadmap 0.2, depois de cinco revisões. As conversas com o Google AI Mode foram lidas (spec §0.1): a mais importante é a última, em que o usuário diz que os glifos estão bons e que o problema é o texto normal. Por isso os leitores de linha estão no caminho principal (KC8), não no fim.
 
 **A Dec-K0 foi respondida (a) e aplicada em 2026-12-16.** O commit `48fa5c25` tinha posto no repositório público texto de livro (`training_data_linhas/`) e recortes de diagrama, contra a Dec-1; os dados moram agora em `%LOCALAPPDATA%\AbbyChessCraft\comite\training_data\`.
 
@@ -16,8 +16,8 @@ Plano de execução da `docs/SPEC-ocr-comite.md` (0.2). Base: `6a5ca72c` (`main`
 
 | Marco | O que você passa a ter | Fases | Sessões | Seu tempo | Estado |
 |---|---|---|---|---|---|
-| **M1. Sei quanto o modelo de hoje vale** | A régua de token funcionando; o inventário dos 647 mil recortes (livro, duplicatas, esticados, rótulos do modelo); um número honesto da CNN atual em páginas que ela nunca viu | KC0, KC1, KC2 | 5 a 7 | Dec-K0; restaurar o backup dos gabaritos; **Dec-K5: 12 a 25 h** de conferência de páginas | KC1 feita; KC0 em parte |
-| **M2. Cinco leitores de glifo treinados aqui** | Cinco modelos ONNX diferentes, com cartão e número cada um, e a prova de que erram em lugares diferentes | KC3, KC4, KC5, KC6 | 7 a 11, mais 1 a 2 noites de GPU | Dec-K4, Dec-K6, Dec-K8: ~1,5 h; ponto de parada G1 | Não começado |
+| **M1. Sei quanto o modelo de hoje vale** | A régua de token funcionando; o inventário dos 647 mil recortes (livro, duplicatas, esticados, rótulos do modelo); um número honesto da CNN atual em páginas que ela nunca viu | KC0, KC1, KC2 | 5 a 7 | Dec-K0; restaurar o backup dos gabaritos; **Dec-K5: 12 a 25 h** de conferência de páginas | KC0 e KC1 feitas; KC2 esperando a conferência das páginas |
+| **M2. Cinco leitores de glifo treinados aqui** | Cinco modelos ONNX diferentes, com cartão e número cada um, e a prova de que erram em lugares diferentes | KC3, KC4, KC5, KC6 | 7 a 11, mais 1 a 2 noites de GPU | Dec-K4, Dec-K6, Dec-K8: ~1,5 h; ponto de parada G1 | KC3 feita (adiantada, antes do G0) |
 | **M3. O comitê e o leitor de linha acham os erros que a fila de hoje deixa passar** | O voto, o escore e os leitores de linha, medidos fora do app: quanto erro silencioso some com o mesmo número de marcas, em Prosa e em Lance | KC7, KC8, KC9 | 6 a 8, mais 1 noite de GPU | Dec-K1, Dec-K2, Dec-K3; ponto de parada G2 | Não começado |
 | **M4. Os votos na tela** | As marcas do comitê na janela, em verde, amarelo e vermelho; o modo **Comitê**; os votos na Linha; Ctrl+1 a 5 | KC10, KC11 | 5 a 6 | 200 glifos em uso real; 10 min de teclado | Não começado |
 | **M5. Opcional, um por vez, se você pedir** | Aceitar em lote pelo padrão da discordância; retreino com as suas correções; o votante com proporção | KC12, KC13 | 3 a 5 | Dec-K3 c | Não começado |
@@ -54,10 +54,10 @@ Plano de execução da `docs/SPEC-ocr-comite.md` (0.2). Base: `6a5ca72c` (`main`
 Contexto: spec §2, Dec-K0, KT-1.
 
 - [x] **Dec-K0 respondida** (o texto de livro no repositório público). Resposta a), aplicada em 2026-12-16 (registro `comite-kc0.md`). Aplicar a resposta, ou o padrão: estender o `pre-push` a `training_data*/` e aos arquivos do comitê (CA-KD5.3), com teste de push de fumaça.
-- [ ] **Encerrar os processos órfãos** dos testes (54 `python.exe` em 2026-12-16, 4 a 100 % de CPU), com o ok do usuário, e registrar de onde vieram (`test_ca_e1_o_pacote_construido`, o mutante).
-- [ ] **Recadastrar a máquina** em `docs/medidas/maquina.json` (nome, Windows 11, RTX 5060) e refazer a linha de base de `tests/desempenho`; sem isso, nenhuma meta de tempo reprova (`tests/desempenho/conftest.py:95`). Corrigir a GTX 750 do `gemma.py:18`.
-- [ ] **Criar o `.venv-treino`** (`torch==2.14.0` cu128 ou cu130, `--no-cache-dir`), pôr `.venv-treino/` no `.gitignore` e prender em `requirements-treino.lock`. O `.gitignore` já tem a linha; o venv e o lock esperam a máquina da RTX 5060.
-- [x] **`ferramentas/comite/conferir_gpu.py`** (CA-KT1.1) e a suíte rápida sem o `.venv-treino` (CA-KT1.2). Escrito e testado; passar de verdade espera a RTX 5060.
+- [x] **Encerrar os processos órfãos** dos testes (54 `python.exe` em 2026-12-16, 4 a 100 % de CPU), com o ok do usuário, e registrar de onde vieram (`test_ca_e1_o_pacote_construido`, o mutante). Encerrados em 16/12 com o sim do usuário (52 na máquina de casa; a origem está em `comite-kc0.md`); em 17/12, nenhum.
+- [x] **Recadastrar a máquina** em `docs/medidas/maquina.json` (nome, Windows 11, RTX 5060) e refazer a linha de base de `tests/desempenho`; sem isso, nenhuma meta de tempo reprova (`tests/desempenho/conftest.py:95`). Corrigir a GTX 750 do `gemma.py:18`. Feito em 17/12 (`comite-kc0-casa`); a linha de base de `tests/desempenho` está no registro.
+- [x] **Criar o `.venv-treino`** (`torch==2.14.0` cu128 ou cu130, `--no-cache-dir`), pôr `.venv-treino/` no `.gitignore` e prender em `requirements-treino.lock`. O `.gitignore` já tem a linha; Feito: `C:\Python-Chess2\AbbyChessCraft-treino\.venv-treino` (cu130), preso em `requirements-treino.lock`.
+- [x] **`ferramentas/comite/conferir_gpu.py`** (CA-KT1.1) e a suíte rápida sem o `.venv-treino` (CA-KT1.2). Passa na RTX 5060 em 17/12: 1.524 passos em 10 s, 6,7 GB de VRAM livres.
 - [ ] **Restaurar `%LOCALAPPDATA%\AbbyChessCraft\verdade\`** do backup (`xv/`, `corpus_v2/`) e rodar `ferramentas/catraca.py` uma vez. Exigido só antes do KC1; não trava o resto do KC0.
 
 Pronto quando: `conferir_gpu.py` passa; a Dec-K0 está aplicada; registro `comite-kc0.md` com o tempo real da sessão.
@@ -79,8 +79,8 @@ Pronto quando: a régua reproduz os números da página perfeita, e o relatório
 Contexto: spec KD-2, KD-6, KM-1, KM-4, princípio 8.
 
 - [ ] **Dec-K5 respondida** (o seu tempo para as páginas). Com o padrão b, o plano para aqui no fim, com o inventário e uma linha de base "provisória".
-- [ ] **Escolher os livros** da Seleção e do teste (cobertura: figurinas, algébrica com letras, um scan ruim) e **sortear as páginas** dentro de cada livro, estratificadas pela contagem de lances. Lista e semente em `particao.json` **antes** de qualquer treino.
-- [ ] **Ler as páginas uma vez em T0** e guardar o instantâneo.
+- [x] **Escolher os livros** da Seleção e do teste (cobertura: figurinas, algébrica com letras, um scan ruim) e **sortear as páginas** dentro de cada livro, estratificadas pela contagem de lances. Lista e semente em `particao.json` **antes** de qualquer treino. Feito em 16/12 (`docs/medidas/comite-particao.json`): teste no Razuvaev e no Yusupov Complete sem o CE1, Attacking Manual como livro visto, 20 páginas por livro.
+- [x] **Ler as páginas uma vez em T0** e guardar o instantâneo. Feito em 16/12; os instantâneos em `verdade\comite\t0` e as cópias para conferir em `verdade\comite\conferencia`.
 - [ ] **Verdade por linha** numa cópia do projeto, com realce e marcas desligados; dupla leitura contra uma leitura independente; o tempo das 2 primeiras páginas medido e a conta da Dec-K5 refeita (se passarem de 1 h cada, parar e propor menos).
 - [ ] **Piloto na Seleção:** `e` e a precisão de `B0` por classe (viabilidade, spec §1), e `ferramentas/comite/amostra.py` simulando G2 (CA-KD6.1). Faltou poder: mais páginas, antes de abrir o teste.
 - [ ] **`ferramentas/comite/particao.py`:** as quatro partes, grupos inteiros numa parte, recortes que batem com Seleção e teste fora do treino (CA-KD2.1 a 2.4); CA-KD2.3 com os controles positivo e negativo.
@@ -96,13 +96,13 @@ Pronto quando: G0 passa (spec KM-5). Reprovou ou "não decidido": para e volta a
 
 Contexto: spec KT-1 a KT-4, KD-4, KD-5.
 
-- [ ] **`empacotar.py`**: receitas `r32e`, `r32b` (e `r32p`/`r40p` só para os não esticados), fora do git, quarentena aplicada só ao treino (CA-KD5.2 a 5.4).
-- [ ] **`abbychess/comite/entrada.py`** com as receitas em `numpy` + `cv2`, sem torch, e a paridade com o empacotamento e com o core.
-- [ ] **`treinar.py`** com os dados na VRAM, aumento no GPU, teto e piso por classe, precisão mista, retomada, parada pela validação interna (CA-KT2.1, 2.2, CA-KD4.2, CA-KD5.1).
-- [ ] **Trava de carga e vigia** (CA-KT2.3), também usada pela suíte, pelo `portao.py`, pelo `medir.py`, pela `catraca.py` e pelo lote.
-- [ ] **Cartão do modelo** e o carregador que o confere (CA-KT3.1).
-- [ ] **`exportar.py`** com `dynamo=True`, opset 18, e a paridade (CA-KT4.1).
-- [ ] **Fumaça:** o V1 em 2 épocas, até o ONNX e o cartão; medir o tempo por época e refazer a conta das noites de GPU.
+- [x] **`empacotar.py`**: receitas `r32e`, `r32b` (e `r32p`/`r40p` só para os não esticados), fora do git, quarentena aplicada só ao treino (CA-KD5.2 a 5.4). Feito (17/12): `r32e` e `r32b`; os recortes únicos divididos por grupo de estilo em `partes.py`; `r32p`/`r40p` ficam para o KV-4.
+- [x] **`abbychess/comite/entrada.py`** com as receitas em `numpy` + `cv2`, sem torch, e a paridade com o empacotamento e com o core.
+- [x] **`treinar.py`** com os dados na VRAM, aumento no GPU, teto e piso por classe, precisão mista, retomada, parada pela validação interna (CA-KT2.1, 2.2, CA-KD4.2, CA-KD5.1). CA-KT2.1 e 2.2 provadas na GPU; 15 s por época; a CA-KD4.2 (o teto contra tudo) espera a medida comparada.
+- [x] **Trava de carga e vigia** (CA-KT2.3), também usada pela suíte, pelo `portao.py`, pelo `medir.py`, pela `catraca.py` e pelo lote. O treino toma a trava; as outras cargas são vistas pela linha de comando e ainda não a tomam.
+- [x] **Cartão do modelo** e o carregador que o confere (CA-KT3.1).
+- [x] **`exportar.py`** com `dynamo=True`, opset 18, e a paridade (CA-KT4.1).
+- [x] **Fumaça:** o V1 em 2 épocas, até o ONNX e o cartão; medir o tempo por época e refazer a conta das noites de GPU. 15 s por época; paridade com 3,8e-5; a KC4 e a KC5 cabem em horas de GPU, não noites (`comite-kc3.md`).
 
 Pronto quando: um ONNX de fumaça passa pelo carregador e pela paridade; o tempo por época está no registro.
 

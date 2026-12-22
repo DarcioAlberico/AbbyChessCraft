@@ -1,0 +1,429 @@
+{
+ "data": "2026-12-22",
+ "base": "75c0fe283",
+ "core": "2efaabd4c0",
+ "modelos": "globais, padrões do livro vazios",
+ "p47_cer": {
+  "antes": 0.0925,
+  "depois": 0.0437,
+  "prosa_errada": [
+   35,
+   30,
+   265
+  ],
+  "lances_errados": [
+   2,
+   0,
+   41
+  ]
+ },
+ "painel_6_paginas_prototipo": {
+  "erro": {
+   "antes": 0.703,
+   "depois": 0.224
+  },
+  "caixas_de_sujeira": {
+   "antes": 3696,
+   "depois": 104
+  },
+  "obs": "gabarito transcrito à vista pelo Claude; protótipo sem o filtro de respingos"
+ },
+ "fen_p237": "o segundo diagrama saía errado antes e sai certo depois (conferido na imagem)",
+ "obs": "palavras de 4 letras ou mais contra a camada de texto do PDF, que não é gabarito",
+ "chess_evolution_1": {
+  "1": {
+   "palavras_na_camada": 0,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 0,
+    "tokens": 0,
+    "tokens_de_1_2_sinais": 0
+   },
+   "depois": {
+    "achadas": 0,
+    "tokens": 0,
+    "tokens_de_1_2_sinais": 0
+   }
+  },
+  "9": {
+   "palavras_na_camada": 100,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 94,
+    "tokens": 352,
+    "tokens_de_1_2_sinais": 153
+   },
+   "depois": {
+    "achadas": 94,
+    "tokens": 256,
+    "tokens_de_1_2_sinais": 56
+   }
+  },
+  "19": {
+   "palavras_na_camada": 139,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 131,
+    "tokens": 345,
+    "tokens_de_1_2_sinais": 116
+   },
+   "depois": {
+    "achadas": 131,
+    "tokens": 315,
+    "tokens_de_1_2_sinais": 80
+   }
+  },
+  "29": {
+   "palavras_na_camada": 119,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 109,
+    "tokens": 287,
+    "tokens_de_1_2_sinais": 78
+   },
+   "depois": {
+    "achadas": 109,
+    "tokens": 288,
+    "tokens_de_1_2_sinais": 70
+   }
+  },
+  "37": {
+   "palavras_na_camada": 116,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 105,
+    "tokens": 306,
+    "tokens_de_1_2_sinais": 112
+   },
+   "depois": {
+    "achadas": 108,
+    "tokens": 304,
+    "tokens_de_1_2_sinais": 106
+   }
+  },
+  "47": {
+   "palavras_na_camada": 151,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 137,
+    "tokens": 417,
+    "tokens_de_1_2_sinais": 174
+   },
+   "depois": {
+    "achadas": 139,
+    "tokens": 312,
+    "tokens_de_1_2_sinais": 63
+   }
+  },
+  "57": {
+   "palavras_na_camada": 154,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 141,
+    "tokens": 584,
+    "tokens_de_1_2_sinais": 358
+   },
+   "depois": {
+    "achadas": 145,
+    "tokens": 282,
+    "tokens_de_1_2_sinais": 49
+   }
+  },
+  "67": {
+   "palavras_na_camada": 151,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 137,
+    "tokens": 308,
+    "tokens_de_1_2_sinais": 82
+   },
+   "depois": {
+    "achadas": 137,
+    "tokens": 304,
+    "tokens_de_1_2_sinais": 70
+   }
+  },
+  "77": {
+   "palavras_na_camada": 144,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 133,
+    "tokens": 282,
+    "tokens_de_1_2_sinais": 76
+   },
+   "depois": {
+    "achadas": 133,
+    "tokens": 279,
+    "tokens_de_1_2_sinais": 67
+   }
+  },
+  "87": {
+   "palavras_na_camada": 125,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 109,
+    "tokens": 269,
+    "tokens_de_1_2_sinais": 71
+   },
+   "depois": {
+    "achadas": 112,
+    "tokens": 269,
+    "tokens_de_1_2_sinais": 66
+   }
+  },
+  "97": {
+   "palavras_na_camada": 140,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 115,
+    "tokens": 1078,
+    "tokens_de_1_2_sinais": 861
+   },
+   "depois": {
+    "achadas": 128,
+    "tokens": 294,
+    "tokens_de_1_2_sinais": 76
+   }
+  },
+  "107": {
+   "palavras_na_camada": 172,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 145,
+    "tokens": 777,
+    "tokens_de_1_2_sinais": 535
+   },
+   "depois": {
+    "achadas": 161,
+    "tokens": 329,
+    "tokens_de_1_2_sinais": 85
+   }
+  },
+  "119": {
+   "palavras_na_camada": 128,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 102,
+    "tokens": 279,
+    "tokens_de_1_2_sinais": 89
+   },
+   "depois": {
+    "achadas": 103,
+    "tokens": 279,
+    "tokens_de_1_2_sinais": 74
+   }
+  },
+  "127": {
+   "palavras_na_camada": 131,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 122,
+    "tokens": 261,
+    "tokens_de_1_2_sinais": 61
+   },
+   "depois": {
+    "achadas": 122,
+    "tokens": 264,
+    "tokens_de_1_2_sinais": 59
+   }
+  },
+  "135": {
+   "palavras_na_camada": 148,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 136,
+    "tokens": 296,
+    "tokens_de_1_2_sinais": 83
+   },
+   "depois": {
+    "achadas": 136,
+    "tokens": 305,
+    "tokens_de_1_2_sinais": 86
+   }
+  },
+  "149": {
+   "palavras_na_camada": 125,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 108,
+    "tokens": 255,
+    "tokens_de_1_2_sinais": 76
+   },
+   "depois": {
+    "achadas": 108,
+    "tokens": 237,
+    "tokens_de_1_2_sinais": 47
+   }
+  },
+  "159": {
+   "palavras_na_camada": 108,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 79,
+    "tokens": 249,
+    "tokens_de_1_2_sinais": 77
+   },
+   "depois": {
+    "achadas": 80,
+    "tokens": 256,
+    "tokens_de_1_2_sinais": 74
+   }
+  },
+  "169": {
+   "palavras_na_camada": 98,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 85,
+    "tokens": 213,
+    "tokens_de_1_2_sinais": 63
+   },
+   "depois": {
+    "achadas": 85,
+    "tokens": 215,
+    "tokens_de_1_2_sinais": 54
+   }
+  },
+  "177": {
+   "palavras_na_camada": 176,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 160,
+    "tokens": 352,
+    "tokens_de_1_2_sinais": 100
+   },
+   "depois": {
+    "achadas": 161,
+    "tokens": 330,
+    "tokens_de_1_2_sinais": 73
+   }
+  },
+  "189": {
+   "palavras_na_camada": 94,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 84,
+    "tokens": 246,
+    "tokens_de_1_2_sinais": 47
+   },
+   "depois": {
+    "achadas": 84,
+    "tokens": 245,
+    "tokens_de_1_2_sinais": 41
+   }
+  },
+  "199": {
+   "palavras_na_camada": 119,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 109,
+    "tokens": 274,
+    "tokens_de_1_2_sinais": 93
+   },
+   "depois": {
+    "achadas": 110,
+    "tokens": 242,
+    "tokens_de_1_2_sinais": 58
+   }
+  },
+  "207": {
+   "palavras_na_camada": 133,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 126,
+    "tokens": 308,
+    "tokens_de_1_2_sinais": 96
+   },
+   "depois": {
+    "achadas": 129,
+    "tokens": 294,
+    "tokens_de_1_2_sinais": 68
+   }
+  },
+  "217": {
+   "palavras_na_camada": 120,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 113,
+    "tokens": 347,
+    "tokens_de_1_2_sinais": 142
+   },
+   "depois": {
+    "achadas": 118,
+    "tokens": 268,
+    "tokens_de_1_2_sinais": 58
+   }
+  },
+  "237": {
+   "palavras_na_camada": 110,
+   "fen_iguais": false,
+   "antes": {
+    "achadas": 96,
+    "tokens": 505,
+    "tokens_de_1_2_sinais": 312
+   },
+   "depois": {
+    "achadas": 105,
+    "tokens": 252,
+    "tokens_de_1_2_sinais": 58
+   }
+  }
+ },
+ "yusupov_9_volumes": {
+  "828": {
+   "palavras_na_camada": 214,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 178,
+    "tokens": 558,
+    "tokens_de_1_2_sinais": 258
+   },
+   "depois": {
+    "achadas": 187,
+    "tokens": 376,
+    "tokens_de_1_2_sinais": 89
+   }
+  },
+  "1435": {
+   "palavras_na_camada": 160,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 151,
+    "tokens": 344,
+    "tokens_de_1_2_sinais": 111
+   },
+   "depois": {
+    "achadas": 151,
+    "tokens": 378,
+    "tokens_de_1_2_sinais": 157
+   }
+  },
+  "1471": {
+   "palavras_na_camada": 156,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 143,
+    "tokens": 389,
+    "tokens_de_1_2_sinais": 146
+   },
+   "depois": {
+    "achadas": 144,
+    "tokens": 348,
+    "tokens_de_1_2_sinais": 116
+   }
+  },
+  "1619": {
+   "palavras_na_camada": 184,
+   "fen_iguais": true,
+   "antes": {
+    "achadas": 163,
+    "tokens": 683,
+    "tokens_de_1_2_sinais": 429
+   },
+   "depois": {
+    "achadas": 176,
+    "tokens": 345,
+    "tokens_de_1_2_sinais": 91
+   }
+  }
+ }
+}

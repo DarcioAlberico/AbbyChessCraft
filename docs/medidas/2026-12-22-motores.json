@@ -1,0 +1,526 @@
+{
+ "data": "2026-12-22",
+ "ambiente": {
+  "commit": "329ecd6cb",
+  "arvore_suja": true,
+  "arquivos_sujos": [
+   "?? .idea/",
+   "?? aagaard-p10-th-fi.png",
+   "?? aagaard-releitura-core-novo.png",
+   "?? aagaard-releitura-p3.png",
+   "?? aagaard-releitura-p9-core-novo.png",
+   "?? aagaard-releitura-p9.png",
+   "?? core-titulo-mudancas.png"
+  ],
+  "commit_do_core": "ec1b6dc24c425360022bfc284682b88b0429b026",
+  "core_sujo": true,
+  "modelo_sha256": "6b613d072843194d4c8f17a4beea2a25fcd27d00f0779210418baf5d53f30eb8",
+  "versoes": {
+   "python": "3.13.2",
+   "torch": "2.14.0+cpu"
+  },
+  "motores": [
+   "programa"
+  ],
+  "programa": "modelos globais, padrões do livro vazios"
+ },
+ "por_motor": {
+  "programa": {
+   "seirawan": {
+    "paginas": 7,
+    "letras": "pt",
+    "alinhamento": "fca",
+    "classes": {
+     "lance": {
+      "n": 136,
+      "errados": 26,
+      "por_tipo": {
+       "troca": 13,
+       "falta": 1,
+       "espaco": 12,
+       "sumiu": 0
+      },
+      "bruto": 0.1912,
+      "silenciosos": 17,
+      "silencioso": 0.125,
+      "sinalizados": 10,
+      "precisao": 0.9,
+      "forma_valida": 5,
+      "forma_valida_silenciosos": 4
+     },
+     "numero": {
+      "n": 6,
+      "errados": 1,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 1,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": 0.1667,
+      "silenciosos": 1,
+      "silencioso": 0.1667,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "sinal": {
+      "n": 2,
+      "errados": 1,
+      "por_tipo": {
+       "troca": 1,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": 0.5,
+      "silenciosos": 1,
+      "silencioso": 0.5,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "figurina": {
+      "n": 0,
+      "errados": 0,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": null,
+      "silenciosos": 0,
+      "silencioso": null,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "prosa": {
+      "n": 1879,
+      "errados": 201,
+      "por_tipo": {
+       "troca": 116,
+       "falta": 33,
+       "espaco": 42,
+       "sumiu": 10
+      },
+      "bruto": 0.107,
+      "silenciosos": 110,
+      "silencioso": 0.0585,
+      "sinalizados": 96,
+      "precisao": 0.9479,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     }
+    },
+    "tokens_lidos": 2101,
+    "marcados": 116,
+    "m": 0.0552,
+    "estrutura": {
+     "inventados": 56,
+     "inventados_marcados": 11
+    }
+   },
+   "aagaard": {
+    "paginas": 1,
+    "letras": "KQRBN",
+    "alinhamento": "fca",
+    "classes": {
+     "lance": {
+      "n": 77,
+      "errados": 28,
+      "por_tipo": {
+       "troca": 7,
+       "falta": 7,
+       "espaco": 13,
+       "sumiu": 1
+      },
+      "bruto": 0.3636,
+      "silenciosos": 21,
+      "silencioso": 0.2727,
+      "sinalizados": 7,
+      "precisao": 1.0,
+      "forma_valida": 10,
+      "forma_valida_silenciosos": 5
+     },
+     "numero": {
+      "n": 5,
+      "errados": 3,
+      "por_tipo": {
+       "troca": 1,
+       "falta": 0,
+       "espaco": 1,
+       "sumiu": 1
+      },
+      "bruto": 0.6,
+      "silenciosos": 2,
+      "silencioso": 0.4,
+      "sinalizados": 1,
+      "precisao": 1.0,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "sinal": {
+      "n": 6,
+      "errados": 3,
+      "por_tipo": {
+       "troca": 1,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 2
+      },
+      "bruto": 0.5,
+      "silenciosos": 3,
+      "silencioso": 0.5,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "figurina": {
+      "n": 0,
+      "errados": 0,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": null,
+      "silenciosos": 0,
+      "silencioso": null,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "prosa": {
+      "n": 207,
+      "errados": 159,
+      "por_tipo": {
+       "troca": 38,
+       "falta": 53,
+       "espaco": 66,
+       "sumiu": 2
+      },
+      "bruto": 0.7681,
+      "silenciosos": 145,
+      "silencioso": 0.7005,
+      "sinalizados": 14,
+      "precisao": 1.0,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     }
+    },
+    "tokens_lidos": 379,
+    "marcados": 20,
+    "m": 0.0528,
+    "estrutura": {
+     "inventados": 1,
+     "inventados_marcados": 0
+    }
+   },
+   "nunn": {
+    "paginas": 1,
+    "letras": "KQRBN",
+    "alinhamento": "fca",
+    "classes": {
+     "lance": {
+      "n": 55,
+      "errados": 23,
+      "por_tipo": {
+       "troca": 4,
+       "falta": 2,
+       "espaco": 17,
+       "sumiu": 0
+      },
+      "bruto": 0.4182,
+      "silenciosos": 21,
+      "silencioso": 0.3818,
+      "sinalizados": 2,
+      "precisao": 1.0,
+      "forma_valida": 14,
+      "forma_valida_silenciosos": 12
+     },
+     "numero": {
+      "n": 0,
+      "errados": 0,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": null,
+      "silenciosos": 0,
+      "silencioso": null,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "sinal": {
+      "n": 1,
+      "errados": 1,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 1
+      },
+      "bruto": 1.0,
+      "silenciosos": 1,
+      "silencioso": 1.0,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "figurina": {
+      "n": 0,
+      "errados": 0,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": null,
+      "silenciosos": 0,
+      "silencioso": null,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "prosa": {
+      "n": 182,
+      "errados": 81,
+      "por_tipo": {
+       "troca": 36,
+       "falta": 7,
+       "espaco": 34,
+       "sumiu": 4
+      },
+      "bruto": 0.4451,
+      "silenciosos": 58,
+      "silencioso": 0.3187,
+      "sinalizados": 23,
+      "precisao": 1.0,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     }
+    },
+    "tokens_lidos": 271,
+    "marcados": 22,
+    "m": 0.0812,
+    "estrutura": {
+     "inventados": 13,
+     "inventados_marcados": 0
+    }
+   },
+   "yusupov": {
+    "paginas": 2,
+    "letras": "KQRBN",
+    "alinhamento": "fca",
+    "classes": {
+     "lance": {
+      "n": 154,
+      "errados": 25,
+      "por_tipo": {
+       "troca": 6,
+       "falta": 4,
+       "espaco": 10,
+       "sumiu": 5
+      },
+      "bruto": 0.1623,
+      "silenciosos": 20,
+      "silencioso": 0.1299,
+      "sinalizados": 5,
+      "precisao": 1.0,
+      "forma_valida": 8,
+      "forma_valida_silenciosos": 6
+     },
+     "numero": {
+      "n": 1,
+      "errados": 0,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": 0.0,
+      "silenciosos": 0,
+      "silencioso": 0.0,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "sinal": {
+      "n": 8,
+      "errados": 7,
+      "por_tipo": {
+       "troca": 4,
+       "falta": 0,
+       "espaco": 2,
+       "sumiu": 1
+      },
+      "bruto": 0.875,
+      "silenciosos": 5,
+      "silencioso": 0.625,
+      "sinalizados": 2,
+      "precisao": 1.0,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "figurina": {
+      "n": 0,
+      "errados": 0,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": null,
+      "silenciosos": 0,
+      "silencioso": null,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "prosa": {
+      "n": 391,
+      "errados": 98,
+      "por_tipo": {
+       "troca": 30,
+       "falta": 21,
+       "espaco": 30,
+       "sumiu": 17
+      },
+      "bruto": 0.2506,
+      "silenciosos": 78,
+      "silencioso": 0.1995,
+      "sinalizados": 20,
+      "precisao": 1.0,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     }
+    },
+    "tokens_lidos": 574,
+    "marcados": 22,
+    "m": 0.0383,
+    "estrutura": {
+     "inventados": 31,
+     "inventados_marcados": 4
+    }
+   },
+   "todos": {
+    "classes": {
+     "lance": {
+      "n": 422,
+      "errados": 102,
+      "por_tipo": {
+       "troca": 30,
+       "falta": 14,
+       "espaco": 52,
+       "sumiu": 6
+      },
+      "bruto": 0.2417,
+      "silenciosos": 79,
+      "silencioso": 0.1872,
+      "sinalizados": 24,
+      "precisao": 0.9583,
+      "forma_valida": 37,
+      "forma_valida_silenciosos": 27
+     },
+     "numero": {
+      "n": 12,
+      "errados": 4,
+      "por_tipo": {
+       "troca": 1,
+       "falta": 1,
+       "espaco": 1,
+       "sumiu": 1
+      },
+      "bruto": 0.3333,
+      "silenciosos": 3,
+      "silencioso": 0.25,
+      "sinalizados": 1,
+      "precisao": 1.0,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "sinal": {
+      "n": 17,
+      "errados": 12,
+      "por_tipo": {
+       "troca": 6,
+       "falta": 0,
+       "espaco": 2,
+       "sumiu": 4
+      },
+      "bruto": 0.7059,
+      "silenciosos": 10,
+      "silencioso": 0.5882,
+      "sinalizados": 2,
+      "precisao": 1.0,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "figurina": {
+      "n": 0,
+      "errados": 0,
+      "por_tipo": {
+       "troca": 0,
+       "falta": 0,
+       "espaco": 0,
+       "sumiu": 0
+      },
+      "bruto": null,
+      "silenciosos": 0,
+      "silencioso": null,
+      "sinalizados": 0,
+      "precisao": null,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     },
+     "prosa": {
+      "n": 2659,
+      "errados": 539,
+      "por_tipo": {
+       "troca": 220,
+       "falta": 114,
+       "espaco": 172,
+       "sumiu": 33
+      },
+      "bruto": 0.2027,
+      "silenciosos": 391,
+      "silencioso": 0.147,
+      "sinalizados": 153,
+      "precisao": 0.9673,
+      "forma_valida": 0,
+      "forma_valida_silenciosos": 0
+     }
+    },
+    "tokens_lidos": 3325,
+    "marcados": 180,
+    "m": 0.0541,
+    "estrutura": {
+     "inventados": 101,
+     "inventados_marcados": 15
+    }
+   }
+  }
+ },
+ "so_gabarito": false,
+ "alinhamento": "fca",
+ "exploratorio": "Seirawan já visto; corpus_v2 sem auditoria: não aprova alvo"
+}

@@ -9,6 +9,8 @@ import logging
 from dataclasses import replace
 from typing import Optional, Sequence
 
+from abbychess import geometria as geo
+from abbychess import geometria_do_modelo as gm
 from abbychess import historico as hs
 from abbychess import sequencia as sq
 from abbychess.avisos import AVISO_LONGO_MS
@@ -128,8 +130,6 @@ class ControladorDaSequencia:
         que se vê (uma página já cortada é cortada dentro do que se vê). O glifo que sai do
         quadro fica guardado na página (`Pagina.fora`): o Ctrl+Z, ou tirar o corte, o
         devolvem com o mesmo gid."""
-        from abbychess import geometria as geo
-
         esquerda, cima, direita, baixo = (float(m) for m in margens)
         if min(esquerda, cima, direita, baixo) < 0 or esquerda + direita >= 1 \
                 or cima + baixo >= 1:
@@ -175,8 +175,6 @@ class ControladorDaSequencia:
         corte, o giro e o ângulo. O glifo lido com o centro na área sai junto, e o só tocado
         fica (a letra vizinha que a borracha raspou); o aviso diz quantos são, e o Ctrl+Z
         devolve tudo."""
-        from abbychess import geometria as geo
-
         nota, troca = [], {}
 
         def fazer(s):
@@ -242,8 +240,6 @@ class ControladorDaSequencia:
     def _com_as_areas(self, e, tamanho: tuple, vistas):
         """A entrada com as `vistas` (caixas na imagem que se vê) entre as borrachas dela, na
         página da fonte antes de endireitar."""
-        from abbychess import geometria as geo
-
         angulo = self._p.fonte.inclinacao_da_entrada(e)
         novas = tuple(geo.borracha_na_fonte(c, e.geometria, tamanho, angulo) for c in vistas)
         return replace(e, tamanho=tamanho, borrachas=e.borrachas + novas)
@@ -262,8 +258,6 @@ class ControladorDaSequencia:
     def _tirar_os_glifos(self, posicao: int, pid: int, caixas, troca: dict) -> tuple:
         """A página sem os glifos das `caixas` (na imagem que se vê) na `troca`, gravada com a
         sequência. Devolve quantos saíram e quantos só foram tocados."""
-        from abbychess import geometria_do_modelo as gm
-
         projeto = self._p.projeto
         pagina = projeto.carregar_modelo(posicao)
         if pagina is None:
@@ -327,7 +321,6 @@ class ControladorDaSequencia:
         se desfaz: ficam os marcados à mão (a leitura digitada, ou o glifo aceito na revisão),
         girados em volta do centro, e as áreas do usuário; o resto sai, e a página vai a
         `glifos_marcados` (`geometria_do_modelo.endireitar`). O Ctrl+Z devolve o ângulo e a página."""
-        from abbychess import geometria_do_modelo as gm
         from abbychess.leitor import FONTE_MANUAL
 
         if angulo is not None:
@@ -415,9 +408,6 @@ class ControladorDaSequencia:
         """As entradas das duas metades da página `e` cortada em `fracao` da largura do que se
         vê (a direita com um `pid` novo) e (a página, gm.dividir dela), ou None sem nada
         gravado; `ValueError` se a página é estreita demais."""
-        from abbychess import geometria as geo
-        from abbychess import geometria_do_modelo as gm
-
         projeto = self._p.projeto
         tamanho = e.tamanho or self._tamanho(e)
         largura, altura = geo.tamanho_da_imagem(e.geometria, tamanho)

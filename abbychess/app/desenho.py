@@ -283,7 +283,14 @@ class DesenhoDaJanela:
             self.editor_de_area.mostrar(None, 0, "")
             return
         zona = a.zonas[a.atual]
-        self.editor_de_area.mostrar(numeros.get(zona.id, a.atual + 1), len(a.zonas), zona.funcao)
+        # Os lidos, com id: os que a ligação aceita (`zonas.vincular_legendas`, ao gravar).
+        modelo = self.pagina.modelo
+        diagramas = sorted((d for d in (modelo.diagramas if modelo is not None else ()) if d.id),
+                           key=lambda d: (d.caixa[1], d.caixa[0]))
+        self.editor_de_area.mostrar(numeros.get(zona.id, a.atual + 1), len(a.zonas), zona.funcao,
+                                    zona.diagrama_id,
+                                    [(d.id, f"{k}º da página") for k, d in
+                                     enumerate(diagramas, start=1)])
 
     def _area_escolhida(self, _indice: int) -> None:
         """O clique numa área abre o editor dela; no Ordenar, o clique diz a ordem (§3.1)."""

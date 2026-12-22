@@ -108,6 +108,65 @@ def test_texto_de_livro_continua_recusado_antes_da_suite(repo):
     assert "SUITE RODOU" not in r.stdout + r.stderr
 
 
+def _commitar(repo, caminho, conteudo=b"x"):
+    arquivo = repo / caminho
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_bytes(conteudo)
+    _git(repo, "add", "-f", ".")
+    _git(repo, "commit", "-q", "-m", caminho)
+
+
+@pytest.mark.parametrize("caminho", [
+    "training_data_linhas/rec_gt.txt", "training_data_ocupacao/vazia/a.png",
+    "qualquer/recorte.png", "dados/pixels.npy", "dados/pixels.npz",
+    "comite/votos_v1.jsonl", "comite/correcoes.jsonl", "models/comite/v1/v1.pth",
+])
+def test_ca_kd5_3_dados_do_comite_e_de_livro_sao_recusados(repo, caminho):
+    """CA-KD5.3 e Dec-K0 (16/12/2026): o commit `48fa5c25` versionou 51 mil arquivos de livro
+    (linhas com texto, recortes de diagrama e de ocupação) no repositório público."""
+    _commitar(repo, caminho)
+    r = _empurrar(repo, [_ref(repo)])
+    assert r.returncode != 0 and caminho in r.stderr and "SUITE RODOU" not in r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("caminho", ["models/comite/v1/v1.onnx", "models/comite/v1/v1.json",
+                                     "docs/medidas/comite.json"])
+def test_ca_kd5_3_o_modelo_e_o_cartao_passam(repo, caminho):
+    _commitar(repo, caminho)
+    r = _empurrar(repo, [_ref(repo)])
+    assert r.returncode == 0, r.stderr
+
+
+def test_ca_kd5_3_o_que_o_remoto_ja_tem_nao_e_recusado(repo, tmp_path):
+    """O gancho só olha o que o push leva: o recorte que já está no remoto não trava o ramo."""
+    _commitar(repo, "tests/dados/fixture.png")
+    remoto = tmp_path / "remoto.git"
+    _git(tmp_path, "init", "-q", "--bare", str(remoto))
+    _git(repo, "remote", "add", "origin", str(remoto))
+    _git(repo, "push", "-q", "--no-verify", "origin", "main")
+    _commitar(repo, "b.txt")
+    r = _empurrar(repo, [_ref(repo)])
+    assert r.returncode == 0, r.stderr
+
+
+def test_ca_kd5_3_push_de_fumaca(repo, tmp_path):
+    """O `git push` de verdade, com o gancho instalado, para um remoto nu: o recorte não sai, e
+    o remoto fica como estava."""
+    remoto = tmp_path / "remoto.git"
+    _git(tmp_path, "init", "-q", "--bare", str(remoto))
+    _git(repo, "remote", "add", "origin", str(remoto))
+    ganchos = repo / ".git" / "hooks"
+    shutil.copy(GANCHO, ganchos / "pre-push")
+    ambiente = dict(os.environ, ABBY_PRE_PUSH_SUITE=f'"{sys.executable}" -c "pass"')
+    empurrar = ["git", "push", "-q", "origin", "main"]
+    assert subprocess.run(empurrar, cwd=repo, capture_output=True, env=ambiente).returncode == 0
+    _commitar(repo, "training_data_diagrama/branca/P/p1.png")
+    r = subprocess.run(empurrar, cwd=repo, capture_output=True, text=True, encoding="utf-8",
+                       env=ambiente)
+    assert r.returncode != 0 and "training_data_diagrama/branca/P/p1.png" in r.stderr
+    assert _git(remoto, "rev-parse", "main") == _git(repo, "rev-parse", "HEAD~1")
+
+
 def _python_falso(repo):
     """O `.venv` do projeto, falso: anota os argumentos e o teto de tempo que recebe, e passa.
     O gancho o acha pela pasta do `.git` comum, como acha o de verdade."""

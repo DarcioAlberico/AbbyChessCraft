@@ -72,10 +72,10 @@ LADO_DOS_LANCES = "lances"
 NOMES = {CONFIAVEL: "confiável pelos lances", ILEGAL: "lance do texto não é legal"}
 
 #: As funções de bloco que não são o texto que segue o diagrama.
-FORA_DO_TEXTO = frozenset({"legenda", "cabecalho", "rodape", "numero_de_pagina", "ignorar",
-                           "imagem", "figura", "tabela"})
+FORA_DO_TEXTO = frozenset({"legenda", "titulo_do_diagrama", "cabecalho", "rodape",
+                           "numero_de_pagina", "ignorar", "imagem", "figura", "tabela"})
 #: As funções que encerram o texto de um diagrama (além do próximo diagrama).
-FIM_DO_TEXTO = frozenset({"titulo"})
+FIM_DO_TEXTO = frozenset({"capitulo", "titulo"})
 
 _INGLES = "KQRBN"
 _PEOES = "♙♟"
@@ -220,11 +220,11 @@ class Validacao:
 # ----------------------------------------------------------------------
 
 def tabela_do_projeto(projeto) -> str:
-    """A chave das letras do livro para `_tabela`: `Projeto.letras_das_pecas`, ou o idioma."""
+    """A chave das letras do livro para `tabela_das_letras`: `Projeto.letras_das_pecas`, ou o idioma."""
     return projeto.dados.chave_das_pecas
 
 
-def _tabela(idioma: str) -> Dict[str, str]:
+def tabela_das_letras(idioma: str) -> Dict[str, str]:
     """Letra do idioma (ou das 5 letras dadas) -> letra inglesa; as figurinas -> letra inglesa."""
     from core.notacao import FIGURINAS
 
@@ -295,7 +295,7 @@ def jogada(board: chess.Board, san: str) -> chess.Move:
     return dsc.jogada(board, san) if dsc.e_descritivo(san) else board.parse_san(san)
 
 
-def _numero(nucleo: str) -> Optional[re.Match]:
+def casar_numero(nucleo: str) -> Optional[re.Match]:
     """O número do lance no começo do token (`_NUMERO`), ou o lido pelo OCR com letras no
     lugar dos algarismos (`_NUMERO_DO_OCR`); o grupo 1 sai sempre em algarismos."""
     casado = _NUMERO.match(nucleo)
@@ -420,7 +420,7 @@ def _e_lance(palavra: str, tabela: Dict[str, str]) -> bool:
 def _tokens(texto: str, idioma: str):
     """(tipo, valor) do texto: "numero" (n, pretas), "lance" Lance, "sinal", "prosa",
     "variante" (abre ou fecha) e "fim" (ponto e vírgula)."""
-    tabela = _tabela(idioma)
+    tabela = tabela_das_letras(idioma)
     palavras = ((p, ()) for p in _NUMERO_SEPARADO.sub(r"\1", texto).split())
     for palavra, _gids in juntar_palavras(palavras, tabela):
         abre = palavra[:1] in "([{"
@@ -431,7 +431,7 @@ def _tokens(texto: str, idioma: str):
         nucleo = _sem_o_fecho(nucleo.replace(";", "").lstrip(_BORDA), ",:\"'“”‘’")
         if abre:
             yield "variante", None
-        numero = _numero(nucleo)
+        numero = casar_numero(nucleo)
         if numero:
             yield "numero", (int(numero.group(1)), numero.group(2) != ".")
             nucleo = numero.group(3)
@@ -800,9 +800,9 @@ def gids_do_rejeitado(documento, diagrama, chave: str = "pt") -> Tuple[int, ...]
 def _gids_do_lance_da_linha(documento, diagrama_id: str, k: int, chave: str) -> Tuple[int, ...]:
     """Os gids do lance `k` da primeira linha do texto que segue o diagrama."""
     linha = _Linha()
-    impressas = (_palavra_impressa(p, documento)
+    impressas = (palavra_impressa(p, documento)
                  for p in _palavras_depois_do_diagrama(documento, diagrama_id))
-    for impressa, gids in juntar_palavras(impressas, _tabela(chave)):
+    for impressa, gids in juntar_palavras(impressas, tabela_das_letras(chave)):
         for tipo, valor in _tokens(impressa, chave):
             antes = len(linha.lances)
             if linha.lance(valor) if tipo == "lance" else linha.outro(tipo, valor):
@@ -812,7 +812,7 @@ def _gids_do_lance_da_linha(documento, diagrama_id: str, k: int, chave: str) -> 
     return ()
 
 
-def _palavra_impressa(palavra, documento, normal=None) -> Tuple[str, List[int]]:
+def palavra_impressa(palavra, documento, normal=None) -> Tuple[str, List[int]]:
     """O texto da palavra no modo impresso, e o gid de cada caractere dele."""
     from abbychess import texto as tx
 

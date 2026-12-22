@@ -21,19 +21,24 @@ dependencies = ["PySide6>=6.6", "numpy", "opencv-python-headless>=4.8,<5", "Pill
 # medidas de desempenho e o portão continuam em série. pytest-cov é o da medida
 # (`ferramentas/qualidade.py`).
 dev = ["pytest>=8.0", "pytest-qt>=4.4", "pytest-timeout>=2.3", "hypothesis>=6.100",
-       "pytest-xdist>=3.6", "pytest-cov"]
+       "pytest-xdist>=3.6", "pytest-cov",
+       # o inventário dos recortes do comitê (ferramentas/comite/inventario.py): k-means e grafo
+       "scikit-learn>=1.6", "scipy>=1.14"]
+mcp = ["mcp>=1.30,<2"]
 
 [project.scripts]
 abbychess = "abbychess.app.principal:main"
+abbychess-cli = "abbychess.cli.parser:main"
 
 [tool.setuptools]
-packages = ["abbychess", "abbychess.app"]
+packages = ["abbychess", "abbychess.app", "abbychess.cli", "abbychess.operacoes", "abbychess.ia",
+            "abbychess.comite"]
 
 [tool.setuptools.package-data]
 # Os atalhos (a fonte única, SPEC §3.4), dentro do pacote desde o E-1.
 "abbychess" = ["atalhos.yaml"]
 # Os ícones do Lucide (ISC): só os usados, com a licença (abbychess/app/icones.py).
-"abbychess.app" = ["icones/*.svg", "icones/LICENSE"]
+"abbychess.app" = ["icones/*.svg", "icones/editor/*.svg", "icones/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

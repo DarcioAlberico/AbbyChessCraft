@@ -26,7 +26,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 DISTRIBUICAO = {"PIL": "Pillow", "PySide6": "PySide6", "shiboken6": "PySide6", "chess": "chess",
                 "cv2": "opencv-python-headless", "docx": "python-docx", "fitz": "PyMuPDF",
                 "numpy": "numpy", "psutil": "psutil", "regex": "regex", "yaml": "PyYAML",
-                "core": None, "config": None}
+                "mcp": "mcp", "core": None, "config": None}
 
 
 def _dependencias() -> dict:
@@ -60,10 +60,13 @@ def _imports_de_terceiros() -> set:
 
 def test_ca_e1_todo_import_de_terceiro_esta_declarado():
     dependencias = _dependencias()
+    dados = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
     for modulo in sorted(_imports_de_terceiros()):
         assert modulo in DISTRIBUICAO, f"o import {modulo!r} é novo: declare-o e mapeie-o aqui"
         distribuicao = DISTRIBUICAO[modulo]
-        if distribuicao is not None:
+        if modulo == "mcp":
+            assert "mcp>=1.30,<2" in dados["project"]["optional-dependencies"]["mcp"]
+        elif distribuicao is not None:
             assert distribuicao.lower() in dependencias, f"{distribuicao} não está declarada"
 
 
@@ -86,9 +89,15 @@ def test_ca_e1_o_pacote_construido_leva_os_atalhos_e_os_icones(tmp_path):
                     "--no-build-isolation", "-q", "-w", str(tmp_path)], check=True,
                    capture_output=True)
     [roda] = tmp_path.glob("abbychesscraft-*.whl")
-    nomes = set(zipfile.ZipFile(roda).namelist())
+    with zipfile.ZipFile(roda) as pacote:
+        nomes = set(pacote.namelist())
+        entradas = pacote.read(next(n for n in nomes if n.endswith(".dist-info/entry_points.txt"))).decode("utf-8")
+        metadados = pacote.read(next(n for n in nomes if n.endswith(".dist-info/METADATA"))).decode("utf-8")
     assert "abbychess/atalhos.yaml" in nomes
     assert "abbychess/app/icones/search.svg" in nomes
+    assert {"abbychess/ia/contexto.py", "abbychess/ia/ollama.py", "abbychess/ia/mcp.py"} <= nomes
+    assert "abbychess-cli = abbychess.cli.parser:main" in entradas
+    assert "Provides-Extra: mcp" in metadados and "Requires-Dist: mcp" in metadados
 
 
 def test_ca_e1_sem_pesos_a_janela_diz_isso_em_avisos(app, janela, sem_dialogos):  # noqa: F811

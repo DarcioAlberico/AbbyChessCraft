@@ -23,6 +23,8 @@ precisa do texto monta de novo.
 - **Diagramas** entram como bloco próprio (`_lugar_do_diagrama`): no trecho (a coluna)
   deles, antes da primeira linha na altura deles ou abaixo. Quando essa linha fica ao lado
   do tabuleiro (o parágrafo que o contorna), só num fim de frase; sem fim de frase, no fim.
+- **Imagens**: cada área de imagem entra como bloco `figura`, sem linhas, pela mesma regra
+  (a vista mostra o recorte da página; o texto não a tem).
 
 **O texto** (`texto`) tem dois modos: `impresso` (♘ como impresso; a vista, a busca, o DOCX
 e o EPUB) e `san` (as figurinhas como letras, ♘ → N; o PGN, a validação e o texto de hoje,
@@ -33,6 +35,7 @@ from __future__ import annotations
 
 import copy
 import re
+import statistics
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field, replace
@@ -41,14 +44,17 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from abbychess import marcas_do_diagrama
 from abbychess import tabelas as tb
 from abbychess import zonas as zn
-from abbychess.layout import FIM_DE_FRASE, OrdemDeLeitura, lugares_da_pilha
+from abbychess.layout import FIM_DE_FRASE, OrdemDeLeitura, lugares_da_pilha, partes_pelas_areas
 from abbychess.modelo import Decisoes, Pagina
 
 IMPRESSO = "impresso"
 SAN = "san"
 MODOS = (IMPRESSO, SAN)
+#: A função do bloco de uma área de imagem (sem linhas: a vista mostra o recorte da área).
+FIGURA = zn.FUNCAO_DO_TIPO[zn.IMAGEM]
 
 #: Ligaduras tipográficas que ocupam um box, mas têm mais de uma letra no texto.
 #: O Documento repete o gid do box para cada letra resultante.
@@ -77,6 +83,8 @@ class Bloco:
     diagrama_id: Optional[str] = None
     #: Na legenda, o diagrama ao qual ela pertence.
     referencia_id: Optional[str] = None
+    #: Na figura (a área de imagem), a caixa da área na página.
+    caixa: Optional[Tuple[int, int, int, int]] = None
 
 
 @dataclass(frozen=True)
@@ -101,8 +109,9 @@ NAO_LIDO = "□"
 
 def _lidos(pagina: Pagina, com_os_nao_lidos: bool):
     """Os boxes que entram no documento e o `BoxEntry` de cada um (o não lido como
-    `NAO_LIDO`, numa cópia)."""
-    lidos = [b for b in pagina.boxes if b.entry.char or com_os_nao_lidos]
+    `NAO_LIDO`, numa cópia). As coordenadas e o símbolo da vez impressos em volta dos
+    tabuleiros não entram: não são texto (`marcas_do_diagrama`)."""
+    lidos = _sem_as_marcas(pagina, [b for b in pagina.boxes if b.entry.char or com_os_nao_lidos])
     entries = []
     for b in lidos:
         if b.entry.char:
@@ -112,6 +121,15 @@ def _lidos(pagina: Pagina, com_os_nao_lidos: bool):
             vazio.char = NAO_LIDO
             entries.append(vazio)
     return lidos, entries
+
+
+def _sem_as_marcas(pagina: Pagina, lidos: list) -> list:
+    """Os `lidos` sem as coordenadas e o símbolo da vez dos tabuleiros da página."""
+    tabuleiros = list(pagina.tabuleiros) or [tuple(d.caixa) for d in pagina.diagramas]
+    if not tabuleiros:
+        return lidos
+    fora = marcas_do_diagrama.indices_das_marcas([b.entry for b in lidos], tabuleiros)
+    return [b for k, b in enumerate(lidos) if k not in fora]
 
 
 def palavras_dos_gids(pagina: Pagina) -> List[List[int]]:
@@ -190,17 +208,52 @@ def montar(pagina: Pagina, *, com_os_nao_lidos: bool = False) -> Documento:
     chars = chars_dos_gids(pagina, lidos, entries)
     linhas, topos, trechos, ordem, tabelas = _linhas_na_ordem(pagina, lidos, entries, chars)
     por_gid = {b.gid: e for b, e in zip(lidos, entries)}
+    linhas, topos, trechos = _partidas_pelas_areas(linhas, topos, trechos, pagina.zonas, por_gid)
     if ordem.coluna_da_pilha is None:
         antes_da_linha = _diagramas_antes_da_linha(pagina.diagramas, ordem, linhas, topos, trechos,
                                                    chars, por_gid, entries)
     else:
         antes_da_linha = _diagramas_da_pilha(pagina, ordem, linhas, topos, trechos, chars, entries)
-    _com_as_tabelas(antes_da_linha, tabelas, pagina.diagramas, ordem, linhas, topos, trechos,
-                    chars, por_gid, entries)
+    _posicionar_diagramas_dos_snips(pagina, linhas, por_gid, antes_da_linha)
+    _com_as_tabelas(antes_da_linha, tabelas, _figuras(pagina.zonas), pagina.diagramas, ordem,
+                    linhas, topos, trechos, chars, por_gid, entries)
     blocos = _blocos(linhas, _zonas_das_linhas(linhas, pagina.zonas, por_gid),
                      _paragrafos_novos(linhas, pagina.decisoes), antes_da_linha)
     return Documento(tuple(_na_ordem_das_zonas(blocos, pagina)), chars,
                      {b.gid: b.estilo for b in lidos})
+
+
+def _lugar_no_snip(diagrama, snips, zonas_linhas, linhas, por_gid) -> Optional[int]:
+    """A linha antes da qual o tabuleiro fica no snip que vale no centro dele: a primeira linha
+    do snip abaixo do tabuleiro, ou depois da última; None fora de snip ou sem linhas nele."""
+    x = (diagrama.caixa[0] + diagrama.caixa[2]) / 2
+    y = (diagrama.caixa[1] + diagrama.caixa[3]) / 2
+    zona = zn.zona_que_vale(snips, x, y)
+    if zona is None:
+        return None
+    indices = [i for i, z in enumerate(zonas_linhas) if z is zona]
+    if not indices:
+        return None
+    depois = [i for i in indices if min(b.y1 for b in _caixas_da_linha(linhas[i], por_gid))
+              >= diagrama.caixa[3]]
+    return min(depois) if depois else max(indices) + 1
+
+
+def _mover_para(lugares: Dict[int, list], item, lugar: int) -> None:
+    for itens in lugares.values():
+        if item in itens:
+            itens.remove(item)
+    lugares.setdefault(lugar, []).append(item)
+
+
+def _posicionar_diagramas_dos_snips(pagina, linhas, por_gid, lugares):
+    """Coloca o tabuleiro dentro do seu snip, entre o texto de cima e o de baixo."""
+    zonas_linhas = _zonas_das_linhas(linhas, pagina.zonas, por_gid)
+    snips = [z for z in pagina.zonas if z.snip and z.tipo == zn.TEXTO]
+    for diagrama in pagina.diagramas:
+        lugar = _lugar_no_snip(diagrama, snips, zonas_linhas, linhas, por_gid)
+        if lugar is not None:
+            _mover_para(lugares, diagrama.id, lugar)
 
 
 @dataclass
@@ -294,10 +347,22 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
     as tabelas (`_TabelaLida`, à parte: a ordem de leitura as lia coluna a coluna); a legenda
     lida na coluna só de tabuleiros, junto do tabuleiro dela."""
     lidos, entries, separadas = _separar_as_tabelas(pagina, lidos, entries)
-    linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, _caixas_dos_diagramas(pagina))
+    caixas = _caixas_dos_diagramas(pagina)
+    linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, caixas)
+    if caixas and any(z.tipo == zn.TEXTO and z.ordem is not None for z in pagina.zonas):
+        linhas, topos, trechos = _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, caixas)
     linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, pagina.decisoes)
     if ordem.coluna_da_pilha is None:
         return linhas, topos, trechos, ordem, tabelas
+    linhas, topos, trechos = _legendas_junto_dos_tabuleiros(pagina, ordem, linhas, topos, trechos,
+                                                            chars, entries)
+    return linhas, topos, trechos, ordem, tabelas
+
+
+def _legendas_junto_dos_tabuleiros(pagina: Pagina, ordem: OrdemDeLeitura, linhas, topos, trechos,
+                                   chars: Dict[int, str], entries) -> tuple:
+    """As linhas com cada legenda lida na coluna só de tabuleiros logo antes da linha do lugar
+    do tabuleiro dela (`_lugares_da_pilha`); as outras, na ordem em que estavam."""
     _, legendas = _lugares_da_pilha(pagina, ordem, linhas, topos, trechos, chars, entries)
     posicao = {lugar: j for j, lugar in reversed(list(enumerate(zip(trechos, topos))))}
 
@@ -306,26 +371,85 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
         return j if destino is None else posicao.get(destino, len(linhas)) - 0.5
 
     novos = sorted(range(len(linhas)), key=chave)
-    return ([linhas[j] for j in novos], [topos[j] for j in novos], [trechos[j] for j in novos],
-            ordem, tabelas)
+    return [linhas[j] for j in novos], [topos[j] for j in novos], [trechos[j] for j in novos]
 
 
-def _com_as_tabelas(antes_da_linha: Dict[int, list], tabelas: Sequence[_TabelaLida], diagramas,
-                    ordem: OrdemDeLeitura, linhas, topos, trechos, chars: Dict[int, str],
-                    por_gid, entries) -> None:
-    """Cada tabela como bloco no lugar dela entre as linhas, pela regra do diagrama
-    (`_lugar_do_diagrama`, pela caixa dos glifos dela); no mesmo lugar, de cima para baixo."""
-    if not tabelas:
+def _diagramas_perto(boxes, diagramas) -> list:
+    """Os diagramas na altura da linha (com folga de 1,5 casa), da esquerda para a direita."""
+    return sorted((d for d in diagramas
+                   if d[1] - 1.5 * (d[2] - d[0]) / 8 <= max(e.y2 for e in boxes)
+                   and min(e.y1 for e in boxes) <= d[3] + 1.5 * (d[2] - d[0]) / 8),
+                  key=lambda d: d[0])
+
+
+def _cortes_entre_diagramas(perto, boxes, altura: float) -> list:
+    """O x do meio de cada vão entre dois diagramas vizinhos que nenhum glifo da linha ocupa."""
+    return [(a[2] + b[0]) / 2 for a, b in zip(perto, perto[1:]) if b[0] > a[2]
+            and all(abs((e.x1 + e.x2) / 2 - (a[2] + b[0]) / 2) >= altura for e in boxes)]
+
+
+def _partes_entre_diagramas(linha, por_gid, diagramas) -> list:
+    """A linha partida nos vãos entre diagramas lado a lado; inteira, sem vão a partir."""
+    boxes = [por_gid[g] for palavra in linha for g in palavra if g in por_gid]
+    if len(boxes) < 2:
+        return [linha]
+    altura = max(1, statistics.median(e.y2 - e.y1 for e in boxes))
+    cortes = _cortes_entre_diagramas(_diagramas_perto(boxes, diagramas), boxes, altura)
+    return _repartir(linha, por_gid, cortes)
+
+
+def _repartir(linha, por_gid, cortes) -> list:
+    """As palavras da linha em cada faixa entre os `cortes`, pelo centro delas."""
+    partes = [[] for _ in range(len(cortes) + 1)]
+    for palavra in linha:
+        centro = sum((por_gid[g].x1 + por_gid[g].x2) / 2 for g in palavra) / len(palavra)
+        partes[sum(centro > corte for corte in cortes)].append(palavra)
+    return [p for p in partes if p] or [linha]
+
+
+def _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, diagramas):
+    """Parte linhas que atravessam colunas de diagramas lado a lado (como as estrelas)."""
+    por_gid = {b.gid: b.entry for b in lidos}
+    saida, novos_topos, novos_trechos = [], [], []
+    for linha, topo, trecho in zip(linhas, topos, trechos):
+        partes = _partes_entre_diagramas(linha, por_gid, diagramas)
+        saida.extend(partes)
+        novos_topos.extend([topo] * len(partes))
+        novos_trechos.extend([trecho] * len(partes))
+    return saida, novos_topos, novos_trechos
+
+
+def _figuras(zonas: Sequence) -> list:
+    """As áreas de imagem da página."""
+    return [z for z in zonas if z.tipo == zn.IMAGEM]
+
+
+def _blocos_das_tabelas(tabelas: Sequence[_TabelaLida]) -> list:
+    """(o bloco, a caixa dos glifos) de cada tabela."""
+    return [(Bloco("", getattr(t.zona, "id", None) or None, "tabela",
+                   tuple(Linha(tuple(Palavra(tuple(p)) for p in ln), tuple(colunas))
+                         for ln, colunas in t.linhas)), t.caixa) for t in tabelas]
+
+
+def _blocos_das_figuras(figuras: Sequence) -> list:
+    """(o bloco `figura`, sem linhas, e a caixa da área) de cada área de imagem."""
+    return [(Bloco("", z.id or None, FIGURA, caixa=z.caixa), z.caixa) for z in figuras]
+
+
+def _com_as_tabelas(antes_da_linha: Dict[int, list], tabelas: Sequence[_TabelaLida],
+                    figuras: Sequence, diagramas, ordem: OrdemDeLeitura, linhas, topos, trechos,
+                    chars: Dict[int, str], por_gid, entries) -> None:
+    """Cada tabela (pela caixa dos glifos dela) e cada área de imagem (pela caixa da área, um
+    bloco `figura` sem linhas) como bloco no lugar dela entre as linhas, pela regra do
+    diagrama (`_lugar_do_diagrama`); no mesmo lugar, de cima para baixo."""
+    if not tabelas and not figuras:
         return
     texto_das_linhas = _textos_das_linhas(linhas, chars)
     altura = _altura_mediana(entries)
     topo = {d.id: d.caixa[1] for d in diagramas}
-    for t in tabelas:
-        bloco = Bloco("", getattr(t.zona, "id", None) or None, "tabela",
-                      tuple(Linha(tuple(Palavra(tuple(p)) for p in ln), tuple(colunas))
-                            for ln, colunas in t.linhas))
-        topo[id(bloco)] = t.caixa[1]
-        lugar = _lugar_do_diagrama(t.caixa, ordem, linhas, topos, trechos, texto_das_linhas,
+    for bloco, caixa in _blocos_das_tabelas(tabelas) + _blocos_das_figuras(figuras):
+        topo[id(bloco)] = caixa[1]
+        lugar = _lugar_do_diagrama(caixa, ordem, linhas, topos, trechos, texto_das_linhas,
                                    por_gid, altura)
         antes_da_linha.setdefault(lugar, []).append(bloco)
     for itens in antes_da_linha.values():
@@ -338,6 +462,46 @@ def _lugares_da_pilha(pagina: Pagina, ordem: OrdemDeLeitura, linhas, topos, trec
     return lugares_da_pilha(ordem, _caixas_dos_diagramas(pagina),
                             list(zip(trechos, topos, _textos_das_linhas(linhas, chars))),
                             _altura_mediana(entries))
+
+
+def _partidas_pelas_areas(linhas, topos, trechos, zonas: Sequence, por_gid) -> tuple:
+    """As linhas, os topos e os trechos com cada linha partida pelas áreas de texto ordenadas
+    (`layout.partes_pelas_areas`): a das estrelas sobre três diagramas lado a lado, cada um num
+    snip, vira uma linha em cada snip, e vai com ele na ordem das áreas. O topo da parte é o
+    dos glifos dela. Sem área ordenada, as linhas como estão."""
+    de_texto = [z for z in zonas if z.tipo == zn.TEXTO]
+    if not any(z.ordem is not None for z in de_texto):
+        return linhas, topos, trechos
+    saida: Tuple[list, list, list] = ([], [], [])
+    for ln, topo, trecho in zip(linhas, topos, trechos):
+        for palavras, topo_da_parte in _partes_da_linha(ln, topo, de_texto, por_gid):
+            saida[0].append(palavras)
+            saida[1].append(topo_da_parte)
+            saida[2].append(trecho)
+    return saida
+
+
+def _partes_da_linha(ln, topo, de_texto: Sequence, por_gid) -> List[tuple]:
+    """(as palavras, o topo) de cada parte da linha; a linha que não se parte guarda o topo."""
+    partes = partes_pelas_areas([[_ordem_do_glifo(por_gid.get(g), de_texto) for g in p]
+                                 for p in ln])
+    if len(partes) == 1:
+        return [(ln, topo)]
+    saida = []
+    for parte in partes:
+        palavras = [ln[k] for k in parte]
+        caixas = _caixas_da_linha(palavras, por_gid)
+        saida.append((palavras, min((e.y1 for e in caixas), default=topo)))
+    return saida
+
+
+def _ordem_do_glifo(entry, de_texto: Sequence) -> Optional[int]:
+    """A ordem da área de texto que vale no centro do glifo (`None`: o virtual, sem caixa, ou
+    fora de área ordenada)."""
+    if entry is None:
+        return None
+    zona = zn.zona_que_vale(de_texto, (entry.x1 + entry.x2) / 2, (entry.y1 + entry.y2) / 2)
+    return None if zona is None else zona.ordem
 
 
 def _textos_das_linhas(linhas, chars: Dict[int, str]) -> List[str]:

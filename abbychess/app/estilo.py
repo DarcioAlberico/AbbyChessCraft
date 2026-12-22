@@ -141,7 +141,8 @@ COR_DA_ZONA = {
     "ignorar": QColor(127, 140, 141),
 }
 COR_DA_FUNCAO = {
-    "texto": QColor(0, 95, 170), "titulo": QColor(120, 40, 150),
+    "texto": QColor(0, 95, 170), "capitulo": QColor(80, 20, 120),
+    "titulo": QColor(120, 40, 150), "titulo_do_diagrama": QColor(0, 95, 60),
     "cabecalho": QColor(170, 70, 0), "rodape": QColor(110, 100, 0),
     "numero_de_pagina": QColor(160, 0, 90), "nota": QColor(0, 115, 105),
     "legenda": QColor(0, 125, 45), "diagrama": QColor(40, 40, 40),
@@ -175,6 +176,26 @@ FUNDO_SEM_IMAGEM = QColor(240, 240, 240)
 CASA_CORRIGIDA = QColor(39, 174, 96, 90)
 CASA_ARBITRADA = QColor(192, 57, 43, 90)
 CASA_DUVIDOSA = QColor(230, 126, 34, 90)
+
+#: O Modo de Edição de Texto: a tinta do corpo, a mesa cinza em volta da folha, a seleção,
+#: o tabuleiro do diagrama, o lugar da imagem que falta, a grade das tabelas.
+TINTA_DO_EDITORIAL = QColor(26, 26, 26)
+MESA_DO_EDITORIAL = QColor(228, 230, 234)
+SELECAO_DO_EDITORIAL = QColor(179, 212, 252)
+CASA_CLARA_DO_EDITORIAL = QColor(244, 244, 244)
+CASA_ESCURA_DO_EDITORIAL = QColor(184, 184, 184)
+MOLDURA_DO_EDITORIAL = QColor(51, 51, 51)
+FUNDO_DO_OBJETO_SEM_IMAGEM = QColor(238, 240, 243)
+BORDA_DO_OBJETO_SEM_IMAGEM = QColor(154, 163, 173)
+TEXTO_DO_OBJETO_SEM_IMAGEM = QColor(91, 101, 112)
+GRADE_DA_TABELA_EDITORIAL = QColor(154, 154, 154)
+#: As cores do botão "Cor do texto" e do "Realce" (a paleta, em #rrggbb).
+CORES_DO_TEXTO_EDITORIAL = ("#000000", "#434343", "#666666", "#999999", "#c00000", "#e06666",
+                            "#ff9900", "#bf9000", "#38761d", "#6aa84f", "#134f5c", "#0b5394",
+                            "#3d85c6", "#351c75", "#741b47", "#a64d79")
+CORES_DO_REALCE_EDITORIAL = ("#fff2a8", "#ffd966", "#c9f7c5", "#b6e3ff", "#ffc9de", "#e2d1ff",
+                             "#ffd8b1", "#d9d9d9")
+REALCE_PADRAO_EDITORIAL = QColor(255, 255, 0)
 
 
 def canetas_da_selecao(largura: float = 2) -> Tuple[QPen, QPen]:

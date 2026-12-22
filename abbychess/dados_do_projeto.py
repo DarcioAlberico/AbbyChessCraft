@@ -66,6 +66,8 @@ class Projeto:
     #: letra digitada num lance vira figurina ao confirmar (§6.4).
     notacao: str = "livro"
     versao: int = VERSAO
+    #: UUID persistente do projeto; vazio em projetos criados antes da CLI de agentes.
+    projeto_id: str = ""
     #: O SHA-256 dos primeiros 4 MB da fonte e o tamanho dela, que a reconhecem se ela for
     #: movida (o tamanho separa dois arquivos de começo igual e evita ler os outros).
     fonte_sha256: str = ""
@@ -105,7 +107,7 @@ _NADA = type(None)
 #: entrada confere todos antes de montar o `Projeto` e antes de gravar qualquer coisa.
 TIPOS_DO_PROJETO = {
     "nome": str, "fonte": str, "criado": str, "limiares": (dict, _NADA), "idioma": str,
-    "notacao": str, "versao": int, "fonte_sha256": str, "fonte_tamanho": int,
+    "notacao": str, "versao": int, "projeto_id": str, "fonte_sha256": str, "fonte_tamanho": int,
     "proximo_pid": int, "extras": (dict, _NADA), "endireitar": bool, "sequencia": (dict, _NADA),
     "gids_movidos": dict, "campos_do_box": int, "letras_das_pecas": str,
     "ortografia_antiga": bool, "gemma_depois_do_lote": bool,

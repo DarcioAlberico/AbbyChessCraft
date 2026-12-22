@@ -199,7 +199,23 @@ class LeitorDoLivro:
         return (char, float(confianca)) if char else None
 
     def arbitro(self, recorte: np.ndarray):
-        """`(char, confiança)` no formato que o separador de glifos colados pede."""
+        """`(char, confiança)` no formato que o separador de glifos colados e a junção de
+        fragmentos do core pedem.
+
+        **É a rede sozinha, quando ela está carregada, e não `ler`.** O árbitro compara a nota
+        do box inteiro com a das partes, e as duas precisam estar na mesma escala. Com `ler`,
+        o inteiro que um padrão do livro reconhece vinha com a confiança do padrão (1 - d/2000,
+        uns 0,45 a 0,6), e as partes, que nenhum padrão reconhece, com a da rede (uns 0,99): o
+        corte ganhava sempre. No Xadrez Básico o "O" de "Os" marcava 0,606 pelo padrão contra
+        0,83 e 1,0 das metades "(" e ")", e saía partido; pela rede o inteiro marca 0,988 e
+        fica. Ensinar o "O" ao livro piorava o corte do "O". A margem do core
+        (`BoxService.MARGEM_ARBITRO`) foi medida com a rede como árbitro, que é o que isto
+        volta a ser. Sem rede (o leitor da janela com servidor), fica o `ler` de antes."""
+        rede = self.rede
+        if (rede is not None and getattr(rede, "loaded", True)
+                and recorte is not None and recorte.size):
+            char, confianca = rede.predict(recorte)
+            return char, float(confianca)
         leitura = self.ler(recorte)
         return leitura.char, leitura.confianca
 

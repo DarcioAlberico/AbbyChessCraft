@@ -68,6 +68,7 @@ import logging
 import re
 import threading
 import unicodedata
+import uuid
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -211,12 +212,15 @@ class ProjetoDeLivro:
         (pasta / PASTA_DE_PADROES).mkdir(parents=True, exist_ok=True)
         (pasta / PASTA_DE_PAGINAS).mkdir(parents=True, exist_ok=True)
         if not gv.tomar_a_pasta(pasta):
+            if gv.diario_cli_multipagina(pasta):
+                raise ProjetoInvalido("Há uma edição da CLI pendente de recuperação. Execute historico recuperar "
+                                      "antes de abrir o projeto, inclusive para leitura.")
             raise ProjetoInvalido(f"Outra janela do AbbyChessCraft está criando {pasta}.")
         try:
             dados = Projeto(nome=nome, fonte=caminho_gravado(fonte, pasta),
                             criado=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                             endireitar=True, fonte_sha256=sha_da_fonte(fonte),
-                            fonte_tamanho=fonte.stat().st_size)
+                            fonte_tamanho=fonte.stat().st_size, projeto_id=str(uuid.uuid4()))
             projeto = cls(pasta, dados)
             projeto._dono_da_pasta = True
             projeto.salvar()
@@ -234,19 +238,28 @@ class ProjetoDeLivro:
             raise ProjetoInvalido(f"Não há {ARQUIVO_DO_PROJETO} em {pasta}.")
         dados, gravada, bytes_do_projeto, regravar = _projeto_lido(arquivo)
         if dados.versao > VERSAO:
-            return cls._abrir_so_para_leitura(pasta, dados, gravada, v1_vence=False)
+            return cls.abrir_so_para_leitura(pasta, dados, gravada, v1_vence=False)
         if dados.campos_do_box > CAMPOS_DO_BOX:
-            return cls._abrir_so_para_leitura(
+            return cls.abrir_so_para_leitura(
                 pasta, dados, gravada, v1_vence=False,
                 motivo="O projeto foi gravado por uma versão mais nova do programa: abre só para "
                        "leitura, e nenhuma página é tocada. Atualize o programa para editá-lo.")
         if not gv.tomar_a_pasta(pasta):
             # Outro processo o tem aberto (Q-P5, decisão §13.3): nada aqui grava, nem limpa
             # os temporários das gravações dele.
-            return cls._abrir_so_para_leitura(
+            return cls.abrir_so_para_leitura(
                 pasta, dados, gravada, v1_vence=dados.versao < 2,
                 motivo="O projeto já está aberto em outra janela do AbbyChessCraft: este abre "
                        "só para leitura, e o que você mudar aqui não é gravado.")
+        if gv.ha_diario_cli_pendente(pasta):
+            gv.soltar_a_pasta(pasta)
+            if gv.diario_cli_multipagina(pasta):
+                raise ProjetoInvalido("Há uma edição da CLI pendente de recuperação. Execute historico recuperar "
+                                      "antes de abrir o projeto, inclusive para leitura.")
+            return cls.abrir_so_para_leitura(
+                pasta, dados, gravada, v1_vence=False,
+                motivo="Há uma edição da CLI pendente de recuperação. Execute historico recuperar "
+                       "antes de abrir o projeto para gravação.")
         try:
             projeto = cls._abrir_para_gravar(pasta, dados, gravada, bytes_do_projeto, regravar)
         except BaseException:
@@ -256,7 +269,7 @@ class ProjetoDeLivro:
         return projeto
 
     @classmethod
-    def _abrir_so_para_leitura(cls, pasta: Path, dados: Projeto, gravada: tuple, *,
+    def abrir_so_para_leitura(cls, pasta: Path, dados: Projeto, gravada: tuple, *,
                                v1_vence: bool, motivo: str = "") -> "ProjetoDeLivro":
         """O projeto que esta abertura não grava (o de versão mais nova, o que outro processo
         tem aberto): a fonte achada pelo SHA-256, a v1 e a sequência só na memória.
@@ -270,11 +283,15 @@ class ProjetoDeLivro:
         # A trava por último: uma falha antes dela não deixa a pasta travada sem dono.
         projeto.somente_leitura = projeto._travado = True
         gv.proteger(pasta)
-        projeto.migracoes.guardar_a_v1_na_memoria(v1_vence=v1_vence)
         try:
-            projeto.ordem.montar()              # só leitura: nada é gravado
-        except ProjetoInvalido:         # a sequência de um formato que esta versão não lê
-            projeto.ordem.adotar(*projeto.ordem.da_v2(gravar=False))
+            projeto.migracoes.guardar_a_v1_na_memoria(v1_vence=v1_vence)
+            try:
+                projeto.ordem.montar()          # só leitura: nada é gravado
+            except ProjetoInvalido:     # a sequência de um formato que esta versão não lê
+                projeto.ordem.adotar(*projeto.ordem.da_v2(gravar=False))
+        except BaseException:
+            projeto.fechar()
+            raise
         return projeto
 
     @classmethod
@@ -389,26 +406,28 @@ class ProjetoDeLivro:
         if modelo is not None:
             return modelo.instantaneo()
         try:
-            return self._gravada(indice)
+            return self.pagina_gravada(indice)
         except OSError:                         # o arquivo trocado agora mesmo: na próxima
             return None
 
-    def _gravada(self, indice: int) -> Optional[Pagina]:
+    def pagina_gravada(self, indice: int) -> Optional[Pagina]:
         """A página da posição `indice` como está gravada, lida de novo (fora do cache): o
         `p<pid>.json`, ou a v1 de um projeto só para leitura; None se nada foi gravado dela,
         ou se o arquivo é ilegível (`_isolar_a_ilegivel`). O `OSError` sobe: quem lê decide."""
+        if self.somente_leitura and gv.diario_cli_multipagina(self.pasta):
+            raise gv.ConflitoDeTrava("Há uma edição da CLI pendente; execute historico recuperar")
         pid = self.ordem.pid_em(indice)
         if pid is None:
             return None
         bruto = self._v1_so_leitura.get(pid)
         if bruto is not None:
-            return self._de_json(bruto)
+            return self.pagina_do_json(bruto)
         arquivo = self._arquivo_v2(pid)
         if not arquivo.is_file():
             return None
         dados = arquivo.read_bytes()
         try:
-            return self._de_json(json.loads(dados.decode("utf-8")))
+            return self.pagina_do_json(json.loads(dados.decode("utf-8")))
         except ERROS_DE_PAGINA_ILEGIVEL as erro:
             self._isolar_a_ilegivel(pid, arquivo, erro)
             return None
@@ -487,13 +506,13 @@ class ProjetoDeLivro:
             em_cache = self.paginas_em_memoria.usar(pid)
             if em_cache is not None:
                 return em_cache
-            pagina = self._gravada(indice)
+            pagina = self.pagina_gravada(indice)
             if pagina is None:
                 return None
             self.paginas_em_memoria.guardar(pagina, foto_nova=True)
             return pagina
 
-    def _de_json(self, bruto: dict) -> Pagina:
+    def pagina_do_json(self, bruto: dict) -> Pagina:
         """A página do JSON, com a posição dela no livro (a da sequência, e não o `indice`
         gravado no arquivo, que a sequência deixa de seguir no passo L)."""
         pagina = pagina_de_json(bruto)
@@ -666,7 +685,7 @@ class ProjetoDeLivro:
         if em_cache is not None:
             return em_cache
         try:
-            return self._gravada(indice)
+            return self.pagina_gravada(indice)
         except OSError:                         # gravada agora mesmo pelo gravador: na próxima
             return None
 
@@ -723,7 +742,7 @@ class ProjetoDeLivro:
             if not arquivo.is_file():
                 return None
             return self._com_a_forma_do_livro(
-                self._de_json(json.loads(arquivo.read_text(encoding="utf-8"))))
+                self.pagina_do_json(json.loads(arquivo.read_text(encoding="utf-8"))))
 
     def _carimbo_do_pid(self, pid: int) -> Optional[tuple]:
         try:

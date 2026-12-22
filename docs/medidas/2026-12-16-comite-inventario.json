@@ -1,0 +1,2689 @@
+{
+ "data": "2026-12-16",
+ "commit": "bc50edf25",
+ "arvore_suja": false,
+ "arquivos_sujos": [],
+ "arquivos": 649012,
+ "classes": 326,
+ "por_classe": {
+  "digit_0": 874,
+  "digit_1": 27273,
+  "digit_2": 22268,
+  "digit_3": 4282,
+  "digit_4": 10950,
+  "digit_5": 10625,
+  "digit_6": 9093,
+  "digit_7": 6550,
+  "digit_8": 6578,
+  "digit_9": 10871,
+  "ligature_+-": 14,
+  "ligature_-+": 19,
+  "ligature_-g": 28,
+  "ligature_0-": 1,
+  "ligature_Bl": 7,
+  "ligature_Ex": 367,
+  "ligature_Kh": 1,
+  "ligature_Th": 687,
+  "ligature_Wh": 2535,
+  "ligature_a2": 96,
+  "ligature_a3": 245,
+  "ligature_a6": 2,
+  "ligature_a8": 1,
+  "ligature_ac": 21,
+  "ligature_agr": 11,
+  "ligature_ai": 4,
+  "ligature_ak": 23,
+  "ligature_al": 9,
+  "ligature_am": 280,
+  "ligature_an": 358,
+  "ligature_ar": 11,
+  "ligature_as": 50,
+  "ligature_aw": 20,
+  "ligature_ax": 172,
+  "ligature_b3": 7,
+  "ligature_b4": 100,
+  "ligature_b5": 11,
+  "ligature_b6": 40,
+  "ligature_b8": 1,
+  "ligature_ba": 1,
+  "ligature_be": 72,
+  "ligature_bo": 13,
+  "ligature_c2": 16,
+  "ligature_c3": 22,
+  "ligature_c4": 67,
+  "ligature_c5": 37,
+  "ligature_c6": 102,
+  "ligature_c8": 12,
+  "ligature_ck": 42,
+  "ligature_co": 50,
+  "ligature_ct": 57,
+  "ligature_cx": 76,
+  "ligature_d2": 177,
+  "ligature_d3": 107,
+  "ligature_d4": 12,
+  "ligature_d5": 12,
+  "ligature_d6": 14,
+  "ligature_d8": 24,
+  "ligature_da": 3,
+  "ligature_do": 14,
+  "ligature_dx": 2,
+  "ligature_dz": 35,
+  "ligature_e3": 11,
+  "ligature_e4": 30,
+  "ligature_e6": 86,
+  "ligature_e8": 14,
+  "ligature_ea": 65,
+  "ligature_em": 81,
+  "ligature_en": 67,
+  "ligature_ey": 10,
+  "ligature_f1": 1025,
+  "ligature_f2": 2245,
+  "ligature_f3": 2579,
+  "ligature_f5": 393,
+  "ligature_f6": 438,
+  "ligature_f7": 3783,
+  "ligature_f8": 2254,
+  "ligature_fb": 35,
+  "ligature_ff": 188,
+  "ligature_ffi": 69,
+  "ligature_ffl": 1,
+  "ligature_fi": 449,
+  "ligature_fl": 79,
+  "ligature_fr": 44,
+  "ligature_ft": 103,
+  "ligature_fu": 2,
+  "ligature_fx": 311,
+  "ligature_fy": 1,
+  "ligature_g3": 21,
+  "ligature_g4": 7,
+  "ligature_g5": 37,
+  "ligature_g6": 174,
+  "ligature_g8": 3,
+  "ligature_gu": 20,
+  "ligature_h2": 51,
+  "ligature_h3": 16,
+  "ligature_h4": 15,
+  "ligature_h5": 2,
+  "ligature_h6": 20,
+  "ligature_ha": 43,
+  "ligature_hex_00210021": 2,
+  "ligature_hex_0021003f": 3,
+  "ligature_hex_002e2657": 116,
+  "ligature_hex_003f0021": 3,
+  "ligature_hex_003f003f": 3,
+  "ligature_hex_00e70061": 38,
+  "ligature_hex_00e700e3": 59,
+  "ligature_hex_010d0009": 99,
+  "ligature_hex_26540065": 9,
+  "ligature_hex_26550062": 1,
+  "ligature_hex_26550066": 68,
+  "ligature_hex_26550078": 22,
+  "ligature_hex_26570061": 1,
+  "ligature_hex_26570078": 282,
+  "ligature_hex_26580063": 1,
+  "ligature_in": 1,
+  "ligature_is": 7,
+  "ligature_it": 2,
+  "ligature_ki": 32,
+  "ligature_kn": 1,
+  "ligature_ks": 2,
+  "ligature_ky": 2,
+  "ligature_la": 3,
+  "ligature_ll": 16,
+  "ligature_ls": 1,
+  "ligature_od": 13,
+  "ligature_of": 8,
+  "ligature_ok": 4,
+  "ligature_om": 74,
+  "ligature_on": 1,
+  "ligature_oo": 4,
+  "ligature_or": 2,
+  "ligature_ow": 12,
+  "ligature_pe": 39,
+  "ligature_ra": 41,
+  "ligature_rf": 1,
+  "ligature_ri": 123,
+  "ligature_rt": 314,
+  "ligature_ru": 2,
+  "ligature_rv": 106,
+  "ligature_rw": 16,
+  "ligature_ry": 28,
+  "ligature_sp": 27,
+  "ligature_ta": 152,
+  "ligature_ti": 5,
+  "ligature_tl": 1,
+  "ligature_tr": 70,
+  "ligature_ts": 8,
+  "ligature_tt": 3,
+  "ligature_ty": 247,
+  "ligature_um": 12,
+  "ligature_wn": 61,
+  "ligature_xf": 16,
+  "ligature_xf3": 47,
+  "ligature_xf6": 50,
+  "ligature_xf8": 15,
+  "ligature_xh": 1,
+  "lower_a": 64829,
+  "lower_b": 8003,
+  "lower_c": 13581,
+  "lower_d": 14045,
+  "lower_e": 36069,
+  "lower_f": 10450,
+  "lower_g": 9411,
+  "lower_h": 22412,
+  "lower_i": 20148,
+  "lower_j": 245,
+  "lower_k": 5232,
+  "lower_l": 3380,
+  "lower_m": 2304,
+  "lower_n": 7091,
+  "lower_o": 7146,
+  "lower_p": 2070,
+  "lower_q": 289,
+  "lower_r": 5032,
+  "lower_s": 5695,
+  "lower_t": 7506,
+  "lower_u": 2762,
+  "lower_v": 1315,
+  "lower_w": 1397,
+  "lower_x": 4454,
+  "lower_y": 1142,
+  "lower_z": 114,
+  "sym_10005": 31,
+  "sym_10013": 3128,
+  "sym_10218": 1,
+  "sym_10227": 1,
+  "sym_10752": 4,
+  "sym_10812": 19,
+  "sym_10865": 495,
+  "sym_10866": 1978,
+  "sym_11012": 62,
+  "sym_11164": 293,
+  "sym_11166": 363,
+  "sym_11257": 63,
+  "sym_11258": 1,
+  "sym_11259": 1,
+  "sym_11260": 1,
+  "sym_11261": 1,
+  "sym_124": 2,
+  "sym_126": 2,
+  "sym_128504": 81,
+  "sym_169": 12,
+  "sym_177": 802,
+  "sym_186": 1,
+  "sym_189": 58,
+  "sym_193": 57,
+  "sym_195": 1,
+  "sym_196": 5,
+  "sym_197": 26,
+  "sym_200": 1,
+  "sym_201": 84,
+  "sym_203": 1,
+  "sym_205": 92,
+  "sym_209": 1,
+  "sym_211": 4,
+  "sym_213": 1,
+  "sym_214": 7,
+  "sym_218": 2,
+  "sym_221": 1,
+  "sym_224": 185,
+  "sym_225": 1864,
+  "sym_226": 55,
+  "sym_227": 3835,
+  "sym_228": 15,
+  "sym_229": 1,
+  "sym_231": 134,
+  "sym_232": 2,
+  "sym_233": 1767,
+  "sym_234": 352,
+  "sym_237": 37,
+  "sym_243": 374,
+  "sym_244": 11,
+  "sym_245": 1246,
+  "sym_246": 3,
+  "sym_250": 130,
+  "sym_252": 148,
+  "sym_253": 1,
+  "sym_262": 3,
+  "sym_263": 184,
+  "sym_268": 5,
+  "sym_269": 60,
+  "sym_324": 16,
+  "sym_33": 19589,
+  "sym_34": 89,
+  "sym_35": 371,
+  "sym_352": 10,
+  "sym_353": 11,
+  "sym_37": 1,
+  "sym_38": 2,
+  "sym_381": 1,
+  "sym_382": 2,
+  "sym_39": 150,
+  "sym_40": 6295,
+  "sym_41": 6451,
+  "sym_42": 3353,
+  "sym_43": 9872,
+  "sym_44": 783,
+  "sym_45": 672,
+  "sym_46": 23416,
+  "sym_47": 3335,
+  "sym_58": 1476,
+  "sym_59": 250,
+  "sym_60": 1,
+  "sym_61": 178,
+  "sym_62": 1,
+  "sym_63": 9240,
+  "sym_64": 10,
+  "sym_8211": 113,
+  "sym_8212": 1190,
+  "sym_8226": 99,
+  "sym_8515": 1,
+  "sym_8593": 121,
+  "sym_8594": 256,
+  "sym_8644": 178,
+  "sym_8660": 1,
+  "sym_8663": 12,
+  "sym_8723": 318,
+  "sym_8734": 617,
+  "sym_8735": 2,
+  "sym_8862": 1,
+  "sym_8869": 1,
+  "sym_8979": 89,
+  "sym_91": 1197,
+  "sym_916": 4,
+  "sym_93": 954,
+  "sym_95": 12,
+  "sym_9632": 7,
+  "sym_9633": 28,
+  "sym_9651": 725,
+  "sym_9660": 419,
+  "sym_9675": 2,
+  "sym_9733": 748,
+  "sym_9734": 38,
+  "sym_9812": 19228,
+  "sym_9813": 19371,
+  "sym_9814": 25322,
+  "sym_9815": 18088,
+  "sym_9816": 21542,
+  "sym_9817": 93,
+  "upper_A": 7160,
+  "upper_B": 7652,
+  "upper_C": 635,
+  "upper_D": 2179,
+  "upper_E": 1902,
+  "upper_F": 1430,
+  "upper_G": 1816,
+  "upper_H": 2319,
+  "upper_I": 871,
+  "upper_J": 330,
+  "upper_K": 435,
+  "upper_L": 1344,
+  "upper_M": 1757,
+  "upper_N": 1712,
+  "upper_O": 207,
+  "upper_P": 646,
+  "upper_Q": 121,
+  "upper_R": 1383,
+  "upper_S": 503,
+  "upper_T": 5930,
+  "upper_U": 126,
+  "upper_V": 117,
+  "upper_W": 1461,
+  "upper_X": 16,
+  "upper_Y": 1725,
+  "upper_Z": 2165
+ },
+ "classes_raras": [
+  "ligature_+-",
+  "ligature_-+",
+  "ligature_0-",
+  "ligature_Bl",
+  "ligature_Kh",
+  "ligature_a6",
+  "ligature_a8",
+  "ligature_agr",
+  "ligature_ai",
+  "ligature_al",
+  "ligature_ar",
+  "ligature_b3",
+  "ligature_b5",
+  "ligature_b8",
+  "ligature_ba",
+  "ligature_bo",
+  "ligature_c2",
+  "ligature_c8",
+  "ligature_d4",
+  "ligature_d5",
+  "ligature_d6",
+  "ligature_da",
+  "ligature_do",
+  "ligature_dx",
+  "ligature_e3",
+  "ligature_e8",
+  "ligature_ey",
+  "ligature_ffl",
+  "ligature_fu",
+  "ligature_fy",
+  "ligature_g4",
+  "ligature_g8",
+  "ligature_h3",
+  "ligature_h4",
+  "ligature_h5",
+  "ligature_hex_00210021",
+  "ligature_hex_0021003f",
+  "ligature_hex_003f0021",
+  "ligature_hex_003f003f",
+  "ligature_hex_26540065",
+  "ligature_hex_26550062",
+  "ligature_hex_26570061",
+  "ligature_hex_26580063",
+  "ligature_in",
+  "ligature_is",
+  "ligature_it",
+  "ligature_kn",
+  "ligature_ks",
+  "ligature_ky",
+  "ligature_la",
+  "ligature_ll",
+  "ligature_ls",
+  "ligature_od",
+  "ligature_of",
+  "ligature_ok",
+  "ligature_on",
+  "ligature_oo",
+  "ligature_or",
+  "ligature_ow",
+  "ligature_rf",
+  "ligature_ru",
+  "ligature_rw",
+  "ligature_ti",
+  "ligature_tl",
+  "ligature_ts",
+  "ligature_tt",
+  "ligature_um",
+  "ligature_xf",
+  "ligature_xf8",
+  "ligature_xh",
+  "sym_10218",
+  "sym_10227",
+  "sym_10752",
+  "sym_10812",
+  "sym_11258",
+  "sym_11259",
+  "sym_11260",
+  "sym_11261",
+  "sym_124",
+  "sym_126",
+  "sym_169",
+  "sym_186",
+  "sym_195",
+  "sym_196",
+  "sym_200",
+  "sym_203",
+  "sym_209",
+  "sym_211",
+  "sym_213",
+  "sym_214",
+  "sym_218",
+  "sym_221",
+  "sym_228",
+  "sym_229",
+  "sym_232",
+  "sym_244",
+  "sym_246",
+  "sym_253",
+  "sym_262",
+  "sym_268",
+  "sym_324",
+  "sym_352",
+  "sym_353",
+  "sym_37",
+  "sym_38",
+  "sym_381",
+  "sym_382",
+  "sym_60",
+  "sym_62",
+  "sym_64",
+  "sym_8515",
+  "sym_8660",
+  "sym_8663",
+  "sym_8735",
+  "sym_8862",
+  "sym_8869",
+  "sym_916",
+  "sym_95",
+  "sym_9632",
+  "sym_9675",
+  "upper_X"
+ ],
+ "classes_novas": [
+  "ligature_0-",
+  "ligature_b8",
+  "ligature_fy",
+  "ligature_hex_26550062",
+  "ligature_hex_26580063",
+  "ligature_kn",
+  "ligature_rf",
+  "ligature_xh",
+  "sym_186",
+  "sym_60",
+  "sym_62",
+  "sym_8515"
+ ],
+ "classes_do_modelo": 314,
+ "esticado": 0.5488,
+ "esticado_por_padrao": {
+  "c_p": 0.0014,
+  "p_c": 0.0066,
+  "uuid": 0.9395
+ },
+ "padroes_do_nome": {
+  "uuid": 377399,
+  "p_c": 243032,
+  "c_p": 28581
+ },
+ "origem_do_rotulo": {
+  "None": 377399,
+  "coleta": 271613
+ },
+ "procedencia": {
+  "com_livro": 0,
+  "so_com_rodada": 129922,
+  "so_com_grupo": 519090,
+  "rodadas": 35,
+  "dias_de_copia": {
+   "2026-02-16": 242350,
+   "2026-08-12": 177193,
+   "2026-08-18": 70270,
+   "2026-08-20": 29277
+  },
+  "recusados": {
+   "livros": 6,
+   "recortes_nomeados": 0
+  }
+ },
+ "grupos": {
+  "k": 45,
+  "maior": 70097,
+  "pureza": {
+   "n": 129922,
+   "acerto": 0.388,
+   "acaso": 0.1319,
+   "margem": 0.1,
+   "grupo_substitui_o_livro": true
+  }
+ },
+ "duplicatas": {
+  "exatas_arquivos_a_mais": 441372,
+  "exatas_grupos": 29572,
+  "unicos_exatos": 207640,
+  "pixels_em_mais_de_uma_classe": 90,
+  "recortes_com_rotulo_em_conflito": 1581,
+  "quase_pares_candidatos_phash": 4546909,
+  "quase_pares_confirmados_pixels": 934115,
+  "quase_arquivos_a_mais": 41029,
+  "unicos_depois_da_quase": 166611,
+  "componentes_grandes": [
+   {
+    "classe": "lower_e",
+    "tamanho": 449,
+    "unicos_da_classe": 6051
+   },
+   {
+    "classe": "lower_a",
+    "tamanho": 267,
+    "unicos_da_classe": 6646
+   },
+   {
+    "classe": "lower_s",
+    "tamanho": 252,
+    "unicos_da_classe": 2346
+   },
+   {
+    "classe": "lower_n",
+    "tamanho": 211,
+    "unicos_da_classe": 3327
+   },
+   {
+    "classe": "lower_o",
+    "tamanho": 206,
+    "unicos_da_classe": 2820
+   },
+   {
+    "classe": "lower_n",
+    "tamanho": 204,
+    "unicos_da_classe": 3327
+   },
+   {
+    "classe": "lower_h",
+    "tamanho": 202,
+    "unicos_da_classe": 2040
+   },
+   {
+    "classe": "lower_e",
+    "tamanho": 189,
+    "unicos_da_classe": 6051
+   },
+   {
+    "classe": "lower_e",
+    "tamanho": 180,
+    "unicos_da_classe": 6051
+   },
+   {
+    "classe": "lower_e",
+    "tamanho": 178,
+    "unicos_da_classe": 6051
+   },
+   {
+    "classe": "digit_3",
+    "tamanho": 175,
+    "unicos_da_classe": 2443
+   },
+   {
+    "classe": "digit_4",
+    "tamanho": 175,
+    "unicos_da_classe": 3466
+   },
+   {
+    "classe": "lower_a",
+    "tamanho": 170,
+    "unicos_da_classe": 6646
+   },
+   {
+    "classe": "digit_5",
+    "tamanho": 157,
+    "unicos_da_classe": 3281
+   },
+   {
+    "classe": "digit_6",
+    "tamanho": 153,
+    "unicos_da_classe": 3174
+   },
+   {
+    "classe": "lower_o",
+    "tamanho": 150,
+    "unicos_da_classe": 2820
+   },
+   {
+    "classe": "lower_r",
+    "tamanho": 149,
+    "unicos_da_classe": 2368
+   },
+   {
+    "classe": "lower_t",
+    "tamanho": 149,
+    "unicos_da_classe": 2835
+   },
+   {
+    "classe": "lower_t",
+    "tamanho": 146,
+    "unicos_da_classe": 2835
+   },
+   {
+    "classe": "lower_t",
+    "tamanho": 142,
+    "unicos_da_classe": 2835
+   },
+   {
+    "classe": "digit_7",
+    "tamanho": 140,
+    "unicos_da_classe": 1753
+   },
+   {
+    "classe": "lower_s",
+    "tamanho": 140,
+    "unicos_da_classe": 2346
+   },
+   {
+    "classe": "lower_t",
+    "tamanho": 140,
+    "unicos_da_classe": 2835
+   },
+   {
+    "classe": "lower_a",
+    "tamanho": 137,
+    "unicos_da_classe": 6646
+   },
+   {
+    "classe": "digit_4",
+    "tamanho": 134,
+    "unicos_da_classe": 3466
+   },
+   {
+    "classe": "digit_5",
+    "tamanho": 132,
+    "unicos_da_classe": 3281
+   },
+   {
+    "classe": "lower_d",
+    "tamanho": 131,
+    "unicos_da_classe": 2905
+   },
+   {
+    "classe": "digit_8",
+    "tamanho": 130,
+    "unicos_da_classe": 2241
+   },
+   {
+    "classe": "lower_e",
+    "tamanho": 128,
+    "unicos_da_classe": 6051
+   },
+   {
+    "classe": "lower_r",
+    "tamanho": 126,
+    "unicos_da_classe": 2368
+   },
+   {
+    "classe": "lower_c",
+    "tamanho": 125,
+    "unicos_da_classe": 2504
+   },
+   {
+    "classe": "lower_e",
+    "tamanho": 124,
+    "unicos_da_classe": 6051
+   },
+   {
+    "classe": "digit_6",
+    "tamanho": 123,
+    "unicos_da_classe": 3174
+   },
+   {
+    "classe": "digit_6",
+    "tamanho": 122,
+    "unicos_da_classe": 3174
+   },
+   {
+    "classe": "digit_4",
+    "tamanho": 117,
+    "unicos_da_classe": 3466
+   },
+   {
+    "classe": "lower_t",
+    "tamanho": 117,
+    "unicos_da_classe": 2835
+   },
+   {
+    "classe": "digit_5",
+    "tamanho": 116,
+    "unicos_da_classe": 3281
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 116,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "lower_n",
+    "tamanho": 114,
+    "unicos_da_classe": 3327
+   },
+   {
+    "classe": "lower_t",
+    "tamanho": 114,
+    "unicos_da_classe": 2835
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 112,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "lower_i",
+    "tamanho": 109,
+    "unicos_da_classe": 3262
+   },
+   {
+    "classe": "digit_7",
+    "tamanho": 108,
+    "unicos_da_classe": 1753
+   },
+   {
+    "classe": "lower_d",
+    "tamanho": 108,
+    "unicos_da_classe": 2905
+   },
+   {
+    "classe": "lower_s",
+    "tamanho": 106,
+    "unicos_da_classe": 2346
+   },
+   {
+    "classe": "lower_o",
+    "tamanho": 105,
+    "unicos_da_classe": 2820
+   },
+   {
+    "classe": "lower_s",
+    "tamanho": 105,
+    "unicos_da_classe": 2346
+   },
+   {
+    "classe": "digit_7",
+    "tamanho": 104,
+    "unicos_da_classe": 1753
+   },
+   {
+    "classe": "lower_c",
+    "tamanho": 104,
+    "unicos_da_classe": 2504
+   },
+   {
+    "classe": "lower_i",
+    "tamanho": 103,
+    "unicos_da_classe": 3262
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 101,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 100,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 100,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 98,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "lower_d",
+    "tamanho": 97,
+    "unicos_da_classe": 2905
+   },
+   {
+    "classe": "lower_o",
+    "tamanho": 97,
+    "unicos_da_classe": 2820
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 96,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "digit_8",
+    "tamanho": 94,
+    "unicos_da_classe": 2241
+   },
+   {
+    "classe": "lower_u",
+    "tamanho": 92,
+    "unicos_da_classe": 1522
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 92,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "lower_x",
+    "tamanho": 89,
+    "unicos_da_classe": 997
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 89,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "lower_l",
+    "tamanho": 88,
+    "unicos_da_classe": 1533
+   },
+   {
+    "classe": "lower_h",
+    "tamanho": 86,
+    "unicos_da_classe": 2040
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 86,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 86,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "lower_h",
+    "tamanho": 85,
+    "unicos_da_classe": 2040
+   },
+   {
+    "classe": "lower_i",
+    "tamanho": 85,
+    "unicos_da_classe": 3262
+   },
+   {
+    "classe": "lower_g",
+    "tamanho": 84,
+    "unicos_da_classe": 1578
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 84,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "sym_63",
+    "tamanho": 84,
+    "unicos_da_classe": 4045
+   },
+   {
+    "classe": "lower_c",
+    "tamanho": 81,
+    "unicos_da_classe": 2504
+   },
+   {
+    "classe": "lower_o",
+    "tamanho": 81,
+    "unicos_da_classe": 2820
+   },
+   {
+    "classe": "lower_b",
+    "tamanho": 79,
+    "unicos_da_classe": 1480
+   },
+   {
+    "classe": "lower_s",
+    "tamanho": 79,
+    "unicos_da_classe": 2346
+   },
+   {
+    "classe": "lower_p",
+    "tamanho": 78,
+    "unicos_da_classe": 960
+   },
+   {
+    "classe": "lower_g",
+    "tamanho": 77,
+    "unicos_da_classe": 1578
+   },
+   {
+    "classe": "lower_i",
+    "tamanho": 76,
+    "unicos_da_classe": 3262
+   },
+   {
+    "classe": "lower_i",
+    "tamanho": 75,
+    "unicos_da_classe": 3262
+   },
+   {
+    "classe": "lower_u",
+    "tamanho": 74,
+    "unicos_da_classe": 1522
+   },
+   {
+    "classe": "lower_g",
+    "tamanho": 73,
+    "unicos_da_classe": 1578
+   },
+   {
+    "classe": "lower_c",
+    "tamanho": 71,
+    "unicos_da_classe": 2504
+   },
+   {
+    "classe": "lower_h",
+    "tamanho": 71,
+    "unicos_da_classe": 2040
+   },
+   {
+    "classe": "lower_n",
+    "tamanho": 71,
+    "unicos_da_classe": 3327
+   },
+   {
+    "classe": "lower_w",
+    "tamanho": 71,
+    "unicos_da_classe": 555
+   },
+   {
+    "classe": "lower_i",
+    "tamanho": 69,
+    "unicos_da_classe": 3262
+   },
+   {
+    "classe": "lower_m",
+    "tamanho": 68,
+    "unicos_da_classe": 1145
+   },
+   {
+    "classe": "digit_3",
+    "tamanho": 67,
+    "unicos_da_classe": 2443
+   },
+   {
+    "classe": "lower_c",
+    "tamanho": 62,
+    "unicos_da_classe": 2504
+   },
+   {
+    "classe": "lower_h",
+    "tamanho": 62,
+    "unicos_da_classe": 2040
+   },
+   {
+    "classe": "lower_s",
+    "tamanho": 62,
+    "unicos_da_classe": 2346
+   },
+   {
+    "classe": "lower_m",
+    "tamanho": 60,
+    "unicos_da_classe": 1145
+   },
+   {
+    "classe": "lower_r",
+    "tamanho": 59,
+    "unicos_da_classe": 2368
+   },
+   {
+    "classe": "lower_b",
+    "tamanho": 54,
+    "unicos_da_classe": 1480
+   },
+   {
+    "classe": "lower_b",
+    "tamanho": 54,
+    "unicos_da_classe": 1480
+   },
+   {
+    "classe": "lower_l",
+    "tamanho": 54,
+    "unicos_da_classe": 1533
+   },
+   {
+    "classe": "lower_r",
+    "tamanho": 54,
+    "unicos_da_classe": 2368
+   },
+   {
+    "classe": "lower_g",
+    "tamanho": 53,
+    "unicos_da_classe": 1578
+   },
+   {
+    "classe": "lower_h",
+    "tamanho": 53,
+    "unicos_da_classe": 2040
+   },
+   {
+    "classe": "lower_y",
+    "tamanho": 52,
+    "unicos_da_classe": 501
+   },
+   {
+    "classe": "lower_w",
+    "tamanho": 51,
+    "unicos_da_classe": 555
+   },
+   {
+    "classe": "digit_3",
+    "tamanho": 50,
+    "unicos_da_classe": 2443
+   },
+   {
+    "classe": "lower_b",
+    "tamanho": 50,
+    "unicos_da_classe": 1480
+   },
+   {
+    "classe": "lower_u",
+    "tamanho": 50,
+    "unicos_da_classe": 1522
+   },
+   {
+    "classe": "digit_8",
+    "tamanho": 49,
+    "unicos_da_classe": 2241
+   },
+   {
+    "classe": "lower_l",
+    "tamanho": 48,
+    "unicos_da_classe": 1533
+   },
+   {
+    "classe": "lower_l",
+    "tamanho": 47,
+    "unicos_da_classe": 1533
+   },
+   {
+    "classe": "lower_l",
+    "tamanho": 46,
+    "unicos_da_classe": 1533
+   },
+   {
+    "classe": "lower_p",
+    "tamanho": 45,
+    "unicos_da_classe": 960
+   },
+   {
+    "classe": "lower_l",
+    "tamanho": 44,
+    "unicos_da_classe": 1533
+   },
+   {
+    "classe": "lower_x",
+    "tamanho": 44,
+    "unicos_da_classe": 997
+   },
+   {
+    "classe": "lower_p",
+    "tamanho": 43,
+    "unicos_da_classe": 960
+   },
+   {
+    "classe": "lower_g",
+    "tamanho": 41,
+    "unicos_da_classe": 1578
+   },
+   {
+    "classe": "lower_v",
+    "tamanho": 41,
+    "unicos_da_classe": 631
+   },
+   {
+    "classe": "lower_w",
+    "tamanho": 41,
+    "unicos_da_classe": 555
+   },
+   {
+    "classe": "lower_l",
+    "tamanho": 37,
+    "unicos_da_classe": 1533
+   },
+   {
+    "classe": "lower_x",
+    "tamanho": 36,
+    "unicos_da_classe": 997
+   },
+   {
+    "classe": "lower_k",
+    "tamanho": 35,
+    "unicos_da_classe": 892
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 35,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "lower_y",
+    "tamanho": 34,
+    "unicos_da_classe": 501
+   },
+   {
+    "classe": "lower_u",
+    "tamanho": 32,
+    "unicos_da_classe": 1522
+   },
+   {
+    "classe": "lower_k",
+    "tamanho": 31,
+    "unicos_da_classe": 892
+   },
+   {
+    "classe": "digit_9",
+    "tamanho": 30,
+    "unicos_da_classe": 1460
+   },
+   {
+    "classe": "lower_p",
+    "tamanho": 30,
+    "unicos_da_classe": 960
+   },
+   {
+    "classe": "upper_B",
+    "tamanho": 30,
+    "unicos_da_classe": 988
+   },
+   {
+    "classe": "lower_x",
+    "tamanho": 29,
+    "unicos_da_classe": 997
+   },
+   {
+    "classe": "lower_x",
+    "tamanho": 29,
+    "unicos_da_classe": 997
+   },
+   {
+    "classe": "upper_B",
+    "tamanho": 28,
+    "unicos_da_classe": 988
+   },
+   {
+    "classe": "upper_G",
+    "tamanho": 28,
+    "unicos_da_classe": 947
+   },
+   {
+    "classe": "lower_x",
+    "tamanho": 27,
+    "unicos_da_classe": 997
+   },
+   {
+    "classe": "lower_w",
+    "tamanho": 26,
+    "unicos_da_classe": 555
+   },
+   {
+    "classe": "lower_x",
+    "tamanho": 26,
+    "unicos_da_classe": 997
+   },
+   {
+    "classe": "upper_B",
+    "tamanho": 26,
+    "unicos_da_classe": 988
+   },
+   {
+    "classe": "upper_G",
+    "tamanho": 26,
+    "unicos_da_classe": 947
+   },
+   {
+    "classe": "lower_m",
+    "tamanho": 24,
+    "unicos_da_classe": 1145
+   },
+   {
+    "classe": "lower_p",
+    "tamanho": 24,
+    "unicos_da_classe": 960
+   },
+   {
+    "classe": "upper_M",
+    "tamanho": 24,
+    "unicos_da_classe": 581
+   },
+   {
+    "classe": "lower_k",
+    "tamanho": 23,
+    "unicos_da_classe": 892
+   },
+   {
+    "classe": "lower_m",
+    "tamanho": 23,
+    "unicos_da_classe": 1145
+   },
+   {
+    "classe": "lower_v",
+    "tamanho": 22,
+    "unicos_da_classe": 631
+   },
+   {
+    "classe": "lower_v",
+    "tamanho": 22,
+    "unicos_da_classe": 631
+   },
+   {
+    "classe": "upper_M",
+    "tamanho": 22,
+    "unicos_da_classe": 581
+   },
+   {
+    "classe": "upper_S",
+    "tamanho": 22,
+    "unicos_da_classe": 329
+   },
+   {
+    "classe": "lower_k",
+    "tamanho": 21,
+    "unicos_da_classe": 892
+   },
+   {
+    "classe": "lower_k",
+    "tamanho": 21,
+    "unicos_da_classe": 892
+   },
+   {
+    "classe": "lower_y",
+    "tamanho": 21,
+    "unicos_da_classe": 501
+   },
+   {
+    "classe": "lower_y",
+    "tamanho": 21,
+    "unicos_da_classe": 501
+   },
+   {
+    "classe": "sym_9733",
+    "tamanho": 21,
+    "unicos_da_classe": 586
+   },
+   {
+    "classe": "upper_G",
+    "tamanho": 21,
+    "unicos_da_classe": 947
+   },
+   {
+    "classe": "upper_G",
+    "tamanho": 21,
+    "unicos_da_classe": 947
+   },
+   {
+    "classe": "digit_0",
+    "tamanho": 20,
+    "unicos_da_classe": 424
+   },
+   {
+    "classe": "lower_x",
+    "tamanho": 20,
+    "unicos_da_classe": 997
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 20,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "lower_k",
+    "tamanho": 18,
+    "unicos_da_classe": 892
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 18,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 17,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "upper_W",
+    "tamanho": 17,
+    "unicos_da_classe": 355
+   },
+   {
+    "classe": "digit_0",
+    "tamanho": 16,
+    "unicos_da_classe": 424
+   },
+   {
+    "classe": "digit_0",
+    "tamanho": 16,
+    "unicos_da_classe": 424
+   },
+   {
+    "classe": "digit_0",
+    "tamanho": 16,
+    "unicos_da_classe": 424
+   },
+   {
+    "classe": "lower_v",
+    "tamanho": 14,
+    "unicos_da_classe": 631
+   },
+   {
+    "classe": "sym_10013",
+    "tamanho": 14,
+    "unicos_da_classe": 476
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 14,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "upper_K",
+    "tamanho": 14,
+    "unicos_da_classe": 187
+   },
+   {
+    "classe": "lower_v",
+    "tamanho": 13,
+    "unicos_da_classe": 631
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 13,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "sym_44",
+    "tamanho": 13,
+    "unicos_da_classe": 456
+   },
+   {
+    "classe": "upper_K",
+    "tamanho": 13,
+    "unicos_da_classe": 187
+   },
+   {
+    "classe": "upper_M",
+    "tamanho": 13,
+    "unicos_da_classe": 581
+   },
+   {
+    "classe": "upper_M",
+    "tamanho": 13,
+    "unicos_da_classe": 581
+   },
+   {
+    "classe": "upper_R",
+    "tamanho": 13,
+    "unicos_da_classe": 546
+   },
+   {
+    "classe": "lower_y",
+    "tamanho": 12,
+    "unicos_da_classe": 501
+   },
+   {
+    "classe": "sym_10013",
+    "tamanho": 12,
+    "unicos_da_classe": 476
+   },
+   {
+    "classe": "sym_9733",
+    "tamanho": 12,
+    "unicos_da_classe": 586
+   },
+   {
+    "classe": "upper_S",
+    "tamanho": 12,
+    "unicos_da_classe": 329
+   },
+   {
+    "classe": "sym_10013",
+    "tamanho": 11,
+    "unicos_da_classe": 476
+   },
+   {
+    "classe": "sym_10013",
+    "tamanho": 11,
+    "unicos_da_classe": 476
+   },
+   {
+    "classe": "sym_10013",
+    "tamanho": 11,
+    "unicos_da_classe": 476
+   },
+   {
+    "classe": "sym_10013",
+    "tamanho": 11,
+    "unicos_da_classe": 476
+   },
+   {
+    "classe": "upper_P",
+    "tamanho": 11,
+    "unicos_da_classe": 375
+   },
+   {
+    "classe": "upper_S",
+    "tamanho": 11,
+    "unicos_da_classe": 329
+   },
+   {
+    "classe": "upper_S",
+    "tamanho": 11,
+    "unicos_da_classe": 329
+   },
+   {
+    "classe": "lower_q",
+    "tamanho": 10,
+    "unicos_da_classe": 195
+   },
+   {
+    "classe": "sym_10013",
+    "tamanho": 10,
+    "unicos_da_classe": 476
+   },
+   {
+    "classe": "upper_L",
+    "tamanho": 10,
+    "unicos_da_classe": 442
+   },
+   {
+    "classe": "upper_W",
+    "tamanho": 10,
+    "unicos_da_classe": 355
+   },
+   {
+    "classe": "lower_q",
+    "tamanho": 9,
+    "unicos_da_classe": 195
+   },
+   {
+    "classe": "upper_W",
+    "tamanho": 9,
+    "unicos_da_classe": 355
+   },
+   {
+    "classe": "upper_W",
+    "tamanho": 9,
+    "unicos_da_classe": 355
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 8,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 8,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "upper_I",
+    "tamanho": 8,
+    "unicos_da_classe": 307
+   },
+   {
+    "classe": "upper_P",
+    "tamanho": 8,
+    "unicos_da_classe": 375
+   },
+   {
+    "classe": "upper_W",
+    "tamanho": 8,
+    "unicos_da_classe": 355
+   },
+   {
+    "classe": "sym_39",
+    "tamanho": 7,
+    "unicos_da_classe": 105
+   },
+   {
+    "classe": "sym_8211",
+    "tamanho": 7,
+    "unicos_da_classe": 99
+   },
+   {
+    "classe": "sym_8211",
+    "tamanho": 7,
+    "unicos_da_classe": 99
+   },
+   {
+    "classe": "upper_S",
+    "tamanho": 7,
+    "unicos_da_classe": 329
+   },
+   {
+    "classe": "ligature_hex_002e2657",
+    "tamanho": 6,
+    "unicos_da_classe": 113
+   },
+   {
+    "classe": "ligature_hex_26570078",
+    "tamanho": 6,
+    "unicos_da_classe": 242
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 6,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 6,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 6,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_45",
+    "tamanho": 6,
+    "unicos_da_classe": 291
+   },
+   {
+    "classe": "upper_K",
+    "tamanho": 6,
+    "unicos_da_classe": 187
+   },
+   {
+    "classe": "upper_K",
+    "tamanho": 6,
+    "unicos_da_classe": 187
+   },
+   {
+    "classe": "upper_K",
+    "tamanho": 6,
+    "unicos_da_classe": 187
+   },
+   {
+    "classe": "upper_V",
+    "tamanho": 6,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "ligature_Ex",
+    "tamanho": 5,
+    "unicos_da_classe": 197
+   },
+   {
+    "classe": "ligature_Ex",
+    "tamanho": 5,
+    "unicos_da_classe": 197
+   },
+   {
+    "classe": "ligature_f3",
+    "tamanho": 5,
+    "unicos_da_classe": 213
+   },
+   {
+    "classe": "ligature_gu",
+    "tamanho": 5,
+    "unicos_da_classe": 20
+   },
+   {
+    "classe": "ligature_hex_26570078",
+    "tamanho": 5,
+    "unicos_da_classe": 242
+   },
+   {
+    "classe": "ligature_hex_26570078",
+    "tamanho": 5,
+    "unicos_da_classe": 242
+   },
+   {
+    "classe": "lower_j",
+    "tamanho": 5,
+    "unicos_da_classe": 146
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 5,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_59",
+    "tamanho": 5,
+    "unicos_da_classe": 145
+   },
+   {
+    "classe": "upper_J",
+    "tamanho": 5,
+    "unicos_da_classe": 142
+   },
+   {
+    "classe": "upper_J",
+    "tamanho": 5,
+    "unicos_da_classe": 142
+   },
+   {
+    "classe": "upper_O",
+    "tamanho": 5,
+    "unicos_da_classe": 164
+   },
+   {
+    "classe": "ligature_Ex",
+    "tamanho": 4,
+    "unicos_da_classe": 197
+   },
+   {
+    "classe": "ligature_hex_002e2657",
+    "tamanho": 4,
+    "unicos_da_classe": 113
+   },
+   {
+    "classe": "ligature_hex_002e2657",
+    "tamanho": 4,
+    "unicos_da_classe": 113
+   },
+   {
+    "classe": "ligature_tr",
+    "tamanho": 4,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_tr",
+    "tamanho": 4,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "lower_j",
+    "tamanho": 4,
+    "unicos_da_classe": 146
+   },
+   {
+    "classe": "lower_j",
+    "tamanho": 4,
+    "unicos_da_classe": 146
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 4,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_193",
+    "tamanho": 4,
+    "unicos_da_classe": 57
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 4,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 4,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "sym_263",
+    "tamanho": 4,
+    "unicos_da_classe": 183
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 4,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 4,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_61",
+    "tamanho": 4,
+    "unicos_da_classe": 139
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 4,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_9633",
+    "tamanho": 4,
+    "unicos_da_classe": 21
+   },
+   {
+    "classe": "upper_O",
+    "tamanho": 4,
+    "unicos_da_classe": 164
+   },
+   {
+    "classe": "ligature_Th",
+    "tamanho": 3,
+    "unicos_da_classe": 98
+   },
+   {
+    "classe": "ligature_am",
+    "tamanho": 3,
+    "unicos_da_classe": 113
+   },
+   {
+    "classe": "ligature_as",
+    "tamanho": 3,
+    "unicos_da_classe": 38
+   },
+   {
+    "classe": "ligature_c5",
+    "tamanho": 3,
+    "unicos_da_classe": 35
+   },
+   {
+    "classe": "ligature_c6",
+    "tamanho": 3,
+    "unicos_da_classe": 52
+   },
+   {
+    "classe": "ligature_cx",
+    "tamanho": 3,
+    "unicos_da_classe": 20
+   },
+   {
+    "classe": "ligature_d3",
+    "tamanho": 3,
+    "unicos_da_classe": 53
+   },
+   {
+    "classe": "ligature_d8",
+    "tamanho": 3,
+    "unicos_da_classe": 17
+   },
+   {
+    "classe": "ligature_e6",
+    "tamanho": 3,
+    "unicos_da_classe": 61
+   },
+   {
+    "classe": "ligature_f5",
+    "tamanho": 3,
+    "unicos_da_classe": 104
+   },
+   {
+    "classe": "ligature_f5",
+    "tamanho": 3,
+    "unicos_da_classe": 104
+   },
+   {
+    "classe": "ligature_f6",
+    "tamanho": 3,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "ligature_ff",
+    "tamanho": 3,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_ff",
+    "tamanho": 3,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_ff",
+    "tamanho": 3,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_ff",
+    "tamanho": 3,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_fi",
+    "tamanho": 3,
+    "unicos_da_classe": 115
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 3,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 3,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 3,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 3,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_gu",
+    "tamanho": 3,
+    "unicos_da_classe": 20
+   },
+   {
+    "classe": "ligature_hex_002e2657",
+    "tamanho": 3,
+    "unicos_da_classe": 113
+   },
+   {
+    "classe": "ligature_hex_26550066",
+    "tamanho": 3,
+    "unicos_da_classe": 54
+   },
+   {
+    "classe": "ligature_ri",
+    "tamanho": 3,
+    "unicos_da_classe": 123
+   },
+   {
+    "classe": "ligature_ri",
+    "tamanho": 3,
+    "unicos_da_classe": 123
+   },
+   {
+    "classe": "ligature_ri",
+    "tamanho": 3,
+    "unicos_da_classe": 123
+   },
+   {
+    "classe": "ligature_sp",
+    "tamanho": 3,
+    "unicos_da_classe": 27
+   },
+   {
+    "classe": "ligature_sp",
+    "tamanho": 3,
+    "unicos_da_classe": 27
+   },
+   {
+    "classe": "ligature_tr",
+    "tamanho": 3,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "lower_j",
+    "tamanho": 3,
+    "unicos_da_classe": 146
+   },
+   {
+    "classe": "lower_j",
+    "tamanho": 3,
+    "unicos_da_classe": 146
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 3,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 3,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_39",
+    "tamanho": 3,
+    "unicos_da_classe": 105
+   },
+   {
+    "classe": "sym_59",
+    "tamanho": 3,
+    "unicos_da_classe": 145
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 3,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 3,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 3,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_9632",
+    "tamanho": 3,
+    "unicos_da_classe": 6
+   },
+   {
+    "classe": "upper_J",
+    "tamanho": 3,
+    "unicos_da_classe": 142
+   },
+   {
+    "classe": "upper_J",
+    "tamanho": 3,
+    "unicos_da_classe": 142
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 3,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 3,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 3,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 3,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "ligature_-+",
+    "tamanho": 2,
+    "unicos_da_classe": 16
+   },
+   {
+    "classe": "ligature_-g",
+    "tamanho": 2,
+    "unicos_da_classe": 21
+   },
+   {
+    "classe": "ligature_-g",
+    "tamanho": 2,
+    "unicos_da_classe": 21
+   },
+   {
+    "classe": "ligature_-g",
+    "tamanho": 2,
+    "unicos_da_classe": 21
+   },
+   {
+    "classe": "ligature_Th",
+    "tamanho": 2,
+    "unicos_da_classe": 98
+   },
+   {
+    "classe": "ligature_Th",
+    "tamanho": 2,
+    "unicos_da_classe": 98
+   },
+   {
+    "classe": "ligature_a2",
+    "tamanho": 2,
+    "unicos_da_classe": 61
+   },
+   {
+    "classe": "ligature_a2",
+    "tamanho": 2,
+    "unicos_da_classe": 61
+   },
+   {
+    "classe": "ligature_ac",
+    "tamanho": 2,
+    "unicos_da_classe": 17
+   },
+   {
+    "classe": "ligature_agr",
+    "tamanho": 2,
+    "unicos_da_classe": 11
+   },
+   {
+    "classe": "ligature_as",
+    "tamanho": 2,
+    "unicos_da_classe": 38
+   },
+   {
+    "classe": "ligature_ax",
+    "tamanho": 2,
+    "unicos_da_classe": 65
+   },
+   {
+    "classe": "ligature_ax",
+    "tamanho": 2,
+    "unicos_da_classe": 65
+   },
+   {
+    "classe": "ligature_b4",
+    "tamanho": 2,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_b6",
+    "tamanho": 2,
+    "unicos_da_classe": 31
+   },
+   {
+    "classe": "ligature_be",
+    "tamanho": 2,
+    "unicos_da_classe": 31
+   },
+   {
+    "classe": "ligature_c4",
+    "tamanho": 2,
+    "unicos_da_classe": 62
+   },
+   {
+    "classe": "ligature_c4",
+    "tamanho": 2,
+    "unicos_da_classe": 62
+   },
+   {
+    "classe": "ligature_c4",
+    "tamanho": 2,
+    "unicos_da_classe": 62
+   },
+   {
+    "classe": "ligature_c4",
+    "tamanho": 2,
+    "unicos_da_classe": 62
+   },
+   {
+    "classe": "ligature_c5",
+    "tamanho": 2,
+    "unicos_da_classe": 35
+   },
+   {
+    "classe": "ligature_c6",
+    "tamanho": 2,
+    "unicos_da_classe": 52
+   },
+   {
+    "classe": "ligature_c6",
+    "tamanho": 2,
+    "unicos_da_classe": 52
+   },
+   {
+    "classe": "ligature_c6",
+    "tamanho": 2,
+    "unicos_da_classe": 52
+   },
+   {
+    "classe": "ligature_c6",
+    "tamanho": 2,
+    "unicos_da_classe": 52
+   },
+   {
+    "classe": "ligature_c6",
+    "tamanho": 2,
+    "unicos_da_classe": 52
+   },
+   {
+    "classe": "ligature_c6",
+    "tamanho": 2,
+    "unicos_da_classe": 52
+   },
+   {
+    "classe": "ligature_ck",
+    "tamanho": 2,
+    "unicos_da_classe": 19
+   },
+   {
+    "classe": "ligature_cx",
+    "tamanho": 2,
+    "unicos_da_classe": 20
+   },
+   {
+    "classe": "ligature_cx",
+    "tamanho": 2,
+    "unicos_da_classe": 20
+   },
+   {
+    "classe": "ligature_cx",
+    "tamanho": 2,
+    "unicos_da_classe": 20
+   },
+   {
+    "classe": "ligature_d2",
+    "tamanho": 2,
+    "unicos_da_classe": 51
+   },
+   {
+    "classe": "ligature_d2",
+    "tamanho": 2,
+    "unicos_da_classe": 51
+   },
+   {
+    "classe": "ligature_d2",
+    "tamanho": 2,
+    "unicos_da_classe": 51
+   },
+   {
+    "classe": "ligature_d2",
+    "tamanho": 2,
+    "unicos_da_classe": 51
+   },
+   {
+    "classe": "ligature_d2",
+    "tamanho": 2,
+    "unicos_da_classe": 51
+   },
+   {
+    "classe": "ligature_d3",
+    "tamanho": 2,
+    "unicos_da_classe": 53
+   },
+   {
+    "classe": "ligature_dz",
+    "tamanho": 2,
+    "unicos_da_classe": 14
+   },
+   {
+    "classe": "ligature_e6",
+    "tamanho": 2,
+    "unicos_da_classe": 61
+   },
+   {
+    "classe": "ligature_e6",
+    "tamanho": 2,
+    "unicos_da_classe": 61
+   },
+   {
+    "classe": "ligature_e6",
+    "tamanho": 2,
+    "unicos_da_classe": 61
+   },
+   {
+    "classe": "ligature_e6",
+    "tamanho": 2,
+    "unicos_da_classe": 61
+   },
+   {
+    "classe": "ligature_ea",
+    "tamanho": 2,
+    "unicos_da_classe": 11
+   },
+   {
+    "classe": "ligature_em",
+    "tamanho": 2,
+    "unicos_da_classe": 28
+   },
+   {
+    "classe": "ligature_ey",
+    "tamanho": 2,
+    "unicos_da_classe": 10
+   },
+   {
+    "classe": "ligature_f6",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "ligature_f6",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "ligature_f6",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "ligature_ff",
+    "tamanho": 2,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_ff",
+    "tamanho": 2,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_ff",
+    "tamanho": 2,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_fl",
+    "tamanho": 2,
+    "unicos_da_classe": 61
+   },
+   {
+    "classe": "ligature_ft",
+    "tamanho": 2,
+    "unicos_da_classe": 41
+   },
+   {
+    "classe": "ligature_ft",
+    "tamanho": 2,
+    "unicos_da_classe": 41
+   },
+   {
+    "classe": "ligature_ft",
+    "tamanho": 2,
+    "unicos_da_classe": 41
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_fx",
+    "tamanho": 2,
+    "unicos_da_classe": 97
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 2,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 2,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 2,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 2,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 2,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 2,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_g6",
+    "tamanho": 2,
+    "unicos_da_classe": 79
+   },
+   {
+    "classe": "ligature_gu",
+    "tamanho": 2,
+    "unicos_da_classe": 20
+   },
+   {
+    "classe": "ligature_h4",
+    "tamanho": 2,
+    "unicos_da_classe": 14
+   },
+   {
+    "classe": "ligature_ha",
+    "tamanho": 2,
+    "unicos_da_classe": 11
+   },
+   {
+    "classe": "ligature_hex_26550066",
+    "tamanho": 2,
+    "unicos_da_classe": 54
+   },
+   {
+    "classe": "ligature_ki",
+    "tamanho": 2,
+    "unicos_da_classe": 32
+   },
+   {
+    "classe": "ligature_om",
+    "tamanho": 2,
+    "unicos_da_classe": 14
+   },
+   {
+    "classe": "ligature_rv",
+    "tamanho": 2,
+    "unicos_da_classe": 57
+   },
+   {
+    "classe": "ligature_ry",
+    "tamanho": 2,
+    "unicos_da_classe": 28
+   },
+   {
+    "classe": "ligature_ry",
+    "tamanho": 2,
+    "unicos_da_classe": 28
+   },
+   {
+    "classe": "ligature_sp",
+    "tamanho": 2,
+    "unicos_da_classe": 27
+   },
+   {
+    "classe": "ligature_sp",
+    "tamanho": 2,
+    "unicos_da_classe": 27
+   },
+   {
+    "classe": "ligature_sp",
+    "tamanho": 2,
+    "unicos_da_classe": 27
+   },
+   {
+    "classe": "ligature_tr",
+    "tamanho": 2,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_tr",
+    "tamanho": 2,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_tr",
+    "tamanho": 2,
+    "unicos_da_classe": 70
+   },
+   {
+    "classe": "ligature_ts",
+    "tamanho": 2,
+    "unicos_da_classe": 8
+   },
+   {
+    "classe": "ligature_wn",
+    "tamanho": 2,
+    "unicos_da_classe": 22
+   },
+   {
+    "classe": "ligature_wn",
+    "tamanho": 2,
+    "unicos_da_classe": 22
+   },
+   {
+    "classe": "ligature_wn",
+    "tamanho": 2,
+    "unicos_da_classe": 22
+   },
+   {
+    "classe": "ligature_xf3",
+    "tamanho": 2,
+    "unicos_da_classe": 42
+   },
+   {
+    "classe": "ligature_xf3",
+    "tamanho": 2,
+    "unicos_da_classe": 42
+   },
+   {
+    "classe": "ligature_xf6",
+    "tamanho": 2,
+    "unicos_da_classe": 49
+   },
+   {
+    "classe": "ligature_xf6",
+    "tamanho": 2,
+    "unicos_da_classe": 49
+   },
+   {
+    "classe": "ligature_xf8",
+    "tamanho": 2,
+    "unicos_da_classe": 12
+   },
+   {
+    "classe": "lower_z",
+    "tamanho": 2,
+    "unicos_da_classe": 98
+   },
+   {
+    "classe": "lower_z",
+    "tamanho": 2,
+    "unicos_da_classe": 98
+   },
+   {
+    "classe": "lower_z",
+    "tamanho": 2,
+    "unicos_da_classe": 98
+   },
+   {
+    "classe": "lower_z",
+    "tamanho": 2,
+    "unicos_da_classe": 98
+   },
+   {
+    "classe": "lower_z",
+    "tamanho": 2,
+    "unicos_da_classe": 98
+   },
+   {
+    "classe": "sym_10812",
+    "tamanho": 2,
+    "unicos_da_classe": 19
+   },
+   {
+    "classe": "sym_10812",
+    "tamanho": 2,
+    "unicos_da_classe": 19
+   },
+   {
+    "classe": "sym_11257",
+    "tamanho": 2,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_11257",
+    "tamanho": 2,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_11257",
+    "tamanho": 2,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 2,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 2,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 2,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 2,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 2,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_128504",
+    "tamanho": 2,
+    "unicos_da_classe": 81
+   },
+   {
+    "classe": "sym_193",
+    "tamanho": 2,
+    "unicos_da_classe": 57
+   },
+   {
+    "classe": "sym_193",
+    "tamanho": 2,
+    "unicos_da_classe": 57
+   },
+   {
+    "classe": "sym_193",
+    "tamanho": 2,
+    "unicos_da_classe": 57
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 2,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 2,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 2,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_269",
+    "tamanho": 2,
+    "unicos_da_classe": 60
+   },
+   {
+    "classe": "sym_324",
+    "tamanho": 2,
+    "unicos_da_classe": 16
+   },
+   {
+    "classe": "sym_353",
+    "tamanho": 2,
+    "unicos_da_classe": 11
+   },
+   {
+    "classe": "sym_8211",
+    "tamanho": 2,
+    "unicos_da_classe": 99
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_8226",
+    "tamanho": 2,
+    "unicos_da_classe": 83
+   },
+   {
+    "classe": "sym_9632",
+    "tamanho": 2,
+    "unicos_da_classe": 6
+   },
+   {
+    "classe": "sym_9817",
+    "tamanho": 2,
+    "unicos_da_classe": 67
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 2,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 2,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 2,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 2,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 2,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 2,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_U",
+    "tamanho": 2,
+    "unicos_da_classe": 96
+   },
+   {
+    "classe": "upper_V",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "upper_V",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "upper_V",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "upper_V",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "upper_V",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   },
+   {
+    "classe": "upper_V",
+    "tamanho": 2,
+    "unicos_da_classe": 94
+   }
+  ]
+ },
+ "sha256_do_manifesto": "97dd8c4ce77276baf88e80c9eb308d672bc41145bed7e8e8f21d2555697a75db",
+ "parametros": {
+  "lacuna_da_rodada_h": 6.0,
+  "dia_de_copia": 20000,
+  "distancia_quase": 2,
+  "componente_grande": 0.02,
+  "semente": 0
+ },
+ "lidos_agora": 0,
+ "segundos": 81.7
+}

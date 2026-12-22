@@ -56,6 +56,9 @@ NAO_MEDIDO: dict = {}
 #: As funções de bloco que o CA-5.1 mede (o diagrama e o ignorar ficam de fora).
 FUNCOES_MEDIDAS = ("texto", "titulo", "cabecalho", "rodape", "numero_de_pagina", "nota",
                    "legenda")
+#: A função lida como o gabarito a rotula: ele não separa o capítulo do título nem o título
+#: do diagrama ("Diagrama 36") da legenda, e a medida segue comparável com a de antes.
+FUNCAO_NO_GABARITO = {"capitulo": "titulo", "titulo_do_diagrama": "legenda"}
 
 #: As perturbações do CA-10.1: quantas e a semente.
 PERTURBACOES, SEMENTE = 100, 1234
@@ -485,7 +488,8 @@ def _funcoes_das_linhas(boxes, linhas, diagramas, largura, altura, funcoes_das_m
         # do diagrama cobre a legenda logo embaixo dele, e a legenda não é diagrama).
         dela = [boxes[k] for k in ln.indices]
         zona = zn.zona_da_maioria(de_texto, dela) or zn.zona_da_maioria(zonas, dela)
-        funcoes.append(zona.funcao if zona is not None else "texto")
+        funcao = zona.funcao if zona is not None else "texto"
+        funcoes.append(FUNCAO_NO_GABARITO.get(funcao, funcao))
         ligada = caixa.get(zona.diagrama_id) if zona is not None and zona.diagrama_id else None
         ligacoes.append(rel(ligada) if ligada is not None else None)
     return funcoes, ligacoes

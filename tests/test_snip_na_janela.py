@@ -117,6 +117,50 @@ def test_trocar_de_modo_aplica_o_que_foi_marcado(janela):  # noqa: F811
     assert len(_do_usuario(j)) == 1
 
 
+def test_reconhecer_com_o_snip_ligado_le_pelos_pedacos_marcados(janela, monkeypatch):  # noqa: F811
+    """Os pedaços marcados e, sem Enter, Reconhecer página (Aagaard p. 16, a grade refeita na
+    vertical): a leitura ia pelas áreas de antes, os pedaços ficavam só desenhados, e o
+    Documento voltava à ordem antiga. Eles viram as áreas antes de ler, na ordem marcada."""
+    j = janela
+    lidas = []
+    monkeypatch.setattr(j.pagina.leitura, "reconhecer",
+                        lambda: lidas.append(_do_usuario(j)))
+    _ligar(j)
+    _arrastar(j, BAIXO)                                      # o de baixo primeiro
+    _arrastar(j, ALTO)
+    j.reconhecer()
+    QApplication.processEvents()
+    assert not j.acao_snip.isChecked() and j.snip.caixas == []
+    assert len(lidas) == 1 and len(lidas[0]) == 2            # leu já com os dois snips
+    (o1, c1), (o2, c2) = lidas[0]
+    assert o1 < o2 and c1[1] > c2[1]                         # o de baixo lê antes
+
+
+def test_a_tecla_i_marca_imagem_e_os_glifos_dela_saem_num_passo(janela):  # noqa: F811
+    """A capa com o título em letras grandes (Aagaard, p. 1): o pedaço marcado como imagem
+    vira área de imagem, e os glifos lidos nele saem da página no mesmo passo do desfazer."""
+    from abbychess import zonas as zn
+    from tests.ajudantes import _escrever
+
+    j = janela
+    pagina = _escrever(j, "alfa", "beta", "gama", "delta")    # linhas em y 20, 80, 140, 200
+    antes = [(b.gid, b.entry.char) for b in pagina.boxes]
+    assert j.acoes_do_menu_do_snip["figura"].text() == "Imagem\tI"
+    _ligar(j)
+    QTest.keyClick(j.visor, Qt.Key.Key_I)
+    assert j.snip.funcao_seguinte == "figura"
+    _arrastar(j, (10, 70, 500, 180))                          # beta e gama
+    assert [i.text() for i in j.visor._itens_do_snip if hasattr(i, "text")] == ["1 · Imagem"]
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    imagens = [z for z in j.areas.zonas if z.snip]
+    assert [(z.tipo, z.funcao) for z in imagens] == [(zn.IMAGEM, "figura")]
+    assert "".join(b.entry.char for b in j.pagina.modelo.boxes) == "alfadelta"
+    j.acao_desfazer.trigger()
+    assert [(b.gid, b.entry.char) for b in j.pagina.modelo.boxes] == antes
+    assert not any(z.snip for z in j.areas.zonas)
+
+
 def test_trocar_de_pagina_esquece_o_que_nao_foi_aplicado(janela):  # noqa: F811
     j = janela
     _ligar(j)
@@ -124,3 +168,97 @@ def test_trocar_de_pagina_esquece_o_que_nao_foi_aplicado(janela):  # noqa: F811
     j.acao_seguinte.trigger()
     QApplication.processEvents()
     assert j.snip.caixas == [] and j.visor._itens_do_snip == []
+
+
+# ----------------------------------------------------------------------
+# Desfazer um pedaço sem perder os outros
+# ----------------------------------------------------------------------
+
+MEIO = (40, 230, 500, 370)
+
+
+def _clicar(j, x, y):
+    ponto = j.visor.mapFromScene(QPointF(x, y))
+    QTest.mouseClick(j.visor.viewport(), Qt.MouseButton.LeftButton, pos=ponto)
+    QApplication.processEvents()
+
+
+def _tres(j):
+    _ligar(j)
+    for caixa in (ALTO, MEIO, BAIXO):
+        _arrastar(j, caixa)
+    caixas = list(j.snip.caixas)
+    assert len(caixas) == 3
+    return caixas
+
+
+def test_o_ctrl_z_tira_so_o_ultimo_pedaco_e_o_ctrl_y_o_devolve(janela):  # noqa: F811
+    j = janela
+    antes = list(j.areas.zonas)
+    alto, meio, baixo = _tres(j)
+    j.acao_desfazer.trigger()
+    assert j.snip.caixas == [alto, meio]
+    assert list(j.areas.zonas) == antes                  # a página não mudou
+    assert j.acao_snip.isChecked()                       # o Snip continua ligado
+    j.acao_refazer.trigger()
+    assert j.snip.caixas == [alto, meio, baixo]
+
+
+def test_o_clique_escolhe_um_pedaco_e_o_delete_tira_so_ele(janela):  # noqa: F811
+    j = janela
+    alto, meio, baixo = _tres(j)
+    _clicar(j, 270, 300)                                 # dentro do do meio
+    assert j.snip.escolhido == 1
+    grossas = [i for i in j.visor._itens_do_snip if hasattr(i, "pen")
+               and i.pen().widthF() > 3]
+    assert len(grossas) == 1                             # o escolhido em destaque
+    assert j.acao_snip_tirar.isEnabled()
+    QTest.keyClick(j.visor, Qt.Key.Key_Delete)
+    QApplication.processEvents()
+    assert j.snip.caixas == [alto, baixo] and j.snip.escolhido is None
+    rotulos = [i.text() for i in j.visor._itens_do_snip if hasattr(i, "text")]
+    assert rotulos == ["1", "2"]                         # renumerados
+    j.acao_desfazer.trigger()                            # volta no lugar dele
+    assert j.snip.caixas == [alto, meio, baixo]
+
+
+def test_o_backspace_com_um_pedaco_escolhido_tira_o_escolhido(janela):  # noqa: F811
+    j = janela
+    alto, meio, baixo = _tres(j)
+    _clicar(j, 270, 100)
+    QTest.keyClick(j.visor, Qt.Key.Key_Backspace)
+    assert j.snip.caixas == [meio, baixo]
+
+
+def test_o_clique_fora_dos_pedacos_desfaz_a_escolha_sem_aviso(janela):  # noqa: F811
+    j = janela
+    _tres(j)
+    _clicar(j, 270, 300)
+    _clicar(j, 700, 700)
+    assert j.snip.escolhido is None and len(j.snip.caixas) == 3
+    assert "pequena demais" not in j.statusBar().currentMessage()
+
+
+def test_aplicado_o_snip_sem_os_pedacos_tirados(janela):  # noqa: F811
+    j = janela
+    alto, meio, baixo = _tres(j)
+    _clicar(j, 270, 300)
+    QTest.keyClick(j.visor, Qt.Key.Key_Delete)
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    assert [c for _o, c in _do_usuario(j)] == [alto, baixo]
+
+
+def test_fora_do_snip_o_delete_e_o_ctrl_z_sao_os_de_antes(janela):  # noqa: F811
+    """A ação do Delete do Snip fica desabilitada fora dele (no modo Áreas o Delete apaga a
+    área), e o Ctrl+Z depois de aplicar desfaz o Snip inteiro, como antes."""
+    j = janela
+    assert not j.acao_snip_tirar.isEnabled()
+    antes = list(j.areas.zonas)
+    _tres(j)
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    assert not j.acao_snip_tirar.isEnabled()
+    assert len(_do_usuario(j)) == 3
+    j.acao_desfazer.trigger()
+    assert list(j.areas.zonas) == antes

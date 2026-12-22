@@ -5,6 +5,11 @@ leitura é o `core` do PyBoxEditor, instalado como biblioteca. Este projeto acre
 PyBoxEditor não tem: um conjunto de padrões próprio para cada livro, que vale na hora, não
 contamina outros livros e é revisado numa interface em PySide6.
 
+A CLI `abbychess-cli` também consulta e edita páginas com prévia e histórico, faz transações de
+várias páginas, OCR, exportação e organização do livro, prepara contexto para agentes e conecta
+um cliente MCP por stdio. Instalação, comandos, permissões, recuperação e limites de
+privacidade estão em [docs/CLI.md](docs/CLI.md).
+
 ## Rodar
 
 O aplicativo roda no Python 3.13, num `.venv` com este projeto e o PyBoxEditor em modo editável.
@@ -23,9 +28,17 @@ py -3.13 -m venv .venv
 .venv\Scripts\python.exe -m pip install --no-deps -e .
 ```
 
-O lock traz o core do GitHub, **sem os pesos** (`custom_model.pth` e `training_data`, fora do
-git do core): sem eles, a janela abre e diz em Avisos o que falta. Para ler com a rede e a base,
-use o checkout do core em modo editável no lugar do que o lock instalou, e confira os dois:
+O clone do AbbyChessCraft inclui os pesos de glifos, diagramas e ocupação em `models/`.
+Depois de instalar as dependências, copie os modelos para o PyBoxEditor do ambiente:
+
+```text
+.venv\Scripts\python.exe ferramentas\instalar_modelos.py
+```
+
+O instalador confere os hashes e preserva arquivos já instalados. Se encontrar um arquivo
+diferente, informa o caminho para fazer backup antes de instalar. A base global de exemplos
+`training_data/` do PyBoxEditor e os projetos de livro são dados separados. Para usar uma base
+existente, restaure-a a partir do seu backup ou aponte para seu checkout editável do core:
 
 ```text
 .venv\Scripts\python.exe -m pip install --no-deps -e C:\Python-Chess2\PyBoxEditor_Tkinter
@@ -562,13 +575,17 @@ sempre com as pastas do projeto.
   linhas sem vão grande e um diagrama por tabuleiro, com a margem das coordenadas. O arraste
   fora das áreas desenha uma área de texto; dentro de uma área, a escolhe e move; na borda da
   escolhida, a estica. Desde o passo F, cada área tem uma **função**, com a cor e o nome no
-  canto: a letra a troca (**T** texto, **H** título, **C** cabeçalho, **R** rodapé, **P** nº
-  de página, **N** nota, **L** legenda, **D** diagrama, **I** imagem, **X** ignorar; também
-  pelo botão direito), e as teclas **1** a **4** trocam o tipo (texto, diagrama, imagem,
-  ignorar). As automáticas já vêm com função: o título pelo tamanho das maiúsculas, a legenda
-  ("Diagrama N", "Teste N", de quem é a vez, ao lado ou embaixo do diagrama) ligada a ele, a
-  poeira como ignorar, e o cabeçalho, o rodapé e o número de página aprendidos pelas páginas
-  lidas do livro. Uma área que você mexe deixa de ser automática: nada a reclassifica.
+  canto: a letra a troca (**T** texto, **K** capítulo, **H** título, **C** cabeçalho, **R**
+  rodapé, **P** nº de página, **N** nota, **G** título do diagrama, **L** legenda, **D**
+  diagrama, **I** imagem, **X** ignorar; também pelo botão direito), e as teclas **1** a **4**
+  trocam o tipo (texto, diagrama, imagem, ignorar). O **capítulo** abre capítulo no EPUB e no
+  DOCX; num livro com capítulo marcado, o **título** passa a título de seção. As automáticas já
+  vêm com função: o título pelo tamanho das maiúsculas, o **título do diagrama** (só o rótulo:
+  "Diagrama 36", "Exercício 1", o número sozinho) e a legenda (de quem é a vez, os jogadores,
+  ao lado ou embaixo do diagrama) ligados a ele, a poeira como ignorar, e o cabeçalho, o rodapé e o número de página aprendidos pelas páginas
+  lidas do livro. Uma área que você mexe deixa de ser automática: nada a reclassifica. Clicada,
+  a área abre o editor **Área** do Inspetor: a função, o número na ordem e, na legenda e no
+  título do diagrama, o **Diagrama** a que ela pertence, para corrigir a ligação.
   **Ordenar áreas** pede um clique em cada área na ordem de leitura (a barra conta "2 de 13",
   e cada área mostra a ordem nova; **Esc** cancela), e o texto do Documento segue essa ordem
   (os diagramas ficam onde a leitura os pôs). As áreas feitas antes de reconhecer saem como
@@ -582,6 +599,13 @@ sempre com as pastas do projeto.
   É um modo à parte do de treino, que também usa o arraste: ligar um desliga o outro.
   **Refazer as áreas automáticas** descarta as da página e sugere de novo. Apagar todas volta
   a página à segmentação automática inteira.
+- **Snip** (Ctrl+Shift+O, o botão da tesoura): a ordem de leitura desenhada à mão, para a
+  página que a ordem automática lê errado. Cada arraste marca um pedaço numerado, na ordem em
+  que a página se lê; **Backspace** tira o último, **Enter** aplica num passo do Ctrl+Z e
+  **Esc** cancela. Cada pedaço vira uma área de texto com a função da área que cobria, a menos
+  que você escolha outra antes do arraste: **K** capítulo, **H** título, **G** título do
+  diagrama, **L** legenda, **T** texto (**A** volta à automática), ou pela seta ao lado do
+  botão. O pedaço mostra o número e a função ("1 · Cap.").
 - **Verificação de texto** (a fila "palavras desconhecidas", F7): anda pelas palavras da página que o léxico do core não
   conhece (`core.lexico`), no editor **Palavra** do Inspetor, com o recorte da palavra e os glifos dela
   contornados. O léxico só aponta, nunca troca nada, e não vê notação: `Bxf6` e `exd5` não

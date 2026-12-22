@@ -1,0 +1,290 @@
+"""Integração fina do workspace editorial com a janela principal.
+
+O documento editorial nasce do mesmo texto que o Documento mostra: a exportação das páginas
+com as margens (cabeçalho, rodapé) e as **quebras de linha impressas** mantidas, e com o
+negrito, o itálico e o sublinhado de cada parágrafo. Um documento gravado por um importador
+antigo (sem formatação) e nunca editado é recriado sozinho ao abrir; editado, o programa
+pergunta.
+"""
+from __future__ import annotations
+import logging
+from functools import partial
+from pathlib import Path
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from abbychess.app.imagens import pixmap_da_pagina
+from abbychess.modelo_editorial import abrir, mudou_desde_origem, novo_documento, salvar
+from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_pagina,
+                                            importar_paginas)
+from abbychess import exportador_editorial as ee
+from abbychess import exportar
+from abbychess.app.preparo_da_edicao import PreparoDaEdicao
+from abbychess.pagina_mudada import revisao_da_leitura
+from abbychess.app.workspace_edicao_texto import JanelaEdicaoTexto
+
+log = logging.getLogger(__name__)
+
+
+def _opcoes_do_editorial():
+    return exportar.Opcoes(manter_margens=True, manter_quebras=True)
+
+
+def documento_de_importador_antigo(documento) -> bool:
+    """Se o documento veio de um importador que não trazia formatação nem quebras."""
+    textuais = [e for e in documento.elements if e.origem and e.tipo in
+                {"paragraph", "heading", "note", "caption"}]
+    return bool(textuais) and not any(int(e.metadados.get("importador", 1) or 1) >= VERSAO_DO_IMPORTADOR
+                                      for e in documento.elements)
+
+
+class EdicaoTextoNaJanela:
+    def abrir_modo_edicao_texto(self):
+        if getattr(self, "_janela_edicao_texto", None) is not None:
+            self._janela_edicao_texto.raise_()
+            self._janela_edicao_texto.activateWindow()
+            return
+        preparo = getattr(self, "preparo_da_edicao", None)
+        if preparo is None:
+            preparo = self.preparo_da_edicao = PreparoDaEdicao(self.pagina)
+        if preparo.em_curso():
+            self.statusBar().showMessage("A edição do livro está sendo preparada…", 4000)
+            return
+        project_id, caminho = _caminho_da_edicao(self.projeto)
+        if self.projeto is None or caminho is None or caminho.is_file():
+            self._abrir_edicao_gravada(project_id, caminho)
+            return
+        self.statusBar().showMessage("Preparando a edição do livro…", 4000)
+        preparo.comecar(project_id, caminho, _opcoes_do_editorial(),
+                        gravar_recursos=self._gravar_recursos, mostrar=self._mostrar_edicao,
+                        avisar=lambda m: QMessageBox.warning(self, "Edição de Texto", m))
+
+    def _abrir_edicao_gravada(self, project_id: str, caminho):
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            if caminho and caminho.is_file():
+                documento = abrir(caminho)
+                if documento_de_importador_antigo(documento):
+                    documento = self._atualizar_documento_antigo(documento, project_id, caminho)
+            else:
+                documento = novo_documento(project_id)
+        except ValueError as erro:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Edição de Texto", str(erro))
+            return
+        finally:
+            if QApplication.overrideCursor() is not None:
+                QApplication.restoreOverrideCursor()
+        self._mostrar_edicao(documento)
+
+    def _mostrar_edicao(self, documento):
+        janela = JanelaEdicaoTexto(documento, self, self._pixmap_da_pagina_editorial,
+                                   self._recurso_editorial)
+        janela.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        janela.destroyed.connect(lambda: setattr(self, "_janela_edicao_texto", None))
+        self._janela_edicao_texto = janela
+        ws = janela.workspace
+        _ler_a_revisao(ws, self.projeto, self.fonte)
+        ws.origem_solicitada.connect(self._ir_para_origem_editorial)
+        ws.corrigir_na_origem_solicitada.connect(self._corrigir_na_origem_editorial)
+        ws.voltar_ocr_solicitado.connect(self._voltar_ao_ocr)
+        ws.salvar_solicitado.connect(self.salvar_modo_edicao_texto)
+        ws.reimportar_solicitado.connect(self._reimportar_editorial)
+        ws.exportar_solicitado.connect(self._exportar_editorial)
+        ws.recurso_criado.connect(lambda nome, dados: self._gravar_recursos({nome: dados}))
+        janela.showMaximized()
+
+    # ------------------------------------------------------------ importar
+
+    def _pasta_de_recursos(self):
+        pasta = getattr(self.projeto, "pasta", None)
+        return None if pasta is None else Path(pasta) / "edicao" / "recursos"
+
+    def _gravar_recursos(self, recursos: dict):
+        destino = self._pasta_de_recursos()
+        if destino is None or not recursos:
+            return
+        destino.mkdir(parents=True, exist_ok=True)
+        for nome, dados in recursos.items():
+            arquivo = destino / nome
+            if not arquivo.is_file() or arquivo.read_bytes() != dados:
+                arquivo.write_bytes(dados)
+
+    def _importar_livro(self, project_id: str):
+        paginas = exportar.paginas_do_projeto(self.projeto, self.fonte, opcoes=_opcoes_do_editorial())
+        recursos: dict = {}
+        documento = importar_paginas(project_id, paginas, recursos)
+        self._gravar_recursos(recursos)
+        return documento
+
+    def _atualizar_documento_antigo(self, documento, project_id: str, caminho: Path):
+        editado = any(mudou_desde_origem(e) for e in documento.elements)
+        if editado:
+            resposta = QMessageBox.question(
+                self, "Edição de Texto",
+                "Este documento editorial foi criado por uma versão que não trazia o negrito, "
+                "o itálico nem as quebras de linha do Documento.\n\n"
+                "Recriá-lo agora a partir do OCR? As edições feitas nele serão perdidas "
+                "(a versão de agora fica em documento-editorial.json.bak).",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.Yes)
+            if resposta != QMessageBox.StandardButton.Yes:
+                return documento
+        novo = self._importar_livro(project_id)
+        salvar(novo, caminho, backup=True)
+        return novo
+
+    def _reimportar_editorial(self, pagina):
+        janela = getattr(self, "_janela_edicao_texto", None)
+        projeto = self.projeto
+        if janela is None or projeto is None:
+            return
+        ws = janela.workspace
+        project_id = Path(projeto.pasta).name if getattr(projeto, "pasta", None) else "sem-projeto"
+        if pagina is None:
+            resposta = QMessageBox.question(
+                janela, "Recriar a partir do OCR",
+                "Recriar o livro todo a partir do texto do OCR? As edições do documento editorial "
+                "serão substituídas (Desfazer volta ao de antes).")
+            if resposta != QMessageBox.StandardButton.Yes:
+                return
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                ws.substituir_documento(self._importar_livro(project_id))
+            finally:
+                QApplication.restoreOverrideCursor()
+            return
+        pid = ws.pid_da_pagina(pagina)
+        if pid is None:
+            QMessageBox.information(janela, "Recriar a partir do OCR",
+                                    "Não sei de que página do livro esta página veio.")
+            return
+        resposta = QMessageBox.question(
+            janela, "Recriar a partir do OCR",
+            f"Recriar a página {pagina + 1} a partir do texto do OCR (página {pid + 1} do livro)? "
+            "As edições desta página serão substituídas (Desfazer volta ao de antes).")
+        if resposta != QMessageBox.StandardButton.Yes:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            extraida = _pagina_da_leitura(projeto, self.fonte, pid)
+            recursos: dict = {}
+            elementos = elementos_da_pagina(project_id, extraida, recursos)
+            self._gravar_recursos(recursos)
+            ws.aviso_de_origem.esquecer()
+            ws.substituir_pagina(pagina, elementos, revisao=revisao_da_leitura(extraida))
+        finally:
+            QApplication.restoreOverrideCursor()
+
+
+    def _recurso_editorial(self, nome: str):
+        pasta = self._pasta_de_recursos()
+        if pasta is None or Path(nome).name != nome:
+            return None
+        arquivo = pasta / nome
+        return arquivo.read_bytes() if arquivo.is_file() else None
+
+    # ------------------------------------------------------------ visor e origem
+
+    def _pixmap_da_pagina_editorial(self, indice):
+        """Reutiliza o cache/renderizador do OCR para mostrar a página PDF real."""
+        pagina = getattr(self, "pagina", None)
+        if pagina is None or pagina.cache is None:
+            return None
+        imagem, _matriz = pagina.cache.pagina(indice)
+        return pixmap_da_pagina(imagem)
+
+    def _ir_para_origem_editorial(self, pid, _origem):
+        if getattr(self, "pagina", None) is not None and self.pagina.ir_para(pid):
+            self.statusBar().showMessage(f"Origem editorial: página {pid + 1}", 5000)
+
+    def _corrigir_na_origem_editorial(self, pid, _origem):
+        self._ir_para_origem_editorial(pid, _origem)
+        self.statusBar().showMessage("Corrija o texto no modo OCR; a edição editorial não altera a origem.", 7000)
+
+    # ------------------------------------------------------------ salvar, exportar, voltar
+
+    def salvar_modo_edicao_texto(self):
+        janela = getattr(self, "_janela_edicao_texto", None)
+        projeto = self.projeto
+        if janela is None or getattr(projeto, "pasta", None) is None:
+            return
+        try:
+            salvar(janela.workspace.documento, Path(projeto.pasta) / "edicao" / "documento-editorial.json")
+        except (OSError, ValueError) as erro:
+            janela.workspace.marcar_falha_ao_salvar(str(erro))
+            QMessageBox.warning(janela, "Salvar o documento editorial", str(erro))
+
+    def _exportar_editorial(self, formato: str):
+        janela = getattr(self, "_janela_edicao_texto", None)
+        projeto = self.projeto
+        if janela is None:
+            return
+        documento = janela.workspace.documento
+        pasta = Path(getattr(projeto, "pasta", ".") or ".")
+        titulo = pasta.name
+        filtros = {"docx": "Documento do Word (*.docx)", "epub": "EPUB (*.epub)",
+                   "html": "Página HTML (*.html)", "pdf": "PDF (*.pdf)"}
+        caminho, _ = QFileDialog.getSaveFileName(janela, f"Exportar {formato.upper()}",
+                                                 str(pasta / f"{titulo}.{formato}"), filtros[formato])
+        if not caminho:
+            return
+        recursos = {}
+        if self._pasta_de_recursos() is not None:
+            recursos = ee.carregar_recursos(self._pasta_de_recursos(), documento)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            if formato == "docx":
+                ee.exportar_docx(documento, caminho, titulo=titulo, recursos=recursos)
+            elif formato == "epub":
+                ee.exportar_epub(documento, caminho, titulo=titulo, recursos=recursos)
+            elif formato == "html":
+                ee.gravar_html(documento, caminho, titulo=titulo, recursos=recursos)
+            else:
+                ee.exportar_pdf(documento, caminho, titulo=titulo, recursos=recursos)
+        except Exception as erro:          # o exportador diz o porquê; a janela não cai
+            log.warning("exportar o editorial em %s falhou: %s", formato, erro, exc_info=True)
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(janela, "Exportar", f"Não foi possível exportar: {erro}")
+            return
+        QApplication.restoreOverrideCursor()
+        janela.workspace.estado.setText(f"Exportado: {caminho}")
+
+    def _voltar_ao_ocr(self, indice):
+        janela = getattr(self, "_janela_edicao_texto", None)
+        pid = janela.workspace.pid_da_pagina(indice) if janela is not None else None
+        if getattr(self, "pagina", None) is not None:
+            self.pagina.ir_para(indice if pid is None else pid)
+        if janela is not None:
+            janela.close()
+
+
+def _caminho_da_edicao(projeto):
+    """(o id do projeto, o arquivo da edição); sem projeto, nenhum arquivo."""
+    pasta = getattr(projeto, "pasta", None)
+    if pasta is None:
+        return "sem-projeto", None
+    return Path(pasta).name, Path(pasta) / "edicao" / "documento-editorial.json"
+
+
+# ------------------------------------------------------------ a página mudada (M6)
+# Funções, e não métodos: a `JanelaPrincipal` está no teto de métodos da MRO.
+
+def _pagina_da_leitura(projeto, fonte, pid: int):
+    [extraida] = exportar.paginas_do_projeto(projeto, fonte, indices=[pid],
+                                             opcoes=_opcoes_do_editorial())
+    return extraida
+
+
+def _revisao_da_leitura(projeto, fonte, pid: int):
+    """A revisão da página `pid` como a leitura a dá agora; None se ela não sai."""
+    try:
+        return revisao_da_leitura(_pagina_da_leitura(projeto, fonte, pid))
+    except (ValueError, exportar.NadaParaExportar):
+        return None
+
+
+def _ler_a_revisao(ws, projeto, fonte):
+    """A revisão da leitura de cada página, para o aviso de página mudada."""
+    if projeto is not None:
+        ws.ler_revisao = partial(_revisao_da_leitura, projeto, fonte)
+        ws.aviso_de_origem.conferir()

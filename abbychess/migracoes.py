@@ -8,7 +8,7 @@ inteira na abertura, antes de qualquer leitura (decisão §13.1; SPEC-qualidade 
 gravaria. Da 2 à 3: `migrar_para_v3` guarda o `backup-v2/`, grava a sequência e passa as listas
 de páginas a `pid`, e `completar_v3` passa as inclinações, `janela.json` e `lote.json`, também
 o que uma queda no meio deixou na forma da v2. Abrir, e decidir o que migra, é do projeto
-(`abrir`, `_abrir_para_gravar`, `_abrir_so_para_leitura`, `self._p`), e a sequência montada
+(`abrir`, `_abrir_para_gravar`, `abrir_so_para_leitura`, `self._p`), e a sequência montada
 dos dados da v2 também (`ordem.da_v2`): o projeto da v2 aberto só para leitura a usa sem
 migrar."""
 
@@ -109,7 +109,7 @@ class Migracoes:
 
     def guardar_a_v1_na_memoria(self, v1_vence: bool) -> None:
         """Só para leitura (nada migra): cada página v1 da pasta (`_pids_v1`), lida uma vez,
-        como o JSON v2 que a migração gravaria (`_gravada` a lê daqui); a ilegível fica de
+        como o JSON v2 que a migração gravaria (`pagina_gravada` a lê daqui); a ilegível fica de
         fora."""
         self._p._v1_so_leitura = {}
         for pid in self._pids_v1(v1_vence):

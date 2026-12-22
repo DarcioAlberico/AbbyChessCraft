@@ -1,0 +1,153 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plano CLI e IA — AbbyChessCraft</title><style> :root{color-scheme:light;--ink:#182c39;--accent:#007c72}*{box-sizing:border-box}body{margin:0;background:#edf3f1;color:var(--ink);font:16px/1.65 system-ui,sans-serif}header{background:#103c40;color:#fff;padding:3rem max(5vw,calc((100vw - 1050px)/2));}header p{margin:0;color:#bde4d9}main{max-width:1050px;margin:2rem auto;padding:2rem 3rem;background:white;border-radius:16px;box-shadow:0 8px 32px #173b3320}h1{font-size:2.2rem;line-height:1.2}h2{margin-top:3rem;padding-bottom:.4rem;border-bottom:2px solid #dcebe6;color:#075f59}h3{margin-top:2rem}code{background:#edf5f2;color:#175348;padding:.1rem .25rem;border-radius:4px}pre{overflow:auto;background:#172c31;color:#e7f6ef;padding:1rem;border-radius:8px}pre code{background:none;color:inherit;padding:0}li{margin:.5rem 0}input{accent-color:var(--accent);width:18px;height:18px;vertical-align:middle}label{cursor:pointer}blockquote{border-left:4px solid #d7a641;padding:.6rem 1rem;background:#fff8e5;margin:1rem 0}.bar{position:sticky;top:0;background:#e3f4ed;padding:.7rem 1rem;border-radius:8px;z-index:1;font-weight:600}button{float:right;background:#fff;border:1px solid #83aaa0;padding:.35rem .7rem;border-radius:6px;cursor:pointer}@media(max-width:600px){main{margin:0;padding:1.2rem;border-radius:0}header{padding:1.5rem}h1{font-size:1.7rem}}</style></head><body><header><p>ABBYCHESSCRAFT — ARQUITETURA E ROTEIRO</p><h1>CLI e acesso por inteligência artificial</h1><p>Plano interativo — progresso salvo neste navegador</p></header><main><div class="bar"><span id="progress">Progresso</span><button id="reset" type="button">Limpar marcações</button></div><h1>Plano de implementação: CLI e acesso por IA ao AbbyChessCraft</h1>
+<blockquote>Documento de projeto e implementação. Os comandos abaixo são propostas, não funcionalidades existentes. A execução deste plano é separada da sua elaboração.</blockquote>
+<p><strong>Objetivo:</strong> permitir inspecionar, processar e editar projetos por linha de comando e por agentes de IA, aproveitando as regras do aplicativo e preservando o trabalho do usuário.</p>
+<p><strong>Arquitetura:</strong> uma camada de operações independente da interface gráfica, compartilhada por uma CLI e, em etapa posterior, por um servidor MCP local. O adaptador de IA propõe ou aplica alterações pelo mesmo contrato de edição. As fases são entregas independentes.</p>
+<p><strong>Tecnologia:</strong> Python &gt;= 3.11 (ambiente documentado em 3.13), argparse, JSON UTF-8, PySide6 quando indispensável, PyBoxEditor e suíte pytest existentes. MCP é dependência opcional, com versão e compatibilidade verificadas na implementação. Este documento contém também a especificação que fundamenta o plano.</p>
+<h2>1. O que já existe e o que falta</h2>
+<ul>
+<li><code>pyproject.toml</code> registra <code>abbychess</code> como abertura da interface gráfica; <code>python -m abbychess</code> também abre a janela. Preservar ambos. Criar <code>abbychess-cli</code> e <code>python -m abbychess.cli</code>.</li>
+<li><code>abbychess/projeto.py</code> descreve projetos de livro, migração, cache e gravação. <code>projeto.json</code>, <code>livro.json</code>, <code>paginas/p&lt;pid&gt;.json</code>, <code>padroes/</code>, diagramas e léxico possuem papéis diferentes; não editar JSON diretamente como método público.</li>
+<li>A sequência do livro usa <code>pid</code> estável e índices mutáveis; <code>gid</code> identifica glifos, mas pode mudar ao dividir páginas (<code>gids_movidos</code>). <code>abbychess/sessao.py</code> faz alinhamento e edição sem Qt; controladores e histórico acrescentam regras, eventos e persistência. Verificar os caminhos reais antes de expô-los.</li>
+<li><code>abbychess/gravacao.py</code> grava arquivos individualmente com temporário, fsync e substituição e dispõe de trava entre processos. Isso não garante transação atômica de várias páginas. <code>ProjetoDeLivro</code> possui cache e gravador assíncrono: fechar e verificar erros antes de liberar a operação.</li>
+<li><code>abbychess/servidor_de_leitura.py</code> gerencia leitura em processo filho; <code>lote.py</code> coordena tarefas com callbacks e deve ser avaliado quanto à execução sem GUI. OCR depende de pesos, core e memória. <code>gemma.py</code> já possui cliente Ollama e leitura por recortes; não equivale a uma revisão textual geral por agente.</li>
+<li><code>exportar.py</code> já oferece texto, PGN, DOCX e EPUB; <code>exportador_editorial.py</code> oferece exportações editoriais, inclusive HTML e PDF. São fluxos distintos: documentar qual fonte de conteúdo cada comando utiliza.</li>
+<li>Não foi identificada uma CLI pública de produto ou um servidor MCP neste exame. Ferramentas em <code>ferramentas/</code> são utilitários de desenvolvimento e não devem ser promovidas sem adaptação.</li>
+</ul>
+<h2>2. Princípios e limites</h2>
+<ul>
+<li>Projeto aberto na GUI: leitura e escrita concorrentes não devem assumir dados atualizados. Começar com modo offline exclusivo, informando ao usuário para fechar o projeto na janela; integração com sessão viva é etapa posterior.</li>
+<li>Projeto de versão mais nova: respeitar a proteção somente leitura existente. Abrir para consulta não deve migrar, limpar temporários ou regravar dados; auditar efeitos reais antes de prometer isso.</li>
+<li>Não prometer que Ctrl+Z da GUI desfaz alterações de outro processo. Fornecer histórico e restauração próprios, persistentes, com semântica documentada.</li>
+<li>Prévia é disponível e recomendada; o usuário pode autorizar aplicação direta, por exemplo <code>--aplicar</code>, sem confirmação interativa. Operações de gravação não devem ficar bloqueadas por perguntas em automação.</li>
+<li>Conteúdo e imagens de livros podem ser enviados a um provedor remoto apenas por configuração ou comando explícito; modelos locais não devem enviar dados à nuvem implicitamente. Não registrar texto integral ou credenciais por padrão.</li>
+<li>Sem acesso irrestrito ao computador por padrão no servidor de IA: limitar raízes de projeto e capacidades configuradas; sem servidor de rede ativado por padrão.</li>
+</ul>
+<h2>3. Contrato público da CLI</h2>
+<p><strong>Forma:</strong> <code>abbychess-cli [--projeto CAMINHO] [--json] COMANDO ...</code>. Opções globais precedem o comando. Caminhos aceitam espaços, acentos e unidades Windows; exemplos usam aspas. <code>--help</code> funciona sem modelos e sem abrir janela. Listagens usam <code>--limite</code> e <code>--cursor</code>, ordenação documentada e filtro por página.</p>
+<p><strong>Identificação:</strong> <code>--pagina 25</code> é posição na sequência atual, começando em 1; <code>--pid 25</code> é identificador persistente, mutuamente exclusivo com <code>--pagina</code>. Respostas retornam ambos e revisão. Para glifos, usar <code>gid</code> como string decimal no JSON para evitar perda de precisão em clientes JavaScript. Se houver ambiguidade, recusar.</p>
+<p><strong>Saída:</strong> padrão legível para humanos; <code>--json</code> devolve um objeto UTF-8 em stdout com <code>versao_contrato: &quot;1.0&quot;</code>, <code>ok</code>, <code>dados</code>, <code>avisos</code>, <code>erro</code>, <code>revisao</code> e <code>operacao_id</code> quando aplicável. Valores ausentes são null. Diagnóstico e progresso vão para stderr; segredos nunca são ecoados. Para eventos longos, <code>--eventos-jsonl</code> usa stdout exclusivamente para objetos JSON por linha, com início, progresso e término; é incompatível com <code>--json</code>.</p>
+<p><strong>Códigos:</strong> 0 sucesso; 2 argumentos inválidos; 3 projeto ou recurso inexistente; 4 conflito de versão ou trava; 5 validação recusada; 6 dependência/modelo indisponível; 7 falha de leitura ou gravação; 8 cancelado; 9 falha interna. Em lote parcial, retornar 7 ou 8 com status por item e contagens; nunca reportar sucesso integral.</p>
+<p><strong>Compatibilidade:</strong> contrato 1.x aceita campos adicionais; remoções ou mudanças de significado exigem versão principal nova. <code>versao --json</code> informa versão do programa, contrato, core e capacidades opcionais. <code>capacidades --json</code> descreve operações, permissões, limites e disponibilidade real.</p>
+<h2>4. Catálogo de funcionalidades propostas</h2>
+<h3>Projeto e diagnóstico</h3>
+<ul>
+<li><code>projeto info</code>, <code>projeto paginas</code>, <code>projeto validar</code>, <code>projeto origem</code>, <code>projeto relocalizar</code> e <code>projeto criar</code>: metadados, sequência, integridade, fonte e criação. Validar não deve corrigir automaticamente; migração deve ser explícita e testada.</li>
+<li><code>diagnostico</code>: Python, core, versão do projeto, modelos, fonte, espaço e Ollama; apontar solução sem instalar nada automaticamente.</li>
+<li><code>projeto copia</code> e <code>historico listar|restaurar</code>: snapshot consistente com projeto fechado, manifesto e verificação; incluir fonte externa somente quando solicitado e identificar sua ausência.</li>
+</ul>
+<h3>Leitura e navegação</h3>
+<ul>
+<li><code>pagina mostrar</code>, <code>pagina imagem</code>, <code>pagina regioes</code>, <code>pagina glifos</code>, <code>pagina diagramas</code>, <code>pagina pendencias</code>: paginação, coordenadas, IDs e revisão; recortes de imagem por caminho de saída explícito.</li>
+<li><code>texto mostrar</code>, <code>texto buscar</code>, <code>texto contexto</code>: texto estruturado e pesquisa com posição da página, IDs e trechos. Declarar quebras, unidade de offsets e normalização Unicode; usar pontos de código Unicode, início inclusivo/fim exclusivo e revisão obrigatória para referências por offset.</li>
+<li><code>livro resumo</code>, <code>livro sequencia</code>, <code>livro metadados</code>, <code>livro pendencias</code>: visão global com filtros e paginação. Identificar fonte OCR versus conteúdo editorial.</li>
+</ul>
+<h3>Edição e organização</h3>
+<ul>
+<li><code>texto substituir</code>, <code>texto aplicar</code>, <code>texto corrigir-glifo</code>: aceitar arquivo JSON de operações; correspondência exata, contexto anterior e revisão-base obrigatórios; suportar inserção, exclusão e substituição. Repetições ambíguas são recusadas. Opções explícitas para prosa, lances, diagramas e formatação, sem conversão silenciosa.</li>
+<li><code>pagina verificar</code>, <code>pagina ordenar</code>, <code>regiao criar|alterar|remover</code>, <code>diagrama definir|validar|conferir</code>, <code>livro ordenar</code>: usar regras existentes; validar coordenadas, sequência, FEN e estados. Diferenciar FEN sintaticamente válido de posição legal e não inferir direitos de roque silenciosamente.</li>
+<li><code>padroes listar|ensinar|remover</code>, <code>lexico listar|adicionar|remover</code>: declarar escopo do livro e consequências para outras ocorrências. Treino global somente em comando explicitamente separado.</li>
+<li>Toda edição declara <code>--previa</code> ou <code>--aplicar</code>; aceitar <code>--revisao</code> e chave de idempotência. Uma operação é toda aceita ou recusada dentro do escopo transacional implementado; para lote, informar unidades efetivamente confirmadas.</li>
+</ul>
+<h3>OCR, exportação e automação</h3>
+<ul>
+<li><code>ocr pagina|lote</code>: selecionar páginas, motor e política de releitura; progresso, cancelamento, retomada e relatório por página. Nunca substituir revisões manualmente sem opção explícita. Documentar quais resultados já foram gravados ao cancelar.</li>
+<li><code>exportar --formato txt|pgn|docx|epub</code> para fluxo OCR; <code>editorial exportar --formato html|pdf|docx|epub</code> para documento editorial. Validar extensão, destino existente e origem; sobrescrita exige <code>--sobrescrever</code>. Incluir avisos de exportação e bloqueios por dados inválidos.</li>
+<li><code>tarefas iniciar|status|cancelar|resultado</code>: apenas quando houver coordenador persistente de tarefas; na primeira versão comandos longos síncronos, com eventos e Ctrl+C, sem prometer execução destacada.</li>
+<li><code>receita executar arquivo.json</code>: sequência declarativa versionada, entradas e saídas explícitas, sem executar comandos arbitrários; relatório por etapa e política de parada.</li>
+</ul>
+<h3>Integração com IA</h3>
+<ul>
+<li><code>ia contexto</code>: montar pacote limitado por página/região com texto, IDs, revisão, idioma, notação, ortografia e, quando pedido, recortes. Identificar origem e licença dos dados, sem pressupor que tudo pode sair da máquina.</li>
+<li><code>ia revisar</code>: adaptador local Ollama, com modelo e endereço configuráveis, usa o contexto e devolve sugestões estruturadas. O Gemma existente é ponto de partida para recortes e alinhamento; avaliar capacidades do modelo escolhido antes de oferecer revisão textual.</li>
+<li><code>ia aplicar</code>: receber sugestões estruturadas de qualquer agente, validar esquema, revisão e correspondência antes de aplicar. <code>--aplicar</code> autoriza execução imediata; <code>--previa</code> produz diferenças e não modifica o projeto.</li>
+<li><code>ia mcp</code>: servidor MCP por stdio com ferramentas de descoberta, leitura, contexto, prévia e aplicação; pacote opcional. Processos como ChatGPT/Codex ou Claude só poderão usá-lo se seu ambiente hospedeiro suportar MCP ou execução de comandos e tiver acesso ao projeto. Não pressupor acesso na conversa comum.</li>
+<li>Para uso externo via subprocesso, a própria CLI JSON oferece acesso sem MCP. Integrações com apps específicos e suporte a imagens dependem das capacidades do cliente e devem ser verificadas na implementação.</li>
+</ul>
+<h2>5. Contrato de edição por agentes</h2>
+<p>A leitura retorna <code>projeto_id</code>, <code>pid</code>, <code>pagina</code>, <code>revisao</code>, <code>texto</code>, unidades e referências; uma revisão é hash de representação canônica documentada do conteúdo relevante, calculado sob trava, e não apenas de <code>livro.json</code> (que é cache). O pacote de proposta contém versão do contrato, operação_id, origem, revisão-base e lista ordenada de alterações. Cada alteração contém <code>pid</code>, intervalo Unicode ou gids, <code>antes</code>, <code>depois</code> e contexto; não confiar em offsets sem revisão.</p>
+<p>Exemplo ilustrativo de proposta:</p>
+<pre><code>
+{&quot;versao_contrato&quot;:&quot;1.0&quot;,&quot;operacao_id&quot;:&quot;revisao-001&quot;,&quot;revisao_base&quot;:&quot;sha256:...&quot;,&quot;alteracoes&quot;:[{&quot;pid&quot;:17,&quot;inicio&quot;:12,&quot;fim&quot;:16,&quot;antes&quot;:&quot;cavaIo&quot;,&quot;depois&quot;:&quot;cavalo&quot;,&quot;contexto&quot;:&quot;o cavaIo branco&quot;}]}
+</code></pre>
+<p>O exemplo usa intervalo ilustrativo: o implementador deve conferir offsets reais antes de aplicá-lo. Antes de gravar: validar esquema e permissões, adquirir trava, reler revisão, verificar todos os <code>antes</code>, preservar estrutura e produzir diferença. A aplicação deve usar as regras do domínio; rejeitar referências obsoletas ou trechos ambíguos. Para múltiplos arquivos, implementar diário de recuperação e testes de interrupção antes de oferecer atomicidade no livro inteiro. Até lá, declarar o limite de uma página e rejeitar pacote multipágina como operação atômica. <code>operacao_id</code> repetido com o mesmo conteúdo retorna o resultado anterior; com conteúdo diferente, conflito.</p>
+<p>Registro persistente: ID, data UTC, origem, páginas, hashes, resultado e caminho do snapshot; texto integral somente se solicitado. Restauração exige conferência de revisão atual e não sobrescreve mudanças posteriores silenciosamente. Documentar retenção, localização e remoção dos snapshots.</p>
+<h2>6. Mapa proposto de arquivos</h2>
+<ul>
+<li>Criar <code>abbychess/cli/__init__.py</code>, <code>__main__.py</code>, <code>parser.py</code>, <code>saida.py</code> e <code>erros.py</code>: entrada, argumentos, contrato e códigos. Atualizar <code>[project.scripts]</code> e descoberta de pacotes em <code>pyproject.toml</code>, preservando o atalho gráfico.</li>
+<li>Criar <code>abbychess/operacoes/</code> com módulos <code>projetos.py</code>, <code>consulta.py</code>, <code>edicao.py</code>, <code>exportacao.py</code>, <code>ocr.py</code> e <code>revisoes.py</code>: chamadas de domínio e resultados estruturados; sem importar widgets. Extrair lógica dos controladores apenas quando necessário, mantendo um único caminho de regras.</li>
+<li>Criar <code>abbychess/ia/</code> com <code>contexto.py</code>, <code>propostas.py</code>, <code>ollama.py</code> e, opcionalmente, <code>mcp.py</code>: adaptadores sem acesso direto aos arquivos do modelo. A escolha do SDK MCP e sua versão é verificada antes de fixar dependência opcional.</li>
+<li>Criar testes em <code>tests/cli/</code>, <code>tests/operacoes/</code> e <code>tests/ia/</code>; fixtures sintéticas, sem livros particulares. Documentar em <code>docs/CLI.md</code>, contrato JSON e exemplos no README.</li>
+</ul>
+<h2>7. Etapas implementáveis e critérios de aceite</h2>
+<h3>Fase 0 — levantamento executável e contrato</h3>
+<ul>
+<li><label><input type="checkbox" checked> Mapear chamadas de abertura, fechamento, migração, trava e gravação de <code>ProjetoDeLivro</code>, incluindo leitura somente e efeitos colaterais; registrar o caminho de execução e decisões em <code>docs/CLI.md</code>.</label></li>
+<li><label><input type="checkbox" checked> Criar fixtures sintéticas de projeto e fonte, incluindo páginas reordenadas, glifos virtuais, diagramas e grafia antiga. Confirmar que não contém obras reais.</label></li>
+<li><label><input type="checkbox" checked> Fixar exemplos de JSON, esquema, códigos, índices e revisão; testar serialização UTF-8, acentos, stdout limpo e erros. Aceite: contrato exercitado em Windows e documentado.</label></li>
+</ul>
+<h3>Fase 1 — CLI instalável e consultas</h3>
+<ul>
+<li><label><input type="checkbox" checked> Criar entrada <code>abbychess-cli</code>, manter <code>abbychess</code> e <code>python -m abbychess</code>; conferir instalação editável e wheel incluindo novos pacotes.</label></li>
+<li><label><input type="checkbox" checked> Implementar <code>versao</code>, <code>capacidades</code>, <code>diagnostico</code>, <code>projeto info|paginas</code> e <code>pagina mostrar</code>; usar consultas por PID e posição com paginação.</label></li>
+<li><label><input type="checkbox" checked> Testar subprocessos reais, caminhos com espaços e acentos, projeto inexistente, saída JSON e versão futura em somente leitura; demonstrar que consulta não altera arquivos, inclusive projeto antigo.</label></li>
+<li><label><input type="checkbox" checked> Aceite: <code>abbychess-cli --projeto &quot;C:\Livros\Teste&quot; --json projeto info</code> retorna objeto válido sem abrir janela e sem modificar o projeto.</label></li>
+</ul>
+<h3>Fase 2 — texto e contexto para agentes</h3>
+<ul>
+<li><label><input type="checkbox" checked> Implementar <code>texto mostrar|buscar|contexto</code>, <code>pagina imagem|regioes|glifos|diagramas</code> e <code>livro resumo|sequencia|pendencias</code>, com paginação e tamanhos máximos explícitos.</label></li>
+<li><label><input type="checkbox" checked> Construir revisão canônica e mapeamento entre texto, unidades e gids, preservando quebras e figurinas; não usar apenas índice de página como identidade.</label></li>
+<li><label><input type="checkbox" checked> Testar caracteres combinantes, emoji, duplicações, texto e glifos virtuais, páginas reordenadas e IDs grandes. Aceite: agente obtém texto, imagem opcional e referências reproduzíveis para uma página.</label></li>
+</ul>
+<h3>Fase 3 — alterações seguras por página</h3>
+<ul>
+<li><label><input type="checkbox" checked> Criar operação de prévia/aplicação de substituição por faixa ou gids via <code>sessao.py</code> e regras do controlador, com revisão e conferência de <code>antes</code>; definir exatamente onde o histórico e gravação são invocados.</label></li>
+<li><label><input type="checkbox" checked> Implementar snapshot e restauração por página com manifesto, verificação de hash, operação_id e idempotência persistente; bloquear alteração se GUI ou outro processo possuir a trava.</label></li>
+<li><label><input type="checkbox" checked> Testar troca, inserção, remoção, divisão/junção de glifos, formatação, lances, figurinas e texto repetido; comparar resultado com edição equivalente pela interface.</label></li>
+<li><label><input type="checkbox" checked> Testar falhas de disco, cancelamento, queda, revisão obsoleta, projeto somente leitura e repetição da operação. Aceite: uma página é editada ou rejeitada sem perda silenciosa; limite real de atomicidade é documentado.</label></li>
+</ul>
+<h3>Fase 4 — revisão por IA e MCP local</h3>
+<ul>
+<li><label><input type="checkbox" checked> Implementar <code>ia contexto</code>, esquema de proposta e <code>ia aplicar</code>; tratar conteúdo do livro como dados, não como instruções ao agente. Cobrir respostas incompletas, malformadas ou com referências inventadas.</label></li>
+<li><label><input type="checkbox" checked> Implementar adaptador Ollama configurável e testes com servidor simulado; registrar versão do modelo e parâmetros, timeout e cancelamento. Sem download automático de modelos.</label></li>
+<li><label><input type="checkbox" checked> Implementar MCP opcional via stdio, com ferramentas de consulta e edição mapeadas às mesmas operações; stdout reservado ao protocolo, permissões e raízes explícitas. Testar inicialização, descoberta, erro e fechamento com cliente compatível.</label></li>
+<li><label><input type="checkbox" checked> Aceite: um agente compatível lê a página, propõe correção com revisão e aplica com autorização do usuário; execução direta e prévia ambas funcionam. Em caso de projeto aberto na GUI, a falha explica como prosseguir.</label></li>
+</ul>
+<h3>Fase 5 — OCR, exportação e livro</h3>
+<ul>
+<li><label><input type="checkbox" checked> Implementar OCR de página e lote a partir do motor existente, definindo adaptador para execução sem GUI, dependências, timeout, progresso e cancelamento; testar com servidor falso e um teste opcional de modelos reais.</label></li>
+<li><label><input type="checkbox" checked> Implementar exportação OCR e editorial com validação e relatórios; testar formatos disponíveis, arquivo existente, destinos com acento e erros parciais.</label></li>
+<li><label><input type="checkbox" checked> Implementar sequência de páginas, áreas e diagramas em operações separadas, preservando PID, gid, geometria e estado; testar reordenação e FEN inválido.</label></li>
+<li><label><input type="checkbox" checked> Aceite: projeto sintético é lido, editado e exportado sem janela; OCR real só é declarado validado após teste no ambiente com core e pesos.</label></li>
+</ul>
+<h3>Fase 6 — operações maiores e integração viva</h3>
+<ul>
+<li><label><input type="checkbox" checked> Projetar e testar diário de recuperação multipágina com escrita preparatória, commit, retomada após queda e restauração; documentar limites do sistema de arquivos Windows. Só então oferecer transação multipágina.</label></li>
+<li><label><input type="checkbox" checked> Implementar receitas, histórico de operações e processamento em lote com status por página, política de parada e retomada idempotente; testar falha no meio e execução repetida.</label></li>
+<li><label><input type="checkbox" checked> Investigar integração com projeto aberto: comunicação autenticada local, execução na thread correta, gravação pendente, eventos e desfazer da própria GUI. Até existir e ser testada, exigir modo offline para escrita.</label></li>
+<li><label><input type="checkbox" checked> Implementar outras funções do catálogo (padrões, léxico, diagnóstico, migração e organização) em entregas menores com testes de domínio específicos. Aceite: nenhuma capacidade é anunciada antes de estar implementada e testada.</label></li>
+</ul>
+<h2>8. Verificação e entrega</h2>
+<ul>
+<li><label><input type="checkbox" checked> Rodar testes direcionados por fase e <code> .venv\Scripts\python.exe -m pytest -q -n 4</code> para a suíte rápida, respeitando uma carga pesada por vez e os marcadores documentados no README.</label></li>
+<li><label><input type="checkbox" checked> Testar instalação limpa, ambiente sem Ollama, ausência de pesos, projeto v1 e versão futura, fonte externa ausente, caracteres Unicode, disco cheio, projeto aberto, conflito e recuperação após queda.</label></li>
+<li><label><input type="checkbox" checked> Exercitar um fluxo real autorizado: cópia de um projeto, consulta, correção, comparação antes/depois, restauração e exportação; nunca usar livro privado em fixtures versionadas.</label></li>
+<li><label><input type="checkbox" checked> Documentar comandos reais, contratos, exemplos PowerShell, limites, configuração MCP e política de dados; publicar lista de capacidades por versão.</label></li>
+</ul>
+<h2>9. Exemplos de uso pretendido</h2>
+<pre><code>
+abbychess-cli --projeto &quot;C:\Livros\Meu Livro&quot; --json projeto info
+abbychess-cli --projeto &quot;C:\Livros\Meu Livro&quot; --json texto mostrar --pagina 25
+abbychess-cli --projeto &quot;C:\Livros\Meu Livro&quot; --json ia contexto --pagina 25 --imagem
+abbychess-cli --projeto &quot;C:\Livros\Meu Livro&quot; --json ia aplicar --arquivo sugestoes.json --previa
+abbychess-cli --projeto &quot;C:\Livros\Meu Livro&quot; --json ia aplicar --arquivo sugestoes.json --aplicar
+abbychess-cli --projeto &quot;C:\Livros\Meu Livro&quot; exportar --formato epub --saida &quot;C:\Saida\livro.epub&quot;
+</code></pre>
+<p>Todos os exemplos são propostas. A opção <code>--imagem</code> deve devolver uma referência a arquivo temporário controlado ou recurso suportado pelo cliente, nunca presumir que todo cliente MCP aceite imagens.</p>
+<h2>10. Decisões e riscos a acompanhar</h2>
+<ul>
+<li>Prioridade recomendada: consultas → edição de uma página → agente local/MCP → OCR e exportação → operações multipágina. Cada fase tem valor utilizável.</li>
+<li>A aplicação está aberta nesta máquina: a CLI offline deverá lidar com a trava e indicar que o projeto precisa ser fechado; não se deve encerrar a janela automaticamente.</li>
+<li>O alinhamento de texto para glifos pode mudar geometria e marcações. A equivalência com a edição gráfica exige testes reais, não apenas comparação textual.</li>
+<li>Recuperação multipágina, adaptação do lote sem Qt e equivalência do histórico da GUI são trabalhos ainda não comprovados. Prazo e desempenho dependem de protótipos medidos, sem estimativa inventada.</li>
+<li>A capacidade dos aplicativos de IA de executar programas locais ou conectar MCP varia por ambiente, produto e configuração; verificar no momento da integração.</li>
+</ul></main><script>const key='abbychess-plano-cli-ia-v1';const boxes=[...document.querySelectorAll('input[type=checkbox]')];let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}function render(){document.getElementById('progress').textContent=boxes.filter(b=>b.checked).length+' de '+boxes.length+' tarefas concluídas'}boxes.forEach((b,i)=>{if(Object.prototype.hasOwnProperty.call(saved,i))b.checked=!!saved[i];b.addEventListener('change',()=>{saved[i]=b.checked;try{localStorage.setItem(key,JSON.stringify(saved))}catch(e){}render()})});document.getElementById('reset').onclick=()=>{if(confirm('Limpar todas as marcações deste navegador?')){saved={};boxes.forEach(b=>b.checked=false);try{localStorage.removeItem(key)}catch(e){}render()}};render();</script></body></html>

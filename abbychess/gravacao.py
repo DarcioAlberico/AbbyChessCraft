@@ -26,6 +26,7 @@ deste módulo para os testes injetarem falha nelas sem trocar as etapas.
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import tempfile
 import threading
@@ -85,6 +86,87 @@ ARQUIVO_DA_TRAVA = "projeto.lock"
 BYTE_DA_TRAVA = 1 << 30
 #: pasta -> [descritor da trava, quantos projetos abertos a usam] deste processo.
 _donas: dict = {}
+_consultas: set = set()
+
+
+class ConflitoDeTrava(OSError):
+    """O projeto está em uso por outro processo ou sessão."""
+
+
+def ha_diario_cli_pendente(pasta: Caminho) -> bool:
+    """Impede abertura para gravação enquanto uma operação CLI precisa de recuperação."""
+    raiz = Path(pasta) / ".cli-historico"
+    pendente = raiz / "pendente.json"
+    return raiz.is_symlink() or pendente.exists() or pendente.is_symlink()
+
+
+def diario_cli_multipagina(pasta: Caminho) -> bool:
+    """Um diário multipágina (ou ilegível) não permite leitura parcial pela GUI."""
+    raiz = Path(pasta) / ".cli-historico"
+    pendente = raiz / "pendente.json"
+    if raiz.is_symlink() or pendente.is_symlink():
+        return True
+    try:
+        ponteiro = json.loads(pendente.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, UnicodeError):
+        return True
+    return not isinstance(ponteiro, dict) or ponteiro.get("versao") != 1
+
+
+def _tomar_coordenacao(pasta: Path) -> int:
+    """Trava externa persistente; nunca remover o arquivo, para não dividir a trava."""
+    raiz = Path(tempfile.gettempdir()) / "abbychesscraft-travas-v1"
+    raiz.mkdir(parents=True, exist_ok=True)
+    chave = os.path.normcase(str(pasta.resolve())).encode("utf-8")
+    nome = hashlib.sha256(chave).hexdigest() + ".lock"
+    fd = os.open(raiz / nome, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        _travar(fd)
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def tomar_para_consulta(pasta: Caminho) -> tuple:
+    """Reserva exclusiva sem criar ou alterar arquivo dentro do projeto."""
+    chave = Path(pasta).resolve()
+    with _trava:
+        if chave in _donas or chave in _consultas:
+            raise ConflitoDeTrava("O projeto está aberto; feche-o antes da consulta.")
+        try:
+            externa = _tomar_coordenacao(chave)
+        except OSError as erro:
+            raise ConflitoDeTrava("O projeto está em uso ou não foi possível obter a trava; "
+                                  "feche o projeto na interface e tente novamente.") from erro
+        legado = None
+        try:
+            try:
+                legado = os.open(chave / ARQUIVO_DA_TRAVA, os.O_RDWR)
+            except FileNotFoundError:
+                pass
+            if legado is not None:
+                _travar(legado)
+        except BaseException as erro:
+            if legado is not None:
+                os.close(legado)
+            os.close(externa)
+            if isinstance(erro, OSError):
+                raise ConflitoDeTrava("O projeto está aberto; feche-o antes da consulta.") from erro
+            raise
+        _consultas.add(chave)
+        return chave, externa, legado
+
+
+def soltar_consulta(reserva: tuple) -> None:
+    chave, externa, legado = reserva
+    with _trava:
+        if legado is not None:
+            os.close(legado)
+        os.close(externa)
+        _consultas.remove(chave)
 
 
 def _travar(fd: int) -> None:
@@ -102,23 +184,35 @@ def _travar(fd: int) -> None:
 def tomar_a_pasta(pasta: Caminho) -> bool:
     """A pasta do projeto para gravar, contra outro processo: falso se outro já a tem. No
     mesmo processo, cada abertura conta (como `proteger`), e cada `soltar_a_pasta` desconta.
-    Sem como criar a trava (mídia só de leitura), verdadeiro: a gravação é que vai falhar."""
+    Se não puder obter ambas as travas, recusa a abertura para gravação."""
     chave = Path(pasta).resolve()
     with _trava:
         dona = _donas.get(chave)
         if dona is not None:
             dona[1] += 1
             return True
+        if chave in _consultas:
+            return False
+        try:
+            externa = _tomar_coordenacao(chave)
+        except OSError:
+            return False
         try:
             fd = os.open(chave / ARQUIVO_DA_TRAVA, os.O_RDWR | os.O_CREAT, 0o644)
-        except OSError:
-            return True
+        except BaseException as erro:
+            os.close(externa)
+            if isinstance(erro, OSError):
+                return False
+            raise
         try:
             _travar(fd)
-        except OSError:
+        except BaseException as erro:
             os.close(fd)
-            return False
-        _donas[chave] = [fd, 1]
+            os.close(externa)
+            if isinstance(erro, OSError):
+                return False
+            raise
+        _donas[chave] = [fd, 1, externa]
         return True
 
 
@@ -132,6 +226,7 @@ def soltar_a_pasta(pasta: Caminho) -> None:
         if dona[1] <= 0:
             del _donas[chave]
             os.close(dona[0])                   # fechar o descritor solta a trava
+            os.close(dona[2])
 
 
 def _recusar_se_protegida(caminho: Path) -> None:

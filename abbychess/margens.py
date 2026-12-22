@@ -39,6 +39,12 @@ LUGARES_CONFIRMAVEIS = ("cabecalho", "rodape")
 #: A borda extrema da página, onde uma linha de um ou dois caracteres é poeira
 #: da digitalização, não texto ("l" em y=1, "." em y=3.480).
 FAIXA_DA_POEIRA = 0.03
+#: O vão do cabeçalho medido pela altura da linha dele, quando o passo das linhas não serve:
+#: na página de diagramas (estrelas, tabuleiro, solução) o passo mediano é de ~650 px, e o
+#: cabeçalho a 163 px da primeira fileira (3,5 alturas) não passava. Entre duas linhas de texto
+#: o passo é de ~1,3 altura. Só em cima: o pé da página de diagramas é a última fileira
+#: ("Solution on page 45"), longe da de cima e com número, e não é rodapé.
+VAO_PELA_ALTURA = 3.0
 #: O número da página sozinho entre o que não é letra nem dígito: "22", "- 22 -", "-22-".
 _NUMERO_DE_PAGINA = re.compile(r"(?<![^\W\d_])(?<!\d)\d{1,4}(?!\d)(?![^\W\d_])")
 
@@ -124,7 +130,8 @@ def _margem_da_pagina(boxes: Sequence[BoxEntry], altura: int,
     passo = _passo_mediano(linhas)
     if not passo:
         return margem
-    margem.candidatos += _candidatos_da_margem(linhas, altura, passo, aprendidos or {})
+    margem.candidatos += _candidatos_da_margem(linhas, boxes, altura, passo,
+                                                aprendidos or {})
     return margem
 
 
@@ -142,16 +149,18 @@ def _e_poeira(linha: _Linha, altura: int) -> bool:
         linha.pe < FAIXA_DA_POEIRA * altura or linha.topo > (1 - FAIXA_DA_POEIRA) * altura)
 
 
-def _candidatos_da_margem(linhas: List[_Linha], altura: int, passo: float,
+def _candidatos_da_margem(linhas: List[_Linha], boxes: Sequence[BoxEntry], altura: int,
+                          passo: float,
                           aprendidos: Dict[str, List[str]]) -> List[Tuple[_Linha, str]]:
     """A primeira linha na faixa de cima e a última na de baixo, curtas e separadas do texto
     por um vão maior que o das linhas; sem o vão, a que se parece muito com um título corrido
     confirmado do mesmo lugar (`aprendidos`, §5.1)."""
     candidatos = []
-    primeira, segunda = linhas[0], linhas[1]
+    primeira, topo_de_baixo = _o_alto(linhas, boxes)
+    vao = topo_de_baixo - primeira.topo
     if (primeira.pe < FAIXA_DA_MARGEM * altura and len(primeira.texto) <= TAMANHO_DA_MARGEM
-            and _separada(primeira, segunda.topo - primeira.topo, passo,
-                          aprendidos.get("cabecalho", ()))):
+            and (vao > VAO_PELA_ALTURA * (primeira.pe - primeira.topo)
+                 or _separada(primeira, vao, passo, aprendidos.get("cabecalho", ())))):
         candidatos.append((primeira, "cabecalho"))
     penultima, ultima = linhas[-2], linhas[-1]
     if (ultima.topo > (1 - FAIXA_DA_MARGEM) * altura and len(ultima.texto) <= TAMANHO_DA_MARGEM
@@ -159,6 +168,45 @@ def _candidatos_da_margem(linhas: List[_Linha], altura: int, passo: float,
                           aprendidos.get("rodape", ()))):
         candidatos.append((ultima, "rodape"))
     return candidatos
+
+
+def _o_alto(linhas: List[_Linha], boxes: Sequence[BoxEntry]) -> Tuple[_Linha, float]:
+    """(a linha mais alta da página, o topo do que vem abaixo dela). A linha é feita dos glifos
+    cujo meio cai na altura do glifo mais alto, da esquerda para a direita: a montagem a parte
+    pelas colunas da página de diagramas (o "16" sozinho, e o título colado a uma linha que
+    desce até o pé), e o cabeçalho é uma linha só, de uma margem à outra."""
+    indices = [i for linha in linhas for i in linha.indices]
+    dela = _faixa_do_alto(indices, boxes)
+    fora = set(dela)
+    abaixo = [boxes[i].y1 for i in indices if i not in fora]
+    linha = _Linha(_texto_da_faixa(dela, boxes), min(boxes[i].y1 for i in dela),
+                   max(boxes[i].y2 for i in dela), dela)
+    return linha, (min(abaixo) if abaixo else float("inf"))
+
+
+def _faixa_do_alto(indices: Sequence[int], boxes: Sequence[BoxEntry]) -> List[int]:
+    """Os glifos de `indices` com o meio na altura do mais alto (a faixa cresce com os
+    glifos dela, duas vezes), da esquerda para a direita."""
+    mais_alto = boxes[min(indices, key=lambda i: boxes[i].y1)]
+    topo, pe = mais_alto.y1, mais_alto.y2
+    for _ in range(2):
+        dela = [i for i in indices if topo <= (boxes[i].y1 + boxes[i].y2) / 2 <= pe]
+        topo, pe = min(boxes[i].y1 for i in dela), max(boxes[i].y2 for i in dela)
+    return sorted(dela, key=lambda i: boxes[i].x1)
+
+
+def _texto_da_faixa(indices: Sequence[int], boxes: Sequence[BoxEntry]) -> str:
+    """As letras dos glifos (já da esquerda para a direita), com um espaço nos vãos maiores
+    que metade da altura mediana deles."""
+    if not indices:
+        return ""
+    altura = sorted(boxes[i].y2 - boxes[i].y1 for i in indices)[len(indices) // 2]
+    partes = [boxes[indices[0]].char or ""]
+    for a, b in zip(indices, indices[1:]):
+        if boxes[b].x1 - boxes[a].x2 > altura / 2:
+            partes.append(" ")
+        partes.append(boxes[b].char or "")
+    return "".join(partes)
 
 
 def _separada(linha: _Linha, vao: float, passo: float, confirmados: Sequence[str]) -> bool:

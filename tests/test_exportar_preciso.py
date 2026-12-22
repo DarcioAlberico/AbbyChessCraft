@@ -116,9 +116,9 @@ TABULEIRO = (1000, 1000, 1400, 1400)
 
 
 def test_as_coordenadas_do_tabuleiro_saem_do_texto():
-    numeros = [BoxEntry(str(8 - k), 965, 1010 + 50 * k, 985, 1040, 1.0, FONTE_MANUAL)
+    numeros = [BoxEntry(str(8 - k), 965, 1010 + 50 * k, 985, 1040 + 50 * k, 1.0, FONTE_MANUAL)
                for k in range(8)]
-    letras = [BoxEntry("abcdefgh"[k], 1015 + 50 * k, 1410, 1035, 1440, 1.0, FONTE_MANUAL)
+    letras = [BoxEntry("abcdefgh"[k], 1015 + 50 * k, 1410, 1035 + 50 * k, 1440, 1.0, FONTE_MANUAL)
               for k in range(8)]
     acima = _linha("9.e4 Qh5", 940, x=1000, altura=40)
     assert mo._sem_coordenadas(numeros + letras + acima, [TABULEIRO]) == acima

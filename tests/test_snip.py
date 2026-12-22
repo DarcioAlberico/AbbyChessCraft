@@ -101,6 +101,32 @@ def test_o_diagrama_dentro_do_snip_entra_logo_depois_do_texto_dele():
     assert [z.funcao for z in novas if z.tipo == zn.DIAGRAMA] == ["diagrama"]
 
 
+def test_o_diagrama_no_meio_do_snip_fica_entre_as_linhas_dele():
+    """Estrelas, diagrama, solução: a página de exercícios. Um snip só em volta das três não
+    joga o diagrama para depois da solução (o Documento ordena pela área, e a do diagrama vinha
+    depois da do snip)."""
+    caixa = (100, 300, 500, 700)
+    entries = _linha("estrelas", 100, 200) + _linha("solucao", 100, 750)
+    zonas = [zn.Zona(zn.TEXTO, 50, 150, 950, 250, id="a", automatica=True),
+             zn.Zona(zn.DIAGRAMA, 90, 290, 510, 710, id="tab", automatica=True),
+             zn.Zona(zn.TEXTO, 50, 740, 950, 800, id="b", automatica=True)]
+    diagramas = [_lido(caixa=caixa)]
+    assert _documento(entries, zonas, diagramas) == ["estrelas", "d0", "solucao"]
+    novas = _aplicar(entries, zonas, [(60, 150, 900, 820)], diagramas)
+    assert _documento(entries, novas, diagramas) == ["estrelas", "d0", "solucao"]
+
+
+def test_refazer_o_snip_troca_as_areas_do_anterior():
+    """O Snip de novo por cima de um Snip: as áreas do anterior são do usuário e menores, e
+    ganhavam os glifos de volta; os snips novos ficavam vazios e a ordem, misturada."""
+    primeiro = _aplicar(BLOCOS, TRES, [GAMA, ALFA, BETA])
+    assert _documento(BLOCOS, primeiro) == ["gama", "alfa", "beta"]
+    maior = [(x1 - 5, y1 - 5, x2 + 5, y2 + 5) for x1, y1, x2, y2 in (ALFA, BETA, GAMA)]
+    segundo = _aplicar(BLOCOS, primeiro, maior)
+    assert _documento(BLOCOS, segundo) == ["alfa", "beta", "gama"]
+    assert len(segundo) == 3                    # as do primeiro saíram
+
+
 def test_sem_areas_os_snips_bastam():
     zonas = _aplicar(BLOCOS, [], [GAMA, ALFA, BETA])
     assert _documento(BLOCOS, zonas) == ["gama", "alfa", "beta"]
@@ -111,3 +137,60 @@ def test_snip_pequeno_demais_e_recusado():
 
     with pytest.raises(ValueError):
         snip.aplicar(TRES, [(10, 10, 12, 12)], BLOCOS, LARGURA, ALTURA, {})
+
+
+def test_o_snip_de_imagem_vira_area_de_imagem_no_lugar_da_antiga():
+    """A capa com o título e o logotipo: o pedaço marcado como imagem é uma área de imagem (a
+    figura do Documento), toma o lugar da imagem automática que ele cobre e leva os glifos da
+    área de texto que estava ali."""
+    figura = (60, 370, 950, 470)                  # beta e a imagem automática
+    zonas = TRES + [zn.Zona(zn.IMAGEM, 500, 380, 900, 460, id="fig", automatica=True)]
+    novas = zn.vincular_legendas(zn.com_ids(snip.aplicar(
+        zonas, [GAMA, figura], BLOCOS, LARGURA, ALTURA, _numeros(BLOCOS, zonas),
+        [None, "figura"])), [])
+    snips = [z for z in novas if z.snip]
+    assert [(z.tipo, z.funcao) for z in snips] == [(zn.TEXTO, "texto"), (zn.IMAGEM, "figura")]
+    assert [z.caixa for z in novas if z.tipo == zn.IMAGEM] == [figura]     # uma só figura
+    assert not {"b", "fig"} & {z.id for z in novas}
+    sem_beta = _linha("alfa", 100, 100) + _linha("gama", 100, 700)   # a janela os tira
+    doc = tx.montar(tx.pagina_avulsa(sem_beta, [], novas))
+    assert [(b.funcao, tx.texto_do_bloco(doc, b)) for b in doc.blocos] == [
+        ("texto", "alfa"), ("texto", "gama"), ("figura", "")]
+
+
+def test_o_snip_nao_aceita_funcao_de_diagrama():
+    import pytest
+
+    assert snip.FIGURA in snip.FUNCOES_DO_SNIP
+    with pytest.raises(ValueError):
+        snip.aplicar(TRES, [GAMA], BLOCOS, LARGURA, ALTURA, {}, ["diagrama"])
+
+
+def test_limpar_snips_preserva_automaticas_diagramas_e_margens():
+    zonas = [
+        zn.Zona(zn.TEXTO, 0, 0, 10, 10, id="auto", automatica=True),
+        zn.Zona(zn.TEXTO, 0, 10, 10, 20, id="cab", funcao="cabecalho"),
+        zn.Zona(zn.TEXTO, 0, 20, 10, 30, id="snip", funcao="texto"),
+        zn.Zona(zn.DIAGRAMA, 0, 30, 10, 40, id="diag", funcao="diagrama"),
+    ]
+    restantes = snip.sem_snips(zonas)
+    assert [z.id for z in restantes] == ["auto", "cab", "diag"]
+
+
+def test_diagrama_detectado_depois_do_snip_fica_entre_estrelas_e_solucao():
+    caixa = (100, 300, 500, 700)
+    entries = _linha("estrelas", 100, 200) + _linha("solucao", 100, 750)
+    zonas = zn.com_ids(snip.aplicar([], [(60, 150, 900, 820)], entries,
+                                    LARGURA, ALTURA, {}))
+    assert _documento(entries, zonas, [_lido(caixa=caixa)]) == ["estrelas", "d0", "solucao"]
+    assert zn.ordem_do_tabuleiro(zonas, caixa) == zonas[0].ordem
+
+
+def test_snip_reconhece_tabuleiro_sem_desrespeitar_area_ignorada():
+    caixa = (100, 300, 500, 700)
+    zona = zn.Zona(zn.TEXTO, 50, 100, 900, 800, snip=True)
+    dentro = BoxEntry("x", 200, 400, 210, 420)
+    fora = BoxEntry("a", 100, 200, 110, 220)
+    assert zn.filtrar([dentro, fora], [caixa], [zona]) == ([fora], [caixa])
+    ignorada = zn.Zona(zn.IGNORAR, 90, 290, 510, 710)
+    assert zn.filtrar([dentro, fora], [caixa], [zona, ignorada]) == ([fora], [])

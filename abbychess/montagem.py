@@ -16,10 +16,11 @@ from PIL import Image
 from core.box_model import BoxEntry
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
+from abbychess import marcas_do_diagrama
 from abbychess import tabelas as tb
 from abbychess import texto as tx
 from abbychess.diagramas import DiagramaLido, em_ordem, para_caixas
-from abbychess.layout import OrdemDeLeitura, lugares_da_pilha
+from abbychess.layout import OrdemDeLeitura, lugares_da_pilha, partes_pelas_areas
 from abbychess.projeto import ProjetoDeLivro
 
 
@@ -55,6 +56,9 @@ _ABRE_PALAVRA = frozenset("([{\"'“‘«¿¡")
 #: de manter cabeçalhos e rodapés (§12.1). `ignorar` sai sempre.
 FUNCOES_DE_MARGEM = ("cabecalho", "rodape", "numero_de_pagina")
 FORA_DA_EXPORTACAO = FUNCOES_DE_MARGEM + ("ignorar",)
+#: As funções de área que saem como título (`Paragrafo.titulo`): o capítulo sempre no
+#: nível 1; o título no 1 também, salvo num livro com capítulo marcado (`niveis_dos_titulos`).
+FUNCOES_DE_TITULO = ("capitulo", "titulo")
 
 
 @dataclass
@@ -448,13 +452,22 @@ def _trocas_de_caixa(boxes: Sequence[BoxEntry], indices: Sequence[int], x: float
 def _linhas(boxes: Sequence[BoxEntry], leitura: Optional[OrdemDeLeitura] = None,
             estrutura: Optional[Estrutura] = None) -> List[_Linha]:
     linhas = []
-    for trecho, linha in _palavras_por_trecho(boxes, leitura, estrutura):
-        indices = [i for _, grupo in linha for i in grupo]
-        texto = " ".join(t for t, _ in linha if t).strip()
-        if not texto or not indices:
-            continue
-        linhas.append(_linha_nova(texto, indices, trecho, linha, boxes, estrutura))
+    for trecho, inteira in _palavras_por_trecho(boxes, leitura, estrutura):
+        for linha in _partes_pelas_areas(inteira, boxes, estrutura):
+            indices = [i for _, grupo in linha for i in grupo]
+            texto = " ".join(t for t, _ in linha if t).strip()
+            if texto and indices:
+                linhas.append(_linha_nova(texto, indices, trecho, linha, boxes, estrutura))
     return linhas
+
+
+def _partes_pelas_areas(linha, boxes: Sequence[BoxEntry], estrutura: Optional[Estrutura]) -> list:
+    """A linha partida pelas áreas ordenadas das palavras (`layout.partes_pelas_areas`), como
+    no Documento (`texto._partidas_pelas_areas`): cada parte vai com o snip dela."""
+    if estrutura is None or not estrutura.ordens:
+        return [linha]
+    areas = [[estrutura.ordens.get(id(boxes[i])) for i in grupo] for _t, grupo in linha]
+    return [[linha[k] for k in parte] for parte in partes_pelas_areas(areas)]
 
 
 def _linha_nova(texto: str, indices: List[int], trecho, palavras_da_linha,
@@ -584,6 +597,21 @@ class ParagrafoExportado(Paragrafo):
     sublinhado: List[Tuple[int, int]] = field(default_factory=list)
     #: A ordem da área de onde ele veio, quando o usuário as ordenou.
     ordem_da_area: Optional[int] = None
+    #: A função da área de onde ele veio ("capitulo", "titulo", "legenda"...); vazia sem
+    #: áreas (a página lida inteira).
+    funcao: str = ""
+
+
+def niveis_dos_titulos(paginas: Sequence[PaginaExtraida]) -> None:
+    """No livro com algum capítulo marcado (área `capitulo`), o título (área `titulo`) é de
+    seção: desce ao nível 2 e deixa de abrir capítulo no EPUB, no DOCX e no sumário. Sem
+    capítulo marcado, o título continua no nível 1, como antes de haver a função."""
+    blocos = [b for p in paginas for b in p.blocos if isinstance(b, ParagrafoExportado)]
+    if not any(b.funcao == "capitulo" for b in blocos):
+        return
+    for bloco in blocos:
+        if bloco.funcao == "titulo":
+            bloco.nivel = 2
 
 
 def _juntar_entre_paginas(paginas: Sequence[PaginaExtraida]) -> None:
@@ -690,7 +718,8 @@ def _paragrafos_por_trecho(boxes: Sequence[BoxEntry], cortes: Sequence[int] = ()
 
     Com a `Estrutura`, também abre parágrafo onde a função da área muda (o título, a
     nota, a legenda) e onde o Documento pediu (`paragrafo_antes`); a linha de área
-    `titulo` sai como título de capítulo (o `<h1>` do sumário)."""
+    `capitulo` ou `titulo` sai como título de capítulo (o `<h1>` do sumário; o título desce
+    ao nível 2 no livro com capítulo marcado, `niveis_dos_titulos`)."""
     linhas = _linhas(boxes, leitura, estrutura)
     if not linhas:
         return []
@@ -725,11 +754,11 @@ def _abre_paragrafo(anterior: _Linha, linha: _Linha, passo: float, cortes: Seque
 def _paragrafo_do_grupo(g: List[_Linha], manter_quebras: bool
                         ) -> Tuple[Tuple[int, int], Paragrafo]:
     texto, negrito, italico, duvidosos, sublinhado = _juntar(g, manter_quebras)
-    titulo = g[0].funcao == "titulo"
+    titulo = g[0].funcao in FUNCOES_DE_TITULO
     return (g[0].trecho, ParagrafoExportado(
         texto, titulo=titulo, nivel=1 if titulo else 2, negrito=negrito, italico=italico,
         topo=g[0].topo, pe=g[-1].pe, duvidosos=duvidosos, sublinhado=sublinhado,
-        ordem_da_area=g[0].ordem))
+        ordem_da_area=g[0].ordem, funcao=g[0].funcao or ""))
 
 
 def _figura(imagem: Image.Image, caixa: Tuple[int, int, int, int],
@@ -789,51 +818,30 @@ def figura_do_diagrama(imagem: Image.Image, diagrama: DiagramaLido) -> Figura:
     return _figura(imagem, diagrama.caixa, _aviso_do_recorte(diagrama))
 
 
-#: Até onde, em casas, as coordenadas impressas ficam do tabuleiro: os números à
-#: esquerda e as letras embaixo.
-ALCANCE_DAS_COORDENADAS = 0.9
+#: Até onde, em casas, as coordenadas impressas ficam do tabuleiro: os números ao lado e as
+#: letras acima ou abaixo (`marcas_do_diagrama`).
+ALCANCE_DAS_COORDENADAS = marcas_do_diagrama.ALCANCE_DAS_COORDENADAS
 
 
 def _sem_coordenadas(boxes: Sequence[BoxEntry],
                      tabuleiros: Sequence[Tuple[int, int, int, int]]) -> List[BoxEntry]:
     """
-    Os boxes de texto, sem o que está dentro do tabuleiro nem as coordenadas dele.
+    Os boxes de texto, sem o que está dentro do tabuleiro nem as marcas impressas em volta
+    dele: as coordenadas e o símbolo da vez (`marcas_do_diagrama`).
 
     No Odds & Ends os números de `8` a `1` à esquerda e o `a b c d e f g h` embaixo
-    saíam no texto (`476542 a b c d e f g h10...♗h3?!`). Coordenada é **um
-    caractere sozinho**: o número à esquerda, na altura de uma fila, e a letra
-    embaixo, sob uma coluna — sem vizinho a menos de meia casa. A legenda logo
-    abaixo do tabuleiro (`Branco joga`, `1-40`) tem as letras coladas e fica; o
-    lance impresso logo acima (`9.e4 ♕h5 10.♘xc4`) também.
+    saíam no texto (`476542 a b c d e f g h10...♗h3?!`). A legenda logo abaixo do tabuleiro
+    (`Branco joga`, `1-40`) tem as letras coladas e fica; o lance impresso logo acima
+    (`9.e4 ♕h5 10.♘xc4`) também.
     """
     if not tabuleiros:
         return list(boxes)
 
-    def centro(b: BoxEntry) -> Tuple[float, float]:
-        return (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2
+    def dentro(b: BoxEntry) -> bool:
+        cx, cy = (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2
+        return any(x1 <= cx <= x2 and y1 <= cy <= y2 for x1, y1, x2, y2 in tabuleiros)
 
-    def sozinho(b: BoxEntry, casa: float) -> bool:
-        cx, cy = centro(b)
-        return not any(o is not b and abs(centro(o)[0] - cx) < 0.5 * casa
-                       and abs(centro(o)[1] - cy) < 0.5 * (b.y2 - b.y1 + o.y2 - o.y1)
-                       for o in boxes)
-
-    def fora(b: BoxEntry) -> bool:
-        cx, cy = centro(b)
-        for x1, y1, x2, y2 in tabuleiros:
-            casa = max(1.0, (x2 - x1) / 8)
-            folga = ALCANCE_DAS_COORDENADAS * casa
-            if x1 <= cx <= x2 and y1 <= cy <= y2:
-                return True
-            if (b.char in "12345678" and x1 - folga <= cx < x1 and y1 <= cy <= y2
-                    and sozinho(b, casa)):
-                return True
-            if (b.char in "abcdefgh" and x1 <= cx <= x2 and y2 < cy <= y2 + folga
-                    and sozinho(b, casa)):
-                return True
-        return False
-
-    return [b for b in boxes if not fora(b)]
+    return marcas_do_diagrama.sem_as_marcas([b for b in boxes if not dentro(b)], tabuleiros)
 
 
 def pagina_extraida(indice: int, boxes: Sequence[BoxEntry],
@@ -967,7 +975,7 @@ def titulos_das_paginas(projeto: ProjetoDeLivro, indices: Sequence[int],
     for indice in indices:
         entries, estrutura = (estruturas[indice] if estruturas is not None
                               else Estrutura.da_pagina(projeto.carregar_modelo(indice)))
-        do_titulo = [b for b in entries if estrutura.funcao(b) == "titulo"]
+        do_titulo = [b for b in entries if estrutura.funcao(b) in FUNCOES_DE_TITULO]
         if not do_titulo:
             continue
         for _trecho, paragrafo in _paragrafos_por_trecho(do_titulo, (), OrdemDeLeitura(), estrutura):

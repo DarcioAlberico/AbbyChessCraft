@@ -20,7 +20,7 @@
 
 versao: 1
 perfis: [padrao, finereader]
-passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5, SNIP]
+passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5, SNIP, CAP, M4]
 
 escopos:
   global:       {widgets: [], editavel: false}
@@ -70,6 +70,7 @@ acoes:
   - {id: novo_projeto, descricao: Novo projeto, escopo: [global], padrao: Ctrl+N, desde_passo: A2}
   - {id: abrir_projeto, descricao: Abrir projeto, escopo: [global], padrao: Ctrl+O, desde_passo: A2}
   - {id: exportar, descricao: Exportar, escopo: [global], padrao: Ctrl+E, desde_passo: A2}
+  - {id: modo_edicao_texto, descricao: Modo de Edição de Texto, escopo: [global], padrao: F12, desde_passo: M4}
   - {id: opcoes, descricao: Opções do livro, escopo: [global], padrao: "Ctrl+,", desde_passo: A2}
   - {id: sair, descricao: Sair, escopo: [global], padrao: Ctrl+Q, desde_passo: A2}
   - {id: cancelar_lote, descricao: Cancelar o lote (também o ✕ da barra de status),
@@ -244,6 +245,11 @@ acoes:
   # O Snip: a ordem de leitura desenhada à mão (O de ordem; Ctrl+Shift+S é o aceitar do Gemma).
   - {id: snip, descricao: "Snip: marcar a ordem de leitura", escopo: [global],
      padrao: Ctrl+Shift+O, desde_passo: SNIP}
+  # Com o Snip ligado, o engano num pedaço sai sem perder os outros: o clique o escolhe e o
+  # Delete o tira (sem escolha, o último); o Ctrl+Z (desfazer) tira o último marcado e devolve
+  # o tirado. A ação só fica habilitada com o Snip ligado: no modo Áreas o Delete é do visor.
+  - {id: snip_tirar_pedaco, descricao: "Snip: tirar o pedaço escolhido (sem escolha, o último)",
+     escopo: [imagem], padrao: Delete, desde_passo: CAP}
   - {id: areas_automaticas, descricao: Refazer as áreas automáticas, escopo: [global],
      sem_atalho: [padrao, finereader], desde_passo: A2}
   - {id: ordenar_areas, descricao: Ordenar áreas, escopo: [imagem_areas],
@@ -369,11 +375,13 @@ acoes:
 
   # --- Modo Áreas ----------------------------------------------------------------------
   - {id: funcao_texto, descricao: "Função da zona: texto", escopo: [imagem_areas], padrao: T, desde_passo: F}
+  - {id: funcao_capitulo, descricao: "Função da zona: capítulo", escopo: [imagem_areas], padrao: K, desde_passo: CAP}
   - {id: funcao_titulo, descricao: "Função da zona: título", escopo: [imagem_areas], padrao: H, desde_passo: F}
   - {id: funcao_cabecalho, descricao: "Função da zona: cabeçalho", escopo: [imagem_areas], padrao: C, desde_passo: F}
   - {id: funcao_rodape, descricao: "Função da zona: rodapé", escopo: [imagem_areas], padrao: R, desde_passo: F}
   - {id: funcao_numero, descricao: "Função da zona: número de página", escopo: [imagem_areas], padrao: P, desde_passo: F}
   - {id: funcao_nota, descricao: "Função da zona: nota", escopo: [imagem_areas], padrao: N, desde_passo: F}
+  - {id: funcao_titulo_do_diagrama, descricao: "Função da zona: título do diagrama", escopo: [imagem_areas], padrao: G, desde_passo: CAP}
   - {id: funcao_legenda, descricao: "Função da zona: legenda", escopo: [imagem_areas], padrao: L, desde_passo: F}
   - {id: funcao_diagrama, descricao: "Função da zona: diagrama", escopo: [imagem_areas], padrao: D, desde_passo: F}
   - {id: funcao_imagem, descricao: "Função da zona: imagem", escopo: [imagem_areas], padrao: I, desde_passo: F}

@@ -278,6 +278,34 @@ def _tabuleiro_mais_perto(topo: float, pilha: Sequence[Caixa]) -> int:
                key=lambda k: max(pilha[k][1] - topo, topo - pilha[k][3], 0))
 
 
+def partes_pelas_areas(areas_das_palavras: Sequence[Sequence[Optional[int]]]) -> List[List[int]]:
+    """Os índices das palavras de uma linha repartidos pela área ordenada de cada uma, as partes
+    na ordem em que a linha as lê. `areas_das_palavras[k]` é a área de cada glifo da palavra
+    `k` (a ordem dela; `None`: sem área ordenada), e a da palavra é a da maioria deles.
+
+    A página de exercícios em grade (Aagaard, "Exercises to Chapter 1": três diagramas por
+    fila, as estrelas em cima e a solução embaixo) é lida como uma coluna só, e as estrelas da
+    fila inteira formam uma linha; com um snip em volta de cada exercício, cada pedaço da linha
+    vai com o snip dele, e não todos com o da maioria. A palavra sem área fica com a parte da
+    anterior (a primeira, com a da seguinte). Com menos de duas áreas, a linha inteira."""
+    areas = [_area_da_maioria(glifos) for glifos in areas_das_palavras]
+    distintas = list(dict.fromkeys(a for a in areas if a is not None))
+    if len(distintas) < 2:
+        return [list(range(len(areas)))]
+    partes: Dict[int, List[int]] = {a: [] for a in distintas}
+    atual = distintas[0]
+    for k, area in enumerate(areas):
+        atual = atual if area is None else area
+        partes[atual].append(k)
+    return list(partes.values())
+
+
+def _area_da_maioria(glifos: Sequence[Optional[int]]) -> Optional[int]:
+    """A área da maioria dos glifos com área (o empate: a primeira); `None` se nenhum tem."""
+    com_area = [a for a in glifos if a is not None]
+    return max(dict.fromkeys(com_area), key=com_area.count) if com_area else None
+
+
 def _calhas(colunas) -> List[Tuple[float, float, float]]:
     """(início, fim, meio) de cada calha, sem `MARGEM_DA_CALHA` de cada lado."""
     calhas = []
@@ -566,7 +594,7 @@ def partes_pelo_vao(itens: Sequence, vao, limite: float, de_cada_lado: int) -> L
     """Os itens, em ordem, partidos antes de cada um cujo `vao(parte, item)` até a parte
     corrente passa de `limite`, com `de_cada_lado` itens ou mais de cada lado do corte. A
     regra das linhas do Documento (`partir_nos_vaos`, entre palavras) e da linha das zonas
-    automáticas (`zonas._partir_no_vao`, entre glifos)."""
+    automáticas (`blocos_de_texto._partir_no_vao`, entre glifos)."""
     partes, atual = [], [itens[0]]
     for k, item in enumerate(itens[1:], start=1):
         if (vao(atual, item) > limite and len(atual) >= de_cada_lado

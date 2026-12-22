@@ -45,6 +45,7 @@ from abbychess.app.paginas_na_janela import PaginasNaJanela
 from abbychess.app.busca_na_janela import BuscaNaJanela
 from abbychess.app.galeria_na_janela import GaleriaNaJanela
 from abbychess.app.substituir_na_janela import SubstituirNaJanela
+from abbychess.app.edicao_texto_na_janela import EdicaoTextoNaJanela
 from abbychess.app.desenho import DesenhoDaJanela
 from abbychess.app.diagramas_na_janela import DiagramasNaJanela
 from abbychess.app.edicao_na_janela import EdicaoNoDocumento
@@ -75,7 +76,7 @@ def configuracao() -> QSettings:
 
 class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, LoteNaJanela,
                       EdicaoNoDocumento, BuscaNaJanela, SubstituirNaJanela, GaleriaNaJanela,
-                      PaginasNaJanela, QMainWindow):
+                      PaginasNaJanela, EdicaoTextoNaJanela, QMainWindow):
     #: Da thread do gravador: a página `indice` não gravou (o erro).
     falha_de_gravacao = Signal(object, object)
     pagina_ilegivel = Signal(object, object)
@@ -133,6 +134,7 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         self.visor.snip_desenhado.connect(self.snip.acrescentar)
         self.visor.snip_voltar.connect(self.snip.voltar)
         self.visor.snip_concluido.connect(self.concluir_o_snip)
+        self.visor.snip_funcao.connect(self.snip.escolher_funcao)
         self.eventos.ligar("snip_mudou", self.redesenhar_o_snip)
         self.visor.box_alternado.connect(p.alternar_na_selecao)
         self.visor.diagrama_clicado.connect(self.conferencia.clicado)
@@ -426,6 +428,11 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
                 "A página já foi reconhecida. Reconhecer de novo lê os glifos outra vez: os "
                 "corrigidos e os revisados ficam, e os padrões ensinados também. Continuar?"):
             return
+        # O Snip ligado com pedaços marcados: eles viram as áreas antes de ler, como ao
+        # desligá-lo. Sem isso, a leitura ia pelas áreas de antes, e numa página já com
+        # snips a ordem antiga voltava (Aagaard p. 16, a grade refeita na vertical).
+        if self.acao_snip.isChecked():
+            self.acao_snip.trigger()
         p.leitura.reconhecer()
 
     def opcoes(self) -> None:
@@ -495,8 +502,8 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         elif sim:
             self.statusBar().showMessage(
                 "Editor de áreas: arraste para desenhar, dentro para mover, na borda para "
-                "esticar; a letra troca a função (T texto, H título, C cabeçalho, R rodapé, "
-                "L legenda, X ignorar… ou o botão direito); Del apaga. "
+                "esticar; a letra troca a função (T texto, K capítulo, H título, G título do "
+                "diagrama, L legenda, X ignorar… ou o botão direito); Del apaga. "
                 + teclado.com_teclas("{reconhecer_pagina} reconhece pelas áreas."), 10000)
         else:
             self.statusBar().showMessage("Editor de áreas desligado.", 5000)

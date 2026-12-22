@@ -47,7 +47,7 @@ from core import lado_a_jogar
 from core.box_model import BoxEntry
 from core.tabuleiro_edicao import TabuleiroEdicao
 
-from abbychess import lances, tokens
+from abbychess import lances, marcas_do_diagrama, tokens
 from abbychess.geometria import cinza as _cinza
 from abbychess.lances import Validacao
 
@@ -261,6 +261,10 @@ class DiagramaLido:
         if self.lado in lado_a_jogar.LADOS and self.lado_origem == lances.LADO_DOS_LANCES:
             cor = "brancas" if self.lado == "w" else "pretas"
             return f"{cor} a jogar (pelo número do lance do texto, {self.lado_trecho})"
+        if (self.lado in lado_a_jogar.LADOS and self.lado_origem == LADO_DA_LEGENDA
+                and self.lado_trecho in marcas_do_diagrama.SIMBOLOS_DO_LADO):
+            cor = "brancas" if self.lado == "w" else "pretas"
+            return f"{cor} a jogar (pelo símbolo {self.lado_trecho} ao lado do diagrama)"
         return lado_a_jogar.marca(self.lado, self.lado_origem if self.lado else "")
 
     def linha_de_texto(self, numero: int, *, com_ressalva: bool = True) -> str:
@@ -411,12 +415,15 @@ def afirmar_lado(tabuleiro: TabuleiroEdicao, lado: str) -> bool:
 # ----------------------------------------------------------------------
 
 def ler_diagrama(imagem, caixa: Caixa, *, escala: Optional[float] = None, classificar=None,
-                 boxes: Optional[Sequence[BoxEntry]] = None) -> DiagramaLido:
+                 boxes: Optional[Sequence[BoxEntry]] = None,
+                 tabuleiros: Sequence[Caixa] = ()) -> DiagramaLido:
     """Lê um tabuleiro da página em FEN, com a orientação e o lado que a página disser.
 
     `classificar` é `(recorte) -> (char, confiança)`, o `LeitorDoLivro.arbitro`:
     lê os rótulos `a`–`h` e a legenda. Sem ele a orientação fica suposta e o
-    lado, por dizer.
+    lado, por dizer, salvo o símbolo da vez ao lado do tabuleiro (`△`, `▼`), achado nos
+    `boxes` ou, quando a segmentação não os trouxe, na imagem (`marcas_do_diagrama`).
+    `tabuleiros` são os da página, para o símbolo ir ao tabuleiro mais perto dele.
     """
     from core import diagrama
 
@@ -432,7 +439,11 @@ def ler_diagrama(imagem, caixa: Caixa, *, escala: Optional[float] = None, classi
     lido = _lido_do_core(caixa, leitura, rotulos, titulo)
     if lido.erro:
         return lido
-    return _com_lado(lido, legendas_dos_boxes(boxes, caixa, rotulos.lados) if boxes else [])
+    simbolo = simbolo_da_vez(boxes or (), caixa, tabuleiros)
+    if simbolo[0] is None:
+        simbolo = marcas_do_diagrama.simbolo_na_imagem(arr, caixa)
+    return _com_lado(lido, legendas_dos_boxes(boxes, caixa, rotulos.lados) if boxes else [],
+                     simbolo)
 
 
 def _lido_do_core(caixa: Caixa, leitura, rotulos, titulo) -> DiagramaLido:
@@ -449,21 +460,47 @@ def _lido_do_core(caixa: Caixa, leitura, rotulos, titulo) -> DiagramaLido:
                         motivo="" if ok else motivo)
 
 
-def _com_lado(d: DiagramaLido, legendas: Sequence[str]) -> DiagramaLido:
+def _com_lado(d: DiagramaLido, legendas: Sequence[str],
+              simbolo: Tuple[Optional[str], str] = (None, "")) -> DiagramaLido:
     """O diagrama com o lado, a procedência, o trecho e o título que a página diz.
 
-    As linhas da página valem mais que a releitura do core: trazem os padrões do
-    livro e as correções do usuário (ver `legendas_dos_boxes`). Sem lado nelas,
-    vale o título do core.
+    O símbolo da vez impresso ao lado do tabuleiro (`△` brancas, `▼` pretas: `simbolo`, o
+    lado e o caractere) vale mais que tudo: é a página dizendo de quem é a vez daquele
+    diagrama, e a legenda pode ser prosa vizinha. Depois, as linhas da página valem mais que
+    a releitura do core: trazem os padrões do livro e as correções do usuário (ver
+    `legendas_dos_boxes`). Sem lado nelas, vale o título do core.
     """
-    dito, titulo = ler_legenda(d.titulo_do_core), d.titulo_do_core
-    da_pagina = ler_legendas(*legendas) if legendas else None
-    if da_pagina and da_pagina.lado:
-        dito, titulo = da_pagina, " / ".join(legendas)
+    dito, titulo = _dito_pelas_legendas(d, legendas)
+    lado_do_simbolo, char = simbolo
+    if lado_do_simbolo in lado_a_jogar.LADOS:
+        dito = lado_a_jogar.LadoLido(lado_do_simbolo, LADO_DA_LEGENDA, char)
     dito = dito if dito and dito.lado else None
     return replace(d, lado=dito.lado if dito else None,
                    lado_origem=LADO_DA_LEGENDA if dito else "",
                    lado_trecho=dito.trecho if dito else "", titulo=titulo)
+
+
+def _dito_pelas_legendas(d: DiagramaLido, legendas: Sequence[str]) -> tuple:
+    """(o `LadoLido`, o título): pelas linhas da página quando dizem um lado, senão pelo
+    título do core."""
+    da_pagina = ler_legendas(*legendas) if legendas else None
+    if da_pagina and da_pagina.lado:
+        return da_pagina, " / ".join(legendas)
+    return ler_legenda(d.titulo_do_core), d.titulo_do_core
+
+
+def simbolo_da_vez(boxes: Sequence[BoxEntry], caixa: Caixa,
+                   tabuleiros: Sequence[Caixa] = ()) -> Tuple[Optional[str], str]:
+    """(o lado, o símbolo) do símbolo da vez de `caixa` nos boxes da página."""
+    return marcas_do_diagrama.lado_do_simbolo(boxes, caixa, tabuleiros) if boxes else (None, "")
+
+
+def _simbolo_guardado(d: DiagramaLido) -> Tuple[Optional[str], str]:
+    """O símbolo que a leitura achou na imagem (o trecho do lado dele): a releitura das
+    legendas, sem a imagem, não o perde."""
+    if d.lado_origem == LADO_DA_LEGENDA and d.lado_trecho in marcas_do_diagrama.SIMBOLOS_DO_LADO:
+        return d.lado, d.lado_trecho
+    return None, ""
 
 
 def rederivar_lados(diagramas: Sequence[DiagramaLido], antes: Sequence[BoxEntry],
@@ -477,11 +514,14 @@ def rederivar_lados(diagramas: Sequence[DiagramaLido], antes: Sequence[BoxEntry]
     de lado informado por quem conferiu ficam como estão.
     """
     saida = []
+    caixas = [d.caixa for d in diagramas]
     for d in diagramas:
         if d.lido and not d.conferido and d.lado_origem != LADO_DO_USUARIO:
             agora = legendas_dos_boxes(depois, d.caixa, d.lados_de_rotulo)
-            if agora != legendas_dos_boxes(antes, d.caixa, d.lados_de_rotulo):
-                d = _com_lado(d, agora)
+            simbolo = simbolo_da_vez(depois, d.caixa, caixas)
+            if (agora != legendas_dos_boxes(antes, d.caixa, d.lados_de_rotulo)
+                    or simbolo != simbolo_da_vez(antes, d.caixa, caixas)):
+                d = _com_lado(d, agora, simbolo if simbolo[0] else _simbolo_guardado(d))
         saida.append(d)
     return saida
 
@@ -549,7 +589,8 @@ def ler_diagramas(imagem, tabuleiros: Sequence[Caixa], *, escala: Optional[float
                   ) -> List[DiagramaLido]:
     """Todos os tabuleiros da página, de cima para baixo (`em_ordem`)."""
     arr = _cinza(imagem)
-    return [ler_diagrama(arr, caixa, escala=escala, classificar=classificar, boxes=boxes)
+    return [ler_diagrama(arr, caixa, escala=escala, classificar=classificar, boxes=boxes,
+                         tabuleiros=tabuleiros)
             for caixa in em_ordem(tabuleiros)]
 
 

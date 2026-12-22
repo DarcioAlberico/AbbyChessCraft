@@ -140,7 +140,10 @@ class ControladorDoLivro:
                     if servidor is not None:
                         servidor.fechar()
                     return                          # outro projeto foi aberto antes
-                self.usar(projeto, fonte, leitor, servidor)
+                # A página que já abriu enquanto os modelos carregavam (a do `janela.json`, ou
+                # a que o usuário foi ver) fica: a última lida só vale sem nenhuma aberta.
+                aberta = p.indice if p.imagem is not None else None
+                self.usar(projeto, fonte, leitor, servidor, pagina=aberta)
                 self.eventos.emitir("projeto_aberto", leitor)
                 if servidor is None:
                     self.eventos.emitir("modelos_prontos", sl.estado_do_leitor(leitor))
@@ -170,12 +173,18 @@ class ControladorDoLivro:
             self.eventos.emitir(evento, texto, desistiu)
             self.eventos.emitir("acoes_mudaram")        # Retomar desliga com ele parado
 
-    def usar(self, projeto, fonte, leitor, servidor=None) -> None:
-        """O projeto com o leitor pronto: abre a última página lida (ou a primeira)."""
+    def usar(self, projeto, fonte, leitor, servidor=None, *,
+             pagina: Optional[int] = None) -> None:
+        """O projeto com o leitor pronto: abre a `pagina` pedida (a que já estava aberta ao
+        carregar os modelos) e, sem ela ou se ela não abre, a última página lida (ou a
+        primeira). Sem isso, a página em que o usuário parou, que o espaço gravado acabou de
+        abrir, era trocada pela última lida assim que os modelos ficavam prontos."""
         p = self.pagina
         self._largar_lote()
         p.ligar(projeto, fonte, leitor, servidor)
         self._ler_restante()
+        if pagina is not None and p.ir_para(pagina):
+            return
         lidas = projeto.resumo.paginas_lidas()
         p.ir_para(lidas[-1] if lidas else 0)
 

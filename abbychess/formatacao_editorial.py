@@ -1,0 +1,135 @@
+"""A formatação feita no editor do modo editorial, levada aos exportadores.
+
+O editor grava, além dos trechos de negrito, itálico e sublinhado, a **formatação direta**
+(``formatos``: ``[início, fim, {"cor", "fundo", "fonte", "tamanho", "tachado", "va",
+"negrito", "italico"}]``) e a **de parágrafo** (``alinhamento``, ``recuo``, ``recuo_direita``,
+``recuo_primeira``, ``espacamento``, ``espaco_antes``, ``espaco_depois``). O exportador põe
+as duas no ``Paragrafo`` (``formatos`` e ``formato_do_paragrafo``); daqui saem os cortes dos
+trechos e o CSS do HTML e do EPUB. O DOCX aplica as mesmas chaves (``escritor_docx``).
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, Iterable, Iterator, List, Mapping, Sequence, Tuple
+
+Formato = Dict[str, Any]
+Trecho = Tuple[int, int, Formato]
+
+TIPOS_COM_TEXTO = frozenset({"paragraph", "heading", "note", "caption", "text_run"})
+PROPS_DE_PARAGRAFO = ("alinhamento", "recuo", "recuo_direita", "recuo_primeira", "espacamento",
+                      "espaco_antes", "espaco_depois")
+ALINHAMENTOS = {"left": "left", "center": "center", "right": "right", "justify": "justify"}
+_COR = re.compile(r"^#[0-9a-fA-F]{6}$")
+_FONTE = re.compile(r"^[\w .\-]{1,60}$")
+
+
+def cor_valida(valor: Any) -> str:
+    """A cor ``#rrggbb``, ou vazio (o que não for cor não chega ao arquivo)."""
+    return str(valor) if isinstance(valor, str) and _COR.match(valor) else ""
+
+
+def fonte_valida(valor: Any) -> str:
+    return str(valor) if isinstance(valor, str) and _FONTE.match(valor) else ""
+
+
+def _numero(valor: Any) -> float:
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def formatos_das_props(props: Mapping[str, Any]) -> List[Trecho]:
+    """Os ``formatos`` do elemento, conferidos: trechos crescentes com atributos."""
+    saida: List[Trecho] = []
+    for item in props.get("formatos") or ():
+        if isinstance(item, (list, tuple)) and len(item) == 3 and isinstance(item[2], dict):
+            inicio, fim = int(_numero(item[0])), int(_numero(item[1]))
+            if fim > inicio:
+                saida.append((inicio, fim, dict(item[2])))
+    return saida
+
+
+def paragrafo_das_props(props: Mapping[str, Any]) -> Formato:
+    return {chave: props[chave] for chave in PROPS_DE_PARAGRAFO if props.get(chave) not in (None, "")}
+
+
+def atributos_em(formatos: Sequence[Trecho], posicao: int) -> Formato:
+    saida: Formato = {}
+    for inicio, fim, atributos in formatos:
+        if inicio <= posicao < fim:
+            saida.update(atributos)
+    return saida
+
+
+def com_formatos(trechos: Iterable[Tuple[str, Any]], formatos: Sequence[Trecho]
+                 ) -> Iterator[Tuple[str, Any, Formato]]:
+    """Os pedaços ``(texto, marca)`` cortados também nos limites dos ``formatos``, cada um
+    com os atributos que valem nele. O texto dos pedaços, somado, é o do parágrafo."""
+    cortes = sorted({x for inicio, fim, _a in formatos for x in (inicio, fim)})
+    posicao = 0
+    for pedaco, marca in trechos:
+        fim = posicao + len(pedaco)
+        inicio = posicao
+        for corte in [c for c in cortes if posicao < c < fim] + [fim]:
+            yield pedaco[inicio - posicao:corte - posicao], marca, atributos_em(formatos, inicio)
+            inicio = corte
+        posicao = fim
+
+
+# ---------------------------------------------------------------- CSS (HTML e EPUB)
+
+def _css_da_letra(atributos: Formato) -> List[str]:
+    regras = []
+    if fonte_valida(atributos.get("fonte")):
+        regras.append(f"font-family:'{atributos['fonte']}'")
+    if _numero(atributos.get("tamanho")) > 0:
+        regras.append(f"font-size:{_numero(atributos['tamanho']):g}pt")
+    if atributos.get("negrito") is not None:
+        regras.append("font-weight:" + ("bold" if atributos["negrito"] else "normal"))
+    if atributos.get("italico") is not None:
+        regras.append("font-style:" + ("italic" if atributos["italico"] else "normal"))
+    return regras
+
+
+def _css_da_cor(atributos: Formato) -> List[str]:
+    regras = []
+    if cor_valida(atributos.get("cor")):
+        regras.append(f"color:{atributos['cor']}")
+    if cor_valida(atributos.get("fundo")):
+        regras.append(f"background-color:{atributos['fundo']}")
+    if atributos.get("tachado"):
+        regras.append("text-decoration:line-through")
+    if atributos.get("va") in ("super", "sub"):
+        regras.append(f"vertical-align:{atributos['va']};font-size:smaller")
+    return regras
+
+
+def css_do_trecho(atributos: Formato) -> str:
+    return ";".join(_css_da_letra(atributos) + _css_da_cor(atributos))
+
+
+def css_do_paragrafo(formato: Formato) -> str:
+    regras = []
+    if formato.get("alinhamento") in ALINHAMENTOS:
+        regras.append(f"text-align:{ALINHAMENTOS[formato['alinhamento']]}")
+    for chave, propriedade in (("recuo", "margin-left"), ("recuo_direita", "margin-right"),
+                               ("recuo_primeira", "text-indent"), ("espaco_antes", "margin-top"),
+                               ("espaco_depois", "margin-bottom")):
+        if chave in formato:
+            regras.append(f"{propriedade}:{_numero(formato[chave]):g}pt")
+    if _numero(formato.get("espacamento")) > 0:
+        regras.append(f"line-height:{_numero(formato['espacamento']):g}")
+    return ";".join(regras)
+
+
+def com_css(pedaco: str, atributos: Formato) -> str:
+    """O pedaço (já escapado) num ``<span style>``, quando há formatação."""
+    css = css_do_trecho(atributos)
+    return f'<span style="{css}">{pedaco}</span>' if css else pedaco
+
+
+def atributo_style(formato: Formato) -> str:
+    """`` style="..."`` do parágrafo, ou vazio."""
+    css = css_do_paragrafo(formato)
+    return f' style="{css}"' if css else ""

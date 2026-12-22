@@ -228,7 +228,7 @@ Extrato do perfil padrão, com o que muda em relação a hoje:
 | Mostrar/ocultar cabeçalhos e rodapés | — | Ctrl+Shift+H | Documento |
 | Paleta de símbolos no cursor | — | F2 | Documento, Glifo, Galeria |
 | Figurina ♔♕♖♗♘♙ (repetir alterna branca/preta) | — | Ctrl+Shift+K/Q/R/B/N/P | Documento, Galeria |
-| Função da zona | — | T texto, H título, C cabeçalho, R rodapé, P nº de página, N nota, L legenda, D diagrama, I imagem, X ignorar | Imagem, modo Áreas (não editável) |
+| Função da zona | — | T texto, K capítulo, H título, C cabeçalho, R rodapé, P nº de página, N nota, G título do diagrama, L legenda, D diagrama, I imagem, X ignorar | Imagem, modo Áreas (não editável) |
 | Mostrar origem dos boxes | — | V | Imagem |
 | Padrões do livro | Ctrl+Shift+P | Alt+3 (ciclando as abas) | global |
 | Sair | Ctrl+Q | Ctrl+Q | global |
@@ -276,17 +276,28 @@ FineReader) só passam declaradas no YAML com o motivo.
 
 ### 4.2 Zona, decisões e documento
 
-- **Zona** (a área da página, gravada): `Zona(id, tipo, caixa, funcao, ordem, automatica)`,
-  `funcao ∈ {texto, titulo, cabecalho, rodape, numero_de_pagina, nota, legenda, diagrama,
-  figura, tabela, ignorar}`. O tipo deriva da função (texto ← texto, título, cabeçalho,
-  rodapé, nº de página, nota, legenda, tabela; diagrama ← diagrama; imagem ← figura;
-  ignorar ← ignorar), e escolher um tipo (Ctrl+1…5 no perfil FineReader) dá a função padrão
+- **Zona** (a área da página, gravada): `Zona(id, tipo, caixa, funcao, ordem, automatica,
+  diagrama_id)`, `funcao ∈ {texto, capitulo, titulo, cabecalho, rodape, numero_de_pagina, nota,
+  titulo_do_diagrama, legenda, diagrama, figura, tabela, ignorar}`. O tipo deriva da função
+  (texto ← texto, capítulo, título, cabeçalho, rodapé, nº de página, nota, título do diagrama,
+  legenda, tabela; diagrama ← diagrama; imagem ← figura; ignorar ← ignorar), e escolher um tipo (Ctrl+1…5 no perfil FineReader) dá a função padrão
   dele (texto, diagrama, figura, tabela, ignorar). O layout divide zonas automáticas por
   função; zona do usuário não é dividida. A **tabela** é lida sem as réguas
   (`tabelas.apagar_reguas`) e montada à parte da ordem de leitura, em linhas, colunas e
   palavras pela geometria dos glifos (`tabelas.grade`): no Documento, um bloco `tabela` com a
   coluna de cada palavra (tabulação entre as colunas); na exportação, `core.pagina.Tabela`
   (`<table>` no EPUB, tabela no DOCX, tabulação no TXT).
+- **Capítulo e título** (2026-12-13): o **capítulo** abre um capítulo (nível 1: o `<h1>` e o
+  arquivo do EPUB, o Heading 1 do DOCX, o marcador do PDF). O **título** também é nível 1 num
+  livro sem capítulo marcado (como antes de haver a função); com algum capítulo marcado em
+  qualquer página, ele desce a título de seção, nível 2 (`montagem.niveis_dos_titulos`). O
+  capítulo encerra o texto que segue o diagrama, como o título (`lances.FIM_DO_TEXTO`).
+- **Título do diagrama e legenda** (2026-12-13): o **título do diagrama** é o rótulo que o
+  numera ("Diagrama 36", "Exercício 1", "Teste 2", só o número); a **legenda**, o resto do que
+  o acompanha ("Jogam as brancas", os jogadores, o lugar e o ano). As duas ficam ligadas a um
+  diagrama `dN` lido (`diagrama_id`, `zonas.FUNCOES_DO_DIAGRAMA`): a ligação existente fica, a
+  que falta vai ao diagrama mais perto (`zonas.vincular_legendas`), e trocar uma pela outra a
+  mantém. As duas ficam fora do texto que segue o diagrama (`lances.FORA_DO_TEXTO`).
 - **Decisões do usuário**, gravadas e chaveadas por gid: `quebras: set[gid]` (palavra nova
   antes do gid); `juncoes: set[(gid_a, gid_b)]`; `paragrafo_antes: set[gid]`; `virtuais:
   list[GlifoVirtual(gid, char, depois_de: gid | None, palavra_nova: bool, zona_id)]`;
@@ -397,14 +408,28 @@ Na ordem, cada etapa gravando zonas, funções e decisões:
 1. **Endireitar** (existe). Linhas curvas: Editor de imagem (§12.4).
 2. **Zonas**: as do usuário; senão, as automáticas (existe), divididas por função.
 3. **Diagramas** em zonas `diagrama`, com a **legenda** ligada (a linha curta logo abaixo ou
-   acima que começa por "Diagrama", "Teste", número, ou contém "jogam"/"to play").
+   acima que começa por "Diagrama", "Diag.", "Teste", "Exercício", número, ou contém
+   "jogam"/"to play"). A zona que é **só o rótulo** ("Diagrama 36", "Exercício 1", "12", também
+   mal lido pelo OCR: "Dia9rama 5.") é o **título do diagrama**; com mais texto ("Diagrama 6.
+   Jogam as brancas.") continua legenda. A linha curta logo embaixo de uma legenda ou de um
+   título do diagrama é legenda (`zonas._continuacoes_da_legenda`). O cabeçalho da partida
+   colado ao tabuleiro e centrado sobre ele — os jogadores ligados por travessão ou o lugar com
+   o ano — é legenda, e a linha de nome logo acima dele também ("Vladislav Tarasiuk / UAPA
+   Internet (4) 2015"); a frase que apresenta a partida e os lances, não
+   (`zonas._cabecalho_da_partida`, `tests/test_precisao_das_areas.py`). O rótulo e a legenda
+   colados num bloco só (sem vão entre as linhas) saem como uma legenda: separá-los é à mão.
+   Na medida, o título do diagrama conta como legenda e o capítulo como título, como o
+   gabarito os rotula (`medir.FUNCAO_NO_GABARITO`).
 4. **Colunas**, pelo `core.livro` (pedido de API pública se depender de privado, §18.2);
    ordem de leitura coluna a coluna.
 5. **Cabeçalho, rodapé, número de página**: a regra de hoje (`exportar.margens_corridas`)
    vira etapa do layout e aprende por livro (o padrão dos títulos corridos confirmados,
    pares e ímpares).
 6. **Títulos e parágrafos**: título por corpo ≥ 1,3× o do texto, ou linha curta isolada e
-   centralizada; parágrafo por vão e recuo da primeira linha.
+   centralizada; parágrafo por vão e recuo da primeira linha, e quando a primeira palavra
+   da linha caberia no fim da de cima (a linha principal sem recuo depois do comentário
+   recuado; o fim da linha de cima é o tabuleiro à direita dela, quando há;
+   `blocos_de_texto._comecos_de_paragrafo`).
 7. **Notas de rodapé**: corpo menor no pé, depois de fio ou vão grande.
 8. **Tabelas**: fase posterior (`core.livro`, `core.pagina.Tabela`).
 
@@ -412,6 +437,9 @@ Na ordem, cada etapa gravando zonas, funções e decisões:
 
 - Modo Áreas (Ctrl+Shift+A): cada zona com a cor da função e o número da ordem.
 - Função pelas letras de §3.4 ou menu de contexto, sem refazer o OCR.
+- No Inspetor, o editor Área mostra a função e a ordem da área escolhida e, na legenda e no
+  título do diagrama, a linha **Diagrama**: os diagramas lidos da página, de cima para baixo;
+  escolher outro religa a área a ele (a ligação à mão fica), num passo do desfazer.
 - **Ordenar** (como o *Order Areas*): clicar as zonas na ordem; Esc cancela a ferramenta.
 - **Modelo de áreas**: salvar zonas e funções de uma página e aplicar a pares, ímpares ou
   intervalo; resolução diferente é recusada com aviso.
@@ -440,6 +468,21 @@ do usuário (com a função da área que cobria) e o Documento lê na ordem marc
 figura e a tabela dentro de um pedaço ficam com o tipo deles e entram logo depois dele; a área
 de texto que perdeu todos os glifos sai; o que não foi marcado mantém o lugar antes ou depois
 do grupo. A regra é `abbychess/snip.py` (`tests/test_snip.py`, `tests/test_snip_na_janela.py`).
+Com o Snip ligado, o engano num pedaço sai sem perder os outros: o Ctrl+Z tira o último marcado
+e o Ctrl+Y o devolve; o clique escolhe um pedaço (borda grossa tracejada) e o Delete
+(`snip_tirar_pedaco`) ou o Backspace tira o escolhido, renumerando os outros, e o Ctrl+Z o
+devolve no lugar. O pedaço herda a função das áreas de mais da metade dos glifos dele, não só a
+da maior área (`tests/test_precisao_das_areas.py`).
+**CA-5.7** (capítulo e título do diagrama, 2026-12-13) No modo Áreas, K dá capítulo e G título
+do diagrama, e o menu do botão direito lista todas as funções com a letra. Com o Snip ligado,
+a letra antes do arraste (K capítulo, H título, G título do diagrama, L legenda, T texto…; A
+volta à automática), ou a seta do botão da tesoura, escolhe a função dos próximos pedaços: o
+pedaço mostra o número e a função ("1 · Cap.") na cor dela, a escolhida vale sobre a da área
+coberta ao aplicar, e o Snip seguinte começa na automática. Na exportação, o capítulo é nível
+1 e, no livro com capítulo, o título é nível 2; sem capítulo, o título segue nível 1. "Diagrama
+36" sozinho embaixo de um diagrama sai título do diagrama, e a linha curta embaixo dele,
+legenda, as duas ligadas ao diagrama (`tests/test_capitulo_e_titulo_do_diagrama.py`,
+`tests/test_capitulo_na_tela.py`).
 
 ## 6. O Documento
 
@@ -450,6 +493,9 @@ do grupo. A regra é `abbychess/snip.py` (`tests/test_snip.py`, `tests/test_snip
 - **Diagramas inline e atômicos**: o desenho do FEN (quando lido) ou o recorte, a legenda, o
   estado ("conferido", "confiável pelos lances", "lido, não conferido", "não lido"), o FEN em
   monoespaçado e "Copiar FEN". Uma seleção que cruza um diagrama nunca o apaga.
+- **Imagens inline e atômicas**: cada área de imagem (função `figura`) entra no lugar dela
+  entre as linhas, pela regra do diagrama, como o recorte da página (reduzido até 360 px de
+  lado). A página só de imagem mostra a figura no lugar do aviso. Tocar a figura não a apaga.
 - **Realce**: baixa confiança com fundo laranja-claro (liga e desliga pela barra do painel);
   fora do léxico com ondulado; virtual com pontilhado; aguardando leitura em cinza; manual e
   revisado sem realce.
@@ -772,8 +818,9 @@ registrada pelo servidor falso).
 
 ### 12.1 Formatos e opções
 
-- PDF pesquisável (texto sob a imagem), DOCX e EPUB (texto formatado: títulos, parágrafos,
-  notas, estilos, diagramas desenhados ou recortados), TXT e **PGN**.
+- PDF pesquisável (texto sob a imagem), DOCX e EPUB (texto formatado: capítulos e títulos,
+  parágrafos, notas, estilos, diagramas desenhados ou recortados), TXT e **PGN**. O nível dos
+  títulos segue §4.2 (o capítulo, nível 1; o título, nível 2 no livro com capítulo).
 - Opções: manter cabeçalhos e rodapés; manter quebras de linha e hífens; números de página;
   só páginas verificadas; intervalo; diagramas desenhados × recortados; realçar baixa
   confiança no DOCX; link de análise dos diagramas (nenhum, Lichess ou Chess.com: no EPUB,

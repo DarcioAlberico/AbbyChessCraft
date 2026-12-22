@@ -10,7 +10,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QLabel, QSpinBox, QToolBar
 
-from abbychess.app import icones, teclado
+from abbychess.app import icones, snip_na_imagem, teclado
 
 
 def montar(janela) -> None:
@@ -27,6 +27,9 @@ def montar(janela) -> None:
     j.acao_novo = acao(j, "novo_projeto", j.novo_projeto, texto="Novo projeto…", barra=barra)
     j.acao_abrir = acao(j, "abrir_projeto", j.abrir_projeto, texto="Abrir projeto…", barra=barra)
     j.acao_exportar = acao(j, "exportar", j.exportar, texto="Exportar…")
+    j.acao_modo_edicao_texto = acao(
+        j, "modo_edicao_texto", getattr(j, "abrir_modo_edicao_texto", lambda: None),
+        texto="Modo de Edição de Texto")
     j.acao_localizar = acao(j, "localizar", j.localizar, texto="Localizar…")
     j.acao_proxima_ocorrencia = acao(j, "proxima_ocorrencia", j.proxima_ocorrencia)
     j.acao_ocorrencia_anterior = acao(j, "ocorrencia_anterior", j.ocorrencia_anterior)
@@ -231,8 +234,16 @@ def montar(janela) -> None:
     j.acao_snip = acao(j, "snip", j.modo_snip, texto="Snip", barra=barra, marcavel=True)
     teclado.dica(j.acao_snip, "Snip ({snip}): arraste em volta de cada pedaço da página na "
                               "ordem em que ela se lê; Enter aplica, Backspace tira o último, "
+                              "ou desligue o Snip para gravar automaticamente; "
                               "{fechar_sobreposicao} cancela. Cada pedaço vira uma área, e o "
-                              "Documento passa a ler nessa ordem; {desfazer} desfaz.")
+                              "Documento passa a ler nessa ordem; {desfazer} desfaz. A seta "
+                              "ao lado escolhe a função dos próximos pedaços (capítulo, "
+                              "título, título do diagrama, legenda…).")
+    snip_na_imagem.montar_o_menu(j, barra)
+    # Com o Snip ligado, o Delete tira o pedaço escolhido (sem escolha, o último). Só fica
+    # habilitada com ele ligado (`redesenhar_o_snip`): no modo Áreas o Delete apaga a área.
+    j.acao_snip_tirar = acao(j, "snip_tirar_pedaco", j.snip.tirar, widgets=[j.visor])
+    j.acao_snip_tirar.setEnabled(False)
     j.acao_areas_auto = acao(j, "areas_automaticas", j.areas.automaticas,
                              texto="Refazer as áreas automáticas")
     j.acao_reconhecer_zona = acao(j, "reconhecer_zona", j.areas.reconhecer_atual,
@@ -243,9 +254,10 @@ def montar(janela) -> None:
                                       widgets=[j.visor])
     j.acao_aplicar_modelo_areas = acao(j, "aplicar_modelo_areas", j.aplicar_modelo_de_areas,
                                        widgets=[j.visor])
-    funcoes = (("funcao_texto", "texto"), ("funcao_titulo", "titulo"),
-               ("funcao_cabecalho", "cabecalho"), ("funcao_rodape", "rodape"),
-               ("funcao_numero", "numero_de_pagina"), ("funcao_nota", "nota"),
+    funcoes = (("funcao_texto", "texto"), ("funcao_capitulo", "capitulo"),
+               ("funcao_titulo", "titulo"), ("funcao_cabecalho", "cabecalho"),
+               ("funcao_rodape", "rodape"), ("funcao_numero", "numero_de_pagina"),
+               ("funcao_nota", "nota"), ("funcao_titulo_do_diagrama", "titulo_do_diagrama"),
                ("funcao_legenda", "legenda"), ("funcao_diagrama", "diagrama"),
                ("funcao_imagem", "figura"), ("funcao_tabela", "tabela"),
                ("funcao_ignorar", "ignorar"))
@@ -384,7 +396,8 @@ def _menus(j) -> None:
              j.acao_areas_auto,
              j.acao_reconhecer_zona, j.acao_ordenar_areas,
              j.acao_salvar_modelo_areas, j.acao_aplicar_modelo_areas,
-             j.acao_verificar, j.acao_relatorio_de_lances, j.acao_listar_as_imagens, None,
+             j.acao_modo_edicao_texto, j.acao_verificar, j.acao_relatorio_de_lances,
+             j.acao_listar_as_imagens, None,
              j.acao_lote, None,
              j.acao_opcoes, j.acao_teclado))
     menu = j.menuBar().addMenu("Aj&uda")
@@ -404,7 +417,8 @@ def atualizar(janela) -> None:
     vista = ej.Vista(areas_ligadas=j.acao_areas.isChecked(), area_atual=j.areas.atual is not None,
                      tem_zonas=bool(j.areas.zonas), tem_modelo=j.areas.modelo is not None,
                      sessao=j.texto.tem_sessao, pode_reaplicar=j.texto.pode_reaplicar,
-                     no_diagrama=j.editor_diagrama.aberto and j.editor_diagrama.isVisible())
+                     no_diagrama=j.editor_diagrama.aberto and j.editor_diagrama.isVisible(),
+                     snip_desfaz=j.snip.pode_desfazer, snip_refaz=j.snip.pode_refazer)
     estado = ej.calcular(j.pagina, j.livro, vista)
     for nome, motivo in estado.habilitadas.items():
         alvo = getattr(j, nome)

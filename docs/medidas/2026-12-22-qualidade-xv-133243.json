@@ -1,0 +1,98 @@
+{
+ "livro": "xv",
+ "indices": [
+  0
+ ],
+ "pdf_sha256": "c7277691646ce288f81649f181a2d0316bf1e01ff864b9810c29ce9a0d5b7161",
+ "gabaritos": {
+  "i000": {
+   "verdade_versao": 1,
+   "sha256": "fba8bb084388ed2b224469f1ded5b2b61356f3624273dd74f11a206750df7460"
+  }
+ },
+ "gabaritos_revisados": "1/1",
+ "nao_medido": {},
+ "resumo": {
+  "funcoes": {},
+  "ligacao_da_legenda": "—",
+  "margens_precisao": null,
+  "margens_revocacao": null,
+  "diagramas_achados": "0/0",
+  "diagramas_falsos": 0,
+  "linhas_sem_par": 0,
+  "linhas_sem_par_negativas": 0,
+  "paginas_negativas": 1,
+  "linhas_perdidas": 0,
+  "linhas_perdidas_negativas": 10,
+  "fen_igual_a_leitura": "0/0",
+  "fen_verificados": "0/0",
+  "casas_erradas_por_diagrama": null,
+  "casas_erradas_provisorio": null,
+  "lado_certo": "0/0",
+  "lado_certo_provisorio": "0/0",
+  "ordem_discordancia_media": 0.0,
+  "cer_corpo": null,
+  "linhas_com_texto_verificado": "0/10",
+  "estado": "provisória: texto verificado em 0/10 linhas; sem conferência cega do texto aprovada e em dia",
+  "lote_s": 0.5,
+  "pendentes": 0
+ },
+ "paginas": {
+  "i000": {
+   "pagina_impressa": null,
+   "estrutura": true,
+   "estrutura_revisada": true,
+   "margens": {
+    "vp": 0,
+    "fp": 0,
+    "fn": 0
+   },
+   "funcoes": {},
+   "diagramas": {
+    "verdade": 0,
+    "achados": 0,
+    "casados": 0,
+    "detalhes": []
+   },
+   "negativa": true,
+   "linhas_sem_par": 0,
+   "linhas_perdidas": 10,
+   "conferencia_cega_texto": false,
+   "conferencia_cega_fen": false,
+   "corpo": {
+    "linhas": 10,
+    "casadas": 0,
+    "ordem_discordancia": 0.0,
+    "linhas_verificadas": 0,
+    "cer_erros": 0,
+    "cer_caracteres": 0,
+    "cer": null
+   },
+   "pendentes": 0
+  }
+ },
+ "validacao_pelos_lances": {
+  "verdadeiros": 0,
+  "verdadeiros_confiaveis": 0,
+  "perturbadas": 0,
+  "semente": 1234,
+  "afetadas": 0,
+  "detectadas": 0,
+  "deteccao": null,
+  "confiaveis_afetadas": 0,
+  "confiaveis_nao_afetadas": 0,
+  "diagramas": []
+ },
+ "data": "2026-12-22",
+ "commit": "329ecd6cb",
+ "arvore_suja": true,
+ "arquivos_sujos": [
+  "?? .idea/",
+  "?? aagaard-p10-th-fi.png",
+  "?? aagaard-releitura-core-novo.png",
+  "?? aagaard-releitura-p3.png",
+  "?? aagaard-releitura-p9-core-novo.png",
+  "?? aagaard-releitura-p9.png",
+  "?? core-titulo-mudancas.png"
+ ]
+}

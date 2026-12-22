@@ -45,7 +45,7 @@ from abbychess.app.paginas_na_janela import PaginasNaJanela
 from abbychess.app.busca_na_janela import BuscaNaJanela
 from abbychess.app.galeria_na_janela import GaleriaNaJanela
 from abbychess.app.substituir_na_janela import SubstituirNaJanela
-from abbychess.app.edicao_texto_na_janela import EdicaoTextoNaJanela
+from abbychess.app.edicao_texto_na_janela import EdicaoTextoNaJanela, fechar_a_edicao
 from abbychess.app.desenho import DesenhoDaJanela
 from abbychess.app.diagramas_na_janela import DiagramasNaJanela
 from abbychess.app.edicao_na_janela import EdicaoNoDocumento
@@ -551,6 +551,9 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
     def closeEvent(self, evento):
         self.config.setValue("geometria", self.saveGeometry())
         if self.projeto is None:
+            if not fechar_a_edicao(self):
+                evento.ignore()
+                return
             self._parar_tarefas()
         elif not self._fechar_projeto():
             evento.ignore()                     # ficou aberta: as mudanças estão na memória

@@ -1,6 +1,7 @@
 """Ponte do documento editorial para os escritores existentes."""
 from __future__ import annotations
 import html
+import io
 import fitz
 import base64
 from pathlib import Path
@@ -201,32 +202,74 @@ def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: 
                  autor: str = "", recursos: Mapping[str, bytes] | None = None,
                  margem: float = 54, cabecalho: str = "", rodape: str = "",
                  layout: LayoutEditorial | None = None) -> Path:
-    """Escreve um PDF paginado inicial a partir do mesmo intermediário editorial."""
+    """O PDF paginado sem interface (a CLI), composto do mesmo HTML dos elementos; o do modo
+    de edição sai do motor da impressão (`Impressao.gravar_pdf`)."""
     if documento_vazio(documento):
         raise ValueError("documento editorial vazio")
     if margem < 0 or margem * 2 >= 595:
         raise ValueError("margem PDF inválida")
     margem, cabecalho, rodape = _configurar_layout(layout, margem, cabecalho, rodape)
-    paginas = paginas_do_documento(documento, recursos)
-    pdf = fitz.open()
-    pdf.set_metadata({"title": titulo, "author": autor})
-    for pagina in paginas:
-        folha = _nova_folha(pdf, layout)
-        y = 54
-        for bloco in pagina.blocos:
-            y = _pdf_bloco(folha, bloco, y, margem)
-            if y > folha.rect.height - 60:
-                break
-        folha.insert_text((folha.rect.width - 80, folha.rect.height - 24),
-                          str(pagina.numero + 1), fontsize=9)
-        if cabecalho:
-            folha.insert_text((margem, 28), cabecalho, fontsize=9)
-        if rodape:
-            folha.insert_text((margem, folha.rect.height - 24), rodape, fontsize=9)
-    destino = Path(caminho)
-    pdf.save(str(destino))
-    pdf.close()
-    return destino
+    folha = fitz.paper_rect("a4-l" if layout and layout.orientacao == "paisagem" else "a4")
+    area = folha + (margem, 54, -margem, -60)
+    corpo = io.BytesIO()
+    escritor = fitz.DocumentWriter(corpo)
+    numeros = []
+    grupos, quebras = _grupos_por_pagina(documento)
+    for indice, elementos in enumerate(grupos):
+        numero = _numero_da_pagina(indice, elementos, quebras) + 1
+        numeros += [numero] * _escrever_folhas(escritor, folha, area, elementos, recursos or {})
+    escritor.close()
+    with fitz.open("pdf", corpo.getvalue()) as pdf:
+        pdf.set_metadata({"title": titulo, "author": autor})
+        for pagina, numero in zip(pdf, numeros):
+            _margens_da_folha(pagina, numero, margem, cabecalho, rodape)
+        gv.gravar_por(caminho, lambda temporario: pdf.save(str(temporario)))
+    return Path(caminho)
+
+_CSS_DO_PDF = ("body{font-family:serif;font-size:11pt} p,aside,figcaption{display:block;margin:0 0 6pt 0}"
+               "aside{font-size:9.5pt} figure{display:block;margin:6pt 0;text-align:center}"
+               "h1{font-size:20pt} h2{font-size:15pt} table{border-collapse:collapse}"
+               "td,th{border:1px solid #888;padding:4px}")
+
+#: A largura máxima, em pontos, do diagrama e da imagem no PDF: as do editor.
+_LARGURAS_NO_PDF = {"diagram": 250, "image": 420}
+
+def _html_na_folha(elemento: ElementoEditorial, recursos: Mapping[str, bytes], area) -> str:
+    """O HTML do elemento, com a imagem na medida do editor e menor que a folha: o MuPDF perde
+    o que vem depois de uma imagem que ocupa a folha inteira."""
+    saida = _html_elemento(elemento, recursos)
+    dados = recursos.get(elemento.id)
+    if dados is None or elemento.tipo not in _LARGURAS_NO_PDF:
+        return saida
+    imagem = fitz.Pixmap(dados)
+    escala = min(1, _LARGURAS_NO_PDF[elemento.tipo] / imagem.width, area.width / imagem.width,
+                 0.85 * area.height / imagem.height)
+    medida = f"width:{imagem.width * escala:.1f}pt;height:{imagem.height * escala:.1f}pt"
+    return saida.replace("<img ", f"<img style='{medida}' ", 1)
+
+def _escrever_folhas(escritor, folha, area, elementos, recursos) -> int:
+    """Uma página do livro em quantas folhas o texto dela pedir; devolve quantas foram. O que
+    não cabe passa para a folha seguinte: nada se corta."""
+    corpo = "".join(_html_na_folha(e, recursos, area) for e in elementos).replace("\n", "<br>")
+    historia = fitz.Story(f"<html><body>{corpo}</body></html>", user_css=_CSS_DO_PDF)
+    folhas, falta = 0, True
+    while falta:
+        saida = escritor.begin_page(folha)
+        falta, usado = historia.place(area)
+        historia.draw(saida)
+        escritor.end_page()
+        folhas += 1
+        if falta and fitz.Rect(usado).is_empty:
+            raise ValueError("um elemento do documento não cabe na folha do PDF")
+    return folhas
+
+def _margens_da_folha(pagina, numero: int, margem: float, cabecalho: str, rodape: str) -> None:
+    base = pagina.rect.height - 24
+    pagina.insert_text((pagina.rect.width - 80, base), str(numero), fontsize=9)
+    if cabecalho:
+        pagina.insert_text((margem, 28), cabecalho, fontsize=9)
+    if rodape:
+        pagina.insert_text((margem, base), rodape, fontsize=9)
 
 def _configurar_layout(layout, margem, cabecalho, rodape):
     if layout is None:
@@ -235,23 +278,6 @@ def _configurar_layout(layout, margem, cabecalho, rodape):
     if margem < 0 or margem * 2 >= 595:
         raise ValueError("margem PDF inválida")
     return margem, layout.cabecalho, layout.rodape
-
-def _nova_folha(pdf, layout):
-    return pdf.new_page(width=842, height=595) if layout and layout.orientacao == "paisagem" else pdf.new_page()
-
-def _pdf_bloco(folha, bloco, y: int, margem: float = 54) -> int:
-    figura = getattr(bloco, "png", None)
-    if figura:
-        folha.insert_image(fitz.Rect(54, y, 220, y + 120), stream=figura)
-        return y + 128
-    texto = getattr(bloco, "texto", None)
-    if texto is None and hasattr(bloco, "linhas"):
-        texto = "\n".join("\t".join(linha) for linha in bloco.linhas)
-    folha.insert_textbox(fitz.Rect(margem, y, folha.rect.width - margem, y + 50),
-                         str(texto if texto is not None else "[objeto editorial]"),
-                         fontsize=14 if getattr(bloco, "titulo", False) else 11,
-                         fontname="hebo" if getattr(bloco, "titulo", False) else "heit")
-    return y + 58
 
 def validar_exportacao(caminho: str | Path, formato: str) -> list[str]:
     caminho = Path(caminho)

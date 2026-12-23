@@ -31,7 +31,8 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
-from abbychess.modelo import FIGURINAS, Pagina, letras_das_pecas
+from abbychess.figurinas_da_edicao import com_figurinas, figurinas, modo_da_pagina  # noqa: F401
+from abbychess.modelo import Pagina
 
 GLIFO, VIRTUAL, ESPACO, LINHA, OUTRO = "glifo", "virtual", "espaco", "linha", "outro"
 #: O que a vista põe no lugar da quebra de parágrafo; o colar de várias linhas também a traz
@@ -427,6 +428,7 @@ def _dividir_ligaduras_repetidas(plano, itens, unidades, novo, pares) -> None:
             continue
         indice = len(plano.dividir_boxes)
         plano.dividir_boxes.append((gid, chars))
+        plano.corrigir.pop(gid, None)           # os pedaços já nascem com as letras novas
         if tipos <= {"glifo", "letra"}:
             itens[primeiro:ultimo + 1] = [("dividir", indice)]
         else:
@@ -481,17 +483,29 @@ def _trecho_do_glifo(itens, gid: int) -> Tuple[int, int]:
 
 
 def _operacoes_estruturais(unidades, novo, pares):
-    """Extrai os trechos desalinhados ``k -> 1`` e ``1 -> k`` entre âncoras iguais."""
+    """Extrai os trechos desalinhados ``k -> 1`` e ``1 -> k`` entre âncoras iguais. O trecho
+    que só pega parte das letras de um glifo não é uma operação: o resto dele ficaria a
+    corrigir num box que a operação aposentou ("wea|m|esses", com o box "am")."""
     operacoes, cobertos_i, cobertos_j = [], set(), set()
+    letras_do_glifo = Counter(u.gid for u in unidades if u.glifo)
     for posicoes in _trechos_desalinhados(unidades, novo, pares):
         operacao = _operacao_do_trecho([pares[p] for p in posicoes], unidades, novo)
-        if operacao is None:
+        if operacao is None or not _glifos_inteiros(operacao[2], unidades, letras_do_glifo):
             continue
         tipo, dados, indices, js = operacao
-        operacoes.append((tipo, dados, tuple(posicoes)))
+        # Só os pares que ela cobre: o trecho pode começar na quebra de linha impressa, e a
+        # operação no lugar dela punha a quebra dentro da palavra ("()ne" -> "O ne").
+        cobertas = _posicoes_cobertas(pares, set(indices), set(js))
+        operacoes.append((tipo, dados, tuple(sorted(cobertas))))
         cobertos_i.update(indices)
         cobertos_j.update(js)
     return operacoes, cobertos_i, cobertos_j
+
+
+def _glifos_inteiros(indices, unidades, letras_do_glifo) -> bool:
+    """Os `indices` têm todas as letras de cada glifo que pegam."""
+    return all(letras_do_glifo[gid] == n
+               for gid, n in Counter(unidades[i].gid for i in indices).items())
 
 
 def _trechos_desalinhados(unidades, novo: str, pares):
@@ -522,10 +536,16 @@ def _operacao_do_trecho(trecho, unidades, novo: str):
     gids = tuple(dict.fromkeys(unidades[i].gid for i in indices))
     letras = "".join(novo[j] for j in js)
     tipo = _tipo_estrutural(len(gids), len(letras))
-    if tipo is None or not all(unidades[i].tipo == GLIFO for i in indices):
+    if (tipo is None or not all(unidades[i].tipo == GLIFO for i in indices)
+            or _espaco_no_glifo(tipo, js, novo)):
         return None
     dados = (gids, letras) if tipo == "juntar" else (gids[0], letras)
     return tipo, dados, indices, js
+
+
+def _espaco_no_glifo(tipo: str, js, novo: str) -> bool:
+    """O box dividido em letras com um espaço entre elas ("l" -> "— I"): ele cairia no glifo."""
+    return tipo == "dividir" and " " in novo[js[0]:js[-1]]
 
 
 def _glifos_do_trecho(trecho, unidades) -> List[int]:
@@ -775,6 +795,8 @@ def aplicar(pagina: Pagina, plano: Plano, imagem=None, leitor=None) -> None:
     from abbychess import edicao as ed
 
     _recusar_o_espaco_sem_tinta(pagina, plano, imagem)
+    refazer = ag.muda_os_vaos(pagina, plano)
+    montada = ag.pagina_montada(pagina)[0] if refazer else {}
     sucessores_estruturais, sucessor = _aplicar_estruturais(pagina, plano, imagem, leitor)
 
     def primeiro(gid: int) -> int:
@@ -795,8 +817,7 @@ def aplicar(pagina: Pagina, plano: Plano, imagem=None, leitor=None) -> None:
     plano.linha_sem_boxes = _linha_sem_boxes(pagina, sequencia, plano.linha, virtuais,
                                              boxes_que_saem)
     ag.ancorar(pagina, sequencia, boxes_que_saem, plano.linha)
-    _tirar_os_boxes(pagina, sequencia, boxes_que_saem, plano.linha,
-                    bool(_divisoes_com_espaco(plano)))
+    _tirar_os_boxes(pagina, sequencia, boxes_que_saem, plano.linha, refazer, montada)
     lidos = {b.gid for b in pagina.boxes if b.entry.char}
     ed.revisar(pagina, plano.revisar & lidos)   # o □ e o aguardando ficam na fila
 
@@ -903,10 +924,11 @@ def _linha_sem_boxes(pagina: Pagina, sequencia, linha, virtuais: Set[int],
 
 
 def _tirar_os_boxes(pagina: Pagina, sequencia, boxes_que_saem: Set[int], linha,
-                    partiu_um_glifo: bool = False) -> None:
+                    refazer: bool = False, montada: Optional[dict] = None) -> None:
     """Descarta os boxes que saem (já não são âncora de ninguém), junta a palavra partida pelo
-    hífen de fim de linha que saiu e fecha o vão que o box tirado deixa; e parte a palavra
-    no espaço digitado dentro de um glifo dividido (`partiu_um_glifo`), entre os pedaços."""
+    hífen de fim de linha que saiu e fecha o vão que o box tirado deixa. Com `refazer` (os
+    boxes juntados, divididos ou trocados mudaram os vãos, `ancoragem.muda_os_vaos`), as palavras
+    voltam a ser as digitadas, e as de fora da sessão as de `montada` (a página de antes)."""
     from abbychess import ancoragem as ag
     from abbychess import edicao as ed
 
@@ -915,8 +937,9 @@ def _tirar_os_boxes(pagina: Pagina, sequencia, boxes_que_saem: Set[int], linha,
     for gid in boxes_que_saem:
         ed.descartar(pagina, gid)
     _juntar_os_hifens(pagina, juntar_a_palavra)
-    if boxes_que_saem or partiu_um_glifo:       # o vão do box tirado, ou o espaço no glifo
-        ag.como_digitado(pagina, sequencia, {g for _i, g in sequencia} | set(linha), antes)
+    if boxes_que_saem or refazer:
+        ag.como_digitado(pagina, sequencia, {g for _i, g in sequencia} | set(linha),
+                         montada or antes)
 
 
 def _juntar_os_hifens(pagina: Pagina, juntar_a_palavra: List[Tuple[int, int]]) -> None:
@@ -925,67 +948,3 @@ def _juntar_os_hifens(pagina: Pagina, juntar_a_palavra: List[Tuple[int, int]]) -
     for ultimo, primeiro in juntar_a_palavra:     # §6.3: apagar o hífen junta a palavra
         if ultimo in pagina.vivos and primeiro in pagina.vivos:
             ed.juntar_palavras(pagina, ultimo, primeiro)
-
-
-# ----------------------------------------------------------------------
-# As figurinas (§6.4)
-# ----------------------------------------------------------------------
-
-#: O lance estrito do core (`core.notacao.RE_LANCE_ESTRITO`) só conhece as letras do inglês;
-#: aqui a forma é a mesma, com as letras do idioma do livro (`modelo.PECAS`).
-FIGURINAS_BRANCAS = "♔♕♖♗♘"
-#: A pontuação colada ao lance na prosa: "(Cf3)", "Cf3,", "Cf3." (a de `core.notacao`).
-PONTUACAO_DE_BORDA = ",;:.)(\"'“”‘’[]"
-
-
-def _lance(idioma: str):
-    pecas = letras_das_pecas(idioma)
-    return re.compile(rf"^(\d{{1,3}}\.(?:\.\.)?)?([{pecas}])([a-h]?[1-8]?x?[a-h][1-8])"
-                      rf"(=[{pecas}])?([+#]?[!?]{{0,2}}[±∓⩱⩲=∞⯹⇄⇆↑→⟳○⨀⨁]?)$")
-
-
-def figurinas(token: str, idioma: str) -> str:
-    """O token de lance com a letra da peça (e a da promoção) como figurina; os outros
-    tokens como vieram. A pontuação de borda fica onde estava."""
-    pecas = letras_das_pecas(idioma)
-    nucleo = token.lstrip(PONTUACAO_DE_BORDA)
-    antes = token[:len(token) - len(nucleo)]
-    nucleo = nucleo.rstrip(PONTUACAO_DE_BORDA)
-    depois = token[len(antes) + len(nucleo):]
-    casou = _lance(idioma).match(nucleo)
-    if casou is None:
-        return token
-    numero, peca, resto, promocao, sinais = casou.groups()
-    figura = FIGURINAS_BRANCAS[pecas.index(peca)]
-    if promocao:
-        promocao = "=" + FIGURINAS_BRANCAS[pecas.index(promocao[1])]
-    return f"{antes}{numero or ''}{figura}{resto}{promocao or ''}{sinais}{depois}"
-
-
-def modo_da_pagina(modo: str, chars) -> str:
-    """O modo do livro (§6.4) para a página: "livro" vira "figurinas" se algum glifo dela foi
-    lido como figurina, e "letras" se nenhum; os outros modos ficam."""
-    if modo != "livro":
-        return modo
-    return "figurinas" if any(c in FIGURINAS for c in chars) else "letras"
-
-
-def com_figurinas(novo: str, original: str, idioma: str, modo: str) -> str:
-    """O texto da sessão com as figurinas nos tokens de lance que o usuário mudou ou
-    digitou (§6.4), se o livro é de figurinas; no modo letras, como foi digitado. Os tokens
-    que ficaram iguais e no mesmo lugar não mudam (o "Cf3" que o livro imprime assim)."""
-    if modo != "figurinas":
-        return novo
-    tokens = list(re.finditer(r"\S+", novo))
-    iguais = set()
-    blocos = difflib.SequenceMatcher(None, _normalizar(original).split(),
-                                     [t.group(0) for t in tokens], autojunk=False)
-    for bloco in blocos.get_matching_blocks():
-        iguais.update(range(bloco.b, bloco.b + bloco.size))
-    partes, fim = [], 0
-    for k, t in enumerate(tokens):
-        partes.append(novo[fim:t.start()])
-        partes.append(t.group(0) if k in iguais else figurinas(t.group(0), idioma))
-        fim = t.end()
-    partes.append(novo[fim:])
-    return "".join(partes)

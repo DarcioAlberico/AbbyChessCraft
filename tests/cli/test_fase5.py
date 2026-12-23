@@ -29,6 +29,24 @@ def test_exportacao_ocr_nao_sobrescreve(projeto_sintetico, tmp_path, formato):
     assert not list(tmp_path.glob(".abby-export-*"))
 
 
+def test_a_exportacao_avisa_do_que_ninguem_leu(projeto_sintetico, tmp_path):
+    from abbychess.projeto import ProjetoDeLivro
+
+    pasta, _ = projeto_sintetico                # a página lida é a segunda do livro
+    projeto = ProjetoDeLivro.abrir(pasta)
+    pagina = projeto.carregar_modelo(1)
+    pagina.boxes[0].entry.char = ""
+    projeto.salvar_modelo(pagina)
+    assert projeto.fechar()
+    r = cli("--projeto", pasta, "--json", "exportar", "--origem", "ocr", "--formato", "epub",
+            "--saida", tmp_path / "livro.epub")
+    assert r.returncode == 0, r.stdout + r.stderr
+    resposta = json.loads(r.stdout)
+    assert resposta["avisos"] == ["1 caractere(s) que ninguém leu ficaram fora do texto, "
+                                  "em 1 página(s)"]
+    assert resposta["dados"]["relatorio"]["nao_lidos"] == {"1": 1}
+
+
 @pytest.mark.parametrize("formato", ["html", "docx", "epub", "pdf"])
 def test_exportacao_editorial(projeto_sintetico, tmp_path, formato):
     from abbychess.modelo_editorial import ElementoEditorial, novo_documento, salvar

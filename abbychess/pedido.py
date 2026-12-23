@@ -42,6 +42,9 @@ class Opcoes:
     #: páginas do OCR, o parágrafo que a página partiu não se junta com o da seguinte; na
     #: camada nativa o core já o juntou ao ler, e ele fica junto, com a quebra no lugar.
     manter_quebras: bool = False
+    #: Cada parágrafo fica na página em que está impresso, mesmo o que a página partiu: é o
+    #: que a edição pede, que relê uma página sozinha e a compara com a importada.
+    paginas_separadas: bool = False
     #: No DOCX, os glifos de baixa confiança (os que a fila de revisão pede, §8) com o
     #: realce amarelo do Word, para quem revisa no editor de texto achar onde olhar.
     realcar_duvidosos: bool = False

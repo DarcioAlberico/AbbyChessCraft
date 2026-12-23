@@ -173,6 +173,7 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
         raise ValueError("documento editorial vazio")
     estilos = "".join(f".estilo-{html.escape(nome)}{{font-size:{valor.get('size', 11)}pt;}}"
                        for nome, valor in documento.styles.items() if nome != "Corpo")
+    estilos += _css_do_corpo(documento.styles.get("Corpo") or {})
     partes = [f"<!doctype html><html lang='{html.escape(idioma, quote=True)}'><head><meta charset='utf-8'>",
               "<meta name='viewport' content='width=device-width, initial-scale=1'>",
               f"<title>{html.escape(titulo)}</title><meta name='author' content='{html.escape(autor, quote=True)}'><style>body{{font-family:Georgia}}"
@@ -188,6 +189,15 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
         partes.append(_html_elemento(elemento, recursos or {}))
     partes.append("</body></html>")
     return "".join(partes)
+
+def _css_do_corpo(estilo: Mapping) -> str:
+    """O alinhamento e o recuo do "Corpo", quando não são os de sempre (à esquerda, sem recuo)."""
+    formato = {}
+    if estilo.get("align", "left") != "left":
+        formato["alinhamento"] = estilo["align"]
+    if estilo.get("first_indent"):
+        formato["recuo_primeira"] = estilo["first_indent"]
+    return f"p[data-corpo]{{{fe.css_do_paragrafo(formato)}}}" if formato else ""
 
 def gravar_html(documento: DocumentoEditorial, caminho: str | Path, *, titulo: str,
                 recursos: Mapping[str, bytes] | None = None, idioma: str = "pt-BR",
@@ -311,10 +321,14 @@ def exportar_todos(documento: DocumentoEditorial, pasta: str | Path, *, titulo: 
                  for formato, caminho in caminhos.items()}
     return {"caminhos": caminhos, "problemas": problemas}
 
+def _atributos_do_html(elemento: ElementoEditorial) -> str:
+    corpo = " data-corpo" if (elemento.tipo, elemento.estilo or "Corpo") == ("paragraph", "Corpo") else ""
+    return f" class='editorial-style'{corpo}" + fe.atributo_style(fe.paragrafo_das_props(elemento.propriedades))
+
 def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -> str:
     props = elemento.propriedades
     texto = _html_formatado(elemento) if elemento.tipo in fe.TIPOS_COM_TEXTO else ""
-    classe = " class='editorial-style'" + fe.atributo_style(fe.paragrafo_das_props(props))
+    classe = _atributos_do_html(elemento)
     marcador = f"<span data-style='{html.escape(elemento.estilo or 'Corpo')}'></span>"
     if elemento.tipo in {"heading", "section"}:
         return _html_estrutura(elemento, classe, texto, marcador)

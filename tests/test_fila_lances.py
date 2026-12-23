@@ -295,6 +295,25 @@ def test_a_exportacao_traz_as_quatro_contagens(app, janela, tmp_path):
     assert "não conferido(s)" in relatorio.resumo()
 
 
+def test_o_relatorio_avisa_dos_caracteres_que_ninguem_leu(app, janela):
+    """Eles não saem no texto exportado (`texto.montar`), e o arquivo não mostrava a falta."""
+    _com_diagrama(janela, "prosa")
+    p = janela.pagina
+    relatorio = ex.Relatorio()
+    p.projeto.salvar_modelo(p.modelo)
+    ex._lances_no_relatorio(relatorio, p.projeto, 0)
+    assert not relatorio.nao_lidos and not relatorio.avisos()
+    for box in p.modelo.boxes[:2]:
+        box.entry.char = ""
+    p.projeto.salvar_modelo(p.modelo)
+    ex._lances_no_relatorio(relatorio, p.projeto, 0)
+    assert relatorio.nao_lidos == {0: 2}
+    assert relatorio.avisos() == ["2 caractere(s) que ninguém leu ficaram fora do texto, "
+                                  "em 1 página(s)"]
+    assert relatorio.avisos()[0] in relatorio.resumo()
+    assert any("2 caractere(s) sem leitura" in linha for linha in relatorio.linhas()[1:])
+
+
 def test_a_tecla_f4_tem_excecao_no_combobox():
     from abbychess.atalhos import carregar
 

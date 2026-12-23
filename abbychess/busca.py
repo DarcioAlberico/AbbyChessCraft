@@ -33,6 +33,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, List, Mapping, Optional,
 
 import regex
 
+from abbychess import figurinas_da_edicao as fe
 from abbychess.modelo import FIGURINAS, PECAS, Pagina
 
 log = logging.getLogger(__name__)
@@ -80,12 +81,10 @@ def e_lance(token: str, idioma: str) -> bool:
     idioma do livro."""
     from core.notacao import e_token_de_notacao
 
-    from abbychess import sessao as ss
-
     if e_token_de_notacao(token):
         return True
-    nucleo = token.strip(ss.PONTUACAO_DE_BORDA)
-    return bool(nucleo) and ss._lance(idioma).match(nucleo) is not None
+    nucleo = token.strip(fe.PONTUACAO_DE_BORDA)
+    return bool(nucleo) and fe.lance(idioma).match(nucleo) is not None
 
 
 def indexar_pagina(pagina: Pagina, idioma: str = "pt", margens: Optional[Iterable[int]] = None,

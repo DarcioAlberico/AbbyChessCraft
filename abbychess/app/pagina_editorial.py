@@ -204,7 +204,8 @@ class _Escritor:
 
     def _objeto(self, e: ElementoEditorial) -> None:
         asp = er.aspecto(self.estilos, "Corpo")
-        bfmt = er.formato_do_bloco(asp, {"alinhamento": "center"}, self.escala, e.id, "")
+        bfmt = er.formato_do_bloco(asp, {"alinhamento": "center", "recuo_primeira": 0.0},
+                                   self.escala, e.id, "")
         bfmt.setProperty(er.PROP_OBJETO, e.tipo)
         self._abrir_bloco(bfmt, er.formato_base(asp, self.escala))
         imagem = imagem_do_elemento(e, self.imagem_do_objeto)

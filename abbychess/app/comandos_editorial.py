@@ -252,8 +252,13 @@ class Paragrafos:
         self.formatar(lambda fmt, _b: fmt.setLeftMargin(max(0.0, fmt.leftMargin() + direcao * passo)))
 
     def recuo_da_primeira_linha(self):
-        passo = PASSO_DO_RECUO * self.area.escala
-        self.formatar(lambda fmt, _b: fmt.setTextIndent(0 if fmt.textIndent() > 0 else passo))
+        """Liga (com o recuo do estilo, se ele tem um) e desliga o recuo da primeira linha."""
+        estilos = self.area.documento.styles
+
+        def mudar(fmt, bloco):
+            passo = er.aspecto_do_bloco(estilos, bloco).primeira or PASSO_DO_RECUO
+            fmt.setTextIndent(0 if fmt.textIndent() > 0 else passo * self.area.escala)
+        self.formatar(mudar)
 
     def espaco(self, onde: str):
         """Liga e desliga o espaço antes (12 pt) ou depois (o do estilo, 6 pt no mínimo)."""

@@ -88,7 +88,8 @@ class WorkspaceEdicaoTexto(QWidget):
     voltar_ocr_solicitado = Signal(int)
     visor_selecionou_origem = Signal(int, object)
     pagina_mudou = Signal(int)
-    #: Recriar do OCR: ``None`` é o livro todo; um inteiro, a página do editorial.
+    #: Recriar do OCR: um inteiro é a página do editorial; ``"corridas"`` ou ``"impressas"``, o
+    #: livro todo com as linhas assim; ``None``, o livro todo como está.
     reimportar_solicitado = Signal(object)
     #: "docx", "epub", "html" ou "pdf".
     exportar_solicitado = Signal(str)
@@ -797,6 +798,7 @@ class WorkspaceEdicaoTexto(QWidget):
         def mudar():
             self.documento.source_revision = documento.source_revision
             self.documento.styles = documento.styles
+            self.documento.linhas = documento.linhas
             self.documento.elements = documento.elements
         self.mudar_modelo("Livro recriado a partir do OCR", mudar, recarregar=False)
         self._indice = min(self._indice, self.documento.paginas - 1)

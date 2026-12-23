@@ -22,8 +22,8 @@ class PreparoDaEdicao:
     def em_curso(self) -> bool:
         return self._geracao is not None and self._geracao == self._pagina.geracao
 
-    def comecar(self, project_id: str, caminho: Path, opcoes, *, gravar_recursos, mostrar,
-                avisar) -> None:
+    def comecar(self, project_id: str, caminho: Path, opcoes, linhas: str, *, gravar_recursos,
+                mostrar, avisar) -> None:
         """Importa o livro do projeto aberto. Quando chega: grava os recursos e a edição em
         `caminho` e chama `mostrar(documento)`; se falha, `avisar(mensagem)`."""
         projeto, fonte = self._pagina.projeto, self._pagina.fonte
@@ -34,7 +34,7 @@ class PreparoDaEdicao:
                 paginas = exportar.paginas_do_projeto(projeto, fonte, progresso=progresso,
                                                       opcoes=opcoes)
                 recursos: dict = {}
-                return importar_paginas(project_id, paginas, recursos), recursos
+                return importar_paginas(project_id, paginas, recursos, linhas), recursos
 
             def chegou(resultado):
                 self._geracao = None

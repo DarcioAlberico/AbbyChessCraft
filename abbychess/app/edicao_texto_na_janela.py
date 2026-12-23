@@ -1,8 +1,10 @@
 """Integração fina do workspace editorial com a janela principal.
 
 O documento editorial nasce do mesmo texto que o Documento mostra: a exportação das páginas
-com as margens (cabeçalho, rodapé) e as **quebras de linha impressas** mantidas, e com o
-negrito, o itálico e o sublinhado de cada parágrafo. Um documento gravado por um importador
+com as margens (cabeçalho, rodapé) e com o negrito, o itálico e o sublinhado de cada
+parágrafo. As linhas entram **corridas** (o parágrafo refluído, justificado) ou como
+**impressas** (uma quebra em cada uma): a edição nova segue a última escolha feita ao
+recriar o livro, e a gravada guarda a dela. Um documento gravado por um importador
 antigo (sem formatação) e nunca editado é recriado sozinho ao abrir; editado, o programa
 pergunta.
 """
@@ -13,7 +15,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 from abbychess.app.imagens import pixmap_da_pagina
-from abbychess.modelo_editorial import abrir, mudou_desde_origem, novo_documento, salvar
+from abbychess.modelo_editorial import (LINHAS_CORRIDAS, LINHAS_IMPRESSAS, abrir,
+                                        mudou_desde_origem, novo_documento, salvar)
 from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_pagina,
                                             importar_paginas)
 from abbychess import exportador_editorial as ee
@@ -25,8 +28,19 @@ from abbychess.app.workspace_edicao_texto import JanelaEdicaoTexto
 log = logging.getLogger(__name__)
 
 
-def _opcoes_do_editorial():
-    return exportar.Opcoes(manter_margens=True, manter_quebras=True)
+#: Onde a última escolha das linhas (corridas ou impressas) fica no `QSettings`.
+CHAVE_DAS_LINHAS = "edicao_de_texto/linhas"
+
+
+def _opcoes_do_editorial(linhas: str):
+    return exportar.Opcoes(manter_margens=True, manter_quebras=linhas == LINHAS_IMPRESSAS,
+                           paginas_separadas=True)
+
+
+def linhas_da_edicao_nova(config) -> str:
+    """A última escolha feita ao recriar um livro; sem nenhuma, o texto corrido."""
+    escolha = config.value(CHAVE_DAS_LINHAS, LINHAS_CORRIDAS)
+    return LINHAS_IMPRESSAS if escolha == LINHAS_IMPRESSAS else LINHAS_CORRIDAS
 
 
 def documento_de_importador_antigo(documento) -> bool:
@@ -35,6 +49,10 @@ def documento_de_importador_antigo(documento) -> bool:
                 {"paragraph", "heading", "note", "caption"}]
     return bool(textuais) and not any(int(e.metadados.get("importador", 1) or 1) >= VERSAO_DO_IMPORTADOR
                                       for e in documento.elements)
+
+
+_COMO_FICAM = {LINHAS_CORRIDAS: "em texto corrido e justificado",
+               LINHAS_IMPRESSAS: "com as linhas do impresso"}
 
 
 class EdicaoTextoNaJanela:
@@ -54,7 +72,8 @@ class EdicaoTextoNaJanela:
             self._abrir_edicao_gravada(project_id, caminho)
             return
         self.statusBar().showMessage("Preparando a edição do livro…", 4000)
-        preparo.comecar(project_id, caminho, _opcoes_do_editorial(),
+        linhas = linhas_da_edicao_nova(self.config)
+        preparo.comecar(project_id, caminho, _opcoes_do_editorial(linhas), linhas,
                         gravar_recursos=self._gravar_recursos, mostrar=self._mostrar_edicao,
                         avisar=lambda m: QMessageBox.warning(self, "Edição de Texto", m))
 
@@ -109,10 +128,11 @@ class EdicaoTextoNaJanela:
             if not arquivo.is_file() or arquivo.read_bytes() != dados:
                 arquivo.write_bytes(dados)
 
-    def _importar_livro(self, project_id: str):
-        paginas = exportar.paginas_do_projeto(self.projeto, self.fonte, opcoes=_opcoes_do_editorial())
+    def _importar_livro(self, project_id: str, linhas: str):
+        paginas = exportar.paginas_do_projeto(self.projeto, self.fonte,
+                                              opcoes=_opcoes_do_editorial(linhas))
         recursos: dict = {}
-        documento = importar_paginas(project_id, paginas, recursos)
+        documento = importar_paginas(project_id, paginas, recursos, linhas)
         self._gravar_recursos(recursos)
         return documento
 
@@ -129,7 +149,7 @@ class EdicaoTextoNaJanela:
                 QMessageBox.StandardButton.Yes)
             if resposta != QMessageBox.StandardButton.Yes:
                 return documento
-        novo = self._importar_livro(project_id)
+        novo = self._importar_livro(project_id, documento.linhas)
         salvar(novo, caminho, backup=True)
         return novo
 
@@ -140,16 +160,18 @@ class EdicaoTextoNaJanela:
             return
         ws = janela.workspace
         project_id = Path(projeto.pasta).name if getattr(projeto, "pasta", None) else "sem-projeto"
-        if pagina is None:
+        if not isinstance(pagina, int):
+            linhas = pagina or ws.documento.linhas
             resposta = QMessageBox.question(
                 janela, "Recriar a partir do OCR",
-                "Recriar o livro todo a partir do texto do OCR? As edições do documento editorial "
+                f"Recriar o livro todo a partir do texto do OCR, {_COMO_FICAM[linhas]}? As edições do documento editorial "
                 "serão substituídas (Desfazer volta ao de antes).")
             if resposta != QMessageBox.StandardButton.Yes:
                 return
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:
-                ws.substituir_documento(self._importar_livro(project_id))
+                ws.substituir_documento(self._importar_livro(project_id, linhas))
+                self.config.setValue(CHAVE_DAS_LINHAS, linhas)
             finally:
                 QApplication.restoreOverrideCursor()
             return
@@ -166,7 +188,7 @@ class EdicaoTextoNaJanela:
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            extraida = _pagina_da_leitura(projeto, self.fonte, pid)
+            extraida = _pagina_da_leitura(projeto, self.fonte, pid, ws.documento.linhas)
             recursos: dict = {}
             elementos = elementos_da_pagina(project_id, extraida, recursos)
             self._gravar_recursos(recursos)
@@ -269,16 +291,17 @@ def _caminho_da_edicao(projeto):
 # ------------------------------------------------------------ a página mudada (M6)
 # Funções, e não métodos: a `JanelaPrincipal` está no teto de métodos da MRO.
 
-def _pagina_da_leitura(projeto, fonte, pid: int):
+def _pagina_da_leitura(projeto, fonte, pid: int, linhas: str):
     [extraida] = exportar.paginas_do_projeto(projeto, fonte, indices=[pid],
-                                             opcoes=_opcoes_do_editorial())
+                                             opcoes=_opcoes_do_editorial(linhas))
     return extraida
 
 
-def _revisao_da_leitura(projeto, fonte, pid: int):
-    """A revisão da página `pid` como a leitura a dá agora; None se ela não sai."""
+def _revisao_da_leitura(projeto, fonte, ws, pid: int):
+    """A revisão da página `pid` como a leitura a dá agora, com as linhas da edição; None se
+    ela não sai."""
     try:
-        return revisao_da_leitura(_pagina_da_leitura(projeto, fonte, pid))
+        return revisao_da_leitura(_pagina_da_leitura(projeto, fonte, pid, ws.documento.linhas))
     except (ValueError, exportar.NadaParaExportar):
         return None
 
@@ -286,5 +309,5 @@ def _revisao_da_leitura(projeto, fonte, pid: int):
 def _ler_a_revisao(ws, projeto, fonte):
     """A revisão da leitura de cada página, para o aviso de página mudada."""
     if projeto is not None:
-        ws.ler_revisao = partial(_revisao_da_leitura, projeto, fonte)
+        ws.ler_revisao = partial(_revisao_da_leitura, projeto, fonte, ws)
         ws.aviso_de_origem.conferir()

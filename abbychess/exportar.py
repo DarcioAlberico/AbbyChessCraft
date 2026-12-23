@@ -113,6 +113,8 @@ class Relatorio:
     #: (página, o que não se aplicou) das edições por cima da camada (D-3).
     nao_aplicadas: List[Tuple[int, str]] = field(default_factory=list)
     lado_presumido: Dict[int, int] = field(default_factory=dict)
+    #: Página -> os caracteres que ninguém leu: não saem no texto (`texto.montar`).
+    nao_lidos: Dict[int, int] = field(default_factory=dict)
 
     def resumo(self) -> str:
         """Uma linha, para a barra de status."""
@@ -124,6 +126,13 @@ class Relatorio:
                 partes.append(f"{len(self.fora_do_pgn)} de fora (ver Resultados)")
             return "; ".join(partes) + "."
         return "; ".join(self._partes_do_texto() + self._partes_do_arquivo()) + "."
+
+    def avisos(self) -> List[str]:
+        """O que falta no arquivo escrito e ninguém vê ao abri-lo."""
+        if not self.nao_lidos:
+            return []
+        return [f"{sum(self.nao_lidos.values())} caractere(s) que ninguém leu ficaram fora do "
+                f"texto, em {len(self.nao_lidos)} página(s)"]
 
     def _partes_do_texto(self) -> List[str]:
         """O que entrou do livro e o que ficou de fora dele."""
@@ -141,6 +150,7 @@ class Relatorio:
         tiradas = sum(len(v) for v in self.margens.values())
         if tiradas:
             partes.append(f"{tiradas} linha(s) de cabeçalho/rodapé tirada(s)")
+        partes += self.avisos()
         partes += self._partes_dos_lances()
         if self.nao_verificadas:
             partes.append(f"{len(self.nao_verificadas)} página(s) não verificada(s)")
@@ -207,7 +217,7 @@ class Relatorio:
 
     def _itens_por_pagina(self) -> Dict[int, List[str]]:
         """Página -> os itens dela, na ordem: títulos, margens, recortes, os de fora do PGN,
-        as palavras sinalizadas e os glifos pendentes."""
+        os não lidos, as palavras sinalizadas e os glifos pendentes."""
         itens: Dict[int, List[str]] = {}
         for pagina, titulo in self.titulos:
             itens.setdefault(pagina, []).append(f"título “{titulo}”")
@@ -218,11 +228,11 @@ class Relatorio:
             itens.setdefault(pagina, []).append(f"diagrama como recorte ({motivo})")
         for pagina, numero, motivo in self.fora_do_pgn:
             itens.setdefault(pagina, []).append(f"diagrama {numero} fora do PGN ({motivo})")
-        for pagina, n in sorted(self.sinalizadas.items()):
-            itens.setdefault(pagina, []).append(f"{n} palavra(s) sinalizada(s)")
-        for pagina, n in sorted(self.pendentes.items()):
-            if n:
-                itens.setdefault(pagina, []).append(f"{n} glifo(s) pendente(s)")
+        for contagem, nome in ((self.nao_lidos, "caractere(s) sem leitura, fora do texto"),
+                               (self.sinalizadas, "palavra(s) sinalizada(s)"),
+                               (self.pendentes, "glifo(s) pendente(s)")):
+            for pagina, n in sorted(contagem.items()):
+                itens.setdefault(pagina, []).append(f"{n} {nome}")
         return itens
 
     def texto(self) -> str:
@@ -462,7 +472,8 @@ def _paginas_no_relatorio(relatorio: Relatorio, projeto: ProjetoDeLivro,
 
 
 def _lances_no_relatorio(relatorio: Relatorio, projeto: ProjetoDeLivro, indice: int) -> None:
-    """As contagens da fila Lances (F-4) e os diagramas sem lado dito pelo livro (X-3)."""
+    """As contagens da fila Lances (F-4), os diagramas sem lado dito pelo livro (X-3) e os
+    caracteres que ninguém leu (os das margens não contam: a exportação tira a margem)."""
     from abbychess import diagramas as dg
     from abbychess import evidencia as ev
     from abbychess import lances as lc
@@ -473,13 +484,24 @@ def _lances_no_relatorio(relatorio: Relatorio, projeto: ProjetoDeLivro, indice: 
         return
     chave = projeto.dados.chave_das_pecas
     diagramas = dg.com_ids(lc.validar_pagina(modelo, chave))   # as letras podem ter mudado
-    contagens = ev.contagens_dos_lances(modelo, tx.montar(modelo, com_os_nao_lidos=True), diagramas,
-                                        chave)
+    documento = tx.montar(modelo, com_os_nao_lidos=True)
+    contagens = ev.contagens_dos_lances(modelo, documento, diagramas, chave)
     for chave, n in contagens.items():
         relatorio.lances[chave] = relatorio.lances.get(chave, 0) + n
     presumidos = sum(d.lido and not d.lado for d in diagramas)
     if presumidos:
         relatorio.lado_presumido[indice] = presumidos
+    nao_lidos = _nao_lidos_no_corpo(modelo, documento)
+    if nao_lidos:
+        relatorio.nao_lidos[indice] = nao_lidos
+
+
+def _nao_lidos_no_corpo(modelo, documento) -> int:
+    """Os glifos sem leitura dos parágrafos do Documento que a exportação leva."""
+    vazios = {b.gid for b in modelo.boxes if not b.entry.char}
+    return sum(g in vazios for bloco in documento.blocos
+               if getattr(bloco, "funcao", "texto") not in FUNCOES_DE_MARGEM
+               for linha in getattr(bloco, "linhas", ()) for p in linha.palavras for g in p.gids)
 
 
 def _pagina_no_relatorio(relatorio: Relatorio, pagina: PaginaExtraida, resumo: dict,

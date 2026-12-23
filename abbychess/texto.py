@@ -649,7 +649,7 @@ LINHAS_GUARDADAS = 16
 
 
 @lru_cache(maxsize=4096)
-def _o_que_as_palavras_leem(char: str) -> Optional[str]:
+def o_que_as_palavras_leem(char: str) -> Optional[str]:
     """O caractere, se as palavras do core dependem dele; `None` se não. As linhas e as
     colunas são só da geometria; das palavras, o caractere só pesa quando some na
     normalização (o box vazio ocupa espaço, mas não é símbolo), nos números que o core
@@ -667,11 +667,11 @@ def _o_que_as_palavras_leem(char: str) -> Optional[str]:
 def _chave_das_linhas(lidos, entries) -> Optional[tuple]:
     """O que as linhas de palavras usam: o gid, a caixa, o ângulo e a moldura de cada glifo
     lido, na ordem da página, e o caractere só onde as palavras o leem
-    (`_o_que_as_palavras_leem`). Trocar uma letra por outra (a correção mais comum) não muda
+    (`o_que_as_palavras_leem`). Trocar uma letra por outra (a correção mais comum) não muda
     a chave. `None` se algo não for comparável (aí as linhas são montadas sempre)."""
     try:
         chave = tuple((b.gid, e.x1, e.y1, e.x2, e.y2, e.angulo, getattr(e, "moldura", False),
-                       _o_que_as_palavras_leem(e.char))
+                       o_que_as_palavras_leem(e.char))
                       for b, e in zip(lidos, entries))
         hash(chave)
     except TypeError:

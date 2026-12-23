@@ -831,7 +831,8 @@ registrada pelo servidor falso).
 
 - Pré-visualização HTML (do mesmo Documento) antes de gravar.
 - Relatório em Resultados: cabeçalhos tirados, diagramas recortados e o motivo, páginas não
-  verificadas, pendentes.
+  verificadas, pendentes, e os caracteres que ninguém leu, por página: eles não saem no texto
+  (na CLI, também em `avisos`).
 
 ### 12.3 Reprodutibilidade
 

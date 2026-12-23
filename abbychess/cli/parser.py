@@ -255,7 +255,8 @@ def _mcp(a):
 
 def _imprimir(argumentos, codigo, dados, erro):
     envelope = {"versao_contrato": "1.0", "ok": codigo == 0, "dados": dados,
-                "avisos": [], "erro": None if erro is None else {"codigo": codigo, "mensagem": erro},
+                "avisos": dados.get("avisos", []) if isinstance(dados, dict) else [],
+                "erro": None if erro is None else {"codigo": codigo, "mensagem": erro},
                 "revisao": dados.get("revisao") if isinstance(dados, dict) else None,
                 "operacao_id": dados.get("operacao_id") if isinstance(dados, dict) else None}
     if hasattr(sys.stdout, "reconfigure"):

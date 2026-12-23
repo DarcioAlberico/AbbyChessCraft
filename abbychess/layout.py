@@ -8,11 +8,16 @@ topo da seguinte. Faixas que atravessam a calha, como títulos, ficam entre os t
 from __future__ import annotations
 
 import re
+import copy
 import statistics
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+
 from core.box_model import BoxEntry
+
+from abbychess.modelo import FIGURINAS
 
 #: Quanto da calha, de cada lado, não conta para um box atravessar: o `9` que abre a coluna
 #: da direita encosta na calha sem atravessá-la.
@@ -141,10 +146,72 @@ class OrdemDeLeitura:
         from core.notacao import palavras_da_pagina
 
         trecho = [boxes[i] for i in indices]
-        linhas = palavras_da_pagina(trecho, self.deteccao_do_trecho(indices, boxes))
+        deteccao = self.deteccao_do_trecho(indices, boxes)
+        trocados = _os_de_duas_linhas(trecho)
+        if trocados:
+            trecho = [trocados.get(id(b), b) for b in trecho]
+            if deteccao is not None:            # os transversais vêm por identidade
+                deteccao = (deteccao[0], [[trocados.get(id(b), b) for b in e]
+                                          for e in deteccao[1]])
+        linhas = palavras_da_pagina(trecho, deteccao)
         if len(indices) < len(boxes):
             linhas = partir_pela_pagina(linhas, trecho, boxes)
         return partir_nos_vaos(partir_depois_do_f(linhas, trecho), trecho)
+
+
+#: A caixa de duas linhas, em alturas de letra alta do trecho: daqui para cima é candidata. O
+#: "g" com o rei da linha de baixo tem ~2,2 no Aagaard, e a figurina sozinha, ~1,2.
+ALTURA_DE_DUAS_LINHAS = 1.5
+#: A letra alta é este percentil das alturas: a mediana, numa página de prosa, é a da letra
+#: baixa (20 px contra 32), e deixava os algarismos de fora dos vizinhos (Aagaard, p. 239).
+PERCENTIL_DA_LETRA_ALTA = 80
+#: Até onde, em alturas de letra alta, vão os vizinhos que mostram as duas linhas.
+VIZINHOS_DA_CAIXA = 8
+
+
+def _os_de_duas_linhas(trecho: Sequence[BoxEntry]) -> Dict[int, BoxEntry]:
+    """`id` da caixa que cobre duas linhas -> a cópia dela só com a altura de uma: a de baixo,
+    se foi lida como figurina (que não tem descendente: o resto é da letra de cima); senão, a
+    de cima.
+
+    O descendente de uma linha que encosta no glifo de baixo sai do contorno numa caixa só (o
+    "g5" sobre o "♔h3" na p. 105 do Aagaard). Ela tem o topo das letras baixas e o meio na
+    outra linha: abria uma linha nova, e o "e", o "x" e o ponto que faltavam entrar na de cima
+    iam com ela ("53 5 ♕ 4+" e, embaixo, ". □ e")."""
+    if len(trecho) < 5:
+        return {}
+    caixas = np.array([(b.x1, b.y1, b.x2, b.y2) for b in trecho], dtype=float)
+    alturas = caixas[:, 3] - caixas[:, 1]
+    altura = float(np.percentile(alturas, PERCENTIL_DA_LETRA_ALTA))
+    trocados = {}
+    for k in np.flatnonzero(alturas > ALTURA_DE_DUAS_LINHAS * altura):
+        entre = _entre_as_linhas(caixas, alturas, int(k), altura)
+        if entre is not None:
+            copia = copy.copy(trecho[k])
+            if copia.char and copia.char[0] in FIGURINAS:
+                copia.y1 = entre[1]
+            else:
+                copia.y2 = entre[0]
+            trocados[id(trecho[k])] = copia
+    return trocados
+
+
+def _entre_as_linhas(caixas, alturas, k: int, altura: float) -> Optional[Tuple[int, int]]:
+    """O pé da linha de cima e o topo da de baixo, se os vizinhos da caixa `k` estão em duas linhas, uma em cada
+    metade dela; senão None. A capitular, que também cobre duas, não tem texto à esquerda."""
+    x1, y1, x2, y2 = caixas[k]
+    longe = VIZINHOS_DA_CAIXA * altura
+    dentro = np.minimum(caixas[:, 3], y2) - np.maximum(caixas[:, 1], y1)
+    perto = ((caixas[:, 0] < x2 + longe) & (caixas[:, 2] > x1 - longe)
+             & (alturas > 0.5 * altura) & (alturas <= ALTURA_DE_DUAS_LINHAS * altura)
+             & (dentro > 0.4 * alturas))
+    perto[k] = False
+    de_cima = perto & ((caixas[:, 1] + caixas[:, 3]) / 2 < (y1 + y2) / 2)
+    de_baixo = perto & ~de_cima
+    if de_cima.sum() < 2 or de_baixo.sum() < 2 or not (perto & (caixas[:, 2] <= x1 + 2)).any():
+        return None
+    pe, topo = float(np.median(caixas[de_cima, 3])), float(np.median(caixas[de_baixo, 1]))
+    return (int(pe), int(topo)) if y1 < pe < topo < y2 else None
 
 
 def _filas_de_cada_coluna(boxes: Sequence[BoxEntry], colunas, altura: float) -> int:

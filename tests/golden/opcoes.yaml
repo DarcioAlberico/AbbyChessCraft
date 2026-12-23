@@ -97,3 +97,8 @@ so_verificadas:
     - test_so_verificadas_sem_nenhuma_nao_exporta
     - test_so_verificadas_leva_so_a_verificada
     - test_so_verificadas_no_pgn_leva_so_o_diagrama_da_verificada
+
+paginas_separadas:
+  escopo: livro
+  testes:
+    - test_o_paragrafo_partido_entre_paginas_so_se_junta_sem_paginas_separadas

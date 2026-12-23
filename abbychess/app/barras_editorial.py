@@ -18,6 +18,7 @@ from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import extras_editorial as extras
 from abbychess.app.icones import icone
+from abbychess.modelo_editorial import LINHAS_CORRIDAS, LINHAS_IMPRESSAS
 
 TAMANHOS = ("8", "9", "9.5", "10", "10.5", "11", "12", "14", "16", "18", "20", "22", "24",
             "28", "32", "36", "48", "72")
@@ -108,7 +109,12 @@ class Acoes:
           dica="Fechar o modo de edição e voltar à revisão OCR nesta página")
         a("reimportar_pagina", "Recriar esta página a partir do OCR…",
           lambda: w.reimportar_solicitado.emit(w.pagina_atual), None, "refresh-cw")
-        a("reimportar_livro", "Recriar o livro todo a partir do OCR…", lambda: w.reimportar_solicitado.emit(None))
+        a("reimportar_livro", "Recriar o livro todo em texto corrido…",
+          lambda: w.reimportar_solicitado.emit(LINHAS_CORRIDAS),
+          dica="Do OCR, com as linhas de cada parágrafo juntas, justificado e com recuo")
+        a("reimportar_impresso", "Recriar o livro todo com as linhas do impresso…",
+          lambda: w.reimportar_solicitado.emit(LINHAS_IMPRESSAS),
+          dica="Do OCR, com uma quebra no fim de cada linha do livro")
         for formato in ("docx", "epub", "html", "pdf"):
             a(f"exportar_{formato}", f"Exportar {formato.upper()}…",
               lambda f=formato: w.exportar_solicitado.emit(f))
@@ -385,7 +391,8 @@ def barra_padrao(area) -> QToolBar:
     espaco = QWidget()
     espaco.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
     barra.addWidget(espaco)
-    barra.addWidget(botao("Recriar do OCR", menu_de_acoes(area, acoes, ["reimportar_pagina", "reimportar_livro"]),
+    barra.addWidget(botao("Recriar do OCR", menu_de_acoes(area, acoes, ["reimportar_pagina", "reimportar_livro",
+                                                              "reimportar_impresso"]),
                           "refresh-cw", "Recriar a página ou o livro a partir do texto do OCR"))
     exportar = menu_de_acoes(area, acoes, [f"exportar_{f}" for f in ("docx", "epub", "html", "pdf")])
     barra.addWidget(botao("Exportar", exportar, "editor/exportar", "Exportar o documento editorial"))
@@ -500,7 +507,7 @@ def menus_da_janela(janela, area) -> None:
     exportar = menu_de_acoes(janela, acoes, [f"exportar_{f}" for f in ("docx", "epub", "html", "pdf")], "Exportar")
     arquivo = barra.addMenu(menu_de_acoes(janela, acoes, [
         "salvar", None, exportar, None, "imprimir", "imprimir_pagina", "visualizar", "visualizar_pagina", None,
-        "reimportar_pagina", "reimportar_livro", None, "voltar_ocr"], "&Arquivo"))
+        "reimportar_pagina", "reimportar_livro", "reimportar_impresso", None, "voltar_ocr"], "&Arquivo"))
     arquivo.menu().addAction("Fechar", janela.close, QKeySequence("Ctrl+W"))
     barra.addMenu(menu_de_acoes(janela, acoes, ["desfazer", "refazer", None, "recortar", "copiar", "colar",
                                                 "colar_texto", "pincel", "colar_formato", "selecionar_tudo",

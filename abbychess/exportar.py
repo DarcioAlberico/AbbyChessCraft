@@ -442,7 +442,7 @@ def _passadas_do_livro(paginas: List[PaginaExtraida], nativas: Dict[int, PaginaE
         # A camada nativa já vem refluída: a quebra volta onde cada linha impressa começa.
         for indice in nativas:
             _quebras_da_camada(nativas[indice])
-    else:
+    elif not opcoes.paginas_separadas:
         _juntar_entre_paginas(paginas)
     niveis_dos_titulos(paginas)
     pdf_nativo.lados_pelos_lances(paginas)

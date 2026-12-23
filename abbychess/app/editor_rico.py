@@ -68,6 +68,7 @@ class Aspecto:
     antes: float = 0.0
     depois: float = 6.0
     cor: str = ""
+    primeira: float = 0.0
 
 
 def _numero(d: Dict[str, Any], chave: str, padrao: float) -> float:
@@ -81,7 +82,8 @@ def aspecto(estilos: Dict[str, Dict[str, Any]], nome: str) -> Aspecto:
                    negrito=bool(d.get("bold")), italico=bool(d.get("italic")),
                    alinhamento=str(d.get("align") or "left"),
                    espacamento=_numero(d, "spacing", 1.0), antes=_numero(d, "space_before", 0.0),
-                   depois=_numero(d, "space_after", 6.0), cor=str(d.get("color") or ""))
+                   depois=_numero(d, "space_after", 6.0), cor=str(d.get("color") or ""),
+                   primeira=_numero(d, "first_indent", 0.0))
 
 
 def aspecto_do_bloco(estilos: Dict[str, Dict[str, Any]], bloco) -> Aspecto:
@@ -304,7 +306,7 @@ def formato_do_bloco(asp: Aspecto, props: Dict[str, Any], escala: float, eid: st
                                     Qt.AlignmentFlag.AlignLeft))
     b.setLeftMargin(_numero(props, "recuo", 0.0) * escala)
     b.setRightMargin(_numero(props, "recuo_direita", 0.0) * escala)
-    b.setTextIndent(_numero(props, "recuo_primeira", 0.0) * escala)
+    b.setTextIndent(_numero(props, "recuo_primeira", asp.primeira) * escala)
     espacamento = _numero(props, "espacamento", asp.espacamento) or 1.0
     b.setLineHeight(espacamento * 100, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
     b.setTopMargin(_numero(props, "espaco_antes", asp.antes) * escala)
@@ -325,10 +327,11 @@ def _alinhamento_e_recuos(fmt, asp: Aspecto, escala: float) -> Dict[str, Any]:
     alinhamento = nome_do_alinhamento(fmt.alignment())
     if alinhamento != asp.alinhamento:
         saida["alinhamento"] = alinhamento
-    for chave, valor in (("recuo", fmt.leftMargin()), ("recuo_direita", fmt.rightMargin()),
-                         ("recuo_primeira", fmt.textIndent())):
+    for chave, valor, padrao in (("recuo", fmt.leftMargin(), 0.0),
+                                 ("recuo_direita", fmt.rightMargin(), 0.0),
+                                 ("recuo_primeira", fmt.textIndent(), asp.primeira)):
         real = round(valor / escala, 1)
-        if abs(real) >= 0.5:
+        if abs(real - padrao) >= 0.5:
             saida[chave] = real
     return saida
 

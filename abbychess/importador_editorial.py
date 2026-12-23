@@ -1,7 +1,8 @@
 """Importação determinística de páginas OCR para o modelo editorial.
 
 O que o Documento mostra entra no editorial: o texto corrigido, as **quebras de linha
-impressas** (``\\n`` dentro do parágrafo, quando a exportação as manteve), o **negrito**, o
+impressas** (``\\n`` dentro do parágrafo, quando a exportação as manteve; com ``linhas``
+corridas, o parágrafo vem refluído e o "Corpo" justificado), o **negrito**, o
 **itálico** e o **sublinhado** (os trechos ``(início, fim)`` do ``Paragrafo``), a função de
 cada área (título, nota, legenda, cabeçalho, rodapé) e os diagramas e imagens (o PNG vai para
 ``recursos``, que quem chama grava em ``edicao/recursos``).
@@ -12,7 +13,8 @@ from uuid import NAMESPACE_URL, uuid5
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 from abbychess.campos_editoriais import campos_de, classe_de
 from abbychess.edicao_fase_zero import revisoes_das_paginas, texto_da_pagina  # noqa: F401
-from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial, novo_documento
+from abbychess.modelo_editorial import (LINHAS_IMPRESSAS, DocumentoEditorial,
+                                        ElementoEditorial, novo_documento)
 from abbychess.modelo_editorial import salvar
 
 #: A versão do importador gravada em cada elemento importado. A 1 não trazia formatação
@@ -38,11 +40,13 @@ _DO_PAPEL = {
 
 
 def importar_paginas(project_id: str, paginas: Sequence[PaginaExtraida],
-                     recursos: MutableMapping[str, bytes] | None = None) -> DocumentoEditorial:
+                     recursos: MutableMapping[str, bytes] | None = None,
+                     linhas: str = LINHAS_IMPRESSAS) -> DocumentoEditorial:
     """A árvore editorial das ``paginas``. Com ``recursos``, o PNG de cada diagrama e imagem
-    entra nele com o nome do recurso (``<id>.png``), e o elemento o referencia."""
+    entra nele com o nome do recurso (``<id>.png``), e o elemento o referencia. ``linhas`` diz
+    como as ``paginas`` foram lidas (``DocumentoEditorial.linhas``)."""
     paginas = list(paginas)
-    documento = novo_documento(project_id, revisoes_das_paginas(paginas))
+    documento = novo_documento(project_id, revisoes_das_paginas(paginas), linhas)
     for pagina in paginas:
         documento.paginas_de_origem[pagina.numero] = campos_de(pagina, sem={"blocos"})
         for elemento in elementos_da_pagina(project_id, pagina, recursos):

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from PySide6.QtCore import QRectF, Qt, QUrl
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt, QUrl
 from PySide6.QtGui import (QFont, QImage, QPainter, QPen, QTextBlockFormat, QTextCursor,
                            QTextDocument, QTextFrameFormat, QTextImageFormat, QTextLength,
                            QTextListFormat, QTextTableFormat)
@@ -22,6 +22,8 @@ from abbychess.app import estilo as tema
 from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial
 
 FIGURINAS = {**dict(zip("KQRBNP", "♔♕♖♗♘♙")), **dict(zip("kqrbnp", "♚♛♜♝♞♟"))}
+#: O nome da imagem de um objeto no editor: o prefixo e o id do elemento.
+PREFIXO_DO_OBJETO = "abbychess-objeto://"
 #: A largura máxima, em pontos da escala 1, do diagrama e da imagem no editor.
 LARGURA_DO_DIAGRAMA, LARGURA_DA_IMAGEM = 250, 420
 
@@ -122,6 +124,15 @@ def imagem_do_fen(fen: str, lado: int = 30) -> Optional[QImage]:
     return imagem
 
 
+def png_da_imagem(imagem: QImage) -> bytes:
+    dados = QByteArray()
+    buffer = QBuffer(dados)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    imagem.save(buffer, "PNG")
+    buffer.close()
+    return bytes(dados.data())
+
+
 def imagem_de_espaco(texto: str, largura: int = 240, altura: int = 150) -> QImage:
     imagem = QImage(largura, altura, QImage.Format.Format_RGB32)
     imagem.fill(tema.FUNDO_DO_OBJETO_SEM_IMAGEM)
@@ -209,7 +220,7 @@ class _Escritor:
         bfmt.setProperty(er.PROP_OBJETO, e.tipo)
         self._abrir_bloco(bfmt, er.formato_base(asp, self.escala))
         imagem = imagem_do_elemento(e, self.imagem_do_objeto)
-        nome = f"abbychess-objeto://{e.id}"
+        nome = f"{PREFIXO_DO_OBJETO}{e.id}"
         self.doc.addResource(QTextDocument.ResourceType.ImageResource.value, QUrl(nome), imagem)
         fmt = QTextImageFormat()
         fmt.setName(nome)
@@ -284,13 +295,41 @@ def _segmentos_do_bloco(bloco, asp: er.Aspecto, escala: float) -> list:
     return segmentos
 
 
-def _ler_bloco(bloco, estilos, escala: float) -> Optional[Dict[str, Any]]:
+def _ler_bloco(bloco, estilos, escala: float) -> List[Dict[str, Any]]:
     fmt = bloco.blockFormat()
     eid = fmt.stringProperty(er.PROP_ID)
     if fmt.stringProperty(er.PROP_OBJETO):
-        # O objeto apagado (o U+FFFC saiu) apaga o elemento.
-        return {"tipo": "objeto", "id": eid, "bloco": bloco} if er.OBJETO in bloco.text() else None
-    estilo = fmt.stringProperty(er.PROP_ESTILO) or "Corpo"
+        if er.OBJETO in bloco.text():
+            return _ler_objeto(bloco, eid, estilos, escala)
+        if not bloco.text():
+            return []                      # o objeto apagado (o U+FFFC saiu) apaga o elemento
+    return [_ler_texto(bloco, eid, estilos, escala)]
+
+
+def _ler_objeto(bloco, eid: str, estilos, escala: float) -> List[Dict[str, Any]]:
+    """O objeto e o que se digitou ao lado dele no mesmo bloco: um parágrafo antes, outro
+    depois. Sem o ``bloco``, que é do objeto e fica com o id dele."""
+    asp = er.aspecto(estilos, "Corpo")
+    lados: Tuple[list, list] = ([], [])
+    passou = False
+    it = bloco.begin()
+    while not it.atEnd():
+        fragmento = it.fragment()
+        antes, objeto, depois = fragmento.text().partition(er.OBJETO)
+        atributos = er.atributos_do_formato(fragmento.charFormat(), asp, escala)
+        for lado, texto in ((passou, antes), (True, depois)):
+            texto = texto.replace(er.OBJETO, "").replace(er.SEPARADOR_DE_LINHA, "\n")
+            if texto:
+                lados[lado].append((texto, atributos))
+        passou = passou or bool(objeto)
+        it += 1
+    itens = [{**er.props_dos_segmentos(s), "tipo": "texto", "id": "", "estilo": "Corpo",
+              "props_bloco": {}} if s else None for s in lados]
+    return [i for i in (itens[0], {"tipo": "objeto", "id": eid, "bloco": bloco}, itens[1]) if i]
+
+
+def _ler_texto(bloco, eid: str, estilos, escala: float) -> Dict[str, Any]:
+    estilo = bloco.blockFormat().stringProperty(er.PROP_ESTILO) or "Corpo"
     asp = er.aspecto(estilos, estilo)
     item = er.props_dos_segmentos(_segmentos_do_bloco(bloco, asp, escala))
     item.update(tipo="texto", id=eid, estilo=estilo, bloco=bloco,
@@ -308,9 +347,7 @@ def ler_pagina(doc: QTextDocument, estilos: Dict[str, Dict[str, Any]],
     while bloco.isValid():
         tabela = QTextCursor(bloco).currentTable()
         if tabela is None:
-            item = _ler_bloco(bloco, estilos, escala)
-            if item is not None:
-                itens.append(item)
+            itens.extend(_ler_bloco(bloco, estilos, escala))
         elif tabela.firstPosition() not in tabelas:
             tabelas.add(tabela.firstPosition())
             itens.append(_ler_tabela(tabela))

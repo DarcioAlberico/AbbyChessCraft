@@ -99,8 +99,10 @@ class EdicaoTextoNaJanela:
         janela = JanelaEdicaoTexto(documento, self, self._pixmap_da_pagina_editorial,
                                    self._recurso_editorial)
         janela.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        janela.destroyed.connect(lambda: setattr(self, "_janela_edicao_texto", None))
+        janela.destroyed.connect(partial(_esquecer_a_janela, self, janela))
         self._janela_edicao_texto = janela
+        #: O livro da edição: é nele que ela grava, mesmo que a principal já esteja em outro.
+        janela.projeto = self.projeto
         ws = janela.workspace
         _ler_a_revisao(ws, self.projeto, self.fonte)
         ws.origem_solicitada.connect(self._ir_para_origem_editorial)
@@ -227,8 +229,11 @@ class EdicaoTextoNaJanela:
 
     def salvar_modo_edicao_texto(self):
         janela = getattr(self, "_janela_edicao_texto", None)
-        projeto = self.projeto
-        if janela is None or getattr(projeto, "pasta", None) is None:
+        if janela is None:
+            return
+        projeto = janela.projeto
+        if getattr(projeto, "pasta", None) is None:
+            janela.workspace.marcar_falha_ao_salvar("não há projeto aberto onde gravar a edição")
             return
         try:
             salvar(janela.workspace.documento, Path(projeto.pasta) / "edicao" / "documento-editorial.json")
@@ -262,7 +267,7 @@ class EdicaoTextoNaJanela:
             elif formato == "html":
                 ee.gravar_html(documento, caminho, titulo=titulo, recursos=recursos)
             else:
-                ee.exportar_pdf(documento, caminho, titulo=titulo, recursos=recursos)
+                janela.workspace.impressao.gravar_pdf(caminho)
         except Exception as erro:          # o exportador diz o porquê; a janela não cai
             log.warning("exportar o editorial em %s falhou: %s", formato, erro, exc_info=True)
             QApplication.restoreOverrideCursor()
@@ -278,6 +283,27 @@ class EdicaoTextoNaJanela:
             self.pagina.ir_para(indice if pid is None else pid)
         if janela is not None:
             janela.close()
+
+
+def fechar_a_edicao(principal) -> bool:
+    """Fecha a edição junto com o projeto dela; com alterações, a janela dela pergunta.
+    Falso se o usuário cancela (ou se o salvar falha): a edição continua aberta."""
+    janela = getattr(principal, "_janela_edicao_texto", None)
+    if janela is None:
+        return True
+    if janela.workspace.sujo:
+        janela.raise_()
+        janela.activateWindow()
+    if not janela.close():
+        return False
+    principal._janela_edicao_texto = None
+    return True
+
+
+def _esquecer_a_janela(principal, janela, *_):
+    """A janela da edição foi destruída; se já há outra aberta, é ela que vale."""
+    if getattr(principal, "_janela_edicao_texto", None) is janela:
+        principal._janela_edicao_texto = None
 
 
 def _caminho_da_edicao(projeto):

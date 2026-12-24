@@ -30,6 +30,7 @@ from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import pagina_editorial as pe
 from abbychess.app.aviso_pagina_mudada import AvisoDePaginaMudada
+from abbychess.app.colagem_editorial import Colagem
 from abbychess.app.comandos_editorial import Busca, Caracteres, Insercao, Paragrafos
 from abbychess.app.extras_editorial import Impressao, Pincel, Tabelas
 from abbychess.app.widgets_editorial import (FUNDO_DA_MESA, BarraDeBusca, EditorRico,
@@ -121,6 +122,7 @@ class WorkspaceEdicaoTexto(QWidget):
         self.paragrafos = Paragrafos(self)
         self.localizador = Busca(self)
         self.insercao = Insercao(self)
+        self.colagem = Colagem(self)
         self.impressao = Impressao(self)
         self.pincel = Pincel(self)
         self.tabelas = Tabelas(self)
@@ -210,6 +212,8 @@ class WorkspaceEdicaoTexto(QWidget):
         e.desfazer_pedido.connect(self.desfazer)
         e.refazer_pedido.connect(self.refazer)
         e.zoom_pedido.connect(self.passo_de_zoom_do_texto)
+        e.empacotar = self.colagem.empacotar
+        e.colado.connect(self.colagem.acolher)
         e.menu_pedido.connect(lambda menu: barras.completar_menu_de_contexto(self, menu))
         e.paragrafo_depois_de_titulo.connect(lambda: self.estilo_do_bloco_atual("Corpo"))
         e.mouse_solto.connect(self._pincel_no_mouse)

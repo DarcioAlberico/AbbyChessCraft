@@ -2,19 +2,19 @@
  "chave": {
   "gabaritos": "940b221c46d7db4c56e92bc156801a2a377b05ebee45c697ba08af3b87c99fd9",
   "modelo": "6b613d072843194d4c8f17a4beea2a25fcd27d00f0779210418baf5d53f30eb8",
-  "core": "70e6a86791cb5da3df6fc00ecc115253720b95ab",
+  "core": "f104a650f519d1e7c7be01bd877aa98f1dfdb90a",
   "normalizacao": 1
  },
  "numeros": {
-  "cer_erros": 331,
+  "cer_erros": 299,
   "cer_caracteres": 12008,
-  "cer_corpo": 0.0276,
+  "cer_corpo": 0.0249,
   "casas_erradas": 0,
   "diagramas_casados": 7,
   "diagramas_falsos": 0,
-  "linhas_perdidas": 1,
-  "linhas_sem_par": 5,
-  "pendentes": 1961
+  "linhas_perdidas": 0,
+  "linhas_sem_par": 4,
+  "pendentes": 1940
  },
  "indices": [
   20,
@@ -25,5 +25,5 @@
   25,
   26
  ],
- "commit": "43d86a7"
+ "commit": "e6f111474"
 }

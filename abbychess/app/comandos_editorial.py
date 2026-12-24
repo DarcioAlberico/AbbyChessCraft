@@ -541,5 +541,10 @@ class Insercao:
         elemento = ElementoEditorial("diagram", propriedades={
             "fen": fen, "lado_a_jogar": partes[1] if len(partes) > 1 else "w",
             "alt": f"Diagrama de xadrez: {fen}"})
+        # Os exportadores levam o diagrama pela imagem dele: a do FEN, desenhada, vira recurso.
+        imagem = pe.imagem_do_fen(fen, lado=60)
+        nome = f"{elemento.id}.png"
+        elemento.propriedades.update(resource=nome, largura=imagem.width(), altura=imagem.height())
+        self.area.guardar_recurso(nome, pe.png_da_imagem(imagem))
         self.area.mudar_modelo("Diagrama inserido", lambda: self.area.documento.inserir(elemento, indice))
         return elemento.id

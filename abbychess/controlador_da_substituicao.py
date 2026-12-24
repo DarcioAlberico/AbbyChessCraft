@@ -241,10 +241,11 @@ class ControladorDaSubstituicao:
         return (f"{previa.fora} ocorrência(s) em {_outro_onde(alvo)} ficaram fora "
                 f"(escolha {escolha})")
 
-    def aplicar(self, aceitos, descricao: str, previas, sem_traducao: int = 0) -> None:
+    def aplicar(self, aceitos, descricao: str, previas, sem_traducao: int = 0,
+                ao_terminar=lambda falhas: None) -> None:
         """Os casos aceitos (página -> casos), das `previas` (página -> `Previa`, com a
         página como foi lida), numa transação do desfazer (ver o docstring da classe). O
-        fim em `substituicao_feita`."""
+        fim em `substituicao_feita`, e depois em `ao_terminar(falhas)`."""
         from abbychess import historico as hs
         from abbychess import sessao as ss
         from abbychess import substituir as sb
@@ -288,6 +289,7 @@ class ControladorDaSubstituicao:
 
             def pronto(resultado):
                 self._trocar(aceitos, fontes, carimbos, *resultado, descricao, sem_traducao)
+                ao_terminar(resultado[1])
             return trabalho, pronto
         pc.tarefa(f"Substituindo em {len(aceitos)} página(s)", preparar,
                   falhou=pc._falhou("Substituir"))

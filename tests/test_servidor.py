@@ -74,6 +74,17 @@ def test_o_palpite_da_rede_vem_do_filho(servidor):
     assert palpites == [(leitor_falso.PALPITE, leitor_falso.CONFIANCA_DO_PALPITE)]
 
 
+def test_as_alternativas_da_rede_vem_do_filho(servidor):
+    """A sugestão da fila Lances pergunta o que a rede vê em cada glifo."""
+    recorte = np.full((30, 20), 0, np.uint8)
+    vistas = servidor.chamar("alternativas_dos_recortes", [(recorte, 30.0)] * 2, timeout=10)
+    assert vistas == [{leitor_falso.PALPITE: leitor_falso.CONFIANCA_DO_PALPITE}] * 2
+
+
+def test_as_alternativas_das_casas_vem_do_filho(servidor, imagem):
+    assert servidor.chamar("alternativas_das_casas", (imagem, []), timeout=10) == []
+
+
 def test_ca_11_8_o_pedido_interativo_passa_na_frente_da_pagina_seguinte_do_lote(servidor, imagem,
                                                                                 monkeypatch):
     lote = [servidor.pedir("ler_pagina", (imagem, [], []), prioridade=sl.LOTE) for _ in range(3)]

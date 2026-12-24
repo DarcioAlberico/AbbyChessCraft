@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from dataclasses import fields
 
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-                               QLineEdit,
+                               QLineEdit, QStyle,
                                QLabel)
 
+from abbychess.app.conferencia_na_janela import procurar_o_motor
 from abbychess.idioma import IDIOMAS
 from abbychess.projeto import Limiares
 
@@ -44,7 +46,8 @@ def registro_ligado(config) -> bool:
 class DialogoDeOpcoes(QDialog):
     def __init__(self, limiares: Limiares, parent=None, notacao: str = "livro",
                  idioma: str = "pt", letras: str = "", registro: bool = True,
-                 ortografia_antiga: bool = False, gemma_depois_do_lote: bool = False):
+                 ortografia_antiga: bool = False, gemma_depois_do_lote: bool = False,
+                 motor: str = ""):
         super().__init__(parent)
         self.setWindowTitle("Opções do livro")
         formulario = QFormLayout(self)
@@ -96,11 +99,30 @@ class DialogoDeOpcoes(QDialog):
         self.campo_registro.setToolTip("Só instantes e tipos de gesto, sem texto de livro, em "
                                        "%LOCALAPPDATA%\\AbbyChessCraft. Vale ao abrir o programa.")
         formulario.addRow(self.campo_registro)
+        self.campo_motor = QLineEdit(motor)
+        self.campo_motor.setPlaceholderText("nenhum")
+        self.campo_motor.setToolTip("O programa do Stockfish neste computador, para todos os livros. Ele "
+                                    "confere mates e avaliações, e desempata sugestões de lance. Vazio, "
+                                    "desliga.")
+        self.campo_motor.addAction(self._acao_do_motor(), QLineEdit.ActionPosition.TrailingPosition)
+        formulario.addRow("Stockfish", self.campo_motor)
         botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
                                   | QDialogButtonBox.StandardButton.Cancel)
         botoes.accepted.connect(self.accept)
         botoes.rejected.connect(self.reject)
         formulario.addRow(botoes)
+
+    def _acao_do_motor(self) -> QAction:
+        """O "…" no fim do campo, que abre a escolha do arquivo."""
+        acao = QAction(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon),
+                       "Escolher o Stockfish…", self)
+        acao.triggered.connect(self._procurar_o_motor)
+        return acao
+
+    def _procurar_o_motor(self) -> None:
+        caminho = procurar_o_motor(self, self.campo_motor.text())
+        if caminho:
+            self.campo_motor.setText(caminho)
 
     def notacao(self) -> str:
         return self.campo_notacao.currentData()

@@ -13,6 +13,7 @@ from abbychess import diagramas as dg
 from abbychess import lances as lc
 from abbychess import servidor_de_leitura as sl
 from abbychess.controlador import AVISO_LONGO_MS, ControladorDePagina
+from abbychess.juizos_na_pagina import JuizosNaPagina
 
 log = logging.getLogger(__name__)
 
@@ -23,6 +24,8 @@ class ControladorDeDiagramas:
     def __init__(self, pagina: ControladorDePagina):
         self.pagina = pagina
         self.eventos = pagina.eventos
+        #: O que os lances do texto dizem dos diagramas da página aberta.
+        self.juizos = JuizosNaPagina(pagina)
 
     def por_conferir_na_pagina(self) -> int:
         """Quantos diagramas da página aberta ainda estão por conferir: o que falhou na leitura
@@ -190,14 +193,31 @@ class ControladorDeDiagramas:
         if not diagramas[indice].lido:
             p._avisar(f"O diagrama {indice + 1} não foi lido: não há posição a conferir.", 6000)
             return False
-        antes = p._instantaneo()
-        diagramas[indice] = diagramas[indice].conferir(tabuleiro, numero=numero)
-        p.modelo.diagramas = diagramas
-        p._mudou(p.modelo, p.indice, f"Conferir o diagrama {indice + 1}", antes)
+        self._trocar(indice, diagramas[indice].conferir(tabuleiro, numero=numero), "Conferir")
+        diagramas = p.diagramas
         mensagem = f"Diagrama {indice + 1} conferido: {diagramas[indice].fen}"
         mensagem += _guardar_as_amostras(p, diagramas[indice], tabuleiro, tudo)
         p._avisar(mensagem, AVISO_LONGO_MS)
         return True
+
+    def girar(self, caixa) -> bool:
+        """Vira o diagrama lido do lado errado (as pretas embaixo), num passo do desfazer; ele
+        continua por conferir. Devolve se virou."""
+        p = self.pagina
+        indice = None if p.modelo is None else _indice_da_caixa(p.diagramas, caixa)
+        if indice is None or p.projeto.somente_leitura or not p.diagramas[indice].lido:
+            self.eventos.emitir("mensagem", "O diagrama não pôde ser girado.", 6000)
+            return False
+        self._trocar(indice, p.diagramas[indice].girado(), "Girar")
+        return True
+
+    def _trocar(self, indice: int, diagrama, feito: str) -> None:
+        """Põe `diagrama` no lugar do `indice` da página aberta, num passo do desfazer."""
+        p = self.pagina
+        diagramas, antes = p.diagramas, p._instantaneo()
+        diagramas[indice] = diagrama
+        p.modelo.diagramas = diagramas
+        p._mudou(p.modelo, p.indice, f"{feito} o diagrama {indice + 1}", antes)
 
 
 def _paginas_com(resumo: dict, chave: str) -> List[int]:

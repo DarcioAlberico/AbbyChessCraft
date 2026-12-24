@@ -19,7 +19,8 @@ from abbychess.controladores import ControladorDaBusca
 
 #: As fontes da busca por glifo (§7.1: rede, base, livro, manual), e o nome de cada uma.
 FONTES_DO_GLIFO = ((bs.REDE, "Rede"), (bs.BASE, "Base global"), (bs.LIVRO_, "Livro"),
-                   (bs.MANUAL, "Manual"), (bs.SEM_LEITURA, "Sem leitura"))
+                   (bs.MANUAL, "Manual"), (bs.LANCES, "Lances"),
+                   (bs.SEM_LEITURA, "Sem leitura"))
 NOMES_DAS_FONTES = dict(FONTES_DO_GLIFO)
 #: A seleção do Documento com mais que isto (ou de várias linhas) vira o escopo Seleção.
 SELECAO_LONGA = 40

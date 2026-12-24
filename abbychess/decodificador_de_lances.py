@@ -265,7 +265,7 @@ def _jogar(estado: _Posicao, saida: Decodificada, p: PalavraLida) -> None:
     lance = lc.Lance(token.nucleo, token.san, n, pretas,
                      lc._marca(token.xeque.translate(_XEQUE_MARCA)))
     if estado.recem_do_diagrama:
-        lc._com_en_passant(estado.board, token.san)
+        lc.com_en_passant(estado.board, token.san)
         estado.recem_do_diagrama = False
     motivo = _motivo(estado.board, lance)
     if motivo:

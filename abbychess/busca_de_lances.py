@@ -316,7 +316,7 @@ class Busca:
         board = dl._do_diagrama(self._fen, (qual // 2, bool(qual % 2)))
         if board is None:
             return None
-        lc._com_en_passant(board, san)
+        lc.com_en_passant(board, san)
         return self._a_posicao(board)
 
     def _a_posicao(self, board: chess.Board) -> Posicao:

@@ -18,6 +18,8 @@ Trecho = Tuple[int, int, Formato]
 TIPOS_COM_TEXTO = frozenset({"paragraph", "heading", "note", "caption", "text_run"})
 PROPS_DE_PARAGRAFO = ("alinhamento", "recuo", "recuo_direita", "recuo_primeira", "espacamento",
                       "espaco_antes", "espaco_depois")
+#: A maior largura e a maior altura de um diagrama ou imagem, em pontos: cabem na folha A4.
+LARGURA_MAXIMA_PT, ALTURA_MAXIMA_PT = 480.0, 640.0
 ALINHAMENTOS = {"left": "left", "center": "center", "right": "right", "justify": "justify"}
 _COR = re.compile(r"^#[0-9a-fA-F]{6}$")
 _FONTE = re.compile(r"^[\w .\-]{1,60}$")
@@ -52,6 +54,49 @@ def formatos_das_props(props: Mapping[str, Any]) -> List[Trecho]:
 
 def paragrafo_das_props(props: Mapping[str, Any]) -> Formato:
     return {chave: props[chave] for chave in PROPS_DE_PARAGRAFO if props.get(chave) not in (None, "")}
+
+
+def alternativo_automatico(props: Mapping[str, Any]) -> str:
+    return f"Diagrama de xadrez: {props.get('fen')}"
+
+
+def alternativo_das_props(props: Mapping[str, Any]) -> str:
+    """O texto alternativo escrito à mão; o que o editor pôs sozinho no diagrama não conta."""
+    alt = str(props.get("alt") or "")
+    return "" if alt == alternativo_automatico(props) else alt
+
+
+def apresentacao_das_props(props: Mapping[str, Any]) -> Formato:
+    """O que o editor escolheu para o diagrama ou a imagem: ``alinhamento`` (sem ele, no
+    centro), ``largura_pt`` (na medida da folha), ``legenda`` e ``alt``. Só o que foi escolhido."""
+    saida: Formato = {}
+    if props.get("alinhamento") in ("left", "right"):
+        saida["alinhamento"] = props["alinhamento"]
+    largura = _numero(props.get("largura_pt"))
+    if largura > 0:
+        w, h = _numero(props.get("largura")), _numero(props.get("altura"))
+        pela_altura = ALTURA_MAXIMA_PT * w / h if w > 0 and h > 0 else LARGURA_MAXIMA_PT
+        saida["largura_pt"] = min(largura, LARGURA_MAXIMA_PT, pela_altura)
+    for chave, texto in (("legenda", str(props.get("caption") or "")), ("alt", alternativo_das_props(props))):
+        if texto:
+            saida[chave] = texto
+    return saida
+
+
+def apresentacao_de(figura) -> Formato:
+    """A apresentação que o exportador editorial pôs na ``Figura``; vazia na da leitura."""
+    return getattr(figura, "apresentacao", {})
+
+
+def estilo_da_figura(apresentacao: Formato) -> str:
+    """`` style="..."`` do bloco da figura, ou vazio (fica como a folha de estilo manda)."""
+    lado = apresentacao.get("alinhamento")
+    return f' style="text-align:{lado}"' if lado else ""
+
+
+def estilo_da_imagem(apresentacao: Formato) -> str:
+    largura = apresentacao.get("largura_pt")
+    return f' style="width:{largura:g}pt;max-width:100%;height:auto"' if largura else ""
 
 
 def atributos_em(formatos: Sequence[Trecho], posicao: int) -> Formato:

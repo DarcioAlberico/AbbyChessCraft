@@ -12,6 +12,7 @@ from PySide6.QtGui import QTextCursor
 from abbychess import exportador_editorial as ee
 from abbychess import previa
 from abbychess.app import editor_rico as er
+from abbychess.app.objetos_editorial import DialogoDoObjeto
 from abbychess.app.workspace_edicao_texto import WorkspaceEdicaoTexto
 from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial, novo_documento
 
@@ -105,6 +106,17 @@ def test_a_apresentacao_sobrevive_a_gravar_e_reabrir(qtbot):
     _widget, doc, diagrama = _area(qtbot, **APRESENTACAO)
     volta = DocumentoEditorial.from_dict(doc.to_dict()).elemento(diagrama.id)
     assert {k: volta.propriedades[k] for k in APRESENTACAO} == APRESENTACAO
+
+
+def test_o_dialogo_mostra_e_devolve_as_propriedades(qtbot):
+    _widget, _doc, diagrama = _area(qtbot, **APRESENTACAO)
+    dialogo = DialogoDoObjeto(diagrama)
+    qtbot.addWidget(dialogo)
+    assert dialogo.valores() == APRESENTACAO
+    dialogo.alternativo.clear()
+    dialogo.largura.setValue(0)
+    assert dialogo.valores()["alt"] == f"Diagrama de xadrez: {FEN}"
+    assert dialogo.valores()["largura_pt"] == 0
 
 
 # ---------------------------------------------------------------- nos formatos

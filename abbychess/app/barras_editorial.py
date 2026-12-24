@@ -18,6 +18,7 @@ from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import extras_editorial as extras
 from abbychess.app.icones import icone
+from abbychess.app.objetos_editorial import perguntar_objeto
 from abbychess.modelo_editorial import LINHAS_CORRIDAS, LINHAS_IMPRESSAS
 
 TAMANHOS = ("8", "9", "9.5", "10", "10.5", "11", "12", "14", "16", "18", "20", "22", "24",
@@ -162,6 +163,7 @@ class Acoes:
         a("quebra_pagina", "Quebra de página", i.quebra_de_pagina, "Ctrl+Return", "editor/quebra_de_pagina")
         a("tabela", "Tabela…", lambda: perguntar_tabela(w), None, "editor/tabela")
         a("diagrama", "Diagrama (FEN)…", lambda: perguntar_diagrama(w), None, "grid-3x3")
+        a("objeto", "Propriedades do diagrama ou da imagem…", lambda: perguntar_objeto(w))
         a("marcas", "Marcas de formatação", w.mostrar_marcas, "Ctrl+Shift+8", "editor/marcas", True)
         a("modo_pagina", "Modo Página", lambda ligado: w.modo_layout.setCurrentText("pagina" if ligado else "fluxo"),
           None, "editor/folha", True, "Alternar entre Fluxo (largura da janela) e Página (a folha)")
@@ -516,7 +518,7 @@ def menus_da_janela(janela, area) -> None:
     barra.addMenu(menu_de_acoes(janela, acoes, ["ver_estrutura", "ver_original", "modo_pagina", "marcas",
                                                 None, "zoom_mais", "zoom_menos", "zoom_100"], "E&xibir"))
     barra.addMenu(menu_de_acoes(janela, acoes, ["quebra_linha", "quebra_pagina", None, "tabela", "imagem",
-                                                "diagrama", None, menu_de_simbolos(area, "Símbolo")], "&Inserir"))
+                                                "diagrama", "objeto", None, menu_de_simbolos(area, "Símbolo")], "&Inserir"))
     barra.addMenu(_menu_formatar(janela, area))
     barra.addMenu(menu_de_tabela(janela, acoes, "&Tabela"))
     barra.addMenu(menu_de_acoes(janela, acoes, ["primeira", "anterior", "proxima", "ultima", "ir_para"], "&Página"))
@@ -549,6 +551,8 @@ def completar_menu_de_contexto(area, menu: QMenu) -> None:
                       None, acoes["ir_origem"], acoes["corrigir_origem"], None]
     if area.tabelas.tabela() is not None:
         extras_do_menu[2:2] = [menu_de_tabela(menu, acoes, "Tabela").menuAction()]
+    if area.objetos.do_cursor() is not None:
+        extras_do_menu[2:2] = [acoes["objeto"]]
     for acao in extras_do_menu:
         if acao is None:
             menu.insertSeparator(primeira)
@@ -610,6 +614,7 @@ def atualizar_controles(area) -> None:
         acao.setChecked(abs(valor - altura) < 0.01)
     area.acoes["desfazer"].setEnabled(area.pode_desfazer)
     area.acoes["refazer"].setEnabled(area.historico.tem_refazer)
+    area.acoes["objeto"].setEnabled(area.objetos.do_cursor() is not None)
     na_tabela = cursor.currentTable() is not None
     for nome in ACOES_DE_TABELA:
         area.acoes[nome].setEnabled(na_tabela)

@@ -13,10 +13,11 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt, QUrl
-from PySide6.QtGui import (QFont, QImage, QPainter, QPen, QTextBlockFormat, QTextCursor,
-                           QTextDocument, QTextFrameFormat, QTextImageFormat, QTextLength,
+from PySide6.QtGui import (QFont, QFontMetricsF, QImage, QPainter, QPen, QTextBlockFormat, QTextCursor,
+                           QTextDocument, QTextFrameFormat, QGuiApplication, QTextImageFormat, QTextLength,
                            QTextListFormat, QTextTableFormat)
 
+from abbychess import formatacao_editorial as fe
 from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial
@@ -156,12 +157,40 @@ def imagem_do_elemento(e: ElementoEditorial, carregar: Optional[Callable]) -> QI
     return imagem
 
 
+def imagem_com_legenda(imagem: QImage, largura: float, altura: float, legenda: str,
+                       escala: float) -> Tuple[QImage, float]:
+    """A imagem na largura do editor com a legenda desenhada embaixo, e a altura das duas."""
+    fonte = QFont("Georgia")
+    fonte.setPixelSize(max(8, round(12 * escala)))
+    fonte.setItalic(True)
+    quebra = Qt.AlignmentFlag.AlignHCenter | Qt.TextFlag.TextWordWrap
+    espaco = 4 * escala
+    texto = QFontMetricsF(fonte).boundingRect(QRectF(0, 0, largura, 10_000), int(quebra), legenda)
+    total = altura + espaco + texto.height()
+    # Na resolução da tela: o Qt reduz a imagem maior sem suavizar, e a letra sai serrilhada.
+    nitidez = QGuiApplication.primaryScreen().devicePixelRatio()
+    saida = QImage(max(1, round(largura * nitidez)), max(1, round(total * nitidez)),
+                   QImage.Format.Format_RGB32)
+    saida.fill(tema.PAPEL)
+    pintor = QPainter(saida)
+    pintor.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    pintor.scale(nitidez, nitidez)
+    pintor.drawImage(QRectF(0, 0, largura, altura), imagem)
+    pintor.setFont(fonte)
+    pintor.setPen(tema.TINTA)
+    pintor.drawText(QRectF(0, altura + espaco, largura, texto.height()), int(quebra), legenda)
+    pintor.end()
+    return saida, total
+
+
 # ---------------------------------------------------------------- escrever a página
 
 class _Escritor:
     """Escreve os elementos, em ordem, num ``QTextDocument`` limpo."""
 
-    def __init__(self, doc: QTextDocument, estilos, escala: float, imagem_do_objeto):
+    def __init__(self, doc: QTextDocument, estilos, escala: float, imagem_do_objeto,
+                 para_imprimir: bool = False):
+        self.para_imprimir = para_imprimir
         self.doc = doc
         self.estilos = estilos
         self.escala = escala
@@ -215,21 +244,39 @@ class _Escritor:
 
     def _objeto(self, e: ElementoEditorial) -> None:
         asp = er.aspecto(self.estilos, "Corpo")
-        bfmt = er.formato_do_bloco(asp, {"alinhamento": "center", "recuo_primeira": 0.0},
+        escolhido = fe.apresentacao_das_props(e.propriedades)
+        lado = {"alinhamento": escolhido.get("alinhamento", "center"), "recuo_primeira": 0.0}
+        bfmt = er.formato_do_bloco(asp, lado,
                                    self.escala, e.id, "")
         bfmt.setProperty(er.PROP_OBJETO, e.tipo)
         self._abrir_bloco(bfmt, er.formato_base(asp, self.escala))
         imagem = imagem_do_elemento(e, self.imagem_do_objeto)
         nome = f"{PREFIXO_DO_OBJETO}{e.id}"
+        largura, altura = self._medida(e, imagem, escolhido.get("largura_pt"))
+        legenda = escolhido.get("legenda", "")
+        if legenda and not self.para_imprimir:
+            imagem, altura = imagem_com_legenda(imagem, largura, altura, legenda, self.escala)
         self.doc.addResource(QTextDocument.ResourceType.ImageResource.value, QUrl(nome), imagem)
         fmt = QTextImageFormat()
         fmt.setName(nome)
-        maximo = (LARGURA_DO_DIAGRAMA if e.tipo == "diagram" else LARGURA_DA_IMAGEM) * self.escala
-        largura = min(float(imagem.width()), maximo)
         fmt.setWidth(largura)
-        fmt.setHeight(largura * imagem.height() / max(1, imagem.width()))
+        fmt.setHeight(altura)
         self.cursor.insertImage(fmt)
+        if legenda and self.para_imprimir:
+            asp = er.aspecto(self.estilos, "Legenda")
+            base = er.formato_base(asp, self.escala)
+            self._abrir_bloco(er.formato_do_bloco(asp, lado, self.escala, "", "Legenda"), base)
+            self.cursor.insertText(legenda, base)
         self.lista, self.chave_da_lista = None, None
+
+    def _medida(self, e: ElementoEditorial, imagem: QImage, largura_pt) -> Tuple[float, float]:
+        """A largura e a altura no documento do Qt: a escolhida, ou a da imagem até o máximo."""
+        if largura_pt:
+            largura = largura_pt * QGuiApplication.primaryScreen().logicalDotsPerInchX() / 72 * self.escala
+        else:
+            maximo = (LARGURA_DO_DIAGRAMA if e.tipo == "diagram" else LARGURA_DA_IMAGEM) * self.escala
+            largura = min(float(imagem.width()), maximo)
+        return largura, largura * imagem.height() / max(1, imagem.width())
 
     def _tabela(self, e: ElementoEditorial) -> None:
         base = er.formato_base(er.aspecto(self.estilos, "Tabela"), self.escala)
@@ -256,11 +303,12 @@ class _Escritor:
 
 def escrever_pagina(doc: QTextDocument, elementos: Sequence[ElementoEditorial],
                     estilos: Dict[str, Dict[str, Any]], escala: float = 1.0,
-                    imagem_do_objeto: Optional[Callable[[ElementoEditorial], Optional[QImage]]] = None
-                    ) -> None:
-    """Escreve os elementos no documento do Qt (que é limpo antes)."""
+                    imagem_do_objeto: Optional[Callable[[ElementoEditorial], Optional[QImage]]] = None,
+                    para_imprimir: bool = False) -> None:
+    """Escreve os elementos no documento do Qt (que é limpo antes). A legenda do objeto é texto
+    ``para_imprimir``; no editor vai desenhada na imagem, que continua um objeto só."""
     doc.clear()
-    escritor = _Escritor(doc, estilos, escala, imagem_do_objeto)
+    escritor = _Escritor(doc, estilos, escala, imagem_do_objeto, para_imprimir)
     escritor.cursor.beginEditBlock()
     for e in elementos:
         escritor.escrever(e)
@@ -439,6 +487,11 @@ class _Atualizacao:
     def _objeto(self, item) -> None:
         e = self.por_id.get(item.get("id") or "")
         if e is not None and e.id not in self.vistos:
+            lado = er.nome_do_alinhamento(item["bloco"].blockFormat().alignment())
+            if lado in ("left", "right"):
+                e.propriedades["alinhamento"] = lado
+            else:
+                e.propriedades.pop("alinhamento", None)
             self._aceitar(e)
 
     def _tabela(self, n: int, item) -> None:

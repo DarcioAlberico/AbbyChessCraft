@@ -70,7 +70,8 @@ class Impressao:
             inicios = inicios_das_paginas(livro)
         else:
             elementos, inicios = pe.elementos_da_pagina(livro, pagina), set()
-        pe.escrever_pagina(doc, elementos, livro.styles, 1.0, self.area.imagem_do_objeto)
+        pe.escrever_pagina(doc, elementos, livro.styles, 1.0, self.area.imagem_do_objeto,
+                           para_imprimir=True)
         _quebrar_antes(doc, inicios)
         return doc
 

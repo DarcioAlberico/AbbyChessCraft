@@ -227,10 +227,11 @@ class Paragrafos:
                 break
             bloco = bloco.next()
 
-    def formatar(self, mudar) -> None:
+    def formatar(self, mudar, objetos: bool = False) -> None:
+        """``mudar`` em cada parágrafo da seleção; nos diagramas e imagens, só com ``objetos``."""
         with self.area.comando():
             for bloco in list(self.blocos_da_selecao()):
-                if not bloco.blockFormat().stringProperty(er.PROP_OBJETO):
+                if objetos or not bloco.blockFormat().stringProperty(er.PROP_OBJETO):
                     fmt = bloco.blockFormat()
                     mudar(fmt, bloco)
                     QTextCursor(bloco).setBlockFormat(fmt)
@@ -238,7 +239,8 @@ class Paragrafos:
 
     def alinhar(self, nome: str):
         chave = {"esquerda": "left", "centro": "center", "direita": "right", "justificar": "justify"}[nome]
-        self.formatar(lambda fmt, _b: fmt.setAlignment(er.ALINHAMENTOS[chave]))
+        self.formatar(lambda fmt, _b: fmt.setAlignment(er.ALINHAMENTOS[chave]),
+                      objetos=chave != "justify")
 
     def recuo(self, direcao: int):
         lista = self.editor.textCursor().block().textList()

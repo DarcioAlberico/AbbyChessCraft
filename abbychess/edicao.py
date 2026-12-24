@@ -197,6 +197,20 @@ def trocar(pagina: Pagina, gid: int, entry: BoxEntry) -> Diferenca:
     return pagina.aplicar(Diferenca(mudados={gid}), boxes)
 
 
+def trocar_varios(pagina: Pagina, trocas: Sequence[Tuple[int, str, str]], fonte: str) -> Diferenca:
+    """Outro caractere em cada glifo de `(gid, o lido, o novo)`, de uma vez, com a `fonte` de quem
+    corrigiu. A confiança fica, e nada é revisado nem ensinado. `ValueError`, sem mudar nada, se um
+    glifo saiu da página ou já não é o lido."""
+    boxes = list(pagina.boxes)
+    onde = {b.gid: i for i, b in enumerate(boxes)}
+    for gid, lido, novo in trocas:
+        i = onde.get(gid)
+        if i is None or boxes[i].entry.char != lido:
+            raise ValueError(f"O glifo {gid} já não é {lido!r}.")
+        boxes[i] = replace(boxes[i], entry=replace(boxes[i].entry, char=novo, source=fonte), amostra=None)
+    return pagina.aplicar(Diferenca(mudados={gid for gid, _, _ in trocas}), boxes)
+
+
 def copia(entry: BoxEntry) -> BoxEntry:
     """Um `BoxEntry` igual e separado, para ler ou corrigir sem mudar o da página."""
     return replace(entry)

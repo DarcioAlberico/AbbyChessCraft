@@ -81,6 +81,10 @@ QUEDAS_POR_PEDIDO = 2
 PESADAS = frozenset({"ler_pagina", "reler_boxes", "ler_diagramas", "automaticas"})
 
 
+#: Quantas classes da rede contam como dúvida de um glifo.
+ALTERNATIVAS = 8
+
+
 class Cancelado(Exception):
     """O pedido foi cancelado no meio (o lote, entre um glifo e outro)."""
 
@@ -191,10 +195,26 @@ def sugerir_recortes(itens, leitor) -> list:
     return [leitor.sugerir(recorte, altura) for recorte, altura in itens]
 
 
-def ler_diagramas(imagem, caixas, boxes, leitor) -> list:
-    from abbychess import diagramas as dg
+def alternativas_dos_recortes(itens, leitor) -> list:
+    """O que a rede vê em cada glifo, para ordenar os lances possíveis (`sugestao_de_lances`):
+    `[(recorte, altura)]` → `[{caractere: probabilidade}]` (`LeitorDoLivro.alternativas`)."""
+    return [leitor.alternativas(recorte, ALTERNATIVAS) for recorte, _altura in itens]
 
-    return dg.ler_diagramas(imagem, caixas, classificar=leitor.arbitro, boxes=boxes)
+
+def alternativas_das_casas(imagem, caixas) -> list:
+    """O que a rede dos diagramas vê em cada casa, para os lances acharem a peça trocada
+    (`diagrama_pelos_lances`): um `diagramas.o_que_a_rede_ve` por caixa."""
+    return [_diagramas().o_que_a_rede_ve(imagem, caixa) for caixa in caixas]
+
+
+def _diagramas():
+    from abbychess import diagramas
+
+    return diagramas
+
+
+def ler_diagramas(imagem, caixas, boxes, leitor) -> list:
+    return _diagramas().ler_diagramas(imagem, caixas, classificar=leitor.arbitro, boxes=boxes)
 
 
 def automaticas(imagem, leitor) -> list:
@@ -443,6 +463,10 @@ class _Laco:
             return ler_recortes(argumentos, leitor)
         if operacao == "sugerir_recortes":
             return sugerir_recortes(argumentos, leitor)
+        if operacao == "alternativas_dos_recortes":
+            return alternativas_dos_recortes(argumentos, leitor)
+        if operacao == "alternativas_das_casas":
+            return alternativas_das_casas(*argumentos)
         if operacao == "ler_diagramas":
             imagem, caixas, boxes = argumentos
             return ler_diagramas(imagem, caixas, boxes, leitor)

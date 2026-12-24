@@ -327,6 +327,8 @@ class DesenhoDaJanela:
         self.linha.mostrar(p.matriz, [p.box(g) for g in linha.gids], None,
                            sublinhados={k for k, g in enumerate(linha.gids) if g in de_lance},
                            fortes={k for k, g in enumerate(linha.gids) if g in linha.ilegais})
+        self.verificacao.opcoes.acompanhar(functools.partial(lances.sugestoes_da_linha, linha))
+
 
     def _acoes_mudaram(self) -> None:
         acoes.atualizar(self)

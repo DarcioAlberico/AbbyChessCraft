@@ -43,6 +43,9 @@ from abbychess.app.indicador_do_foco import IndicadorDoFoco
 from abbychess.app.modo_do_arraste import ModoDoArraste
 from abbychess.app.paginas_na_janela import PaginasNaJanela
 from abbychess.app.busca_na_janela import BuscaNaJanela
+from abbychess.app.conferencia_na_janela import (ConferenciaNaJanela, lembrar_o_motor,
+                                                  motor_escolhido)
+from abbychess.app.correcao_na_janela import CorrecaoNaJanela
 from abbychess.app.galeria_na_janela import GaleriaNaJanela
 from abbychess.app.substituir_na_janela import SubstituirNaJanela
 from abbychess.app.edicao_texto_na_janela import EdicaoTextoNaJanela
@@ -100,6 +103,8 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         self._montar_espaco()
         self._montar_busca()
         self._montar_substituir()
+        self.correcao = CorrecaoNaJanela(self)
+        self.conferencia_com_motor = ConferenciaNaJanela(self)
         self._montar_galeria()
         acoes.montar(self)
         self._ligar_eventos()
@@ -216,6 +221,8 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
                              ("layout_mudou", self._layout_mudou),
                              ("palavra_mudou", self._palavra_mudou),
                              ("linha_de_lance_mudou", self._linha_de_lance_mudou),
+                             ("sugestoes_de_lance_mudaram", self.verificacao.opcoes.refazer),
+                             ("juizos_mudaram", self.editor_diagrama.juizos_mudaram),
                              ("verificacao_pronta", self.verificar_texto),
                              ("conferir", self._abrir_conferencia),
                              ("atual_resolvido", self._atual_resolvido),
@@ -444,12 +451,14 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
                                   letras=self.projeto.dados.letras_das_pecas,
                                   registro=opcoes.registro_ligado(self.config),
                                   ortografia_antiga=self.projeto.dados.ortografia_antiga,
-                                  gemma_depois_do_lote=self.projeto.dados.gemma_depois_do_lote)
+                                  gemma_depois_do_lote=self.projeto.dados.gemma_depois_do_lote,
+                                  motor=motor_escolhido(self.config))
         if dialogo.exec() == DialogoDeOpcoes.DialogCode.Accepted:
             self.pagina.padroes_do_livro.definir_notacao(dialogo.notacao())
             self.pagina.padroes_do_livro.definir_letras(dialogo.letras())
             self.config.setValue(opcoes.CHAVE_DO_REGISTRO,
                                  "sim" if dialogo.campo_registro.isChecked() else "nao")
+            lembrar_o_motor(self.config, dialogo.campo_motor.text().strip())
             padroes = self.pagina.padroes_do_livro
             mudou = padroes.definir_idioma(dialogo.idioma())
             mudou = padroes.definir_ortografia_antiga(dialogo.ortografia_antiga()) or mudou

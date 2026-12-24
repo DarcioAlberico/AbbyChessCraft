@@ -20,7 +20,7 @@ de `tokens.classificar_token`, a mesma da fila e da medida.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import chess
 
@@ -331,12 +331,17 @@ class LinhaDeLance:
     tem_lance: bool
 
 
-def linhas_da_fila(documento, chave: str = "pt") -> List[LinhaDeLance]:
-    """As linhas com forma de lance na leitura, as que estão entre duas assim (F-4) e, com
-    `COM_AS_VIZINHAS`, as vizinhas delas."""
-    linhas = [_linha_de_lance(linha, palavras)
-              for _bloco, linha, palavras in palavras_de_texto(documento, chave)]
-    fila = _indices_da_fila([ln.tem_lance for ln in linhas])
+def linhas_da_fila(documento, chave: str = "pt",
+                   estragado: Callable[[tk.Token, str], bool] = lambda _token, _chave: False
+                   ) -> List[LinhaDeLance]:
+    """As linhas com forma de lance na leitura, as que estão entre duas assim (F-4), com
+    `COM_AS_VIZINHAS`, as vizinhas delas, e as com um token `estragado`."""
+    linhas, estragadas = [], set()
+    for _bloco, linha, palavras in palavras_de_texto(documento, chave):
+        if any(estragado(p.token, chave) for p in palavras):
+            estragadas.add(len(linhas))
+        linhas.append(_linha_de_lance(linha, palavras))
+    fila = _indices_da_fila([ln.tem_lance for ln in linhas]) | estragadas
     return [ln for k, ln in enumerate(linhas) if k in fila]
 
 

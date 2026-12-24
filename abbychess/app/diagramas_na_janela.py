@@ -29,6 +29,8 @@ class DiagramasNaJanela:
         c = self.conferencia
         self.editor_diagrama = EditorDeDiagrama()
         self.editor_diagrama.aplicar = c.aplicar     # grava antes de marcar (devolve se gravou)
+        self.editor_diagrama.girar = c.girar
+        self.editor_diagrama.pelos_lances.fonte = c.juizos.agora
         # Depois de gravar: a aba aberta relê o livro.
         self.editor_diagrama.conferido.connect(self._diagramas_mudaram)
         self.editor_diagrama.terminou.connect(c.proximo_do_livro)

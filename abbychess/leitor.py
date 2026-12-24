@@ -32,6 +32,8 @@ from abbychess.projeto import Limiares, nome_de_pasta
 FONTE_LIVRO = "livro"
 FONTE_MANUAL = "manual"
 FONTE_NATIVA = "nativa"
+#: O lance quebrado que se corrigiu sozinho (`correcao_de_lances`): ninguém o conferiu.
+FONTE_LANCES = "lances"
 FONTE_NENHUMA = "none"
 #: Ainda não lido: o leitor da interface só tem os padrões do livro, e o resto espera o
 #: servidor de leitura (SPEC §11; o estado de desenho `grade.AGUARDANDO`).
@@ -197,6 +199,13 @@ class LeitorDoLivro:
                 return None
             char, confianca = escolhida
         return (char, float(confianca)) if char else None
+
+    def alternativas(self, recorte: np.ndarray, k: int) -> Dict[str, float]:
+        """As `k` classes que a rede mais vê no recorte, com a probabilidade; vazio sem rede."""
+        rede = self.rede
+        if rede is None or not getattr(rede, "loaded", True) or recorte is None or not recorte.size:
+            return {}
+        return dict(rede.predict_topk(recorte, k=k))
 
     def arbitro(self, recorte: np.ndarray):
         """`(char, confiança)` no formato que o separador de glifos colados e a junção de

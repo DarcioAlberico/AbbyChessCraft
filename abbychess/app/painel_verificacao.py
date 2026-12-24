@@ -31,7 +31,9 @@ from abbychess import verificacao as vf
 from abbychess.app import teclado, vazios
 from abbychess.app.imagens import pixmap_de_cinza
 from abbychess.app.painel_treino import FONTE_DE_SIMBOLOS
+from abbychess.app.sugestoes_de_lance import OpcoesDoLance
 from abbychess.app import estilo
+from abbychess.fila_de_lances import SugestaoNaLinha, trocar_na_linha
 
 #: Altura do recorte da palavra no painel, em pixels de tela.
 ALTURA_DO_RECORTE = 110
@@ -106,6 +108,10 @@ class PainelDeVerificacao(QWidget):
         self.campo = _Campo()
         self.campo.setFont(QFont(FONTE_DE_SIMBOLOS, CORPO_DA_PALAVRA))
 
+        #: O que cabe no lugar do lance que não se joga (a fila Lances).
+        self.opcoes = OpcoesDoLance()
+        self.opcoes.escolhida.connect(self._por_a_opcao)
+
         # Em grade de duas colunas, com o rótulo curto e a tecla na dica: cabe no Inspetor de
         # 296 px (§3.1). Os botões não pegam o foco pelo Tab: o teclado é o do campo.
         self.botao_corrigir = self._botao("Corrigir",
@@ -149,6 +155,7 @@ class PainelDeVerificacao(QWidget):
         caixa.addWidget(self.recorte)
         caixa.addWidget(self.lido)
         caixa.addWidget(self.campo)
+        caixa.addWidget(self.opcoes)
         caixa.addLayout(grade)
         caixa.addWidget(dica)
         caixa.addStretch(1)
@@ -177,6 +184,7 @@ class PainelDeVerificacao(QWidget):
                 posicao: int, total: int) -> None:
         """Mostra a palavra com os glifos contornados e põe o texto lido no campo."""
         self._ativo = True
+        self.opcoes.limpar()
         de_lance = palavra.motivo == "lance"
         self.posicao.setText(f"{'Linha' if de_lance else 'Palavra'} {posicao + 1} de {total} — "
                              f"{palavra.explicacao}")
@@ -237,8 +245,14 @@ class PainelDeVerificacao(QWidget):
         # O glifo sem leitura não ganha letra inventada: falta digitá-la.
         return "".join(boxes[i].char for i in palavra.indices)
 
+    def _por_a_opcao(self, sugestao: SugestaoNaLinha, antes: str, depois: str) -> None:
+        """A opção entra no campo, no lugar do lance; nada é gravado até o Enter."""
+        self.campo.setText(trocar_na_linha(self.campo.text(), antes, depois, sugestao.palavra))
+        self.campo.setFocus()
+
     def limpar(self, mensagem: str) -> None:
         self._ativo = False
+        self.opcoes.limpar()
         self._glifos = []
         self.posicao.setText(mensagem)
         self.recorte.clear()

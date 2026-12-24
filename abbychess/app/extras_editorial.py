@@ -11,13 +11,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterator, Optional, Set, Tuple
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
-from PySide6.QtGui import QImage, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QPageSize, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrintPreviewDialog
 
+from abbychess import gravacao as gv
 from abbychess.app import editor_rico as er
 from abbychess.app import pagina_editorial as pe
 from abbychess.app.comandos_editorial import selecao_ou_palavra
+from abbychess.exportador_editorial import validar_exportacao
 from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial
 
 #: Os passos de Ctrl+] e Ctrl+[, em pontos (os do Word).
@@ -92,10 +94,23 @@ class Impressao:
         dialogo.exec()
 
     def gravar_pdf(self, caminho: str, livro: bool = True) -> None:
+        """O PDF pelo motor da impressão (Dec-ED9). O Qt não diz quando não consegue gravar:
+        o PDF é conferido antes de trocar com o de antes, e a falha levanta."""
+        doc = self._documento_da_vez(livro)
+
+        def conferir(temporario):
+            problemas = validar_exportacao(temporario, "pdf")
+            if problemas:
+                raise OSError("o PDF não foi gravado: " + "; ".join(problemas))
+        gv.gravar_por(caminho, lambda temporario: self._escrever_pdf(doc, temporario), conferir)
+
+    @staticmethod
+    def _escrever_pdf(doc: QTextDocument, caminho) -> None:
         impressora = QPrinter(QPrinter.PrinterMode.HighResolution)
         impressora.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        impressora.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
         impressora.setOutputFileName(str(caminho))
-        self._documento_da_vez(livro).print_(impressora)
+        doc.print_(impressora)
 
 
 # ---------------------------------------------------------------- pincel de formatação
@@ -267,12 +282,7 @@ def png_do_arquivo(caminho) -> Optional[Tuple[bytes, int, int]]:
     imagem = QImage(str(caminho))
     if imagem.isNull():
         return None
-    dados = QByteArray()
-    buffer = QBuffer(dados)
-    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    imagem.save(buffer, "PNG")
-    buffer.close()
-    return bytes(dados.data()), imagem.width(), imagem.height()
+    return pe.png_da_imagem(imagem), imagem.width(), imagem.height()
 
 
 def inserir_imagem(area, caminho) -> Optional[str]:

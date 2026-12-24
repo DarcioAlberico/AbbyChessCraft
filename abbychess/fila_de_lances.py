@@ -4,21 +4,26 @@ A linha aparece como imagem sobre texto; **Enter sem editar confere**: número, 
 da linha ficam `revisado`, sem ensinar, num passo do desfazer, e a fila vai à próxima linha. A prosa
 da linha não muda de estado. **Editar e Enter** corrige pela sessão do Documento, só nas palavras
 que mudaram, e confere. **Ctrl+Enter** faz o mesmo e ensina os glifos que mudaram. **Alt+↓** pula.
+**O lance que não se joga** traz as opções que cabem na posição (`sugestoes_na_pagina`): a escolhida
+entra no campo, e só o Enter a grava.
 O relatório diz "conferidos", nunca "certos": conferir é o olho do revisor, e pode errar.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Set
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from abbychess import decodificador_de_lances as dl
 from abbychess import edicao as ed
 from abbychess import evidencia as ev
+from abbychess import passos_de_lances as pl
 from abbychess import sessao as ss
+from abbychess import sugestao_de_lances as sg
 from abbychess import texto as tx
 from abbychess import verificacao as vf
 from abbychess import tokens as tk
+from abbychess.sugestoes_na_pagina import SugestoesNaPagina
 
 MENSAGEM_SEM_LANCE = "Nenhuma forma de lance lida nesta página"
 
@@ -33,6 +38,45 @@ class LinhaNaFila:
     motivo: str = ""
 
 
+@dataclass(frozen=True)
+class SugestaoNaLinha:
+    """Uma sugestão como o Inspetor a mostra: as palavras lidas na linha, e o que cabe ali."""
+
+    lido: str
+    #: O índice, na linha, da primeira palavra lida.
+    palavra: int
+    opcoes: Tuple[sg.Opcao, ...]
+    seguintes: int
+    quebrado: bool
+
+    @property
+    def explicacao(self) -> str:
+        return (f"{self.lido} não está escrito como lance. Aqui cabe" if self.quebrado
+                else f"{self.lido} não se joga aqui. Cabe")
+
+    def continuacao(self, opcao: sg.Opcao) -> str:
+        if not self.seguintes:
+            return "não há lance seguinte que o confirme"
+        return f"depois dele se jogam {opcao.continuam} dos {self.seguintes} lances seguintes"
+
+    @staticmethod
+    def do_motor(opcao: sg.Opcao) -> str:
+        """O que desempatou a opção, para a dica dela."""
+        return "; no empate, é o que o Stockfish prefere" if opcao.pelo_motor else ""
+
+
+def trocar_na_linha(texto: str, antes: str, depois: str, perto: int) -> str:
+    """O texto do campo com as palavras `antes` trocadas por `depois`, na ocorrência mais perto da
+    palavra `perto`; o mesmo texto, se quem revisa já as mudou."""
+    palavras, alvo = texto.split(), antes.split()
+    achados = [k for k in range(len(palavras) - len(alvo) + 1)
+               if palavras[k:k + len(alvo)] == alvo]
+    if not achados:
+        return texto
+    k = min(achados, key=lambda k: abs(k - perto))
+    return " ".join(palavras[:k] + depois.split() + palavras[k + len(alvo):])
+
+
 class FilaDeLances:
     def __init__(self, pagina):
         self._p = pagina
@@ -41,6 +85,8 @@ class FilaDeLances:
         self.posicao = 0
         #: As linhas sem lance (as que estão entre duas) já vistas, por gid inicial e página.
         self._vistas: Set[tuple] = set()
+        #: O que cabe no lugar dos lances que não se jogam, calculado em segundo plano.
+        self.sugestoes = SugestoesNaPagina(pagina)
 
     def _chave(self) -> str:
         projeto = self._p.projeto
@@ -65,7 +111,7 @@ class FilaDeLances:
         feitos = ev.conferidos(p.modelo)
         vivos = set(p.gids)
         saida = []
-        for ln in dl.linhas_da_fila(documento, self._chave()):
+        for ln in dl.linhas_da_fila(documento, self._chave(), pl.e_lance_estragado):
             gids = [g for g in ln.gids if g in vivos]
             if gids and not self._ja_conferida(ln, gids, feitos):
                 saida.append(self._na_fila(ln, gids))
@@ -99,6 +145,22 @@ class FilaDeLances:
         indices = [self._p.indice_de(g) for g in linha.gids]
         return vf.Desconhecida(linha.linha.texto, [i for i in indices if i is not None], "lance",
                                sugestao=linha.linha.texto, aviso=linha.motivo)
+
+    def sugestoes_da_linha(self, linha: LinhaNaFila) -> List[SugestaoNaLinha]:
+        """As sugestões dos lances inteiros na linha, na ordem; vazio enquanto não chegam."""
+        prontas = self.sugestoes.agora()
+        da_linha = set(linha.linha.gids)
+        if not any(da_linha.issuperset(s.gids) for s in prontas):
+            return []
+        palavras = _palavras_da_linha(self._documento(), linha.linha.gids)
+        textos = linha.linha.texto.split(" ")
+        saida = []
+        for s in prontas:
+            onde = [k for k, p in enumerate(palavras) if set(p.gids) & set(s.gids)]
+            if onde and da_linha.issuperset(s.gids):
+                saida.append(SugestaoNaLinha(" ".join(textos[onde[0]:onde[-1] + 1]), onde[0],
+                                             s.opcoes, s.seguintes, s.quebrado))
+        return sorted(saida, key=lambda s: s.palavra)
 
     def confirmar(self, texto: str, ensinar: bool = False) -> None:
         """Enter e Ctrl+Enter da fila: sem mudança, confere; com mudança, corrige e confere."""
@@ -205,13 +267,19 @@ class EvidenciaNaPagina:
         self._chave_atual = None
         self._evidencia = ev.EvidenciaDaPagina()
 
-    def agora(self) -> ev.EvidenciaDaPagina:
+    def chave(self) -> Optional[tuple]:
+        """O que a evidência olha da página, para saber se ela mudou; None sem página."""
         p = self._p
         if p.modelo is None or p.projeto is None:
+            return None
+        return (p.modelo.pid, tuple(id(b) for b in p.modelo.boxes),
+                tuple(id(d) for d in p.modelo.diagramas), id(p.modelo.decisoes),
+                tuple(id(z) for z in p.modelo.zonas), p.projeto.dados.chave_das_pecas)
+
+    def agora(self) -> ev.EvidenciaDaPagina:
+        p, chave = self._p, self.chave()
+        if chave is None:
             return ev.EvidenciaDaPagina()
-        chave = (p.modelo.pid, tuple(id(b) for b in p.modelo.boxes),
-                 tuple(id(d) for d in p.modelo.diagramas), id(p.modelo.decisoes),
-                 tuple(id(z) for z in p.modelo.zonas), p.projeto.dados.chave_das_pecas)
         if chave != self._chave_atual:
             documento = p.documento()
             self._evidencia = (ev.da_pagina(p.modelo, documento, p.diagramas_com_ids(), chave[-1])

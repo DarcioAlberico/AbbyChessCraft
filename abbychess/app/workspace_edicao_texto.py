@@ -33,6 +33,7 @@ from abbychess.app.aviso_pagina_mudada import AvisoDePaginaMudada
 from abbychess.app.colagem_editorial import Colagem
 from abbychess.app.comandos_editorial import Busca, Caracteres, Insercao, Paragrafos
 from abbychess.app.extras_editorial import Impressao, Pincel, Tabelas
+from abbychess.app.objetos_editorial import Objetos
 from abbychess.app.widgets_editorial import (FUNDO_DA_MESA, BarraDeBusca, EditorRico,
                                              PainelDaEstrutura, PainelDaPagina)
 from abbychess.layout_editorial import LayoutEditorial
@@ -126,6 +127,7 @@ class WorkspaceEdicaoTexto(QWidget):
         self.impressao = Impressao(self)
         self.pincel = Pincel(self)
         self.tabelas = Tabelas(self)
+        self.objetos = Objetos(self)
         self.recursos_novos: dict = {}
         #: A revisão da leitura de agora de uma página do livro (pid), dada por quem abre o
         #: modo; sem ela, a página mudada não ganha aviso.

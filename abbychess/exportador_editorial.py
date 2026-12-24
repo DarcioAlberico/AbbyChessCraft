@@ -2,6 +2,7 @@
 from __future__ import annotations
 import html
 import io
+import re
 import fitz
 import base64
 from pathlib import Path
@@ -88,10 +89,12 @@ def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes]):
         png = recursos.get(props.get("resource") or "") or recursos.get(elemento.id)
         if png is None:
             return None
-        return _da_leitura(elemento, Figura, png=png, largura=int(props.get("largura", 1)),
+        figura = _da_leitura(elemento, Figura, png=png, largura=int(props.get("largura", 1)),
                            altura=int(props.get("altura", 1)), fen=props.get("fen"),
                            origem=props.get("origem_imagem", "recorte"),
                            lado_a_jogar=props.get("lado_a_jogar"))
+        figura.apresentacao = fe.apresentacao_das_props(props)
+        return figura
     if elemento.tipo == "section":
         return None
     raise ValueError(f"tipo não exportável: {elemento.tipo}")
@@ -252,10 +255,12 @@ def _html_na_folha(elemento: ElementoEditorial, recursos: Mapping[str, bytes], a
     if dados is None or elemento.tipo not in _LARGURAS_NO_PDF:
         return saida
     imagem = fitz.Pixmap(dados)
-    escala = min(1, _LARGURAS_NO_PDF[elemento.tipo] / imagem.width, area.width / imagem.width,
+    pedida = fe.apresentacao_das_props(elemento.propriedades).get("largura_pt")
+    largura = pedida or min(imagem.width, _LARGURAS_NO_PDF[elemento.tipo])
+    escala = min(largura / imagem.width, area.width / imagem.width,
                  0.85 * area.height / imagem.height)
     medida = f"width:{imagem.width * escala:.1f}pt;height:{imagem.height * escala:.1f}pt"
-    return saida.replace("<img ", f"<img style='{medida}' ", 1)
+    return re.sub(r'<img( style="[^"]*")? ', f"<img style='{medida}' ", saida, count=1)
 
 def _escrever_folhas(escritor, folha, area, elementos, recursos) -> int:
     """Uma página do livro em quantas folhas o texto dela pedir; devolve quantas foram. O que
@@ -367,7 +372,7 @@ def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -
     if elemento.tipo == "diagram":
         return _html_diagrama(elemento, recursos)
     if elemento.tipo == "image":
-        return _html_imagem(elemento, recursos.get(elemento.id))
+        return _html_foto(elemento, recursos.get(elemento.id))
     return ""
 
 def _html_estrutura(elemento: ElementoEditorial, classe: str, texto: str, marcador: str) -> str:
@@ -403,11 +408,23 @@ def _html_imagem(elemento: ElementoEditorial, dados: bytes | None) -> str:
         return f"<p>[recurso ausente: {html.escape(str(props.get('resource', '')))}]</p>"
     alt = html.escape(str(props.get("alt", "Imagem")), quote=True)
     encoded = base64.b64encode(dados).decode()
-    return f"<img alt='{alt}' aria-label='{alt}' src='data:image/png;base64,{encoded}' data-element-id='{html.escape(elemento.id)}'>"
+    estilo = fe.estilo_da_imagem(fe.apresentacao_das_props(props))
+    return f"<img{estilo} alt='{alt}' aria-label='{alt}' src='data:image/png;base64,{encoded}' data-element-id='{html.escape(elemento.id)}'>"
+
+def _html_foto(elemento: ElementoEditorial, dados: bytes | None) -> str:
+    """A imagem; com legenda ou alinhamento, dentro de uma figura."""
+    imagem = _html_imagem(elemento, dados)
+    apresentacao = fe.apresentacao_das_props(elemento.propriedades)
+    if not {"legenda", "alinhamento"} & set(apresentacao):
+        return imagem
+    legenda = html.escape(apresentacao.get("legenda", ""))
+    return (f"<figure{fe.estilo_da_figura(apresentacao)}>{imagem}"
+            + (f"<figcaption>{legenda}</figcaption>" if legenda else "") + "</figure>")
 
 def _html_diagrama(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -> str:
     props = elemento.propriedades
     legenda = html.escape(str(props.get("caption") or props.get("alt", "Diagrama")))
     figura = _html_imagem(elemento, recursos[elemento.id]) if elemento.id in recursos else ""
-    return (f"<figure data-element-id='{html.escape(elemento.id)}'>{figura}"
+    estilo = fe.estilo_da_figura(fe.apresentacao_das_props(props))
+    return (f"<figure{estilo} data-element-id='{html.escape(elemento.id)}'>{figura}"
             f"<figcaption>{legenda}</figcaption></figure>")

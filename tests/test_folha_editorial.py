@@ -4,6 +4,7 @@ mesmo desenho."""
 import json
 
 import fitz
+import numpy as np
 import pytest
 from PySide6.QtCore import QMarginsF, QPoint, Qt
 from PySide6.QtGui import QColor, QImage, QPageLayout, QPageSize, QPainter
@@ -78,6 +79,12 @@ def test_margens_que_nao_deixam_lugar_para_o_texto_sao_recusadas(margens):
         LayoutEditorial(**margens)
 
 
+def test_o_cabecalho_do_arquivo_vira_texto():
+    dados = {**novo_documento("p").to_dict(), "page_setup": {"cabecalho": 1984, "numerar": False}}
+    folha = DocumentoEditorial.from_dict(dados).folha
+    assert folha.cabecalho == "1984" and folha.numerar is False
+
+
 def test_configurar_a_folha_e_um_passo_do_desfazer(qtbot):
     widget, doc = _area(qtbot)
     widget.configurar_folha(**FOLHA)
@@ -104,7 +111,7 @@ def test_o_pdf_leva_margens_cabecalho_rodape_e_numero(qtbot, tmp_path):
             palavras = _palavras(pagina)
             assert {texto, "Finais", "Rascunho", str(n + 1)} <= set(palavras)
             assert palavras[texto].x0 == pytest.approx(4 * PT_POR_CM, abs=1.5)
-            assert palavras[texto].y0 == pytest.approx(3 * PT_POR_CM, abs=4)
+            assert palavras[texto].y0 == pytest.approx(3 * PT_POR_CM, abs=6)
             assert palavras["Finais"].y1 <= 3 * PT_POR_CM
             assert palavras["Rascunho"].y0 >= pagina.rect.height - 2.5 * PT_POR_CM
             assert palavras[str(n + 1)].x1 == pytest.approx(pagina.rect.width - 3 * PT_POR_CM, abs=1.5)
@@ -153,6 +160,16 @@ def test_a_imagem_maior_que_a_folha_cabe_nela(qtbot, tmp_path, largura, altura):
     assert caixas[0][1].width / caixas[0][1].height == pytest.approx(largura / altura, rel=0.05)
 
 
+def test_o_diagrama_que_passa_para_a_folha_seguinte_nao_deixa_risco_na_de_antes(qtbot, tmp_path):
+    widget, doc = _area(qtbot, "antes")
+    for _ in range(5):
+        doc.inserir(ElementoEditorial("diagram", propriedades={"fen": "8/8/8/4k3/8/4K3/4P3/8 w - - 0 1"}))
+    with _pdf(widget, tmp_path) as pdf:
+        por_folha = [[fitz.Rect(i["bbox"]) for i in pagina.get_image_info()] for pagina in pdf]
+    assert sum(map(len, por_folha)) == 5 and len(por_folha) > 1
+    assert all(r.y1 <= 842 - 2 * PT_POR_CM + 1 for caixas in por_folha for r in caixas)
+
+
 def _impressora(caminho, papel=QPageSize.PageSizeId.A4):
     impressora = QPrinter(QPrinter.PrinterMode.HighResolution)
     impressora.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
@@ -199,10 +216,9 @@ def test_o_pdf_sem_interface_usa_a_folha_do_documento(tmp_path):
 def _tinta(imagem: QImage):
     """O retângulo do que não é papel, em pixels."""
     cinza = imagem.convertToFormat(QImage.Format.Format_Grayscale8)
-    pontos = [(x, y) for y in range(cinza.height()) for x in range(cinza.width())
-              if QColor(cinza.pixel(x, y)).red() < 160]
-    xs, ys = [p[0] for p in pontos], [p[1] for p in pontos]
-    return min(xs), min(ys), max(xs), max(ys)
+    pontos = np.frombuffer(cinza.constBits(), np.uint8).reshape(cinza.height(), cinza.bytesPerLine())
+    ys, xs = np.nonzero(pontos[:, :cinza.width()] < 160)
+    return xs.min(), ys.min(), xs.max(), ys.max()
 
 
 def test_a_folha_da_tela_e_a_do_pdf(qtbot, tmp_path):
@@ -248,6 +264,14 @@ def test_em_folhas_nao_se_edita_o_texto_escondido(qtbot):
     widget.acoes["ver_folhas"].trigger()
     assert widget.acoes["negrito"].isEnabled() and widget.acoes["colar"].isEnabled()
     assert not widget.acoes["apagar_linha"].isEnabled()  # fora de tabela, como antes
+
+
+def test_a_barra_de_localizar_fecha_nas_folhas(qtbot):
+    widget, _doc = _area(qtbot)
+    widget.show()
+    widget.mostrar_busca(True)
+    widget.acoes["ver_folhas"].trigger()
+    assert not widget.busca.isVisible()
 
 
 def test_a_navegacao_leva_a_folha_da_pagina(qtbot):

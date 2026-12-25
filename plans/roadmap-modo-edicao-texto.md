@@ -150,14 +150,14 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 ### M8 — Fluxo e Página
 
 - [x] **Fluxo:** texto contínuo, para editar.
-- [ ] **Página:** papel, margens, cabeçalho, rodapé, quebras e paginação, pelo mesmo motor do PDF (Dec-ED9). (Reaberto em 2026-12-16: o PDF sai do `fitz`, não do motor que desenha a Página (Dec-ED9).)
+- [x] **Página:** papel, margens, cabeçalho, rodapé, quebras e paginação, pelo mesmo motor do PDF (Dec-ED9). (Fechado em 2026-12-25, ED-12: a folha mora no documento, e "Ver em folhas" é o desenho do PDF; `test_folha_editorial.py`.)
 - [x] Os dois sobre a mesma árvore e os mesmos estilos; paginar não muda o texto.
 
 **CA:** CA-ED9. **Pronto quando:** a prévia mostra títulos, diagramas, tabelas e quebras na ordem editorial.
 
 ### M9 — PDF paginado, HTML editorial e relatório
 
-- [ ] O PDF paginado, pelo motor de M8. (Reaberto em 2026-12-16: o PDF sai do `fitz`, não do motor de M8.)
+- [x] O PDF paginado, pelo motor de M8. (Fechado em 2026-12-25, ED-12. Sem interface, a CLI continua no `fitz`, com a mesma folha do documento.)
 - [x] O HTML editorial, semântico, com CSS.
 - [x] O DOCX e o EPUB lendo a árvore direto, se o adaptador de M3 limitar algum estilo.
 - [ ] O relatório: elementos sem origem, recursos ausentes, fontes trocadas, páginas geradas, diagramas desenhados ou recortados. (Reaberto em 2026-12-16: a marca de 13/12 adiou as fontes trocadas.)

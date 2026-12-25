@@ -13,6 +13,8 @@ from typing import Any, Mapping
 from uuid import uuid4
 from copy import deepcopy
 
+from abbychess.layout_editorial import LayoutEditorial, folha_gravada
+
 TIPOS = {"section", "paragraph", "heading", "note", "caption", "text_run",
          "diagram", "image", "table", "page_break"}
 SCHEMA_VERSION = 1
@@ -103,6 +105,9 @@ class DocumentoEditorial:
     #: ``corridas`` (o parágrafo refluído). Recriar uma página e o aviso de página mudada leem
     #: do mesmo jeito; o documento gravado sem o campo é de antes dele, com as impressas.
     linhas: str = LINHAS_IMPRESSAS
+    #: O papel do livro: margens, orientação, cabeçalho, rodapé e número. É o mesmo na vista em
+    #: folhas, na impressão e no PDF.
+    folha: LayoutEditorial = LayoutEditorial()
 
     def __post_init__(self):
         if not self.project_id:
@@ -131,6 +136,7 @@ class DocumentoEditorial:
                 "modified_at": self.modified_at, "styles": self.styles,
                 "elements": [e.to_dict() for e in self.elements],
                 **({"lines": self.linhas} if self.linhas != LINHAS_IMPRESSAS else {}),
+                **({"page_setup": self.folha.to_dict()} if self.folha != LayoutEditorial() else {}),
                 **({"source_pages": {str(k): v for k, v in sorted(self.paginas_de_origem.items())}}
                    if self.paginas_de_origem else {})}
 
@@ -146,7 +152,8 @@ class DocumentoEditorial:
                    styles=dict(data["styles"]),
                    elements=[ElementoEditorial.from_dict(e) for e in data["elements"]],
                    paginas_de_origem=dict(data.get("source_pages") or {}),
-                   linhas=str(data.get("lines") or LINHAS_IMPRESSAS))
+                   linhas=str(data.get("lines") or LINHAS_IMPRESSAS),
+                   folha=folha_gravada(data.get("page_setup", {})))
 
     def inserir(self, elemento: ElementoEditorial, indice: int | None = None) -> None:
         if any(e.id == elemento.id for e in self.elements):
@@ -415,6 +422,7 @@ def _restaurar(documento: DocumentoEditorial, estado: Mapping[str, Any]) -> None
     documento.source_revision = restaurado.source_revision
     documento.styles = restaurado.styles
     documento.linhas = restaurado.linhas
+    documento.folha = restaurado.folha
     documento.elements = restaurado.elements
     documento.schema_version = restaurado.schema_version
     documento.modified_at = restaurado.modified_at

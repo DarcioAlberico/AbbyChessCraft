@@ -101,7 +101,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 
 - [x] Um adaptador da árvore à `PaginaExtraida`, para os escritores de hoje servirem sem reescrita.
 - [ ] O DOCX, o EPUB e a prévia saem da árvore importada iguais ao golden de M0. (Reaberto em 2026-12-16: o golden não roda pela árvore.)
-- [ ] Com a Dec-ED6 no padrão: a exportação sem arquivo editorial passa a importar em memória e exportar da árvore. Um caminho só. (Reaberto em 2026-12-16: o `exportar.py` não usa a árvore: o Ctrl+E e a prévia de sempre ignoram a edição; a editorial é um terceiro caminho.)
+- [x] Com a Dec-ED6 no padrão: a exportação sem arquivo editorial passa a importar em memória e exportar da árvore. Um caminho só. (Fechado pelo PR #52 de 2026-12-16: `exportar.py` e a prévia saem da árvore.)
 - [ ] Ponto de parada: o usuário exporta um livro real pelos dois caminhos e compara. (Reaberto em 2026-12-16: ponto de parada do usuário, reescrito e marcado sem ele.)
 
 **CA:** CA-ED10, a parte do DOCX e do EPUB. **Pronto quando:** o golden não muda, e a exportação não fica mais lenta que `alvo × 1,2`.
@@ -133,14 +133,14 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [x] O clique no visor seleciona o trecho correspondente.
 - [x] "Ir para a origem" e "Corrigir na origem" (Dec-ED7).
 - [x] O que não tem origem diz "sem origem".
-- [ ] A página cuja `source_revision` mudou ganha aviso, com "manter" ou "recriar esta página". (Reaberto em 2026-12-16: há só "recriar a página" à mão; a página mudada não ganha aviso.)
+- [x] A página cuja `source_revision` mudou ganha aviso, com "manter" ou "recriar esta página". (Fechado pelo PR #53 de 2026-12-16: aviso com Manter e Recriar.)
 - [ ] A origem por glifo, se ficou fora de M2. (Reaberto em 2026-12-16: a origem é por linha.)
 
 **CA:** CA-ED5, CA-ED6. **Pronto quando:** origem e edição seguem distinguíveis depois de apagar, inserir e mover.
 
 ### M7 — Diagramas, imagens e tabelas
 
-- [ ] O diagrama como objeto atômico: FEN, lado a jogar, imagem, legenda, texto alternativo, alinhamento e largura. (Reaberto em 2026-12-16: a marca de 13/12 adiou imagem, alinhamento e largura.)
+- [x] O diagrama como objeto atômico: FEN, lado a jogar, imagem, legenda, texto alternativo, alinhamento e largura. (Fechado em 2026-12-24, ED-11: `test_apresentacao_dos_objetos.py`.)
 - [x] A imagem de recorte, com recurso externo e texto alternativo.
 - [ ] Tabelas com linhas, colunas e estilo. (Reaberto em 2026-12-16: a marca de 13/12 adiou o estilo.)
 - [x] Âncoras estáveis entre objetos e parágrafos; reordenar sem perder a identidade.
@@ -150,14 +150,14 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 ### M8 — Fluxo e Página
 
 - [x] **Fluxo:** texto contínuo, para editar.
-- [ ] **Página:** papel, margens, cabeçalho, rodapé, quebras e paginação, pelo mesmo motor do PDF (Dec-ED9). (Reaberto em 2026-12-16: o PDF sai do `fitz`, não do motor que desenha a Página (Dec-ED9).)
+- [x] **Página:** papel, margens, cabeçalho, rodapé, quebras e paginação, pelo mesmo motor do PDF (Dec-ED9). (Fechado em 2026-12-25, ED-12: a folha mora no documento, e "Ver em folhas" é o desenho do PDF; `test_folha_editorial.py`.)
 - [x] Os dois sobre a mesma árvore e os mesmos estilos; paginar não muda o texto.
 
 **CA:** CA-ED9. **Pronto quando:** a prévia mostra títulos, diagramas, tabelas e quebras na ordem editorial.
 
 ### M9 — PDF paginado, HTML editorial e relatório
 
-- [ ] O PDF paginado, pelo motor de M8. (Reaberto em 2026-12-16: o PDF sai do `fitz`, não do motor de M8.)
+- [x] O PDF paginado, pelo motor de M8. (Fechado em 2026-12-25, ED-12. Sem interface, a CLI continua no `fitz`, com a mesma folha do documento.)
 - [x] O HTML editorial, semântico, com CSS.
 - [x] O DOCX e o EPUB lendo a árvore direto, se o adaptador de M3 limitar algum estilo.
 - [ ] O relatório: elementos sem origem, recursos ausentes, fontes trocadas, páginas geradas, diagramas desenhados ou recortados. (Reaberto em 2026-12-16: a marca de 13/12 adiou as fontes trocadas.)

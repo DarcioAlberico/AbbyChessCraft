@@ -19,6 +19,7 @@ from typing import Sequence
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import epub
+from abbychess import formatacao_editorial as fe
 from abbychess import links_de_analise
 
 #: Quantas páginas a prévia mostra (o relatório cobre todas).
@@ -84,8 +85,11 @@ def _html_da_figura(bloco: Figura, msg, idioma: str, analise: str) -> str:
     tipo, _ = epub.tipo_da_imagem(bloco.png)
     dados = base64.b64encode(bloco.png).decode("ascii")
     alt = epub.alternativo(bloco, msg, idioma)
-    figura = (f'<p><img src="data:{tipo};base64,{dados}" width="220" '
-              f'alt="{html.escape(alt, quote=True)}"></p>'
+    escolhido = fe.apresentacao_de(bloco)
+    lado, medida = fe.estilo_da_figura(escolhido), fe.estilo_da_imagem(escolhido) or ' width="220"'
+    legenda = f"<p{lado}>{html.escape(escolhido['legenda'])}</p>" if "legenda" in escolhido else ""
+    figura = (f'<p{lado}><img src="data:{tipo};base64,{dados}"{medida} '
+              f'alt="{html.escape(alt, quote=True)}"></p>{legenda}'
               f'<p class="alt">{html.escape(alt)}</p>')
     endereco = links_de_analise.link_da_figura(bloco, analise)
     if endereco:

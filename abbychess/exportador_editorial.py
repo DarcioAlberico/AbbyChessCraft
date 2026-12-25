@@ -2,8 +2,10 @@
 from __future__ import annotations
 import html
 import io
+import re
 import fitz
 import base64
+from dataclasses import replace
 from pathlib import Path
 from typing import Mapping
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
@@ -19,6 +21,8 @@ from abbychess.modelo_editorial import abrir
 from abbychess.importador_editorial import importar_paginas
 from abbychess.layout_editorial import LayoutEditorial
 from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial, documento_vazio
+
+PT_POR_CM = 72 / 2.54
 
 def paginas_do_documento(documento: DocumentoEditorial,
                          recursos: Mapping[str, bytes] | None = None) -> list[PaginaExtraida]:
@@ -88,10 +92,12 @@ def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes]):
         png = recursos.get(props.get("resource") or "") or recursos.get(elemento.id)
         if png is None:
             return None
-        return _da_leitura(elemento, Figura, png=png, largura=int(props.get("largura", 1)),
+        figura = _da_leitura(elemento, Figura, png=png, largura=int(props.get("largura", 1)),
                            altura=int(props.get("altura", 1)), fen=props.get("fen"),
                            origem=props.get("origem_imagem", "recorte"),
                            lado_a_jogar=props.get("lado_a_jogar"))
+        figura.apresentacao = fe.apresentacao_das_props(props)
+        return figura
     if elemento.tipo == "section":
         return None
     raise ValueError(f"tipo não exportável: {elemento.tipo}")
@@ -210,17 +216,17 @@ def gravar_html(documento: DocumentoEditorial, caminho: str | Path, *, titulo: s
 
 def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: str = "Documento editorial",
                  autor: str = "", recursos: Mapping[str, bytes] | None = None,
-                 margem: float = 54, cabecalho: str = "", rodape: str = "",
-                 layout: LayoutEditorial | None = None) -> Path:
+                 margem: float | None = None, cabecalho: str | None = None,
+                 rodape: str | None = None, layout: LayoutEditorial | None = None) -> Path:
     """O PDF paginado sem interface (a CLI), composto do mesmo HTML dos elementos; o do modo
-    de edição sai do motor da impressão (`Impressao.gravar_pdf`)."""
+    de edição sai do motor da impressão (`Impressao.gravar_pdf`). A folha é a do documento;
+    ``margem`` (os dois lados, em pontos), ``cabecalho`` e ``rodape`` a trocam só aqui."""
     if documento_vazio(documento):
         raise ValueError("documento editorial vazio")
-    if margem < 0 or margem * 2 >= 595:
-        raise ValueError("margem PDF inválida")
-    margem, cabecalho, rodape = _configurar_layout(layout, margem, cabecalho, rodape)
-    folha = fitz.paper_rect("a4-l" if layout and layout.orientacao == "paisagem" else "a4")
-    area = folha + (margem, 54, -margem, -60)
+    layout = _folha_do_pdf(layout or documento.folha, margem, cabecalho, rodape)
+    folha = fitz.paper_rect("a4-l" if layout.orientacao == "paisagem" else "a4")
+    esquerda, direita, superior, inferior = (cm * PT_POR_CM for cm in layout.margens)
+    area = folha + (esquerda, superior, -direita, -inferior)
     corpo = io.BytesIO()
     escritor = fitz.DocumentWriter(corpo)
     numeros = []
@@ -232,11 +238,11 @@ def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: 
     with fitz.open("pdf", corpo.getvalue()) as pdf:
         pdf.set_metadata({"title": titulo, "author": autor})
         for pagina, numero in zip(pdf, numeros):
-            _margens_da_folha(pagina, numero, margem, cabecalho, rodape)
+            _margens_da_folha(pagina, numero, area, layout)
         gv.gravar_por(caminho, lambda temporario: pdf.save(str(temporario)))
     return Path(caminho)
 
-_CSS_DO_PDF = ("body{font-family:serif;font-size:11pt} p,aside,figcaption{display:block;margin:0 0 6pt 0}"
+_CSS_DO_PDF = ("body{margin:0;font-family:serif;font-size:11pt} p,aside,figcaption{display:block;margin:0 0 6pt 0}"
                "aside{font-size:9.5pt} figure{display:block;margin:6pt 0;text-align:center}"
                "h1{font-size:20pt} h2{font-size:15pt} table{border-collapse:collapse}"
                "td,th{border:1px solid #888;padding:4px}")
@@ -252,10 +258,12 @@ def _html_na_folha(elemento: ElementoEditorial, recursos: Mapping[str, bytes], a
     if dados is None or elemento.tipo not in _LARGURAS_NO_PDF:
         return saida
     imagem = fitz.Pixmap(dados)
-    escala = min(1, _LARGURAS_NO_PDF[elemento.tipo] / imagem.width, area.width / imagem.width,
+    pedida = fe.apresentacao_das_props(elemento.propriedades).get("largura_pt")
+    largura = pedida or min(imagem.width, _LARGURAS_NO_PDF[elemento.tipo])
+    escala = min(largura / imagem.width, area.width / imagem.width,
                  0.85 * area.height / imagem.height)
     medida = f"width:{imagem.width * escala:.1f}pt;height:{imagem.height * escala:.1f}pt"
-    return saida.replace("<img ", f"<img style='{medida}' ", 1)
+    return re.sub(r'<img( style="[^"]*")? ', f"<img style='{medida}' ", saida, count=1)
 
 def _escrever_folhas(escritor, folha, area, elementos, recursos) -> int:
     """Uma página do livro em quantas folhas o texto dela pedir; devolve quantas foram. O que
@@ -273,21 +281,23 @@ def _escrever_folhas(escritor, folha, area, elementos, recursos) -> int:
             raise ValueError("um elemento do documento não cabe na folha do PDF")
     return folhas
 
-def _margens_da_folha(pagina, numero: int, margem: float, cabecalho: str, rodape: str) -> None:
-    base = pagina.rect.height - 24
-    pagina.insert_text((pagina.rect.width - 80, base), str(numero), fontsize=9)
-    if cabecalho:
-        pagina.insert_text((margem, 28), cabecalho, fontsize=9)
-    if rodape:
-        pagina.insert_text((margem, base), rodape, fontsize=9)
+def _margens_da_folha(pagina, numero: int, area, layout: LayoutEditorial) -> None:
+    """O cabeçalho, o rodapé e o número no meio das margens de cima e de baixo."""
+    base = (area.y1 + pagina.rect.height) / 2 + 3
+    if layout.numerar:
+        texto = str(numero)
+        largura = fitz.get_text_length(texto, fontsize=9)
+        pagina.insert_text((area.x1 - largura, base), texto, fontsize=9)
+    if layout.cabecalho:
+        pagina.insert_text((area.x0, area.y0 / 2 + 3), layout.cabecalho, fontsize=9)
+    if layout.rodape:
+        pagina.insert_text((area.x0, base), layout.rodape, fontsize=9)
 
-def _configurar_layout(layout, margem, cabecalho, rodape):
-    if layout is None:
-        return margem, cabecalho, rodape
-    margem = layout.margem_esquerda * 20
-    if margem < 0 or margem * 2 >= 595:
-        raise ValueError("margem PDF inválida")
-    return margem, layout.cabecalho, layout.rodape
+def _folha_do_pdf(folha: LayoutEditorial, margem, cabecalho, rodape) -> LayoutEditorial:
+    lados = {} if margem is None else dict.fromkeys(("margem_esquerda", "margem_direita"),
+                                                    margem / PT_POR_CM)
+    textos = {"cabecalho": cabecalho, "rodape": rodape}
+    return replace(folha, **lados, **{k: v for k, v in textos.items() if v is not None})
 
 def validar_exportacao(caminho: str | Path, formato: str) -> list[str]:
     caminho = Path(caminho)
@@ -367,7 +377,7 @@ def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -
     if elemento.tipo == "diagram":
         return _html_diagrama(elemento, recursos)
     if elemento.tipo == "image":
-        return _html_imagem(elemento, recursos.get(elemento.id))
+        return _html_foto(elemento, recursos.get(elemento.id))
     return ""
 
 def _html_estrutura(elemento: ElementoEditorial, classe: str, texto: str, marcador: str) -> str:
@@ -403,11 +413,23 @@ def _html_imagem(elemento: ElementoEditorial, dados: bytes | None) -> str:
         return f"<p>[recurso ausente: {html.escape(str(props.get('resource', '')))}]</p>"
     alt = html.escape(str(props.get("alt", "Imagem")), quote=True)
     encoded = base64.b64encode(dados).decode()
-    return f"<img alt='{alt}' aria-label='{alt}' src='data:image/png;base64,{encoded}' data-element-id='{html.escape(elemento.id)}'>"
+    estilo = fe.estilo_da_imagem(fe.apresentacao_das_props(props))
+    return f"<img{estilo} alt='{alt}' aria-label='{alt}' src='data:image/png;base64,{encoded}' data-element-id='{html.escape(elemento.id)}'>"
+
+def _html_foto(elemento: ElementoEditorial, dados: bytes | None) -> str:
+    """A imagem; com legenda ou alinhamento, dentro de uma figura."""
+    imagem = _html_imagem(elemento, dados)
+    apresentacao = fe.apresentacao_das_props(elemento.propriedades)
+    if not {"legenda", "alinhamento"} & set(apresentacao):
+        return imagem
+    legenda = html.escape(apresentacao.get("legenda", ""))
+    return (f"<figure{fe.estilo_da_figura(apresentacao)}>{imagem}"
+            + (f"<figcaption>{legenda}</figcaption>" if legenda else "") + "</figure>")
 
 def _html_diagrama(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -> str:
     props = elemento.propriedades
     legenda = html.escape(str(props.get("caption") or props.get("alt", "Diagrama")))
     figura = _html_imagem(elemento, recursos[elemento.id]) if elemento.id in recursos else ""
-    return (f"<figure data-element-id='{html.escape(elemento.id)}'>{figura}"
+    estilo = fe.estilo_da_figura(fe.apresentacao_das_props(props))
+    return (f"<figure{estilo} data-element-id='{html.escape(elemento.id)}'>{figura}"
             f"<figcaption>{legenda}</figcaption></figure>")

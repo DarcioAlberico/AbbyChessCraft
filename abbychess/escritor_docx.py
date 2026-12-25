@@ -43,6 +43,7 @@ from abbychess import tabelas as tb
 from abbychess import links_internos
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
+from abbychess import formatacao_editorial as fe
 from abbychess import marcacao
 
 #: A largura do diagrama sem medida de casa e a máxima de qualquer figura, em centímetros.
@@ -193,7 +194,10 @@ def _figura(doc, figura: Figura, alt: str, numero: int) -> None:
     from core.exportar import largura_em_pt
 
     em_pt = largura_em_pt(figura, CORPO_DA_CASA_PT)
-    if em_pt:
+    escolhida = fe.apresentacao_de(figura).get("largura_pt")
+    if escolhida:
+        largura = Pt(escolhida)
+    elif em_pt:
         largura = min(Pt(em_pt), Cm(LARGURA_MAXIMA_DO_RECORTE_CM))
     elif figura.fen:
         largura = Cm(LARGURA_DO_DIAGRAMA_CM)
@@ -203,10 +207,20 @@ def _figura(doc, figura: Figura, alt: str, numero: int) -> None:
                          LARGURA_DO_DIAGRAMA_CM * max(proporcao, 0.5)))
     doc.add_picture(io.BytesIO(epub.png_otimizado(figura.png)), width=largura)
     paragrafo = doc.paragraphs[-1]
-    paragrafo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    lado = fe.apresentacao_de(figura).get("alinhamento", "center")
+    paragrafo.alignment = WD_ALIGN_PARAGRAPH[lado.upper()]
     for propriedades in paragrafo._p.xpath(".//wp:docPr"):
         propriedades.set("descr", epub.limpo(alt))
         propriedades.set("name", f"Diagrama {numero}")
+
+
+def _legenda(doc, figura: Figura, alinhamento) -> None:
+    """A legenda escrita no editor, com o alinhamento da figura."""
+    texto = fe.apresentacao_de(figura).get("legenda")
+    if texto:
+        paragrafo = doc.add_paragraph(epub.limpo(texto))
+        _como_legenda(doc, paragrafo)
+        paragrafo.alignment = alinhamento
 
 
 def _ressalva(doc, figura: Figura, idioma: str) -> bool:
@@ -405,6 +419,7 @@ class _EscritaDoDocx:
         self.comecar_a_pagina(paragrafo)
         if id(bloco) in self.contados.figuras:
             self.marcar(paragrafo, f"dg{self.contados.figuras[id(bloco)]}")
+        _legenda(self.doc, bloco, paragrafo.alignment)
         _ressalva(self.doc, bloco, self.idioma)
         if _link_de_analise(self.doc, bloco, self.analise, self.idioma):
             self.escrito.analises += 1

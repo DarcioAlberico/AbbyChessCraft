@@ -11,14 +11,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterator, Optional, Set, Tuple
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QPageSize, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat
+from PySide6.QtCore import QMarginsF, QSizeF, Qt
+from PySide6.QtGui import (QImage, QPageLayout, QPageSize, QTextBlockFormat, QTextCharFormat, QTextCursor,
+                           QTextDocument, QTextFormat)
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrintPreviewDialog
 
 from abbychess import gravacao as gv
 from abbychess.app import editor_rico as er
 from abbychess.app import pagina_editorial as pe
 from abbychess.app.comandos_editorial import selecao_ou_palavra
+from abbychess.app.folhas_editorial import Folhas
 from abbychess.exportador_editorial import validar_exportacao
 from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial
 
@@ -29,15 +31,15 @@ TIPOS_IMPRESSOS = er.TIPOS_TEXTO | er.TIPOS_OBJETO | {"table"}
 
 # ---------------------------------------------------------------- imprimir
 
+def _primeiro_impresso(documento: DocumentoEditorial, pagina: int) -> Optional[ElementoEditorial]:
+    ini, fim = pe.faixa_da_pagina(documento, pagina)
+    return next((e for e in documento.elements[ini:fim] if e.tipo in TIPOS_IMPRESSOS), None)
+
+
 def inicios_das_paginas(documento: DocumentoEditorial) -> Set[str]:
     """Os ids dos primeiros elementos impressos de cada página, da segunda em diante."""
-    inicios = set()
-    for pagina in range(1, documento.paginas):
-        ini, fim = pe.faixa_da_pagina(documento, pagina)
-        primeiro = next((e for e in documento.elements[ini:fim] if e.tipo in TIPOS_IMPRESSOS), None)
-        if primeiro is not None:
-            inicios.add(primeiro.id)
-    return inicios
+    primeiros = (_primeiro_impresso(documento, pagina) for pagina in range(1, documento.paginas))
+    return {primeiro.id for primeiro in primeiros if primeiro is not None}
 
 
 def _quebrar_antes(doc: QTextDocument, ids: Set[str]) -> None:
@@ -70,47 +72,66 @@ class Impressao:
             inicios = inicios_das_paginas(livro)
         else:
             elementos, inicios = pe.elementos_da_pagina(livro, pagina), set()
-        pe.escrever_pagina(doc, elementos, livro.styles, 1.0, self.area.imagem_do_objeto)
+        pe.escrever_pagina(doc, elementos, livro.styles, 1.0, self.area.imagem_do_objeto,
+                           para_imprimir=True)
         _quebrar_antes(doc, inicios)
         return doc
 
-    def _documento_da_vez(self, livro: bool) -> QTextDocument:
-        return self.documento(None if livro else self.area.pagina_atual)
+    def primeiro_da_pagina(self, pagina: int) -> Optional[ElementoEditorial]:
+        """O primeiro elemento que se imprime da página, ou ``None`` na página vazia."""
+        return _primeiro_impresso(self.area.documento, pagina)
+
+    def folhas(self, livro: bool = True, papel: Optional[QSizeF] = None) -> Folhas:
+        """O livro (ou a página atual) em folhas, com a configuração do documento; ``papel``, em
+        pontos, é o da impressora."""
+        documento = self.area.documento
+        return Folhas(self.documento(None if livro else self.area.pagina_atual), documento.folha,
+                      documento.styles, papel)
+
+    def _impressora(self) -> QPrinter:
+        """Uma impressora em A4, na orientação da folha."""
+        impressora = QPrinter(QPrinter.PrinterMode.HighResolution)
+        deitada = self.area.documento.folha.orientacao == "paisagem"
+        impressora.setPageLayout(QPageLayout(
+            QPageSize(QPageSize.PageSizeId.A4),
+            QPageLayout.Orientation.Landscape if deitada else QPageLayout.Orientation.Portrait, QMarginsF()))
+        return impressora
+
+    def imprimir_em(self, impressora: QPrinter, livro: bool = True) -> bool:
+        """As folhas no papel que a impressora tem; falso se ela não aceitou."""
+        papel = impressora.pageLayout().fullRect(QPageLayout.Unit.Point).size()
+        return self.folhas(livro, papel).escrever_em(impressora)
 
     def imprimir(self, livro: bool = True) -> None:
-        impressora = QPrinter(QPrinter.PrinterMode.HighResolution)
+        impressora = self._impressora()
         dialogo = QPrintDialog(impressora, self.area)
         dialogo.setWindowTitle("Imprimir o livro" if livro else "Imprimir esta página")
         if dialogo.exec() == QPrintDialog.DialogCode.Accepted:
-            self._documento_da_vez(livro).print_(impressora)
-            self.area.estado.setText("Enviado para a impressora")
+            aceito = self.imprimir_em(impressora, livro)
+            self.area.estado.setText("Enviado para a impressora" if aceito
+                                     else "A impressora não aceitou o trabalho")
 
     def visualizar(self, livro: bool = True) -> None:
-        doc = self._documento_da_vez(livro)
-        dialogo = QPrintPreviewDialog(QPrinter(QPrinter.PrinterMode.HighResolution), self.area)
+        dialogo = QPrintPreviewDialog(self._impressora(), self.area)
         dialogo.setWindowTitle("Visualizar impressão")
-        dialogo.paintRequested.connect(doc.print_)
+        dialogo.paintRequested.connect(lambda impressora: self.imprimir_em(impressora, livro))
         dialogo.resize(1000, 900)
         dialogo.exec()
 
     def gravar_pdf(self, caminho: str, livro: bool = True) -> None:
         """O PDF pelo motor da impressão (Dec-ED9). O Qt não diz quando não consegue gravar:
         o PDF é conferido antes de trocar com o de antes, e a falha levanta."""
-        doc = self._documento_da_vez(livro)
-
         def conferir(temporario):
             problemas = validar_exportacao(temporario, "pdf")
             if problemas:
                 raise OSError("o PDF não foi gravado: " + "; ".join(problemas))
-        gv.gravar_por(caminho, lambda temporario: self._escrever_pdf(doc, temporario), conferir)
+        gv.gravar_por(caminho, lambda temporario: self._escrever_pdf(temporario, livro), conferir)
 
-    @staticmethod
-    def _escrever_pdf(doc: QTextDocument, caminho) -> None:
-        impressora = QPrinter(QPrinter.PrinterMode.HighResolution)
+    def _escrever_pdf(self, caminho, livro: bool) -> None:
+        impressora = self._impressora()
         impressora.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
-        impressora.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
         impressora.setOutputFileName(str(caminho))
-        doc.print_(impressora)
+        self.imprimir_em(impressora, livro)
 
 
 # ---------------------------------------------------------------- pincel de formatação

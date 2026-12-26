@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from abbychess import exportar
+from abbychess import gravacao as gv
 from abbychess.importador_editorial import importar_paginas
 from abbychess.modelo_editorial import salvar
 
@@ -40,7 +41,8 @@ class PreparoDaEdicao:
                 self._geracao = None
                 documento, recursos = resultado
                 gravar_recursos(recursos)
-                salvar(documento, caminho, backup=False)
+                if not gv.protegida(caminho):
+                    salvar(documento, caminho, backup=False)
                 mostrar(documento)
             return trabalho, chegou
 

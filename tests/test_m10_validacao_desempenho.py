@@ -1,5 +1,8 @@
 import json
 
+import pytest
+
+from abbychess import gravacao as gv
 from abbychess.modelo_editorial import ElementoEditorial, novo_documento, salvar
 from abbychess.validacao_editorial import (
     METAS_DESEMPENHO_MS,
@@ -43,10 +46,8 @@ def test_gravacao_interrompida_preserva_arquivo_anterior(tmp_path, monkeypatch):
     def interromper(*_args):
         raise OSError("interrupção simulada")
 
-    monkeypatch.setattr("abbychess.modelo_editorial.os.replace", interromper)
-    try:
+    monkeypatch.setattr(gv, "_replace", interromper)
+    with pytest.raises(OSError):
         salvar(documento, caminho, backup=False)
-    except OSError:
-        pass
     assert caminho.read_bytes() == anterior
     json.loads(caminho.read_text(encoding="utf-8"))

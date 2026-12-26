@@ -3,15 +3,14 @@ from __future__ import annotations
 
 import json
 import hashlib
-import os
-import shutil
-import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 from uuid import uuid4
 from copy import deepcopy
+
+from abbychess import gravacao as gv
 
 from abbychess.layout_editorial import LayoutEditorial, folha_gravada
 
@@ -484,7 +483,8 @@ def normalizar_estilos(documento: DocumentoEditorial) -> bool:
 
 
 def salvar(documento: DocumentoEditorial, caminho: str | Path, *, backup: bool = True) -> Path:
-    """Valida e grava atomicamente; o backup usa ``.bak`` e nunca sobrescreve o original."""
+    """Valida e grava atomicamente pelo `gravacao` (recusa em projeto só para leitura e tenta de
+    novo com o arquivo preso); o backup ``.bak`` é a versão anterior."""
     documento.modified_at = _agora()
     problemas = validar_documento(documento)
     if problemas:
@@ -492,21 +492,10 @@ def salvar(documento: DocumentoEditorial, caminho: str | Path, *, backup: bool =
     dados = documento.to_dict()
     DocumentoEditorial.from_dict(dados)
     destino = Path(caminho)
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    (destino.parent / "recursos").mkdir(exist_ok=True)
     if backup and destino.exists():
-        shutil.copy2(destino, destino.with_suffix(destino.suffix + ".bak"))
-    fd, temporario = tempfile.mkstemp(prefix=destino.name + ".", suffix=".tmp", dir=destino.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as arquivo:
-            json.dump(dados, arquivo, ensure_ascii=False, indent=2, sort_keys=True)
-            arquivo.write("\n")
-            arquivo.flush()
-            os.fsync(arquivo.fileno())
-        os.replace(temporario, destino)
-    finally:
-        if os.path.exists(temporario):
-            os.unlink(temporario)
+        gv.gravar_bytes(destino.with_suffix(destino.suffix + ".bak"), destino.read_bytes())
+    gv.gravar_texto(destino, json.dumps(dados, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    (destino.parent / "recursos").mkdir(exist_ok=True)
     return destino
 
 def abrir(caminho: str | Path) -> DocumentoEditorial:

@@ -20,6 +20,7 @@ from abbychess.modelo_editorial import (LINHAS_CORRIDAS, LINHAS_IMPRESSAS, abrir
 from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_pagina,
                                             importar_paginas)
 from abbychess import exportador_editorial as ee
+from abbychess import gravacao as gv
 from abbychess import exportar
 from abbychess.app.preparo_da_edicao import PreparoDaEdicao
 from abbychess.pagina_mudada import revisao_da_leitura
@@ -86,7 +87,7 @@ class EdicaoTextoNaJanela:
                     documento = self._atualizar_documento_antigo(documento, project_id, caminho)
             else:
                 documento = novo_documento(project_id)
-        except ValueError as erro:
+        except (OSError, ValueError) as erro:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, "Edição de Texto", str(erro))
             return
@@ -124,11 +125,13 @@ class EdicaoTextoNaJanela:
         destino = self._pasta_de_recursos()
         if destino is None or not recursos:
             return
-        destino.mkdir(parents=True, exist_ok=True)
+        if gv.protegida(destino):
+            _so_na_memoria(self, destino).update(recursos)
+            return
         for nome, dados in recursos.items():
             arquivo = destino / nome
             if not arquivo.is_file() or arquivo.read_bytes() != dados:
-                arquivo.write_bytes(dados)
+                gv.gravar_bytes(arquivo, dados)
 
     def _importar_livro(self, project_id: str, linhas: str):
         paginas = exportar.paginas_do_projeto(self.projeto, self.fonte,
@@ -152,7 +155,8 @@ class EdicaoTextoNaJanela:
             if resposta != QMessageBox.StandardButton.Yes:
                 return documento
         novo = self._importar_livro(project_id, documento.linhas)
-        salvar(novo, caminho, backup=True)
+        if not gv.protegida(caminho):
+            salvar(novo, caminho, backup=True)
         return novo
 
     def _reimportar_editorial(self, pagina):
@@ -204,6 +208,9 @@ class EdicaoTextoNaJanela:
         pasta = self._pasta_de_recursos()
         if pasta is None or Path(nome).name != nome:
             return None
+        na_memoria = _so_na_memoria(self, pasta).get(nome)
+        if na_memoria is not None:
+            return na_memoria
         arquivo = pasta / nome
         return arquivo.read_bytes() if arquivo.is_file() else None
 
@@ -258,6 +265,7 @@ class EdicaoTextoNaJanela:
         recursos = {}
         if self._pasta_de_recursos() is not None:
             recursos = ee.carregar_recursos(self._pasta_de_recursos(), documento)
+            recursos.update(_so_na_memoria(self, self._pasta_de_recursos()))
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             if formato == "docx":
@@ -304,6 +312,15 @@ def _esquecer_a_janela(principal, janela, *_):
     """A janela da edição foi destruída; se já há outra aberta, é ela que vale."""
     if getattr(principal, "_janela_edicao_texto", None) is janela:
         principal._janela_edicao_texto = None
+
+
+def _so_na_memoria(principal, pasta: Path) -> dict:
+    """Os recursos de um projeto só para leitura, que não vão ao disco: por pasta, para os de
+    um livro não aparecerem em outro."""
+    todos = getattr(principal, "recursos_so_na_memoria", None)
+    if todos is None:
+        todos = principal.recursos_so_na_memoria = {}
+    return todos.setdefault(pasta, {})
 
 
 def _caminho_da_edicao(projeto):

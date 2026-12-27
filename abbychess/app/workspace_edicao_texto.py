@@ -852,6 +852,9 @@ class WorkspaceEdicaoTexto(QWidget):
 class JanelaEdicaoTexto(QMainWindow):
     """A janela do modo editorial: os menus (com as ações do workspace) e a área."""
 
+    #: Fechou de vez (salva, descartada ou sem alteração).
+    fechada = Signal()
+
     def __init__(self, documento: DocumentoEditorial, parent=None, renderizar_pagina=None,
                  carregar_recurso=None):
         super().__init__(parent)
@@ -877,6 +880,7 @@ class JanelaEdicaoTexto(QMainWindow):
         if self.workspace.sujo and not self._pode_fechar():
             evento.ignore()
             return
+        self.fechada.emit()
         super().closeEvent(evento)
 
     def _pode_fechar(self) -> bool:

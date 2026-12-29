@@ -1,0 +1,331 @@
+{
+ "o_que": "KC5, treino prévio dos sete candidatos (antes da quarentena da KC4), RTX 5060",
+ "data": "2026-12-17",
+ "pacote": {
+  "sha256_do_manifesto": "f8e51b2b312ecfc6c59d6026d02007f822dde8e93c6715b3303ff8c73207f0c3",
+  "sha256_da_particao": "3eb8c2dde0e4efd75c062ec0a1ea81e820ac114eb88425c9bda5aca934466a50",
+  "classes_sha256": "5efd4d722cafeae1196347f7b4eb3b6541e51dc5cfb1ac2c635d666db4e8cf95",
+  "num_classes": 237,
+  "recortes": 205235
+ },
+ "votantes": {
+  "v1": {
+   "arquitetura": "simple_cnn",
+   "receita": "r32e",
+   "perda": {
+    "nome": "entropia"
+   },
+   "aumento": "core",
+   "saco": null,
+   "treino": 174853,
+   "validacao": 30382,
+   "melhor_epoca": 9,
+   "epocas_rodadas": 14,
+   "segundos": 225.3,
+   "acerto": 0.993549,
+   "macro_f1": 0.887783,
+   "macro_revocacao": 0.904923,
+   "macro_revocacao_raras": 0.761905,
+   "paridade": {
+    "n": 10000,
+    "logit_max_diferenca": 6.103515625e-05,
+    "top1_trocadas_com_margem": 0,
+    "empates": 0,
+    "ok": true
+   },
+   "custo": {
+    "mmacs_por_glifo": 10.317,
+    "lote_256_1t_s": 0.0436,
+    "pagina_2500_1t_s": 0.4127,
+    "pagina_2500_em_lotes_de_256_1t_s": 0.437,
+    "bytes_privados_da_sessao_1t": 696451072,
+    "lote_256_4t_s": 0.0222,
+    "pagina_2500_4t_s": 0.1791,
+    "pagina_2500_em_lotes_de_256_4t_s": 0.183,
+    "bytes_privados_da_sessao_4t": 698331136
+   }
+  },
+  "v1_rot3": {
+   "arquitetura": "simple_cnn",
+   "receita": "r32e",
+   "perda": {
+    "nome": "entropia"
+   },
+   "aumento": {
+    "base": "core",
+    "rotacao": 3
+   },
+   "saco": null,
+   "treino": 174853,
+   "validacao": 30382,
+   "melhor_epoca": 15,
+   "epocas_rodadas": 20,
+   "segundos": 283.6,
+   "acerto": 0.994964,
+   "macro_f1": 0.892013,
+   "macro_revocacao": 0.904293,
+   "macro_revocacao_raras": 0.777778,
+   "paridade": {
+    "n": 10000,
+    "logit_max_diferenca": 6.103515625e-05,
+    "top1_trocadas_com_margem": 0,
+    "empates": 0,
+    "ok": true
+   },
+   "custo": {
+    "mmacs_por_glifo": 10.317,
+    "lote_256_1t_s": 0.0428,
+    "pagina_2500_1t_s": 0.4099,
+    "pagina_2500_em_lotes_de_256_1t_s": 0.4059,
+    "bytes_privados_da_sessao_1t": 696152064,
+    "lote_256_4t_s": 0.0224,
+    "pagina_2500_4t_s": 0.1947,
+    "pagina_2500_em_lotes_de_256_4t_s": 0.2079,
+    "bytes_privados_da_sessao_4t": 697790464
+   }
+  },
+  "v2": {
+   "arquitetura": "resnet_pequena",
+   "receita": "r32e",
+   "perda": {
+    "nome": "entropia",
+    "suavizacao": 0.1
+   },
+   "aumento": {
+    "base": "core",
+    "rotacao": 3,
+    "protegidos": true
+   },
+   "saco": {
+    "fracao": 0.8,
+    "minimo_de_recortes": 50,
+    "minimo_de_grupos": 5,
+    "recortes": 120340,
+    "de": 174853
+   },
+   "treino": 120340,
+   "validacao": 30382,
+   "melhor_epoca": 23,
+   "epocas_rodadas": 30,
+   "segundos": 318.7,
+   "acerto": 0.993911,
+   "macro_f1": 0.887355,
+   "macro_revocacao": 0.895976,
+   "macro_revocacao_raras": 0.803922,
+   "paridade": {
+    "n": 10000,
+    "logit_max_diferenca": 1.9073486328125e-05,
+    "top1_trocadas_com_margem": 0,
+    "empates": 0,
+    "ok": true
+   },
+   "custo": {
+    "mmacs_por_glifo": 6.881,
+    "lote_256_1t_s": 0.0324,
+    "pagina_2500_1t_s": 0.3012,
+    "pagina_2500_em_lotes_de_256_1t_s": 0.2972,
+    "bytes_privados_da_sessao_1t": 629383168,
+    "lote_256_4t_s": 0.015,
+    "pagina_2500_4t_s": 0.15,
+    "pagina_2500_em_lotes_de_256_4t_s": 0.1434,
+    "bytes_privados_da_sessao_4t": 630738944
+   }
+  },
+  "v3": {
+   "arquitetura": "mobilenet_binaria",
+   "receita": "r32b",
+   "perda": {
+    "nome": "focal",
+    "gama": 2.0
+   },
+   "aumento": {
+    "base": "core",
+    "rotacao": 8,
+    "protegidos": true,
+    "sauvola_k": [
+     0.1,
+     0.35
+    ]
+   },
+   "saco": {
+    "fracao": 0.8,
+    "minimo_de_recortes": 50,
+    "minimo_de_grupos": 5,
+    "recortes": 129386,
+    "de": 174853
+   },
+   "treino": 129386,
+   "validacao": 30382,
+   "melhor_epoca": 30,
+   "epocas_rodadas": 30,
+   "segundos": 734.4,
+   "acerto": 0.994108,
+   "macro_f1": 0.884974,
+   "macro_revocacao": 0.895302,
+   "macro_revocacao_raras": 0.822222,
+   "paridade": {
+    "n": 10000,
+    "logit_max_diferenca": 2.6702880859375e-05,
+    "top1_trocadas_com_margem": 0,
+    "empates": 0,
+    "ok": true
+   },
+   "custo": {
+    "mmacs_por_glifo": 8.692,
+    "lote_256_1t_s": 0.0669,
+    "pagina_2500_1t_s": 0.6964,
+    "pagina_2500_em_lotes_de_256_1t_s": 0.7289,
+    "bytes_privados_da_sessao_1t": 1113092096,
+    "lote_256_4t_s": 0.0358,
+    "pagina_2500_4t_s": 0.4352,
+    "pagina_2500_em_lotes_de_256_4t_s": 0.3498,
+    "bytes_privados_da_sessao_4t": 1115090944
+   }
+  },
+  "v4": {
+   "arquitetura": "vit_pequeno",
+   "receita": "r32e",
+   "perda": {
+    "nome": "entropia",
+    "suavizacao": 0.1
+   },
+   "aumento": {
+    "base": "documento",
+    "protegidos": true
+   },
+   "saco": {
+    "fracao": 0.8,
+    "minimo_de_recortes": 50,
+    "minimo_de_grupos": 5,
+    "recortes": 147171,
+    "de": 174853
+   },
+   "treino": 147171,
+   "validacao": 30382,
+   "melhor_epoca": 53,
+   "epocas_rodadas": 60,
+   "segundos": 1120.7,
+   "acerto": 0.99401,
+   "macro_f1": 0.878527,
+   "macro_revocacao": 0.890661,
+   "macro_revocacao_raras": 0.690476,
+   "paridade": {
+    "n": 10000,
+    "logit_max_diferenca": 4.291534423828125e-06,
+    "top1_trocadas_com_margem": 0,
+    "empates": 0,
+    "ok": true
+   },
+   "custo": {
+    "mmacs_por_glifo": 6.352,
+    "lote_256_1t_s": 0.101,
+    "pagina_2500_1t_s": 1.0219,
+    "pagina_2500_em_lotes_de_256_1t_s": 0.9471,
+    "bytes_privados_da_sessao_1t": 2218487808,
+    "lote_256_4t_s": 0.0553,
+    "pagina_2500_4t_s": 0.6827,
+    "pagina_2500_em_lotes_de_256_4t_s": 0.5064,
+    "bytes_privados_da_sessao_4t": 2219823104
+   }
+  },
+  "v5": {
+   "arquitetura": "imersao_arcface",
+   "receita": "r32e",
+   "perda": {
+    "nome": "arcface",
+    "margem": 0.3,
+    "escala": 30.0,
+    "minimo": 10
+   },
+   "aumento": {
+    "base": "core",
+    "rotacao": 8,
+    "protegidos": true
+   },
+   "saco": {
+    "fracao": 0.8,
+    "minimo_de_recortes": 50,
+    "minimo_de_grupos": 5,
+    "recortes": 125660,
+    "de": 174853
+   },
+   "treino": 125660,
+   "validacao": 30382,
+   "melhor_epoca": 19,
+   "epocas_rodadas": 29,
+   "segundos": 282.1,
+   "acerto": 0.991541,
+   "macro_f1": 0.857372,
+   "macro_revocacao": 0.872546,
+   "macro_revocacao_raras": 0.607248,
+   "paridade": {
+    "n": 10000,
+    "logit_max_diferenca": 2.5331974029541016e-07,
+    "top1_trocadas_com_margem": 0,
+    "empates": 25,
+    "ok": true
+   },
+   "custo": {
+    "mmacs_por_glifo": 8.304,
+    "lote_256_1t_s": 0.0375,
+    "pagina_2500_1t_s": 0.3463,
+    "pagina_2500_em_lotes_de_256_1t_s": 0.344,
+    "bytes_privados_da_sessao_1t": 696295424,
+    "lote_256_4t_s": 0.0188,
+    "pagina_2500_4t_s": 0.1548,
+    "pagina_2500_em_lotes_de_256_4t_s": 0.1526,
+    "bytes_privados_da_sessao_4t": 698212352
+   }
+  },
+  "v6": {
+   "arquitetura": "hog_linear",
+   "receita": "r32b",
+   "perda": {
+    "nome": "entropia"
+   },
+   "aumento": {
+    "base": "core",
+    "rotacao": 5,
+    "protegidos": true,
+    "sauvola_k": [
+     0.15,
+     0.3
+    ]
+   },
+   "saco": {
+    "fracao": 0.8,
+    "minimo_de_recortes": 50,
+    "minimo_de_grupos": 5,
+    "recortes": 129079,
+    "de": 174853
+   },
+   "treino": 129079,
+   "validacao": 30382,
+   "melhor_epoca": 27,
+   "epocas_rodadas": 30,
+   "segundos": 84.5,
+   "acerto": 0.983378,
+   "macro_f1": 0.817264,
+   "macro_revocacao": 0.839186,
+   "macro_revocacao_raras": 0.724833,
+   "paridade": {
+    "n": 10000,
+    "logit_max_diferenca": 3.0517578125e-05,
+    "top1_trocadas_com_margem": 0,
+    "empates": 0,
+    "ok": true
+   },
+   "custo": {
+    "mmacs_por_glifo": 0.077,
+    "lote_256_1t_s": 0.0111,
+    "pagina_2500_1t_s": 0.1252,
+    "pagina_2500_em_lotes_de_256_1t_s": 0.105,
+    "bytes_privados_da_sessao_1t": 1181511680,
+    "lote_256_4t_s": 0.0075,
+    "pagina_2500_4t_s": 0.1097,
+    "pagina_2500_em_lotes_de_256_4t_s": 0.075,
+    "bytes_privados_da_sessao_4t": 1182707712
+   }
+  }
+ }
+}

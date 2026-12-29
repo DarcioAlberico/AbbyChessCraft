@@ -1,0 +1,15 @@
+# V4 (SPEC-ocr-comite, KV-1): ViT d = 48, 4 camadas, 3 cabeças, retalho 4, contraste esticado
+# dentro da rede. Aumento forte de documento (borrão, tinta desbotada); paciência 15 (KT-2).
+votante: v4
+arquitetura: vit_pequeno
+receita: r32e
+aumento: {base: documento, protegidos: true}
+perda: {nome: entropia, suavizacao: 0.1}
+otimizador: {nome: adamw, lr: 0.001, decaimento: 0.05}
+agenda: {nome: cosseno}
+lote: 128
+epocas: 60
+paciencia: 15
+amostragem: {modo: teto_piso, teto: 4000, piso: 300}
+saco: {fracao: 0.8, minimo_de_recortes: 50, minimo_de_grupos: 5}
+semente: 4

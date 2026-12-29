@@ -7,7 +7,7 @@ Roda no ambiente de treino (`.venv-treino`, torch com CUDA):
         [--forcar] [--sem-trava]
 
 **O que a configuração diz** (`configs/<votante>.yaml`): arquitetura (`redes.py`), receita,
-aumento, perda, otimizador, agenda, lote, épocas, paciência, amostragem e semente.
+aumento, perda, otimizador, agenda, lote, épocas, paciência, amostragem, saco e semente.
 
 **Como treina.**
 - **Os dados na VRAM:** a receita inteira (`uint8`, 0,2 GB para 200 mil recortes) e os rótulos
@@ -21,6 +21,18 @@ aumento, perda, otimizador, agenda, lote, épocas, paciência, amostragem e seme
   ruído σ = 15, escala de 0,8 a 1,2, erosão ou dilatação 2×2, brilho de ±30). Difere em duas
   coisas, declaradas no cartão: a rotação, o deslocamento e a escala viram uma transformação só
   (o core reamostra a cada passo), e tudo é `float`, sem arredondar a `uint8` entre os passos.
+- **O aumento declarado por votante** (KV-1): `aumento` é um nome (`core`, `nenhum`) ou um
+  dicionário com `base` e o que muda nela (`rotacao`, `deslocamento`, `escala`, `ruido`,
+  `brilho`, `morfologia`, `borrao`, `desbotar` e as probabilidades `p_*`). Com `protegidos`,
+  as classes `. , ' · ° - — _` não mudam de escala nem de altura (CA-KV1.3). Com `sauvola_k`
+  (o V3), o treino parte do `r32e`, aumenta no cinza e binariza por Sauvola com o `k` sorteado
+  por recorte; a validação usa a receita da configuração, como o app.
+- **A perda:** `entropia` (com `suavizacao`), `focal` (`gama`) ou `arcface` (`margem`;
+  classes com menos de `minimo` recortes de treino ficam sem cabeça própria: o k-NN as cobre).
+- **O saco** (bagging estratificado, KV-1): `saco: {fracao, minimo_de_recortes,
+  minimo_de_grupos}` treina em `fracao` dos grupos de estilo do treino, sorteados pela semente;
+  classes com menos de `minimo_de_recortes` recortes ou de `minimo_de_grupos` grupos entram
+  inteiras. O que o saco deixa de fora não conta como classe vista.
 - **Precisão mista** no GPU; **parada antecipada** pela macro-F1 da validação interna (paciência
   da configuração); o modelo gravado é o da melhor época.
 - **Retomada:** o ponto (pesos, otimizador, agenda, histórico e os estados dos geradores) é
@@ -140,8 +152,38 @@ def sortear_epoca(rotulos: np.ndarray, amostragem: dict, gerador: np.random.Gene
 # O aumento no dispositivo
 # ----------------------------------------------------------------------
 
-def aumentar_core(x: torch.Tensor, gerador: torch.Generator) -> torch.Tensor:
-    """`apply_random_augmentation` do core em lote. `x`: (N, 1, 32, 32) em [0, 1], fundo 1."""
+BASE_CORE = {"sem_aumento": FRACAO_SEM_AUMENTO, "rotacao": 15.0, "p_rotacao": 0.7,
+             "deslocamento": 3, "p_deslocamento": 0.6, "escala": (0.8, 1.2), "p_escala": 0.5,
+             "ruido": 15.0, "p_ruido": 0.5, "morfologia": 0.4, "brilho": 30, "p_brilho": 0.5,
+             "borrao": 0.0, "desbotar": 0.0}
+# Documento: giro pequeno, borrão, tinta desbotada e ruído, para o V4.
+BASE_DOCUMENTO = {**BASE_CORE, "rotacao": 5.0, "p_rotacao": 0.5, "deslocamento": 2,
+                  "escala": (0.85, 1.15), "ruido": 20.0, "borrao": 0.3, "desbotar": 0.3}
+BASES_DE_AUMENTO = {"core": BASE_CORE, "documento": BASE_DOCUMENTO}
+PROTEGIDOS = frozenset(".,'·°-—_")
+
+
+def parametros_do_aumento(aumento) -> Optional[dict]:
+    """O nome ou o dicionário da configuração vira os parâmetros (None: sem aumento)."""
+    if aumento == "nenhum":
+        return None
+    if isinstance(aumento, str):
+        if aumento not in BASES_DE_AUMENTO:
+            raise ValueError(f"aumento desconhecido: {aumento!r}")
+        return dict(BASES_DE_AUMENTO[aumento])
+    base = aumento.get("base", "core")
+    if base not in BASES_DE_AUMENTO:
+        raise ValueError(f"aumento desconhecido: {base!r}")
+    desconhecidos = set(aumento) - set(BASE_CORE) - {"base", "protegidos", "sauvola_k"}
+    if desconhecidos:
+        raise ValueError(f"aumento com chaves desconhecidas: {sorted(desconhecidos)}")
+    return {**BASES_DE_AUMENTO[base], **{k: v for k, v in aumento.items() if k != "base"}}
+
+
+def aumentar(x: torch.Tensor, gerador: torch.Generator, p: dict,
+             fixos: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """O aumento em lote. `x`: (N, 1, 32, 32) em [0, 1], fundo 1. `fixos`: os recortes que não
+    mudam de escala nem de altura (a pontuação, CA-KV1.3)."""
     n, dispositivo = x.shape[0], x.device
 
     def sorte(p_de_aplicar: float) -> torch.Tensor:
@@ -150,12 +192,17 @@ def aumentar_core(x: torch.Tensor, gerador: torch.Generator) -> torch.Tensor:
     def uniforme(a: float, b: float) -> torch.Tensor:
         return a + (b - a) * torch.rand(n, generator=gerador, device=dispositivo)
 
-    mexe = ~(torch.rand(n, generator=gerador, device=dispositivo) < FRACAO_SEM_AUMENTO)
-    angulo = torch.where(sorte(0.7) & mexe, uniforme(-15.0, 15.0), torch.zeros(n, device=dispositivo))
-    desloca = sorte(0.6) & mexe
-    dx = torch.where(desloca, torch.randint(-3, 4, (n,), generator=gerador, device=dispositivo).float(), 0.0)
-    dy = torch.where(desloca, torch.randint(-3, 4, (n,), generator=gerador, device=dispositivo).float(), 0.0)
-    escala = torch.where(sorte(0.5) & mexe, uniforme(0.8, 1.2), torch.ones(n, device=dispositivo))
+    zeros = torch.zeros(n, device=dispositivo)
+    mexe = ~(torch.rand(n, generator=gerador, device=dispositivo) < p["sem_aumento"])
+    angulo = torch.where(sorte(p["p_rotacao"]) & mexe, uniforme(-p["rotacao"], p["rotacao"]), zeros)
+    desloca = sorte(p["p_deslocamento"]) & mexe
+    d = int(p["deslocamento"])
+    dx = torch.where(desloca, torch.randint(-d, d + 1, (n,), generator=gerador, device=dispositivo).float(), 0.0)
+    dy = torch.where(desloca, torch.randint(-d, d + 1, (n,), generator=gerador, device=dispositivo).float(), 0.0)
+    escala = torch.where(sorte(p["p_escala"]) & mexe, uniforme(*p["escala"]), torch.ones(n, device=dispositivo))
+    if fixos is not None:
+        escala = torch.where(fixos, torch.ones_like(escala), escala)
+        dy = torch.where(fixos, torch.zeros_like(dy), dy)
     # A ida no espaço centrado: rotação, depois deslocamento, depois escala pelo centro (a ordem
     # do core). O grid_sample quer a volta (saída -> entrada), em coordenadas normalizadas.
     rad = angulo * math.pi / 180.0
@@ -172,22 +219,46 @@ def aumentar_core(x: torch.Tensor, gerador: torch.Generator) -> torch.Tensor:
                                  align_corners=False)
     geometria = ((angulo != 0) | desloca | (escala != 1)).view(n, 1, 1, 1)
     y = torch.where(geometria, movido, x)
-    ruido = (sorte(0.5) & mexe).view(n, 1, 1, 1)
-    y = torch.where(ruido, y + torch.randn(y.shape, generator=gerador, device=dispositivo) * (15 / 255), y)
+    if p["borrao"]:
+        borrado = F.avg_pool2d(F.pad(y, (1, 1, 1, 1), mode="replicate"), 3, 1)
+        y = torch.where((sorte(p["borrao"]) & mexe).view(n, 1, 1, 1), borrado, y)
+    if p["desbotar"]:
+        fator = torch.where(sorte(p["desbotar"]) & mexe, uniforme(0.5, 0.9), torch.ones(n, device=dispositivo))
+        y = 1.0 - (1.0 - y) * fator.view(n, 1, 1, 1)
+    ruido = (sorte(p["p_ruido"]) & mexe).view(n, 1, 1, 1)
+    y = torch.where(ruido, y + torch.randn(y.shape, generator=gerador, device=dispositivo) * (p["ruido"] / 255), y)
     y = y.clamp(0.0, 1.0)
-    morfologia = (sorte(0.4) & mexe).view(n, 1, 1, 1)
+    morfologia = (sorte(p["morfologia"]) & mexe).view(n, 1, 1, 1)
     erode = (torch.rand(n, generator=gerador, device=dispositivo) > 0.5).view(n, 1, 1, 1)
     acolchoado = F.pad(y, (1, 0, 1, 0), mode="replicate")
     minimo = -F.max_pool2d(-acolchoado, 2, 1)
     maximo = F.max_pool2d(acolchoado, 2, 1)
     y = torch.where(morfologia, torch.where(erode, minimo, maximo), y)
-    brilho = torch.where(sorte(0.5) & mexe,
-                         torch.randint(-30, 31, (n,), generator=gerador, device=dispositivo).float() / 255,
+    b = int(p["brilho"])
+    brilho = torch.where(sorte(p["p_brilho"]) & mexe,
+                         torch.randint(-b, b + 1, (n,), generator=gerador, device=dispositivo).float() / 255,
                          0.0).view(n, 1, 1, 1)
     return (y + brilho).clamp(0.0, 1.0)
 
 
-AUMENTOS = {"core": aumentar_core, "nenhum": lambda x, _g: x}
+def aumentar_core(x: torch.Tensor, gerador: torch.Generator) -> torch.Tensor:
+    """`apply_random_augmentation` do core em lote (o aumento do V1)."""
+    return aumentar(x, gerador, BASE_CORE)
+
+
+def sauvola_em_lote(x: torch.Tensor, k: torch.Tensor, janela: int = 15, r: float = 128.0) -> torch.Tensor:
+    """A Sauvola de `entrada.sauvola` em lote, com um `k` por recorte (`x` em [0, 1]; a borda
+    espelhada sem repetir a beira, que difere do OpenCV só na moldura de 7 pixels)."""
+    f = x * 255.0
+    meio = janela // 2
+    acolchoado = F.pad(f, (meio, meio, meio, meio), mode="reflect")
+    media = F.avg_pool2d(acolchoado, janela, 1)
+    quadrado = F.avg_pool2d(acolchoado * acolchoado, janela, 1)
+    desvio = torch.sqrt(torch.clamp(quadrado - media * media, min=0.0))
+    limiar = media * (1.0 + k.view(-1, 1, 1, 1) * (desvio / r - 1.0))
+    return (f > limiar).float()
+
+
 
 
 # ----------------------------------------------------------------------
@@ -292,11 +363,63 @@ def _agenda(config: dict, otimizador):
     raise ValueError(f"agenda desconhecida: {a['nome']!r}")
 
 
-def _perda(config: dict):
+def perda_focal(logits: torch.Tensor, alvo: torch.Tensor, gama: float) -> torch.Tensor:
+    log_p = F.log_softmax(logits.float(), dim=1).gather(1, alvo[:, None]).squeeze(1)
+    return (-((1.0 - log_p.exp()) ** gama) * log_p).mean()
+
+
+def perda_arcface(logits: torch.Tensor, alvo: torch.Tensor, margem: float, escala: float,
+                  sem_cabeca: torch.Tensor) -> torch.Tensor:
+    """ArcFace sobre `escala·cos(θ)`: o alvo ganha a margem no ângulo, `cos(θ + m)` (com a volta
+    linear depois de π − m). Os recortes das classes `sem_cabeca` não entram na perda."""
+    cos = (logits.float() / escala).clamp(-1 + 1e-7, 1 - 1e-7)
+    alvo_cos = cos.gather(1, alvo[:, None])
+    seno = torch.sqrt(1.0 - alvo_cos * alvo_cos)
+    com_margem = alvo_cos * math.cos(margem) - seno * math.sin(margem)
+    com_margem = torch.where(alvo_cos > math.cos(math.pi - margem), com_margem,
+                             alvo_cos - math.sin(math.pi - margem) * margem)
+    ajustado = cos.scatter(1, alvo[:, None], com_margem) * escala
+    alvo = torch.where(sem_cabeca[alvo], torch.full_like(alvo, -100), alvo)
+    if bool((alvo == -100).all()):
+        return ajustado.sum() * 0.0
+    return F.cross_entropy(ajustado, alvo, ignore_index=-100)
+
+
+def _perda(config: dict, contagem_treino: Optional[np.ndarray] = None, dispositivo: str = "cpu"):
     p = config["perda"]
     if p["nome"] == "entropia":
         return torch.nn.CrossEntropyLoss(label_smoothing=p.get("suavizacao", 0.0))
+    if p["nome"] == "focal":
+        gama = float(p.get("gama", 2.0))
+        return lambda logits, alvo: perda_focal(logits, alvo, gama)
+    if p["nome"] == "arcface":
+        contagem = np.zeros(1) if contagem_treino is None else np.asarray(contagem_treino)
+        sem_cabeca = torch.from_numpy(contagem < int(p.get("minimo", 10))).to(dispositivo)
+        margem, escala = float(p.get("margem", 0.3)), float(p.get("escala", 30.0))
+        return lambda logits, alvo: perda_arcface(logits, alvo, margem, escala, sem_cabeca)
     raise ValueError(f"perda desconhecida: {p['nome']!r}")
+
+
+def escolher_saco(i_treino: np.ndarray, rotulos: np.ndarray, grupo: np.ndarray, saco: dict,
+                  semente: int) -> np.ndarray:
+    """KV-1: os índices do treino no saco do votante (ver o cabeçalho)."""
+    r, g = rotulos[i_treino], grupo[i_treino]
+    grupos = np.unique(g)
+    gerador = np.random.default_rng([semente, 7919])
+    escolhidos = gerador.choice(grupos, int(round(float(saco.get("fracao", 0.8)) * len(grupos))),
+                                replace=False)
+    dentro = np.isin(g, escolhidos)
+    n = np.bincount(r)
+    pares = np.unique(np.stack([r, g], 1), axis=0)
+    grupos_por_classe = np.bincount(pares[:, 0], minlength=len(n))
+    inteiras = (n < int(saco.get("minimo_de_recortes", 50))) | \
+               (grupos_por_classe < int(saco.get("minimo_de_grupos", 5)))
+    return i_treino[dentro | inteiras[r]]
+
+
+def classes_protegidas(pacote: dict, num_classes: int) -> np.ndarray:
+    idx = pacote.get("idx_to_char") or {}
+    return np.array([idx.get(str(i), idx.get(i)) in PROTEGIDOS for i in range(num_classes)])
 
 
 def treinar(config: dict, pacote: dict, saida: Path, dispositivo: str = "cuda",
@@ -316,15 +439,27 @@ def treinar(config: dict, pacote: dict, saida: Path, dispositivo: str = "cuda",
     gerador_t = torch.Generator(device=dispositivo).manual_seed(semente)
 
     num_classes = int(pacote["num_classes"])
-    receita = np.asarray(pacote[config["receita"]])
     rotulos = np.asarray(pacote["rotulos"], dtype=np.int64)
     parte = np.asarray(pacote["parte"])
     i_treino, i_validacao = np.flatnonzero(parte == 0), np.flatnonzero(parte == 1)
-    x = torch.from_numpy(np.ascontiguousarray(receita)).to(dispositivo)
-    y = torch.from_numpy(rotulos).to(dispositivo)
-    x_treino, y_treino = x[torch.from_numpy(i_treino).to(dispositivo)], y[torch.from_numpy(i_treino).to(dispositivo)]
-    x_val = x[torch.from_numpy(i_validacao).to(dispositivo)]
-    del x, y
+    saco = None
+    if config.get("saco"):
+        todos = len(i_treino)
+        i_treino = escolher_saco(i_treino, rotulos, np.asarray(pacote["grupo"]), config["saco"], semente)
+        saco = {**config["saco"], "recortes": int(len(i_treino)), "de": int(todos)}
+    p_aumento = parametros_do_aumento(config["aumento"])
+    sauvola_k = p_aumento.get("sauvola_k") if p_aumento else None
+    fonte = "r32e" if sauvola_k else config["receita"]
+
+    def no_dispositivo(nome: str, indices: np.ndarray) -> torch.Tensor:
+        return torch.from_numpy(np.ascontiguousarray(np.asarray(pacote[nome])[indices])).to(dispositivo)
+
+    x_treino = no_dispositivo(fonte, i_treino)
+    x_val = no_dispositivo(config["receita"], i_validacao)
+    y_treino = torch.from_numpy(rotulos[i_treino]).to(dispositivo)
+    protegidas = None
+    if p_aumento and p_aumento.get("protegidos"):
+        protegidas = torch.from_numpy(classes_protegidas(pacote, num_classes)).to(dispositivo)
     rotulos_treino = rotulos[i_treino]
     contagem_treino = np.bincount(rotulos_treino, minlength=num_classes)
     raras = [int(c) for c in np.flatnonzero((contagem_treino > 0) & (contagem_treino < RARA))]
@@ -332,8 +467,18 @@ def treinar(config: dict, pacote: dict, saida: Path, dispositivo: str = "cuda",
     modelo = redes.criar(config["arquitetura"], num_classes).to(dispositivo)
     otimizador = _otimizador(config, modelo.parameters())
     agenda = _agenda(config, otimizador)
-    criterio = _perda(config)
-    aumento = AUMENTOS[config["aumento"]]
+    criterio = _perda(config, contagem_treino, dispositivo)
+
+    def aumento(entrada: torch.Tensor, alvo: torch.Tensor) -> torch.Tensor:
+        if p_aumento is None:
+            return entrada
+        fixos = protegidas[alvo] if protegidas is not None else None
+        saida = aumentar(entrada, gerador_t, p_aumento, fixos)
+        if sauvola_k:
+            k = sauvola_k[0] + (sauvola_k[1] - sauvola_k[0]) * torch.rand(
+                len(saida), generator=gerador_t, device=saida.device)
+            saida = sauvola_em_lote(saida, k)
+        return saida
     mista = dispositivo.startswith("cuda")
     escalador = torch.amp.GradScaler("cuda", enabled=mista)
 
@@ -366,7 +511,7 @@ def treinar(config: dict, pacote: dict, saida: Path, dispositivo: str = "cuda",
                 interrompido = "vigia"
                 break
             indices = ordem[i:i + lote]
-            entrada = aumento(x_treino[indices].float().div_(255.0).unsqueeze(1), gerador_t)
+            entrada = aumento(x_treino[indices].float().div_(255.0).unsqueeze(1), y_treino[indices])
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=mista):
                 perda = criterio(modelo(entrada), y_treino[indices])
             otimizador.zero_grad(set_to_none=True)
@@ -402,7 +547,7 @@ def treinar(config: dict, pacote: dict, saida: Path, dispositivo: str = "cuda",
     resumo = {"votante": config["votante"], "config": config,
               "pacote": {c: pacote.get(c) for c in ("sha256_do_manifesto", "sha256_da_particao",
                                                     "classes_sha256", "num_classes", "recortes")},
-              "treino": int(len(i_treino)), "validacao": int(len(i_validacao)),
+              "treino": int(len(i_treino)), "validacao": int(len(i_validacao)), "saco": saco,
               "contagem_treino": contagem_treino.tolist(), "raras": raras,
               "dispositivo": dispositivo,
               "gpu": torch.cuda.get_device_name(0) if dispositivo.startswith("cuda") else None,

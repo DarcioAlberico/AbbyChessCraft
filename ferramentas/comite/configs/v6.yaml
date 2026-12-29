@@ -1,0 +1,16 @@
+# V6, a reserva (SPEC-ocr-comite, KV-1): HOG fixo (o do cv2.HOGDescriptor de 32×32, em torch) e
+# um classificador linear, no r32b binarizado como o do V3. A calibração de Platt é a
+# temperatura da KV-2.
+votante: v6
+arquitetura: hog_linear
+receita: r32b
+aumento: {base: core, rotacao: 5, protegidos: true, sauvola_k: [0.15, 0.3]}
+perda: {nome: entropia}
+otimizador: {nome: adam, lr: 0.01}
+agenda: {nome: cosseno}
+lote: 256
+epocas: 30
+paciencia: 10
+amostragem: {modo: teto_piso, teto: 4000, piso: 300}
+saco: {fracao: 0.8, minimo_de_recortes: 50, minimo_de_grupos: 5}
+semente: 6

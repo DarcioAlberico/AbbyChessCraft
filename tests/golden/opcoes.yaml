@@ -33,14 +33,26 @@ manter_margens:
 
 manter_quebras:
   docx:
-    remove: ['hiFen termina aqui\. Uma duvida$']
-    acrescenta: ['o hi-⏎Fen termina aqui\.⏎Uma duvida$']
+    remove: ['hiFen termina aqui\.$']
+    acrescenta: ['o hi-⏎Fen termina aqui\.$']
   epub:
-    remove: ['hiFen termina aqui\. Uma duvida</p>']
-    acrescenta: ['o hi-<br></br>Fen termina aqui\.<br></br>Uma duvida</p>']
+    remove: ['hiFen termina aqui\.</p>']
+    acrescenta: ['o hi-<br></br>Fen termina aqui\.</p>']
   txt:
-    remove: ['hiFen termina aqui\. Uma duvida$']
-    acrescenta: ['o hi-$', '^Fen termina aqui\.$', '^Uma duvida$']
+    remove: ['hiFen termina aqui\.$']
+    acrescenta: ['o hi-$', '^Fen termina aqui\.$']
+
+reconhecer_paragrafos:
+  valor: false
+  docx:
+    remove: ['hiFen termina aqui\.$', '^Normal: Uma duvida$']
+    acrescenta: ['hiFen termina aqui\. Uma duvida$']
+  epub:
+    remove: ['hiFen termina aqui\.</p>', '^<p>Uma duvida</p>']
+    acrescenta: ['hiFen termina aqui\. Uma duvida</p>']
+  txt:
+    remove: ['hiFen termina aqui\.$', '^Uma duvida$']
+    acrescenta: ['hiFen termina aqui\. Uma duvida$']
 
 desenhar_diagramas:
   valor: false

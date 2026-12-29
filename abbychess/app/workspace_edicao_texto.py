@@ -96,6 +96,8 @@ class WorkspaceEdicaoTexto(QWidget):
     #: Recriar do OCR: um inteiro é a página do editorial; ``"corridas"`` ou ``"impressas"``, o
     #: livro todo com as linhas assim; ``None``, o livro todo como está.
     reimportar_solicitado = Signal(object)
+    #: Reconhecer os parágrafos e tirar as quebras: a página do editorial, ou ``None``, o livro.
+    paragrafos_solicitados = Signal(object)
     #: "docx", "epub", "html" ou "pdf".
     exportar_solicitado = Signal(str)
     #: Um recurso novo (o nome e os bytes: a imagem inserida de um arquivo), para gravar.

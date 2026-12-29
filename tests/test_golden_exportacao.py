@@ -137,7 +137,8 @@ def test_ca_12_3_a_opcao_produz_so_a_diferenca_declarada(tmp_path, nome):
 def test_manter_quebras_fica_com_as_linhas_e_o_hifen():
     textos = [b.texto for b in _extraida(ex.Opcoes(manter_quebras=True))[0].blocos
               if isinstance(b, ex.Paragrafo)]
-    assert "O texto vai em negrito e o hi-\nFen termina aqui.\nUma duvida" in textos
+    assert "O texto vai em negrito e o hi-\nFen termina aqui." in textos
+    assert "Uma duvida" in textos               # a linha de cima é curta: outro parágrafo
 
 
 def test_manter_quebras_na_camada_nativa_volta_pelos_inicios():

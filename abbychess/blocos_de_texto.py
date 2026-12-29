@@ -77,7 +77,7 @@ def _comecos_de_paragrafo(linhas: List[List[int]], boxes: Sequence[BoxEntry],
         dela = [b for b in boxes if linha[0] <= (b.x1 + b.x2) / 2 <= linha[2]
                 and linha[1] <= (b.y1 + b.y2) / 2 <= linha[3]]
         sobra = _borda_direita(de_cima, direita, tabuleiros) - de_cima[2]
-        comecos.append(bool(dela) and sobra > _largura_da_primeira_palavra(dela))
+        comecos.append(bool(dela) and sobra > largura_da_primeira_palavra(dela))
     return comecos
 
 
@@ -87,7 +87,7 @@ def _borda_direita(linha: List[int], direita: int, tabuleiros: Sequence[Caixa]) 
                             if t[0] >= linha[2] and t[1] < linha[3] and linha[1] < t[3]])
 
 
-def _largura_da_primeira_palavra(boxes: Sequence[BoxEntry]) -> float:
+def largura_da_primeira_palavra(boxes: Sequence[BoxEntry]) -> float:
     """A largura da primeira palavra da linha mais um espaço folgado (`ESPACO_QUE_CABE`
     alturas). A palavra acaba no primeiro vão de um quarto de altura; com as palavras que o
     OCR cola ela sai mais larga, e a regra, mais cautelosa."""

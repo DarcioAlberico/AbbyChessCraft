@@ -154,6 +154,13 @@ class Acoes:
         a("juntar_linhas", "Juntar as linhas do parágrafo", p.juntar_linhas, "Ctrl+Shift+J",
           "editor/juntar_linhas", dica="Tira as quebras de linha do impresso (e o hífen de quebra) "
                                        "na seleção ou no parágrafo")
+        a("paragrafos_pagina", "Reconhecer parágrafos e tirar as quebras: esta página",
+          lambda: w.paragrafos_solicitados.emit(w.pagina_atual), "Ctrl+Shift+P", "editor/juntar_linhas",
+          dica="Separa os parágrafos pelo recuo e pela linha curta do impresso e junta as linhas "
+               "de cada um. O que você editou fica")
+        a("paragrafos_livro", "Reconhecer parágrafos e tirar as quebras: o livro todo",
+          lambda: w.paragrafos_solicitados.emit(None),
+          dica="O mesmo em todas as páginas, num passo só do desfazer, com o corpo justificado")
         a("titulo1", "Título 1", lambda: w.aplicar_estilo("Título 1"), "Ctrl+Alt+1")
         a("titulo2", "Título 2", lambda: w.aplicar_estilo("Título 2"), "Ctrl+Alt+2")
         a("corpo", "Corpo", lambda: w.aplicar_estilo("Corpo"), "Ctrl+Alt+0")
@@ -456,7 +463,9 @@ def barra_de_formatacao(area) -> QToolBar:
         barra.addSeparator() if nome is None else barra.addAction(acoes[nome])
     barra.addWidget(botao("Espaçamento", menu_de_espacamento(area), "editor/espacamento",
                           "Espaçamento entre linhas e entre parágrafos"))
-    barra.addAction(acoes["juntar_linhas"])
+    barra.addWidget(botao("Parágrafos", menu_de_acoes(area, acoes, [
+        "paragrafos_pagina", "paragrafos_livro", None, "juntar_linhas"]), "editor/juntar_linhas",
+        "Reconhecer os parágrafos e tirar as quebras de linha do impresso"))
     barra.addSeparator()
     simbolos = botao("♘ Símbolos", menu_de_simbolos(area))
     simbolos.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
@@ -546,7 +555,7 @@ def _menu_formatar(janela, area) -> QMenu:
         "fonte_maior", "fonte_menor", caixa,
         "limpar", None, "alinhar_esquerda", "alinhar_centro", "alinhar_direita", "alinhar_justificar", None,
         "lista", "lista_numerada", "recuo_menos", "recuo_mais", "primeira_linha", "espaco_antes",
-        "espaco_depois", None, "juntar_linhas"], "F&ormatar")
+        "espaco_depois", None, "juntar_linhas", "paragrafos_pagina", "paragrafos_livro"], "F&ormatar")
 
 
 def completar_menu_de_contexto(area, menu: QMenu) -> None:
@@ -555,7 +564,8 @@ def completar_menu_de_contexto(area, menu: QMenu) -> None:
     estilo = QMenu("Estilo do parágrafo", menu)
     for nome in area.documento.styles:
         estilo.addAction(nome, lambda n=nome: area.aplicar_estilo(n))
-    extras_do_menu = [acoes["colar_texto"], None, estilo.menuAction(), acoes["juntar_linhas"], acoes["limpar"],
+    extras_do_menu = [acoes["colar_texto"], None, estilo.menuAction(), acoes["juntar_linhas"],
+                      acoes["paragrafos_pagina"], acoes["limpar"],
                       None, acoes["ir_origem"], acoes["corrigir_origem"], None]
     if area.tabelas.tabela() is not None:
         extras_do_menu[2:2] = [menu_de_tabela(menu, acoes, "Tabela").menuAction()]

@@ -22,6 +22,7 @@ from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import pagina_editorial as pe
 from abbychess.modelo_editorial import ElementoEditorial, inserir_quebra_de_pagina
+from abbychess.paragrafos import e_hifen_de_quebra
 
 PASSO_DO_RECUO = 18                 # pontos
 
@@ -338,9 +339,9 @@ def _juntar_em(doc, pos: int) -> None:
     c.setPosition(pos)
     c.setPosition(pos + 1, QTextCursor.MoveMode.KeepAnchor)
     antes = doc.characterAt(pos - 1) if pos > 0 else ""
-    antes2 = doc.characterAt(pos - 2) if pos > 1 else ""
+    ate_aqui = "".join(doc.characterAt(p) for p in range(max(0, pos - 3), pos))
     depois = doc.characterAt(pos + 1)
-    if antes == "-" and antes2.isalpha() and depois.islower():
+    if e_hifen_de_quebra(ate_aqui, depois):
         c.setPosition(pos - 1)
         c.setPosition(pos + 1, QTextCursor.MoveMode.KeepAnchor)
         c.removeSelectedText()

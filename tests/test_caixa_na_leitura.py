@@ -106,12 +106,6 @@ def test_o_x_que_nao_e_captura_fica(palavra):
     assert captura.corrigida(palavra) == palavra
 
 
-def test_a_captura_confirmada_pelo_usuario_fica():
-    boxes = _linha("♖Xh7", fonte=FONTE_MANUAL)
-    mo.corrigir_a_caixa_na_leitura(boxes)
-    assert _texto(boxes) == "♖Xh7"
-
-
 def test_o_resto_do_lance_e_julgado_com_a_captura():
     assert contexto.julgar_palavra(list("l0.♖Xh7")) == ["1", None, None, None, "x", None, None]
 

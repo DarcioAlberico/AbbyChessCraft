@@ -1,5 +1,8 @@
 """O `X` da captura: nenhum lance se escreve com ele, e o desenho é o do `x`.
 
+A troca vale para o glifo de qualquer fonte, e também na página lida antes da regra, que chega
+com o `x` ao ser carregada (`corrigir_a_pagina`).
+
 Em "♖Xh7", "eXd5" e "TXT" é a palavra, e não a altura do glifo, que diz que o `X` é o `x`. A
 leitura já o troca (`montagem.corrigir_a_caixa_na_leitura`), e a exportação também; na página
 lida antes disso ele é improvável, com a sugestão `x`, e o resto do lance é julgado com ela
@@ -54,8 +57,25 @@ def julgar(chars: Sequence[str], posicoes: Sequence[int],
     return ["x" if k in posicoes else s for k, s in enumerate(julgada)]
 
 
-def corrigir(palavra: Sequence, trocaveis: Collection[int]) -> None:
-    """Nos `BoxEntry` da palavra, o `X` da captura vira `x`; só nos de `id` em `trocaveis`."""
-    for k in maiusculas([b.char for b in palavra]):
-        if id(palavra[k]) in trocaveis:
-            palavra[k].char = "x"
+def corrigir(palavra: Sequence) -> int:
+    """Nos `BoxEntry` da palavra, o `X` da captura vira `x`, de qualquer fonte: nenhum lance se
+    escreve com `X`, nem o confirmado pelo usuário nem o da camada do PDF. Devolve quantos."""
+    posicoes = maiusculas([b.char for b in palavra])
+    for k in posicoes:
+        palavra[k].char = "x"
+    return len(posicoes)
+
+
+def corrigir_a_pagina(boxes: Sequence, tabuleiros: Sequence = ()) -> int:
+    """O `X` da captura vira `x` em toda a página, palavra a palavra pela ordem de leitura: é
+    o que a página lida antes da regra recebe ao ser carregada. Devolve quantos trocou."""
+    from abbychess.layout import OrdemDeLeitura
+
+    lidos = [b for b in boxes if b.char]
+    if not any(b.char == "X" for b in lidos):
+        return 0
+    leitura = OrdemDeLeitura.da_pagina(lidos, tabuleiros)
+    return sum(corrigir([lidos[trecho[s.indice]] for s in palavra.simbolos])
+               for _chave, trecho in leitura.trechos(lidos)
+               for linha in leitura.linhas_do_trecho(trecho, lidos)
+               for palavra in linha)

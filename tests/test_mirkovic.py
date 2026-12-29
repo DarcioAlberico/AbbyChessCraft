@@ -135,7 +135,7 @@ def test_o_fio_do_cabecalho_sai_e_a_moldura_do_tabuleiro_fica():
     import numpy as np
     from PIL import Image
 
-    from abbychess.pagina import apagar_fios
+    from abbychess.fios import apagar_fios
 
     matriz = np.full((2666, 1820), 255, np.uint8)
     matriz[170:179, 130:1690] = 0                      # o fio, 9 px

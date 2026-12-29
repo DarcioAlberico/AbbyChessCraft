@@ -43,7 +43,7 @@ O AbbyChessCraft não edita o PyBoxEditor: os pedidos são para quem o mantém.
 
 ## 4. A leitura de uma lista de palavras
 
-- **Usa:** `lexico._ler` (`abbychess/verificacao.py`): a lista de nomes do core e as listas
+- **Usa:** `lexico._ler` (`abbychess/lexicos.py`): a lista de nomes do core e as listas
   extras do usuário entram no léxico do livro, com a mesma leitura do core (minúsculas, sem
   linha vazia, o `.gz`, o byte torto trocado).
 - **Pedido:** um `lexico.ler(caminho)` público.

@@ -134,6 +134,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                progresso=None, cancelado: Callable[[], bool] = lambda: False) -> PaginaLida:
     """Segmenta pelas áreas, põe no lugar os glifos que ficam (§4.6), lê e acha os diagramas.
     O negrito é decidido com a régua do livro (`projeto.resumo.regua_do_negrito`), quando dada."""
+    from abbychess import capitular
     from abbychess import diagramas as dg
     from abbychess import pagina as pg
     from abbychess import editar_boxes as eb
@@ -155,6 +156,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     pg.ler_boxes(imagem, segmentada.boxes, leitor, progresso=progresso, cancelado=cancelado)
     if cancelado():
         raise Cancelado
+    segmentada.boxes = capitular.sem_as_figuras(segmentada.boxes)
     lidos = dg.ler_diagramas(original, segmentada.tabuleiros, escala=segmentada.escala,
                              classificar=leitor.arbitro, boxes=segmentada.boxes)
     efeitos = ef.medir_efeitos(imagem, segmentada.boxes, regua_do_livro)

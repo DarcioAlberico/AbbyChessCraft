@@ -341,6 +341,7 @@ class VisorDeFolhas(QAbstractScrollArea):
 ACOES_NAS_FOLHAS = frozenset((
     "salvar", "desfazer", "refazer", "ir_para", "anterior", "proxima", "primeira", "ultima",
     "voltar_ocr", "reimportar_pagina", "reimportar_livro", "reimportar_impresso",
+    "paragrafos_pagina", "paragrafos_livro",
     "exportar_docx", "exportar_epub", "exportar_html", "exportar_pdf",
     "imprimir", "imprimir_pagina", "visualizar", "visualizar_pagina", "configurar_folha",
     "ver_folhas", "ver_original", "ver_estrutura", "zoom_mais", "zoom_menos", "zoom_100"))

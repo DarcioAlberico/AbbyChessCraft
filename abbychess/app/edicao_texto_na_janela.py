@@ -10,6 +10,7 @@ pergunta.
 """
 from __future__ import annotations
 import logging
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from PySide6.QtCore import Qt
@@ -22,6 +23,7 @@ from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_p
 from abbychess import exportador_editorial as ee
 from abbychess import gravacao as gv
 from abbychess import exportar
+from abbychess.app.paragrafos_na_edicao import reconhecer_paragrafos
 from abbychess.app.preparo_da_edicao import PreparoDaEdicao
 from abbychess.app.rascunho_da_edicao import Rascunho, caminho_antes_de_recriar, recuperar
 from abbychess.pagina_mudada import revisao_da_leitura
@@ -119,6 +121,7 @@ class EdicaoTextoNaJanela:
         ws.voltar_ocr_solicitado.connect(self._voltar_ao_ocr)
         ws.salvar_solicitado.connect(self.salvar_modo_edicao_texto)
         ws.reimportar_solicitado.connect(self._reimportar_editorial)
+        ws.paragrafos_solicitados.connect(partial(reconhecer_paragrafos, self, janela))
         ws.exportar_solicitado.connect(self._exportar_editorial)
         ws.recurso_criado.connect(lambda nome, dados: self._gravar_recursos({nome: dados}))
         janela.showMaximized()
@@ -372,17 +375,29 @@ def _caminho_da_edicao(projeto):
 # ------------------------------------------------------------ a página mudada (M6)
 # Funções, e não métodos: a `JanelaPrincipal` está no teto de métodos da MRO.
 
-def _pagina_da_leitura(projeto, fonte, pid: int, linhas: str):
-    [extraida] = exportar.paginas_do_projeto(projeto, fonte, indices=[pid],
-                                             opcoes=_opcoes_do_editorial(linhas))
+def _pagina_da_leitura(projeto, fonte, pid: int, linhas: str, **outras):
+    opcoes = replace(_opcoes_do_editorial(linhas), **outras)
+    [extraida] = exportar.paginas_do_projeto(projeto, fonte, indices=[pid], opcoes=opcoes)
     return extraida
 
 
 def _revisao_da_leitura(projeto, fonte, ws, pid: int):
     """A revisão da página `pid` como a leitura a dá agora, com as linhas da edição; None se
-    ela não sai."""
+    ela não sai. Se a gravada é a mesma leitura montada de outro jeito (com as outras linhas, ou
+    sem os parágrafos pela forma, que a edição de antes não tinha), a página não mudou, e a
+    revisão é a gravada."""
+    gravada = ws.documento.source_revision.get(pid)
+    linhas = ws.documento.linhas
+    outras = LINHAS_IMPRESSAS if linhas == LINHAS_CORRIDAS else LINHAS_CORRIDAS
     try:
-        return revisao_da_leitura(_pagina_da_leitura(projeto, fonte, pid, ws.documento.linhas))
+        agora = revisao_da_leitura(_pagina_da_leitura(projeto, fonte, pid, linhas))
+        if gravada is None or agora == gravada:
+            return agora
+        for modo, pela_forma in ((linhas, False), (outras, True), (outras, False)):
+            if gravada == revisao_da_leitura(_pagina_da_leitura(
+                    projeto, fonte, pid, modo, reconhecer_paragrafos=pela_forma)):
+                return gravada
+        return agora
     except (ValueError, exportar.NadaParaExportar):
         return None
 

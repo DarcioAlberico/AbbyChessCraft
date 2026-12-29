@@ -42,6 +42,10 @@ class Opcoes:
     #: páginas do OCR, o parágrafo que a página partiu não se junta com o da seguinte; na
     #: camada nativa o core já o juntou ao ler, e ele fica junto, com a quebra no lugar.
     manter_quebras: bool = False
+    #: Os parágrafos também pelo recuo e pela linha curta (`paragrafos.comecos`), nas páginas
+    #: do OCR. Falso, só pelo vão entre linhas: é como a edição gravada antes disto foi lida, e
+    #: o aviso de página mudada ainda a reconhece.
+    reconhecer_paragrafos: bool = True
     #: Cada parágrafo fica na página em que está impresso, mesmo o que a página partiu: é o
     #: que a edição pede, que relê uma página sozinha e a compara com a importada.
     paginas_separadas: bool = False

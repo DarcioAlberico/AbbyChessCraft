@@ -67,6 +67,42 @@ def test_o_que_ja_esta_certo_ou_nao_se_sabe_fica(texto):
     assert _corrigida(texto) == texto
 
 
+@pytest.mark.parametrize("lida, certa", [
+    ("fina11y; and", "finally; and"), ("accurate1y.", "accurately."),
+    ("f6r the", "for the"), ("bef6re", "before"),
+])
+def test_o_dicionario_responde_com_a_pontuacao_em_volta(lida, certa):
+    """No Yusupov: "diagonal," não está no dicionário, "diagonal" está."""
+    boxes = _linha(lida.replace("f6", "f"))
+    if "f6" in lida:
+        next(b for b in boxes if b.char == "f").char = "f6"
+    lp.corrigir_na_leitura(boxes + _linha(INGLES, y=200))
+    assert "".join(b.char for b in boxes) == certa.replace(" ", "")
+
+
+@pytest.mark.parametrize("texto", ["on f", "on f."])
+def test_a_casa_f6_fica(texto):
+    """"fo" está no dicionário: a casa sozinha, com ou sem ponto, continua casa."""
+    boxes = _linha(texto)
+    casa = next(b for b in boxes if b.char == "f")
+    casa.char = "f6"
+    lp.corrigir_na_leitura(boxes + _linha(INGLES, y=200))
+    assert casa.char == "f6"
+
+
+@pytest.mark.parametrize("lida, certa", [
+    ("in 'sights, and", "in 'sights' and"), ("the 'long word, here", "the 'long word' here"),
+    ("the sights, and", "the sights, and"),
+])
+def test_a_virgula_no_alto_fecha_a_aspa_aberta(lida, certa):
+    boxes = _linha(lida)
+    for b in boxes:
+        if b.char == "'":                                     # a de abrir, no alto
+            b.y1, b.y2 = 100, 110
+    lp.corrigir_na_leitura(boxes + _linha(INGLES, y=200))
+    assert "".join(b.char for b in boxes) == certa.replace(" ", "")
+
+
 def test_o_l_sozinho_so_e_i_em_ingles():
     assert _corrigida("l rey", prosa=ESPANHOL) == "l rey"
 

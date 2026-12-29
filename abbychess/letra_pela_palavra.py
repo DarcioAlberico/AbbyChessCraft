@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from typing import Collection, Dict, Optional, Sequence
+from typing import Collection, Dict, Iterator, Optional, Sequence
 
 from abbychess import contexto, idioma, lexicos
 
@@ -37,6 +37,7 @@ _ALGARISMO_OU_FIGURINA = re.compile(r"[\d♔-♟]")
 _NUMERO_DO_LANCE = re.compile(r"^\W*\d+(?:\.|…|$)")
 _POSSESSIVO = re.compile(r"^\W*[^\W\d]+'(?:s|t|d|m|re|ve|ll)\W*$")
 #: O fim que o dicionário não traz: "shouldn't" se procura como "should".
+_PONTUACAO = ".,;:!?…()[]{}\"'“”‘’«»–—-"
 _CONTRACAO = re.compile(r"(?:n't|'(?:s|d|m|re|ve|ll))\W*$")
 #: Só letras e zeros, com uma letra que não se confunde com algarismo: "0f", "t0", "tw0".
 _LETRAS_E_ZEROS = re.compile(r"^\W*(?=\w*[^\W\doOlI])(?:[^\W\d]|0)+\W*$")
@@ -58,11 +59,13 @@ def corrigir_na_leitura(boxes: Sequence, fora: Collection[int] = ()) -> int:
     char = tx.chars_dos_gids(pagina, pagina.boxes, [b.entry for b in pagina.boxes])
     sugestoes = contexto.sugestoes(pagina)
     linhas = tx.linhas_dos_gids(pagina)
-    lingua = idioma.provavel(" ".join(_texto(p, char) for p in linha) for linha in linhas)
+    lingua = idioma.provavel((" ".join(_texto(p, char) for p in linha) for linha in linhas),
+                             minimo=contexto.MINIMO_DO_ESPANHOL)
     trocas: Dict[int, str] = {}
     for linha in linhas:
         for palavra in linha:
             trocas.update(_na_palavra(palavra, char, sugestoes, lingua))
+        trocas.update(_aspa_que_fecha(linha, char, sugestoes))
     trocas.update(_o_i_das_linhas(linhas, {**char, **trocas}, sugestoes, lingua))
     return _aplicar(pagina, trocas, fora)
 
@@ -113,9 +116,36 @@ def _pontuacao(palavra: Sequence[int], char: Dict[int, str], sugestoes: Dict[int
     return trocas
 
 
+def _aspa_que_fecha(linha: Sequence[Sequence[int]], char: Dict[int, str],
+                    sugestoes: Dict[int, str]) -> Dict[int, str]:
+    """A vírgula no alto depois da letra, com uma aspa simples aberta antes na linha: é a que a
+    fecha ("the 'sights,", no Chess Evolution 1)."""
+    trocas: Dict[int, str] = {}
+    aberta = False
+    for antes, g, ultimo in _depois_de_que(linha, char):
+        if not antes.isalpha():
+            aberta = aberta or char[g] in _ASPAS
+        elif aberta and (char[g], sugestoes.get(g)) in _PARA_APOSTROFO:
+            trocas[g] = "'"
+            aberta = False
+        elif ultimo and char[g] in _ASPAS:
+            aberta = False
+    return trocas
+
+
+def _depois_de_que(linha: Sequence[Sequence[int]], char: Dict[int, str]) -> Iterator[tuple]:
+    """(o caractere antes dele na palavra, ou "", o glifo, se é o último dela) de cada glifo."""
+    for palavra in linha:
+        for k, g in enumerate(palavra):
+            yield char[palavra[k - 1]] if k else "", g, k == len(palavra) - 1
+
+
 def _letras(palavra: Sequence[int], char: Dict[int, str], sugestoes: Dict[int, str],
             lingua: Optional[str]) -> Dict[int, str]:
     """O `0` e o `1` que são letra, ou nada: a palavra fica só de letras e, com `1`, conhecida."""
+    f6 = _o_f6_que_e_fo(palavra, char, lingua)
+    if f6:
+        return f6
     trocas = _do_tipo(palavra, char, sugestoes, _PARA_LETRA)
     if _LETRAS_E_ZEROS.match(_texto(palavra, char)):
         trocas = {g: "o" for g in palavra if char[g] == "0"}
@@ -124,6 +154,15 @@ def _letras(palavra: Sequence[int], char: Dict[int, str], sugestoes: Dict[int, s
     texto = _texto(palavra, char, trocas)
     desconhecida = "l" in trocas.values() and _conhece(texto, lingua) is False
     return {} if desconhecida or _tem_lance(texto) else trocas
+
+
+def _o_f6_que_e_fo(palavra: Sequence[int], char: Dict[int, str], lingua: Optional[str]
+                   ) -> Dict[int, str]:
+    """O "fo" num box só, que a rede lê como a casa: "f6r" é "for", e "f6." continua a casa."""
+    trocas = {g: "fo" for g in palavra if char[g] == "f6"}
+    texto = _texto(palavra, char, trocas)
+    de_palavra = trocas and len(texto.strip(_PONTUACAO)) > 2 and _conhece(texto, lingua)
+    return trocas if de_palavra else {}
 
 
 def _texto(palavra: Sequence[int], char: Dict[int, str],
@@ -154,7 +193,9 @@ def _conhece(palavra: str, lingua: Optional[str]) -> Optional[bool]:
     if lingua is None:
         return False
     lexico = _lexico(lingua)
-    return lexico.conhece(_CONTRACAO.sub("", palavra)) if lexico.palavras else None
+    # O dicionário só acha a palavra sem a pontuação em volta: "diagonal," não está nele.
+    nucleo = _CONTRACAO.sub("", palavra.strip(_PONTUACAO))
+    return lexico.conhece(nucleo) if lexico.palavras else None
 
 
 def _o_i_das_linhas(linhas: Sequence[Sequence[Sequence[int]]], char: Dict[int, str],

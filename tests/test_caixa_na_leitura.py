@@ -4,9 +4,12 @@ fica como foi lido, na fila de revisão."""
 
 from __future__ import annotations
 
+import pytest
 from core.box_model import BoxEntry
 
 from abbychess import arrumacao
+from abbychess import captura
+from abbychess import contexto
 from abbychess import montagem as mo
 from abbychess import texto as tx
 from abbychess.leitor import FONTE_LIVRO, FONTE_MANUAL
@@ -82,3 +85,38 @@ def test_a_exportacao_nao_troca_de_novo_o_que_a_leitura_corrigiu():
     boxes = _linha("hOnestly abOut LOndOn")
     mo.corrigir_a_caixa_na_leitura(boxes)
     assert mo._caixa_pela_altura(boxes, range(len(boxes)), {0, 8, 13}, ()) == {}
+
+
+@pytest.mark.parametrize("lido, certo", [
+    ("47.♖Xh7", "47.♖xh7"), ("eXd5", "exd5"), ("♘bXd7+", "♘bxd7+"), ("♖1Xa7!?", "♖1xa7!?"),
+    ("TXe5", "Txe5"), ("NXN", "NxN"), ("PXP", "PxP"), ("BXPB", "BxPB"), ("Xh7", "xh7"),
+    ("♖X", "♖x"), ("aXb8=♕", "axb8=♕"),
+])
+def test_o_x_da_captura_desce_no_lance(lido, certo):
+    boxes = _linha(lido, alturas={**ALTURAS, "X": 31})
+    mo.corrigir_a_caixa_na_leitura(boxes)
+    assert _texto(boxes) == certo
+    sugeridas = contexto.julgar_palavra(list(lido))
+    assert sugeridas == ["x" if c == "X" else None for c in lido]
+
+
+@pytest.mark.parametrize("palavra", ["XVIII", "XADREZ", "Xadrez", "X.", "CXC", "CXC.", "Xiong", "MAX"])
+def test_o_x_que_nao_e_captura_fica(palavra):
+    assert captura.maiusculas(list(palavra)) == []
+    assert captura.corrigida(palavra) == palavra
+
+
+def test_a_captura_confirmada_pelo_usuario_fica():
+    boxes = _linha("♖Xh7", fonte=FONTE_MANUAL)
+    mo.corrigir_a_caixa_na_leitura(boxes)
+    assert _texto(boxes) == "♖Xh7"
+
+
+def test_o_resto_do_lance_e_julgado_com_a_captura():
+    assert contexto.julgar_palavra(list("l0.♖Xh7")) == ["1", None, None, None, "x", None, None]
+
+
+def test_a_captura_corrigida_chega_ao_documento():
+    pagina = Pagina(pid=1, indice=0)
+    arrumacao.aplicar_lida(pagina, _lida(_linha("47.♖Xh7 and eXd5")), "en")
+    assert tx.texto(tx.montar(pagina)) == "47.♖xh7 and exd5"

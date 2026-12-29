@@ -373,7 +373,7 @@ Contra o gabarito (a fatia) e a camada do PDF (Yusupov, Aagaard, Nunn, Dvoretsky
 | Sobe para maiúscula | 8 | 15 | 6 |
 
 As 15 erradas sobem no meio da palavra (`eVitar`, `eXistirá`, `anyWhere`), numa caixa mais alta
-que a letra; 7 são capturas que `_captura_minuscula` conserta na saída, e as outras 8 saem no
+que a letra; 7 são capturas que `captura.corrigida` conserta na saída, e as outras 8 saem no
 arquivo. As 8 certas sobem na primeira letra (`white` → `White`). A amostra é pequena e veio
 depois da regra, sem conferência à parte. **A regra também desfaz o glifo confirmado:** ela não
 olha a fonte do glifo, e o `v` de "evitar" marcado como manual continua saindo `eVitar`, sem que
@@ -388,6 +388,11 @@ regra foi desenhada olhando estas páginas, então a medida não é independente
 **Levada ao Documento em 2026-11-05, só fora dos lances (§13.9).** A leitura corrige a caixa nas
 palavras sem número nem figurina (`montagem.corrigir_a_caixa_na_leitura`); a exportação segue com a
 regra inteira, e ler `montar` inteira continua sem ser feito, pelo hífen de quebra.
+
+**A captura desce também no lance, em 2026-12-29.** O `X` de "♖Xh7", "eXd5" ou "TXT" só pode ser o
+`x` da captura, e quem o diz é a palavra, não a altura (`captura.maiusculas`). A leitura o
+troca, menos no glifo manual e no nativo; na página já lida ele vai para a revisão com a sugestão
+`x`. O número romano ("CXC") fica.
 
 ### Q-E7 (Média) — privados do core
 

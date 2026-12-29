@@ -24,7 +24,9 @@ from typing import Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
 import regex
 
 from abbychess import busca as bs
+from abbychess import edicao as ed
 from abbychess import sessao as ss
+from abbychess.leitor import FONTE_LANCES
 from abbychess.modelo import Pagina
 
 PROSA, NOTACAO, AMBOS = "prosa", "notacao", "ambos"
@@ -52,6 +54,9 @@ class Caso:
     gids: Tuple[int, ...]
     casamentos: int = 1
     motivo: str = ""
+    #: (gid, o lido, o novo) de cada glifo, quando a troca é letra por letra (`edicao.trocar_varios`);
+    #: vazio, ela passa pelo texto da página.
+    trocas: Tuple[Tuple[int, str, str], ...] = ()
 
     @property
     def aplicavel(self) -> bool:
@@ -236,10 +241,15 @@ def _trocado(texto: str, de: int, ate: int, grupo) -> str:
     return "".join(partes)
 
 
-def aplicar_na_pagina(pagina: Pagina, casos: Sequence[Caso], imagem_de=lambda: None) -> ss.Plano:
+def aplicar_na_pagina(pagina: Pagina, casos: Sequence[Caso], imagem_de=lambda: None) -> None:
     """Os casos aceitos na página, numa sessão só (ver o docstring do módulo). Levanta
     `sessao.Recusa` sem mudar nada se o conjunto não tem tradução. `imagem_de()` dá a imagem
-    da página, pedida só quando um caso divide um glifo pela tinta (m → rn, §6.3)."""
+    da página, pedida só quando um caso divide um glifo pela tinta (m → rn, §6.3). Os casos com
+    `trocas` são todos ou nenhum: trocam as letras, com a fonte própria."""
+    trocas = [t for c in casos for t in c.trocas]
+    if trocas:
+        _trocar_as_letras(pagina, trocas)
+        return
     texto, unidades = ss.texto_e_unidades(pagina)
     novo, fixos = _texto_com_os_casos(texto, unidades, casos)
     plano = ss.planejar(unidades, novo, fixos)
@@ -253,4 +263,10 @@ def aplicar_na_pagina(pagina: Pagina, casos: Sequence[Caso], imagem_de=lambda: N
     # revisa nada; a edição pelo Documento é que os marca revisados).
     pagina.boxes = [replace(b, revisado=False) if b.gid not in antes and b.revisado else b
                     for b in pagina.boxes]
-    return plano
+
+
+def _trocar_as_letras(pagina: Pagina, trocas) -> None:
+    try:
+        ed.trocar_varios(pagina, trocas, FONTE_LANCES)
+    except ValueError as erro:
+        raise ss.Recusa("os glifos mudaram desde a leitura") from erro

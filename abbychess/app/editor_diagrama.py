@@ -35,8 +35,10 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QGridLayou
 from core.tabuleiro_edicao import AVISO_CONVENCAO, SIMBOLOS, TabuleiroEdicao
 
 from abbychess import lances
+from abbychess.diagrama_pelos_lances import VAZIA
 from abbychess.diagramas import LADO_DA_LEGENDA, DiagramaLido, afirmar_lado
 from abbychess.app import estilo, teclado
+from abbychess.app.juizo_dos_lances import JuizoDosLances
 
 log = logging.getLogger(__name__)
 
@@ -263,6 +265,8 @@ class EditorDeDiagrama(QWidget):
         #: Quem grava: `(caixa, tabuleiro, tudo) -> bool` (`ControladorDeDiagramas.aplicar`).
         #: Falso, e o editor não marca nada como conferido.
         self.aplicar = None
+        #: Quem vira na página o diagrama lido do lado errado: `(caixa) -> bool`.
+        self.girar = None
         self._montar()
         self._mostrar()
 
@@ -396,6 +400,9 @@ class EditorDeDiagrama(QWidget):
         self.avisos.setTextFormat(Qt.TextFormat.PlainText)
         self.avisos.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
 
+        self.pelos_lances = JuizoDosLances()
+        self.pelos_lances.aceita.connect(self._aceitar_dos_lances)
+
         self.btn_anterior = QToolButton()
         self.btn_anterior.setText("◀")
         teclado.texto_vivo(self.btn_anterior, "setToolTip",
@@ -438,6 +445,7 @@ class EditorDeDiagrama(QWidget):
         controles = self._montar_controles()
         # O lado logo depois de conferir: em 1366 ele ficava abaixo da dobra, e quem conferia
         # depressa gravava "assumido" sem vê-lo.
+        corpo.addWidget(self.pelos_lances)
         corpo.addWidget(self.grupo_do_lado)
         corpo.addLayout(linha_fen)
         corpo.addWidget(self.avisos)
@@ -549,6 +557,24 @@ class EditorDeDiagrama(QWidget):
     def definir_lado(self, lado: str) -> None:
         """Ctrl+W e Ctrl+B: o lado a jogar, sem passar pelos rádios (X-3)."""
         self._mudar_lado(lado)
+
+    def juizos_mudaram(self) -> None:
+        """Chegou o que os lances dizem dos diagramas da página (`juizos_mudaram`)."""
+        if self.aberto:
+            self._mostrar()
+
+    def _aceitar_dos_lances(self, oferta) -> None:
+        """As peças ou o lado que os lances dizem entram no tabuleiro, por conferir; o tabuleiro
+        virado gira na página."""
+        if oferta.girar:
+            self.tabuleiros.pop(self.atual, None)
+            self.girar(self.diagrama.caixa)
+            return
+        for troca in oferta.trocas:
+            self.tabuleiro().colocar(troca.casa // 8, troca.casa % 8, None if troca.dita == VAZIA else troca.dita)
+        if oferta.lado:
+            afirmar_lado(self.tabuleiro(), oferta.lado)
+        self._mostrar()
 
     def _mudar_numero(self, numero: int) -> None:
         """O número do lance escolhido no campo; o igual ao do texto volta a segui-lo."""
@@ -688,7 +714,8 @@ class EditorDeDiagrama(QWidget):
             partes.append("lado não dito")
         self.cabecalho.setText("  —  ".join(partes))
         self.fen.setText(self.fen_da_posicao())
-        self.avisos.setText("\n".join(self.avisos_do_diagrama()))
+        confirmado = self.pelos_lances.mostrar(d, tabuleiro)
+        self.avisos.setText("\n".join(self.avisos_do_diagrama(confirmado)))
         self._mostrar_o_lado(d, tabuleiro)
         self._mostrar_o_numero()
         self._mostrar_o_roque(tabuleiro)
@@ -705,6 +732,7 @@ class EditorDeDiagrama(QWidget):
             "{proximo_diagrama}."))
         self.fen.clear()
         self.avisos.clear()
+        self.pelos_lances.limpar()
         self.origem_do_lado.clear()
         self.origem_do_numero.clear()
         self.numero_do_lance.blockSignals(True)
@@ -770,13 +798,14 @@ class EditorDeDiagrama(QWidget):
                                     else "Nenhum roque inferido.")
         self.btn_roque_inferido.setEnabled(bool(inferido) and inferido != tabuleiro.roque)
 
-    def avisos_do_diagrama(self) -> List[str]:
+    def avisos_do_diagrama(self, confirmado: bool = False) -> List[str]:
         """O que a página deixou em aberto, o que o leitor desconfia, o que os lances do
-        texto dizem e o que o FEN supõe."""
+        texto dizem e o que o FEN supõe. `confirmado`: a posição já é a dos lances de antes."""
         if not self.aberto:
             return []
         d, tabuleiro = self.diagrama, self.tabuleiro()
-        avisos = _avisos_da_leitura(d) + _avisos_dos_lances(self.validacao())
+        # As 64 casas dos lances respondem pela orientação e pela dúvida da leitura.
+        avisos = ([] if confirmado else _avisos_da_leitura(d)) + _avisos_dos_lances(self.validacao(), confirmado)
         avisos.extend(_avisos_do_core(tabuleiro))
         legenda = [texto for texto, da_cor in LEGENDA if any(da_cor(c) for c in tabuleiro.casas)]
         if legenda:
@@ -803,7 +832,7 @@ def _avisos_da_leitura(d: DiagramaLido) -> List[str]:
     return avisos
 
 
-def _avisos_dos_lances(validacao: Optional[lances.Validacao]) -> List[str]:
+def _avisos_dos_lances(validacao: Optional[lances.Validacao], confirmado: bool) -> List[str]:
     """O que os lances do texto dizem da posição."""
     if validacao is None:
         return []
@@ -811,7 +840,9 @@ def _avisos_dos_lances(validacao: Optional[lances.Validacao]) -> List[str]:
         return [f"Confiável pelos lances: os {validacao.total} lance(s) do texto "
                 "depois do diagrama são legais nesta posição."]
     return [f"{validacao.aviso[:1].upper()}{validacao.aviso[1:]} "
-            f"({validacao.legais} de {validacao.total} lances passaram)."]
+            f"({validacao.legais} de {validacao.total} lances passaram)."
+            + (" A posição está certa: o lance é de outra linha, ou foi mal lido."
+               if confirmado else "")]
 
 
 def _avisos_do_core(tabuleiro: TabuleiroEdicao) -> List[str]:

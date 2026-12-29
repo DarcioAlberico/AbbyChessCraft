@@ -17,6 +17,7 @@ from abbychess import sessao as ss
 from abbychess import texto as tx
 from abbychess.leitor import FONTE_MANUAL
 from abbychess.modelo import Box, Pagina, gid_de
+from abbychess.operacoes.edicao import _texto_novo
 from tests.ajudantes import _editar, _pagina  # noqa: E402,F401,F811
 
 
@@ -104,6 +105,34 @@ def test_ca_6_4_junta_ou_divide_os_boxes(de, para, boxes):
     assert plano.juntar_boxes if len(de) > len(para) else plano.dividir_boxes
     estrutural = plano.estrutural()
     assert "glifos juntados" in estrutural if len(de) > len(para) else "dividido" in estrutural
+
+
+@pytest.mark.parametrize(("linhas", "de", "para"), [
+    (("mais", "()ne move"), "()ne", "One"),               # depois da quebra de linha
+    (("um", "?ter 47"), "?ter", "After"),
+    (("prove", "tha.t 45"), "tha.t", "that"),
+    (("a lllu b",), "lllu", "— Illu")])
+def test_a_palavra_muito_quebrada_sai_como_foi_digitada(linhas, de, para):
+    """Juntar ou dividir o box muda os vãos, e a montagem partia a palavra ("O ne", "Af ter")."""
+    p = _pagina(*linhas)
+    antes, unidades = ss.texto_e_unidades(p)
+    inicio = antes.index(de)                    # a página inteira na sessão, como na CLI
+    novo, fixos = _texto_novo(antes, [{"inicio": inicio, "fim": inicio + len(de), "depois": para}])
+    ss.aplicar(p, ss.planejar(unidades, novo, fixos))
+    assert _texto(p) == antes.replace(de, para)
+
+
+@pytest.mark.parametrize(("char", "de", "para"), [
+    ("am", "weamesses", "weaknesses"), ("fi", "defir", "dexair"), ("t.t", "cat.te", "cantte")])
+def test_o_box_de_varias_letras_so_em_parte_no_trecho(char, de, para):
+    """A operação que pegava só o "m" do box "am" o aposentava, e a correção do "a" procurava
+    um box que já não existia (`StopIteration`)."""
+    p = _pagina(de.replace(char, "@"))
+    box = next(b for b in p.boxes if b.entry.char == "@")
+    box.entry.char = char
+    assert _texto(p) == de
+    _editar(p, de, para)
+    assert _texto(p) == para
 
 
 def test_sem_mudanca_so_revisa():

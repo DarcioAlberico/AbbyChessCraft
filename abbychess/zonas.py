@@ -33,6 +33,7 @@ from typing import Iterable, List, Optional, Sequence, Tuple
 from core.box_model import BoxEntry
 
 from abbychess import blocos_de_texto as bt
+from abbychess.areas_sem_leitura import com_os_sem_leitura
 from abbychess import marcas_do_diagrama
 from abbychess.textos_das_areas import parece_lances, pode_ser_titulo, sao_jogadores
 
@@ -609,7 +610,9 @@ def depois_de_ler(zonas: Sequence[Zona], boxes: Sequence[BoxEntry], tabuleiros: 
     lidos = [b for b in boxes if b.char]
     if not lidos:
         return []
-    return vincular_legendas(automaticas(lidos, tabuleiros, largura, altura), diagramas)
+    zonas = com_os_sem_leitura(automaticas(lidos, tabuleiros, largura, altura), boxes,
+                               largura, altura, FOLGA_DO_BLOCO, lambda z: z.tipo == TEXTO)
+    return vincular_legendas(zonas, diagramas)
 
 
 def _continuacoes_da_legenda(zonas: List[Zona], boxes: Sequence[BoxEntry],

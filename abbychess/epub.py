@@ -279,7 +279,10 @@ def marca_do_lado(figura: Figura, idioma: str) -> str:
 
 def alternativo(figura: Figura, msg: Dict[str, str], idioma: str) -> str:
     """O texto alternativo do diagrama: o FEN e o lado com a procedência, ou que ele não foi
-    lido."""
+    lido. O que o editor escreveu (`apresentacao`) vale no lugar dele."""
+    escrito = fe.apresentacao_de(figura).get("alt")
+    if escrito:
+        return escrito
     if figura.fen:
         texto = f"{msg['diagrama']}: FEN {figura.fen} — {marca_do_lado(figura, idioma)}"
         if getattr(figura, "revisao_pendente", False):
@@ -433,6 +436,7 @@ class _EscritaDosCapitulos:
     def figura(self, bloco: Figura) -> None:
         nome = self.imagens[id(bloco)]
         classe = "diagrama" if bloco.fen else "diagrama recorte"
+        escolhido = fe.apresentacao_de(bloco)
         alt = _e(alternativo(bloco, self.msg, self.idioma), aspas=True)
         legenda = self.legenda(bloco)
         ident = ""
@@ -440,13 +444,15 @@ class _EscritaDosCapitulos:
             ancora_do_diagrama = f"dg{self.numeros.figuras[id(bloco)]}"
             self.atual.diagramas.append((self.numeros.figuras[id(bloco)], ancora_do_diagrama))
             ident = f' id="{ancora_do_diagrama}"'
-        self.atual.partes.append(f'<figure class="{classe}"{ident}><img src="../{nome}" '
+        self.atual.partes.append(f'<figure class="{classe}"{ident}{fe.estilo_da_figura(escolhido)}>'
+                                 f'<img src="../{nome}"{fe.estilo_da_imagem(escolhido)} '
                                  f'alt="{alt}"/>{legenda}</figure>')
 
     def legenda(self, bloco: Figura) -> str:
         """A ressalva do diagrama que ninguém conferiu fica à vista (PD-21), além do alt. E o
         link de análise, quando pedido, embaixo da ressalva."""
-        na_legenda = []
+        escrita = fe.apresentacao_de(bloco).get("legenda")
+        na_legenda = [_e(escrita)] if escrita else []
         ressalva = marcacao.ressalva_do_diagrama(bloco, self.idioma)
         if ressalva:
             na_legenda.append(_e(ressalva))

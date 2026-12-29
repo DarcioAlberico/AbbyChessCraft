@@ -69,6 +69,10 @@ class ServidorFalso:
                 resultado = sl.ler_recortes(argumentos, self.leitor)
             elif pedido.operacao == "sugerir_recortes":
                 resultado = sl.sugerir_recortes(argumentos, self.leitor)
+            elif pedido.operacao == "alternativas_dos_recortes":
+                resultado = sl.alternativas_dos_recortes(argumentos, self.leitor)
+            elif pedido.operacao == "alternativas_das_casas":
+                resultado = sl.alternativas_das_casas(*argumentos)
             else:
                 raise ValueError(f"operação desconhecida {pedido.operacao!r}")
         except sl.Cancelado:

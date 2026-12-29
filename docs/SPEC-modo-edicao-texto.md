@@ -75,6 +75,8 @@ Regras: gravação atômica, backup da versão anterior, validação antes de ab
 
 Quando não houver documento editorial, “Criar edição a partir do OCR” gera uma versão inicial determinística. Capítulos viram seções ou títulos; títulos viram headings; texto vira parágrafo; notas, legendas, tabelas e diagramas preservam sua função. O texto corrigido é copiado exatamente e a origem é preservada por faixa de glifos.
 
+As linhas entram de um de dois jeitos, gravado no documento (`lines`): **corridas** (o padrão da edição nova: as linhas do parágrafo juntas, sem o hífen de quebra, e o estilo "Corpo" justificado com recuo de primeira linha) ou **impressas** (uma quebra em cada linha do livro; é o que vale no documento sem o campo). O menu Arquivo recria o livro em qualquer dos dois, e a última escolha vale para a próxima edição nova. Recriar uma página e o aviso de página mudada seguem o jeito do documento. O parágrafo que a página partiu fica nas duas páginas.
+
 ## 8. Edição
 
 Operações mínimas: inserir, apagar, copiar, colar como texto, desfazer, refazer, aplicar estilos, dividir, juntar, mover, inserir quebras, inserir/editar/mover diagramas e formatar tabelas.

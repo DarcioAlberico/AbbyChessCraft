@@ -25,6 +25,7 @@ from abbychess import historico as hs
 from abbychess import pagina as pg
 from abbychess import editar_boxes as eb
 from abbychess import servidor_de_leitura as sl
+from abbychess import trama
 from abbychess import zonas as zn
 from abbychess.leitor import FONTE_MANUAL
 from abbychess.modelo import LIDAS, Pagina, pid_de
@@ -197,9 +198,9 @@ class PonteDeLeitura:
         def trabalho(progresso):
             if servidor is None:
                 with carga.VEZ.leitura():
-                    resumo = pg.ler_boxes(imagem, lidos, leitor, so_pendentes=not tudo,
-                                          progresso=progresso, pendentes=pendentes,
-                                          nao_ler=nao_ler)
+                    resumo = pg.ler_boxes(trama.sem_trama(imagem), lidos, leitor,
+                                          so_pendentes=not tudo, progresso=progresso,
+                                          pendentes=pendentes, nao_ler=nao_ler)
                 return lidos, resumo
             try:
                 relidos, amostras, resumo = servidor.chamar(

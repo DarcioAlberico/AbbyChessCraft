@@ -685,7 +685,15 @@ class ControladorDaBusca:
                         f"Algumas páginas ficaram fora da busca: {str(e) or repr(e)}"))
             self._na_interface(lambda: self._indice_pronto(geracao, indice))
 
-        threading.Thread(target=montar, name="indice-da-busca", daemon=True).start()
+        montagem = threading.Thread(target=montar, name="indice-da-busca", daemon=True)
+        if bs.vai_ao_pool(total, paralelo):
+            montagem.start()                    # em outros processos: já (CA-7.1)
+        else:
+            # Neste processo, o índice é Python puro (~5 s em 230 páginas) e disputa o GIL com
+            # a interface: cada chamada dela que solta o GIL (um stat, o Qt) espera a vez. Ele
+            # começa na próxima volta do laço, com o espaço e o painel de Páginas já montados
+            # (CA-8.3: de 49 para 416 ms com ele começando junto, em `projeto_ligado`).
+            self._na_interface(lambda: geracao == self._geracao and montagem.start())
 
     def _progresso(self, geracao: int, feitas: int, total: int) -> None:
         if geracao == self._geracao and not self.pronto.is_set():

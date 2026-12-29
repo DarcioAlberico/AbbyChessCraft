@@ -559,7 +559,7 @@ def _tabuleiro(pecas: str, vez: str, roque: str, numero: int) -> chess.Board:
     return board
 
 
-def _com_en_passant(board: chess.Board, san: str) -> None:
+def com_en_passant(board: chess.Board, san: str) -> None:
     """A casa de en passant do primeiro lance, se só ela explica a captura de peão: o diagrama
     não diz qual foi o último lance. Com o peão que acabou de andar duas casas ao lado. Na
     descritiva ("PxP a.p.", "P×P"), a única dessas casas em que o lance é o en passant, e só
@@ -678,7 +678,7 @@ def _validar_os_lances(board: chess.Board, linha: Sequence[Lance], vez: str,
     """Joga a linha no tabuleiro até o primeiro lance que não é legal ou diz o que não faz."""
     total = len(linha)
     sans, juizos = [], []
-    _com_en_passant(board, linha[0].san)
+    com_en_passant(board, linha[0].san)
     for lance in linha:
         try:
             movimento = jogada(board, lance.san)
@@ -895,7 +895,7 @@ def _roque_usado(pecas: str, vez: str, numero: int, sans: Sequence[str]) -> str:
     """Os direitos de roque que a própria linha exerceu (o `O-O` do texto é prova)."""
     board = _tabuleiro(pecas, vez, roque_inferido(pecas), numero)
     usados = ""
-    _com_en_passant(board, sans[0] if sans else "")
+    com_en_passant(board, sans[0] if sans else "")
     for san in sans:
         try:
             movimento = board.parse_san(san)
@@ -927,7 +927,7 @@ def pgn_do_diagrama(diagrama, cabecalhos: Optional[Dict[str, str]] = None,
     roque = "".join(sorted(conferido | set(_roque_usado(pecas, vez, numero, sans)),
                            key="KQkq".index))
     board = _tabuleiro(pecas, vez, roque, numero)
-    _com_en_passant(board, sans[0] if sans else "")
+    com_en_passant(board, sans[0] if sans else "")
     jogo = _jogo_vazio(cabecalhos)
     jogo.setup(board)
     no = _com_os_lances(jogo, sans, juizos)

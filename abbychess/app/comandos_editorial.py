@@ -22,6 +22,7 @@ from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import pagina_editorial as pe
 from abbychess.modelo_editorial import ElementoEditorial, inserir_quebra_de_pagina
+from abbychess.paragrafos import e_hifen_de_quebra
 
 PASSO_DO_RECUO = 18                 # pontos
 
@@ -227,10 +228,11 @@ class Paragrafos:
                 break
             bloco = bloco.next()
 
-    def formatar(self, mudar) -> None:
+    def formatar(self, mudar, objetos: bool = False) -> None:
+        """``mudar`` em cada parágrafo da seleção; nos diagramas e imagens, só com ``objetos``."""
         with self.area.comando():
             for bloco in list(self.blocos_da_selecao()):
-                if not bloco.blockFormat().stringProperty(er.PROP_OBJETO):
+                if objetos or not bloco.blockFormat().stringProperty(er.PROP_OBJETO):
                     fmt = bloco.blockFormat()
                     mudar(fmt, bloco)
                     QTextCursor(bloco).setBlockFormat(fmt)
@@ -238,7 +240,8 @@ class Paragrafos:
 
     def alinhar(self, nome: str):
         chave = {"esquerda": "left", "centro": "center", "direita": "right", "justificar": "justify"}[nome]
-        self.formatar(lambda fmt, _b: fmt.setAlignment(er.ALINHAMENTOS[chave]))
+        self.formatar(lambda fmt, _b: fmt.setAlignment(er.ALINHAMENTOS[chave]),
+                      objetos=chave != "justify")
 
     def recuo(self, direcao: int):
         lista = self.editor.textCursor().block().textList()
@@ -252,8 +255,13 @@ class Paragrafos:
         self.formatar(lambda fmt, _b: fmt.setLeftMargin(max(0.0, fmt.leftMargin() + direcao * passo)))
 
     def recuo_da_primeira_linha(self):
-        passo = PASSO_DO_RECUO * self.area.escala
-        self.formatar(lambda fmt, _b: fmt.setTextIndent(0 if fmt.textIndent() > 0 else passo))
+        """Liga (com o recuo do estilo, se ele tem um) e desliga o recuo da primeira linha."""
+        estilos = self.area.documento.styles
+
+        def mudar(fmt, bloco):
+            passo = er.aspecto_do_bloco(estilos, bloco).primeira or PASSO_DO_RECUO
+            fmt.setTextIndent(0 if fmt.textIndent() > 0 else passo * self.area.escala)
+        self.formatar(mudar)
 
     def espaco(self, onde: str):
         """Liga e desliga o espaço antes (12 pt) ou depois (o do estilo, 6 pt no mínimo)."""
@@ -331,9 +339,9 @@ def _juntar_em(doc, pos: int) -> None:
     c.setPosition(pos)
     c.setPosition(pos + 1, QTextCursor.MoveMode.KeepAnchor)
     antes = doc.characterAt(pos - 1) if pos > 0 else ""
-    antes2 = doc.characterAt(pos - 2) if pos > 1 else ""
+    ate_aqui = "".join(doc.characterAt(p) for p in range(max(0, pos - 3), pos))
     depois = doc.characterAt(pos + 1)
-    if antes == "-" and antes2.isalpha() and depois.islower():
+    if e_hifen_de_quebra(ate_aqui, depois):
         c.setPosition(pos - 1)
         c.setPosition(pos + 1, QTextCursor.MoveMode.KeepAnchor)
         c.removeSelectedText()
@@ -536,5 +544,10 @@ class Insercao:
         elemento = ElementoEditorial("diagram", propriedades={
             "fen": fen, "lado_a_jogar": partes[1] if len(partes) > 1 else "w",
             "alt": f"Diagrama de xadrez: {fen}"})
+        # Os exportadores levam o diagrama pela imagem dele: a do FEN, desenhada, vira recurso.
+        imagem = pe.imagem_do_fen(fen, lado=60)
+        nome = f"{elemento.id}.png"
+        elemento.propriedades.update(resource=nome, largura=imagem.width(), altura=imagem.height())
+        self.area.guardar_recurso(nome, pe.png_da_imagem(imagem))
         self.area.mudar_modelo("Diagrama inserido", lambda: self.area.documento.inserir(elemento, indice))
         return elemento.id

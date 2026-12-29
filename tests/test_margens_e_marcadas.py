@@ -141,6 +141,57 @@ def test_manter_marcados_tira_o_box_de_baixo():
     assert saida == [marcado, segmentados[1]]
 
 
+def _tres_letras_coladas():
+    """Três manchas de tinta lado a lado (x 10–40, 40–90, 90–120) e, da segmentação, a
+    colagem das duas primeiras e a terceira; a segunda e a terceira marcadas à mão."""
+    imagem = Image.new("L", (140, 80), 255)
+    for x1, x2 in ((12, 38), (42, 88), (92, 118)):
+        imagem.paste(0, (x1, 20, x2, 60))
+    segmentados = [BoxEntry("", 10, 10, 90, 70), BoxEntry("", 90, 10, 120, 70)]
+    marcados = [BoxEntry("y", 40, 15, 92, 65, 1.0, FONTE_MANUAL),
+                BoxEntry("t", 90, 15, 122, 65, 1.0, FONTE_MANUAL)]
+    return imagem, segmentados, marcados
+
+
+def test_manter_marcados_guarda_a_sobra_que_nenhum_marcado_cobre():
+    """O "ryt" da p. 10 do Aagaard: a segmentação dá "ry" e "t", o usuário marcou "y" e "t",
+    e o "r" sumia com o "ry" porque o centro dele cai no "y"."""
+    imagem, segmentados, marcados = _tres_letras_coladas()
+
+    saida = eb.manter_marcados(segmentados, marcados, imagem)
+
+    assert [(b.x1, b.y1, b.x2, b.y2) for b in saida] == [
+        (12, 20, 38, 60), (40, 15, 92, 65), (90, 15, 122, 65)]
+    assert saida[1:] == marcados
+
+
+def test_manter_marcados_sem_imagem_tira_o_box_inteiro():
+    imagem, segmentados, marcados = _tres_letras_coladas()
+    assert eb.manter_marcados(segmentados, marcados) == marcados
+
+
+def test_manter_marcados_nao_guarda_a_lasca():
+    """O quadro marcado um pouco mais estreito que o glifo deixa de fora uma lasca de tinta,
+    e ela não é glifo."""
+    imagem = Image.new("L", (100, 80), 255)
+    imagem.paste(0, (20, 20, 60, 60))
+    segmentado = BoxEntry("", 20, 20, 60, 60)
+    marcado = BoxEntry("o", 22, 18, 62, 62, 1.0, FONTE_MANUAL)
+
+    assert eb.manter_marcados([segmentado], [marcado], imagem) == [marcado]
+
+
+def test_manter_marcados_a_sobra_herda_o_box_e_o_negativo_nao_sobra():
+    imagem, segmentados, marcados = _tres_letras_coladas()
+    segmentados[0].moldura = True
+
+    sobra = eb.manter_marcados(segmentados, marcados, imagem)[0]
+    assert (sobra.x1, sobra.moldura) == (12, True)
+
+    segmentados[0].negativo = True
+    assert eb.manter_marcados(segmentados, marcados, imagem) == marcados
+
+
 def test_lote_mantem_o_glifo_marcado(tmp_path):
     projeto = ProjetoDeLivro.criar(tmp_path / "livros", "Marcas",
                                    _pagina_sintetica(tmp_path / "p.png"))

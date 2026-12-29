@@ -20,7 +20,7 @@
 
 versao: 1
 perfis: [padrao, finereader]
-passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5, SNIP, CAP, M4]
+passos: ["0", 1a, 1b, 2a, 2b, A1, A2, A3, E, D1, B, D2, C, I, F, G, H, J, K, L, T1, PPL, PPT, G5, SNIP, CAP, PP7, M4]
 
 escopos:
   global:       {widgets: [], editavel: false}
@@ -153,6 +153,10 @@ acoes:
      sem_atalho: [padrao, finereader], desde_passo: PPT}
   - {id: relatorio_de_lances, descricao: "O relatório de lances do livro, em Resultados", escopo: [global],
      sem_atalho: [padrao, finereader], desde_passo: PPL}
+  - {id: corrigir_lances, descricao: "Corrigir os lances quebrados do livro que têm prova", escopo: [global],
+     sem_atalho: [padrao, finereader], desde_passo: PP7}
+  - {id: conferir_com_motor, descricao: "Conferir com o Stockfish os mates e as avaliações do livro", escopo: [global],
+     sem_atalho: [padrao, finereader], desde_passo: PP7}
   - {id: pagina_verificada, descricao: Marcar a página verificada e abrir a próxima, escopo: [global], padrao: Ctrl+T, desde_passo: A2}
   - {id: voltar_antes_do_lote, descricao: Voltar a página ao estado antes do lote, escopo: [global],
      sem_atalho: [padrao, finereader], desde_passo: E}
@@ -193,6 +197,7 @@ acoes:
   - {id: diagrama_seguinte, descricao: O diagrama seguinte do livro, escopo: [diagrama], padrao: PgDn, desde_passo: H}
   - {id: lado_brancas, descricao: "No editor Diagrama: brancas a jogar", escopo: [diagrama], padrao: Ctrl+W, desde_passo: PPL}
   - {id: lado_pretas, descricao: "No editor Diagrama: pretas a jogar", escopo: [diagrama], padrao: Ctrl+B, desde_passo: PPL}
+  - {id: aceitar_dos_lances, descricao: "No editor Diagrama: aceitar o que os lances dizem", escopo: [diagrama], padrao: Ctrl+Shift+S, desde_passo: PP7}
 
   # --- Exibir: arranjos, painéis, zoom -------------------------------------------
   - {id: arranjo_so_imagem, descricao: Só a Imagem, escopo: [global], padrao: Ctrl+F6, finereader: F6, desde_passo: A2}
@@ -336,6 +341,7 @@ acoes:
      escopo: [palavra], padrao: Ctrl+Enter, desde_passo: A2}
   - {id: ignorar_palavra, descricao: Ignorar a palavra, escopo: [palavra], padrao: Ctrl+Shift+I, desde_passo: A2}
   - {id: adicionar_ao_lexico, descricao: Adicionar ao dicionário do livro, escopo: [palavra], padrao: Ctrl+Shift+D, desde_passo: A2}
+  - {id: sugestao_do_lance, descricao: Pôr no campo o lance que cabe na posição, escopo: [palavra], padrao: Ctrl+Shift+S, desde_passo: PP7}
 
   # --- Documento -----------------------------------------------------------------------
   - id: confirmar_e_avancar

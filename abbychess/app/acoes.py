@@ -10,7 +10,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QLabel, QSpinBox, QToolBar
 
-from abbychess.app import icones, snip_na_imagem, teclado
+from abbychess.app import conferencia_na_janela, correcao_na_janela, icones, snip_na_imagem, teclado
 
 
 def montar(janela) -> None:
@@ -121,6 +121,12 @@ def montar(janela) -> None:
     j.acao_fila_lances = acao(j, "fila_lances", j.fila.ir_aos_lances, texto="Fila Lances")
     j.acao_relatorio_de_lances = acao(j, "relatorio_de_lances", j.relatorio_de_lances,
                                       texto="Relatório de lances")
+    j.acao_corrigir_lances = acao(j, "corrigir_lances", j.correcao.corrigir,
+                                  texto="Corrigir os lances quebrados")
+    j.acao_corrigir_lances.setToolTip(correcao_na_janela.DICA)
+    j.acao_conferir_com_motor = acao(j, "conferir_com_motor", j.conferencia_com_motor.conferir,
+                                     texto="Conferir mates e avaliações")
+    j.acao_conferir_com_motor.setToolTip(conferencia_na_janela.DICA)
     j.acao_ler_como_texto = acao(j, "ler_como_texto", lambda: p.leitura.ler_como_texto(),
                                  texto="Ler como texto")
     j.acao_listar_as_imagens = acao(j, "listar_as_imagens", j.listar_as_tratadas_como_imagem,
@@ -143,6 +149,8 @@ def montar(janela) -> None:
                                widgets=editor)
     j.acao_lado_pretas = acao(j, "lado_pretas", lambda: j.editor_diagrama.definir_lado("b"),
                               widgets=editor)
+    j.acao_aceitar_dos_lances = acao(j, "aceitar_dos_lances", j.editor_diagrama.pelos_lances.aceitar,
+                                     widgets=editor)
     j.acao_diagrama_seguinte = acao(j, "diagrama_seguinte", lambda: j.editor_diagrama.ir(+1),
                                     widgets=editor)
     j.acao_verificar = acao(j, "fila_em_palavras", lambda: j.fila.definir("palavras"),
@@ -301,7 +309,9 @@ def montar(janela) -> None:
                                    widgets=[j.verificacao])
     j.acao_ensinar_palavra = acao(j, "corrigir_e_ensinar_palavra", j.verificacao.pedir_ensinar,
                                   widgets=[j.verificacao])
-    for q in (j.acao_corrigir_palavra, j.acao_ensinar_palavra):
+    j.acao_sugestao_do_lance = acao(j, "sugestao_do_lance", j.verificacao.opcoes.proxima,
+                                    widgets=[j.verificacao])
+    for q in (j.acao_corrigir_palavra, j.acao_ensinar_palavra, j.acao_sugestao_do_lance):
         palavra.teclas.ligar(q)
     j.acao_ignorar = acao(j, "ignorar_palavra", j.verificacao.pedir_ignorar_todas,
                           widgets=[j.verificacao])
@@ -397,7 +407,7 @@ def _menus(j) -> None:
              j.acao_reconhecer_zona, j.acao_ordenar_areas,
              j.acao_salvar_modelo_areas, j.acao_aplicar_modelo_areas,
              j.acao_modo_edicao_texto, j.acao_verificar, j.acao_relatorio_de_lances,
-             j.acao_listar_as_imagens, None,
+             j.acao_corrigir_lances, j.acao_conferir_com_motor, j.acao_listar_as_imagens, None,
              j.acao_lote, None,
              j.acao_opcoes, j.acao_teclado))
     menu = j.menuBar().addMenu("Aj&uda")

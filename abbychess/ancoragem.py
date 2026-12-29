@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Set, Tuple
 
 from abbychess import edicao as ed
+from abbychess import texto as tx
 from abbychess.modelo import Pagina
 
 
@@ -194,8 +195,6 @@ def vizinhos_de_fora(pagina: Pagina, linha_original: Dict[int, int], linha: int,
 def _palavras_montadas(pagina: Pagina) -> List[Tuple[int, List[int]]]:
     """(a linha, os gids) de cada palavra da página montada agora, em ordem; a linha é o id
     dela no Documento (todas vivas enquanto a lista se monta)."""
-    from abbychess import texto as tx
-
     return [(id(ln), list(p.gids)) for bloco in tx.montar(pagina, com_os_nao_lidos=True).blocos
             for ln in bloco.linhas for p in ln.palavras]
 
@@ -278,8 +277,6 @@ def virtual_vizinho(pagina: Pagina, gid: int) -> Optional[Tuple[int, str]]:
 
 def pagina_montada(pagina: Pagina):
     """A página montada agora: gid -> (bloco, linha, palavra), e os gids de cada palavra."""
-    from abbychess import texto as tx
-
     onde: Dict[int, Tuple[int, int, int]] = {}
     montadas: Dict[Tuple[int, int, int], List[int]] = {}
     for b, bloco in enumerate(tx.montar(pagina, com_os_nao_lidos=True).blocos):
@@ -289,6 +286,18 @@ def pagina_montada(pagina: Pagina):
                 for g in palavra.gids:
                     onde[g] = (b, n, k)
     return onde, montadas
+
+
+def muda_os_vaos(pagina: Pagina, plano) -> bool:
+    """O plano junta ou divide boxes, ou troca um caractere por outro que o core separa de
+    outro jeito (`texto.o_que_as_palavras_leem`): a montagem pode partir ou juntar palavras
+    que o usuário não tocou ("()ne" -> "One" saía "O ne")."""
+    if plano.juntar_boxes or plano.dividir_boxes:
+        return True
+    vivos = pagina.vivos
+    le = tx.o_que_as_palavras_leem
+    return any(le(pagina.box(gid).entry.char) != le(char)
+               for gid, char in plano.corrigir.items() if gid in vivos)
 
 
 def como_digitado(pagina: Pagina, sequencia, na_sessao: Set[int],
@@ -304,7 +313,7 @@ def como_digitado(pagina: Pagina, sequencia, na_sessao: Set[int],
     digitadas = como.digitadas(sequencia)
     if digitadas:
         como.as_digitadas(digitadas)             # as da sessão, como foram digitadas
-        como.as_pontas(digitadas)                # e separadas das de fora
+        como.as_pontas(digitadas, antes)                # e separadas das de fora
 
 
 class _ComoDigitado:
@@ -363,14 +372,22 @@ class _ComoDigitado:
             if onde[anterior[-1]] == onde[seguinte[0]]:
                 ed.quebrar(self.pagina, seguinte[0])
 
-    def as_pontas(self, digitadas: List[List[int]]) -> None:
+    def _separadas(self, antes: Dict[int, Tuple[int, int, int]]) -> Set[int]:
+        """Os glifos de fora da sessão que não dividiam uma palavra com ela em `antes`."""
+        da_sessao = {antes[g] for g in self.na_sessao if g in antes}
+        return {g for g in self.onde if g not in self.na_sessao
+                and antes.get(g) not in da_sessao}
+
+    def as_pontas(self, digitadas: List[List[int]],
+                  antes: Dict[int, Tuple[int, int, int]]) -> None:
         """A primeira e a última palavra da sessão partidas da de fora que a montagem juntou
-        a elas."""
+        a elas (não da que já era a mesma palavra em `antes`: a sessão no meio dela)."""
+        separadas = self._separadas(antes)
         primeiro, ultimo = digitadas[0][0], digitadas[-1][-1]
         palavra = self.montadas[self.onde[primeiro]]
-        if any(g not in self.na_sessao for g in palavra[:palavra.index(primeiro)]):
+        if separadas.intersection(palavra[:palavra.index(primeiro)]):
             ed.quebrar(self.pagina, primeiro)
         palavra = self.montadas[self.onde[ultimo]]
-        de_fora = [g for g in palavra[palavra.index(ultimo) + 1:] if g not in self.na_sessao]
+        de_fora = [g for g in palavra[palavra.index(ultimo) + 1:] if g in separadas]
         if de_fora and de_fora[0] in self.boxes:
             ed.quebrar(self.pagina, de_fora[0])

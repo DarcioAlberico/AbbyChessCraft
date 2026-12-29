@@ -3,9 +3,6 @@ from __future__ import annotations
 
 import json
 import hashlib
-import os
-import shutil
-import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,11 +10,17 @@ from typing import Any, Mapping
 from uuid import uuid4
 from copy import deepcopy
 
+from abbychess import gravacao as gv
+
+from abbychess.layout_editorial import LayoutEditorial, folha_gravada
+
 TIPOS = {"section", "paragraph", "heading", "note", "caption", "text_run",
          "diagram", "image", "table", "page_break"}
 SCHEMA_VERSION = 1
 ESTILOS_INICIAIS = ("Corpo", "Título 1", "Título 2", "Nota", "Legenda",
                     "Cabeçalho", "Rodapé", "Tabela")
+
+LINHAS_IMPRESSAS, LINHAS_CORRIDAS = "impressas", "corridas"
 
 @dataclass
 class ElementoEditorial:
@@ -97,6 +100,13 @@ class DocumentoEditorial:
     #: Os campos de cada `PaginaExtraida` importada (`campos_editoriais`), pelo pid: o que a
     #: exportação pela árvore devolve aos escritores além dos blocos (Dec-ED6).
     paginas_de_origem: dict[int, dict[str, Any]] = field(default_factory=dict)
+    #: Como o texto entrou da leitura: ``impressas`` (uma quebra em cada linha do livro) ou
+    #: ``corridas`` (o parágrafo refluído). Recriar uma página e o aviso de página mudada leem
+    #: do mesmo jeito; o documento gravado sem o campo é de antes dele, com as impressas.
+    linhas: str = LINHAS_IMPRESSAS
+    #: O papel do livro: margens, orientação, cabeçalho, rodapé e número. É o mesmo na vista em
+    #: folhas, na impressão e no PDF.
+    folha: LayoutEditorial = LayoutEditorial()
 
     def __post_init__(self):
         if not self.project_id:
@@ -105,6 +115,8 @@ class DocumentoEditorial:
             raise ValueError("schema editorial inválido")
         if self.schema_version != SCHEMA_VERSION:
             raise ValueError(f"schema editorial não suportado: {self.schema_version}")
+        if self.linhas not in (LINHAS_IMPRESSAS, LINHAS_CORRIDAS):
+            raise ValueError(f"modo das linhas desconhecido: {self.linhas}")
         ids = [e.id for e in self.elements]
         if len(ids) != len(set(ids)):
             raise ValueError("ids editoriais repetidos")
@@ -122,6 +134,8 @@ class DocumentoEditorial:
                 "source_revision": {str(k): v for k, v in sorted(self.source_revision.items())},
                 "modified_at": self.modified_at, "styles": self.styles,
                 "elements": [e.to_dict() for e in self.elements],
+                **({"lines": self.linhas} if self.linhas != LINHAS_IMPRESSAS else {}),
+                **({"page_setup": self.folha.to_dict()} if self.folha != LayoutEditorial() else {}),
                 **({"source_pages": {str(k): v for k, v in sorted(self.paginas_de_origem.items())}}
                    if self.paginas_de_origem else {})}
 
@@ -136,7 +150,9 @@ class DocumentoEditorial:
                    source_revision=data["source_revision"], modified_at=str(data["modified_at"]),
                    styles=dict(data["styles"]),
                    elements=[ElementoEditorial.from_dict(e) for e in data["elements"]],
-                   paginas_de_origem=dict(data.get("source_pages") or {}))
+                   paginas_de_origem=dict(data.get("source_pages") or {}),
+                   linhas=str(data.get("lines") or LINHAS_IMPRESSAS),
+                   folha=folha_gravada(data.get("page_setup", {})))
 
     def inserir(self, elemento: ElementoEditorial, indice: int | None = None) -> None:
         if any(e.id == elemento.id for e in self.elements):
@@ -404,13 +420,23 @@ def _restaurar(documento: DocumentoEditorial, estado: Mapping[str, Any]) -> None
     documento.project_id = restaurado.project_id
     documento.source_revision = restaurado.source_revision
     documento.styles = restaurado.styles
+    documento.linhas = restaurado.linhas
+    documento.folha = restaurado.folha
     documento.elements = restaurado.elements
     documento.schema_version = restaurado.schema_version
     documento.modified_at = restaurado.modified_at
 
-def novo_documento(project_id: str, source_revision: Mapping[int, str] | None = None) -> DocumentoEditorial:
-    return DocumentoEditorial(project_id, dict(source_revision or {}), estilos_iniciais(),
-                              modified_at=_agora())
+def novo_documento(project_id: str, source_revision: Mapping[int, str] | None = None,
+                   linhas: str = LINHAS_IMPRESSAS) -> DocumentoEditorial:
+    estilos = estilos_iniciais()
+    if linhas == LINHAS_CORRIDAS:
+        estilos["Corpo"].update(_CORPO_CORRIDO)
+    return DocumentoEditorial(project_id, dict(source_revision or {}), estilos,
+                              modified_at=_agora(), linhas=linhas)
+
+#: O "Corpo" do texto corrido: justificado e com o recuo de primeira linha do DOCX exportado
+#: (1,2 do corpo 11). Com as linhas impressas não serve: a que acaba em quebra não se estica.
+_CORPO_CORRIDO = {"align": "justify", "first_indent": 13.2}
 
 #: A aparência de cada estilo inicial: (corpo em pt, negrito, itálico, alinhamento, espaço
 #: antes, espaço depois, cor). O corpo do livro em Georgia 11; os títulos maiores.
@@ -457,7 +483,8 @@ def normalizar_estilos(documento: DocumentoEditorial) -> bool:
 
 
 def salvar(documento: DocumentoEditorial, caminho: str | Path, *, backup: bool = True) -> Path:
-    """Valida e grava atomicamente; o backup usa ``.bak`` e nunca sobrescreve o original."""
+    """Valida e grava atomicamente pelo `gravacao` (recusa em projeto só para leitura e tenta de
+    novo com o arquivo preso); o backup ``.bak`` é a versão anterior."""
     documento.modified_at = _agora()
     problemas = validar_documento(documento)
     if problemas:
@@ -465,21 +492,10 @@ def salvar(documento: DocumentoEditorial, caminho: str | Path, *, backup: bool =
     dados = documento.to_dict()
     DocumentoEditorial.from_dict(dados)
     destino = Path(caminho)
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    (destino.parent / "recursos").mkdir(exist_ok=True)
     if backup and destino.exists():
-        shutil.copy2(destino, destino.with_suffix(destino.suffix + ".bak"))
-    fd, temporario = tempfile.mkstemp(prefix=destino.name + ".", suffix=".tmp", dir=destino.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as arquivo:
-            json.dump(dados, arquivo, ensure_ascii=False, indent=2, sort_keys=True)
-            arquivo.write("\n")
-            arquivo.flush()
-            os.fsync(arquivo.fileno())
-        os.replace(temporario, destino)
-    finally:
-        if os.path.exists(temporario):
-            os.unlink(temporario)
+        gv.gravar_bytes(destino.with_suffix(destino.suffix + ".bak"), destino.read_bytes())
+    gv.gravar_texto(destino, json.dumps(dados, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    (destino.parent / "recursos").mkdir(exist_ok=True)
     return destino
 
 def abrir(caminho: str | Path) -> DocumentoEditorial:

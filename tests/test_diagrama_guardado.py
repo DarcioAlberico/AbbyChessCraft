@@ -130,3 +130,13 @@ def test_fechar_sem_alteracao_nao_pergunta(janela, monkeypatch):
 
     monkeypatch.setattr(QMessageBox, "question", nao_pergunte)
     assert janela._edicoes_resolvidas() is True
+
+
+def test_a_edicao_de_texto_que_nao_fecha_segura_o_projeto(janela, monkeypatch):
+    from abbychess.app import diagramas_na_janela
+
+    with monkeypatch.context() as m:
+        m.setattr(diagramas_na_janela, "fechar_a_edicao", lambda _j: False)
+        assert janela._fechar_projeto() is False
+        assert janela.close() is False
+    assert janela._edicoes_resolvidas() is True

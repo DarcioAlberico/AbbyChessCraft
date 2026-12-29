@@ -81,6 +81,10 @@ QUEDAS_POR_PEDIDO = 2
 PESADAS = frozenset({"ler_pagina", "reler_boxes", "ler_diagramas", "automaticas"})
 
 
+#: Quantas classes da rede contam como dúvida de um glifo.
+ALTERNATIVAS = 8
+
+
 class Cancelado(Exception):
     """O pedido foi cancelado no meio (o lote, entre um glifo e outro)."""
 
@@ -130,13 +134,14 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                progresso=None, cancelado: Callable[[], bool] = lambda: False) -> PaginaLida:
     """Segmenta pelas áreas, põe no lugar os glifos que ficam (§4.6), lê e acha os diagramas.
     O negrito é decidido com a régua do livro (`projeto.resumo.regua_do_negrito`), quando dada."""
+    from abbychess import capitular
     from abbychess import diagramas as dg
     from abbychess import pagina as pg
     from abbychess import editar_boxes as eb
     from abbychess import efeitos as ef
     from abbychess import procedencia
     from abbychess import tabelas as tb
-    from abbychess import tipo_de_pagina as tp
+    from abbychess import tipo_de_pagina as tp, trama
     from abbychess import zonas as zn
 
     if not zonas and not marcados and tp.e_imagem(imagem):
@@ -144,13 +149,15 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     # As réguas das áreas de tabela fazem dela um contorno só, sem glifo nenhum dentro (§4.2):
     # a página é segmentada e lida sem elas.
     imagem = tb.apagar_reguas(imagem, [z.caixa for z in zonas if z.funcao == "tabela"])
+    original, imagem = imagem, trama.sem_trama(imagem)
     segmentada = zn.segmentar(imagem, zonas, leitor)
     if marcados:
-        segmentada.boxes = eb.manter_marcados(segmentada.boxes, marcados)
+        segmentada.boxes = eb.manter_marcados(segmentada.boxes, marcados, imagem)
     pg.ler_boxes(imagem, segmentada.boxes, leitor, progresso=progresso, cancelado=cancelado)
     if cancelado():
         raise Cancelado
-    lidos = dg.ler_diagramas(imagem, segmentada.tabuleiros, escala=segmentada.escala,
+    segmentada.boxes = capitular.sem_as_figuras(segmentada.boxes)
+    lidos = dg.ler_diagramas(original, segmentada.tabuleiros, escala=segmentada.escala,
                              classificar=leitor.arbitro, boxes=segmentada.boxes)
     efeitos = ef.medir_efeitos(imagem, segmentada.boxes, regua_do_livro)
     ef.reler_pelo_efeito(imagem, segmentada.boxes, leitor, efeitos.negritos, efeitos.italicos)
@@ -162,9 +169,9 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
 def reler_boxes(imagem, boxes, leitor, *, so_pendentes: bool, progresso=None, nao_ler=()):
     """Lê de novo os boxes (cópias), menos os de `nao_ler`, e devolve `(boxes, amostras, resumo)`."""
     from abbychess import pagina as pg
-    from abbychess import procedencia
+    from abbychess import procedencia, trama
 
-    resumo = pg.ler_boxes(imagem, boxes, leitor, so_pendentes=so_pendentes, progresso=progresso,
+    resumo = pg.ler_boxes(trama.sem_trama(imagem), boxes, leitor, so_pendentes=so_pendentes, progresso=progresso,
                           nao_ler=nao_ler)
     return boxes, [procedencia.amostra_de(b) for b in boxes], resumo
 
@@ -190,20 +197,36 @@ def sugerir_recortes(itens, leitor) -> list:
     return [leitor.sugerir(recorte, altura) for recorte, altura in itens]
 
 
-def ler_diagramas(imagem, caixas, boxes, leitor) -> list:
-    from abbychess import diagramas as dg
+def alternativas_dos_recortes(itens, leitor) -> list:
+    """O que a rede vê em cada glifo, para ordenar os lances possíveis (`sugestao_de_lances`):
+    `[(recorte, altura)]` → `[{caractere: probabilidade}]` (`LeitorDoLivro.alternativas`)."""
+    return [leitor.alternativas(recorte, ALTERNATIVAS) for recorte, _altura in itens]
 
-    return dg.ler_diagramas(imagem, caixas, classificar=leitor.arbitro, boxes=boxes)
+
+def alternativas_das_casas(imagem, caixas) -> list:
+    """O que a rede dos diagramas vê em cada casa, para os lances acharem a peça trocada
+    (`diagrama_pelos_lances`): um `diagramas.o_que_a_rede_ve` por caixa."""
+    return [_diagramas().o_que_a_rede_ve(imagem, caixa) for caixa in caixas]
+
+
+def _diagramas():
+    from abbychess import diagramas
+
+    return diagramas
+
+
+def ler_diagramas(imagem, caixas, boxes, leitor) -> list:
+    return _diagramas().ler_diagramas(imagem, caixas, classificar=leitor.arbitro, boxes=boxes)
 
 
 def automaticas(imagem, leitor) -> list:
     """As áreas que a segmentação sugere numa página ainda sem boxes (o árbitro dos glifos
     colados é o leitor global)."""
-    from abbychess import pagina as pg
+    from abbychess import pagina as pg, trama
     from abbychess import zonas as zn
 
     largura, altura = imagem.size
-    bruta = pg.segmentar_pagina(imagem, leitor)
+    bruta = pg.segmentar_pagina(trama.sem_trama(imagem), leitor)
     return zn.automaticas(bruta.boxes, bruta.tabuleiros, largura, altura)
 
 
@@ -442,6 +465,10 @@ class _Laco:
             return ler_recortes(argumentos, leitor)
         if operacao == "sugerir_recortes":
             return sugerir_recortes(argumentos, leitor)
+        if operacao == "alternativas_dos_recortes":
+            return alternativas_dos_recortes(argumentos, leitor)
+        if operacao == "alternativas_das_casas":
+            return alternativas_das_casas(*argumentos)
         if operacao == "ler_diagramas":
             imagem, caixas, boxes = argumentos
             return ler_diagramas(imagem, caixas, boxes, leitor)

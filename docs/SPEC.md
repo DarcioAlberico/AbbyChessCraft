@@ -429,7 +429,15 @@ Na ordem, cada etapa gravando zonas, funções e decisões:
    centralizada; parágrafo por vão e recuo da primeira linha, e quando a primeira palavra
    da linha caberia no fim da de cima (a linha principal sem recuo depois do comentário
    recuado; o fim da linha de cima é o tabuleiro à direita dela, quando há;
-   `blocos_de_texto._comecos_de_paragrafo`).
+   `blocos_de_texto._comecos_de_paragrafo`). Na exportação e no Modo de Edição de Texto,
+   também (`abbychess/paragrafos.py`): as filas seguidas da **tabela dos lances principais**
+   ("55   ♕f6   ♕d5", muito recuada ou com o branco entre as colunas) são um parágrafo, e o
+   comentário, outro; a **linha principal em negrito** se separa do texto comum; e o parágrafo
+   que não acabou no pé da coluna **segue na coluna seguinte**, se ela começa na margem.
+   A **capitular** (a letra de duas linhas ou mais que abre o capítulo, com o texto ao lado) é
+   um glifo como os outros, e entra na primeira linha como a inicial da palavra ("T" + "he") ou
+   como a palavra que é ("A game", pelo léxico); o risco vertical da borda do scan não é texto
+   (`abbychess/capitular.py`, `abbychess/fios.py`, `tests/test_capitular.py`).
 7. **Notas de rodapé**: corpo menor no pé, depois de fio ou vão grande.
 8. **Tabelas**: fase posterior (`core.livro`, `core.pagina.Tabela`).
 
@@ -826,12 +834,17 @@ registrada pelo servidor falso).
   confiança no DOCX; link de análise dos diagramas (nenhum, Lichess ou Chess.com: no EPUB,
   no DOCX e na prévia, embaixo de cada diagrama com FEN, abrindo do lado impresso).
 - Lê o Documento (§4.2), não os boxes.
+- No Modo de Edição de Texto, **Reconhecer parágrafos e tirar as quebras** (botão Parágrafos,
+  menu Formatar; Ctrl+Shift+P na página, e o comando do livro todo) leva a regra de §5.1 à
+  edição já feita: separa, junta e tira as quebras do impresso sem perder o que foi editado, num
+  passo do desfazer (`abbychess/paragrafos_da_edicao.py`, `tests/test_paragrafos.py`).
 
 ### 12.2 Pré-visualização e relatório
 
 - Pré-visualização HTML (do mesmo Documento) antes de gravar.
 - Relatório em Resultados: cabeçalhos tirados, diagramas recortados e o motivo, páginas não
-  verificadas, pendentes.
+  verificadas, pendentes, e os caracteres que ninguém leu, por página: eles não saem no texto
+  (na CLI, também em `avisos`).
 
 ### 12.3 Reprodutibilidade
 

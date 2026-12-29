@@ -16,6 +16,7 @@ from PySide6.QtGui import QImage
 
 from abbychess import avisos as av
 from abbychess.app import acoes, dialogos
+from abbychess.app.edicao_texto_na_janela import fechar_a_edicao
 from abbychess.app.imagens import imagem_do_diagrama
 from abbychess.app.editor_diagrama import EditorDeDiagrama
 from abbychess.app.painel_diagramas import PainelDeDiagramas
@@ -29,6 +30,8 @@ class DiagramasNaJanela:
         c = self.conferencia
         self.editor_diagrama = EditorDeDiagrama()
         self.editor_diagrama.aplicar = c.aplicar     # grava antes de marcar (devolve se gravou)
+        self.editor_diagrama.girar = c.girar
+        self.editor_diagrama.pelos_lances.fonte = c.juizos.agora
         # Depois de gravar: a aba aberta relê o livro.
         self.editor_diagrama.conferido.connect(self._diagramas_mudaram)
         self.editor_diagrama.terminou.connect(c.proximo_do_livro)
@@ -57,8 +60,10 @@ class DiagramasNaJanela:
                              "você saiu da página: a edição guardada dele foi descartada.")
 
     def _edicoes_resolvidas(self) -> bool:
-        """Ao fechar o projeto: as casas alteradas e não conferidas se perdem. Falso, se o
-        usuário prefere não fechar."""
+        """Ao fechar o projeto: a edição de texto fecha junto (e pergunta, se não foi salva), e
+        as casas alteradas e não conferidas se perdem. Falso, se o usuário prefere não fechar."""
+        if not fechar_a_edicao(self):
+            return False
         alterados = self.editor_diagrama.alterados()
         if alterados and not dialogos.confirmar(
                 self, "Fechar o projeto", f"{alterados} diagrama(s) com casas alteradas e não "

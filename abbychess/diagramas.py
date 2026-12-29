@@ -39,7 +39,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 
 from core import diagrama_modelo as modelo
@@ -304,6 +304,13 @@ class DiagramaLido:
         tabuleiro._indice = 0
         return tabuleiro
 
+    def girado(self) -> "DiagramaLido":
+        """O mesmo impresso visto do outro lado: as casas giram, sem reler, e a orientação passa
+        a ser certa."""
+        casas = [replace(c, linha=7 - c.linha, coluna=7 - c.coluna) for c in reversed(self.casas)]
+        return replace(self, casas=casas, orientacao_confirmada=True,
+                       orientacao="branca" if self.orientacao == "preta" else "preta")
+
     def conferir(self, tabuleiro: TabuleiroEdicao, *, conferido: bool = True,
                  numero=...) -> "DiagramaLido":
         """Este diagrama com a posição, o lado e o roque do tabuleiro conferido. `numero` é o
@@ -444,6 +451,20 @@ def ler_diagrama(imagem, caixa: Caixa, *, escala: Optional[float] = None, classi
         simbolo = marcas_do_diagrama.simbolo_na_imagem(arr, caixa)
     return _com_lado(lido, legendas_dos_boxes(boxes, caixa, rotulos.lados) if boxes else [],
                      simbolo)
+
+
+def o_que_a_rede_ve(imagem, caixa: Caixa) -> List[Dict[str, float]]:
+    """Em cada casa, na ordem da imagem, `{peça ou "." vazia: probabilidade}`; vazio sem o modelo
+    ou sem tabuleiro."""
+    from core import diagrama
+
+    try:
+        vistas = diagrama.pontuacoes_de_casas(_cinza(imagem), tuple(int(v) for v in caixa),
+                                              top_k=len(diagrama.SIMBOLOS) + 1)
+    except diagrama.ModeloAusente:
+        return []
+    return [{simbolo or ".": p for simbolo, p in vistas.get((k // 8, k % 8), ())}
+            for k in range(64)] if vistas else []
 
 
 def _lido_do_core(caixa: Caixa, leitura, rotulos, titulo) -> DiagramaLido:
@@ -629,9 +650,8 @@ def _com_a_orientacao_de_antes(d: DiagramaLido, confirmados: Sequence[DiagramaLi
     igual = _o_de_antes(confirmados, d.caixa, None)
     if igual is None:
         return d
-    casas = d.casas if igual.orientacao == d.orientacao else [
-        replace(c, linha=7 - c.linha, coluna=7 - c.coluna) for c in reversed(d.casas)]
-    return replace(d, casas=casas, orientacao=igual.orientacao, orientacao_confirmada=True)
+    return (replace(d, orientacao_confirmada=True) if igual.orientacao == d.orientacao
+            else d.girado())
 
 
 def _o_de_antes(antigos: Sequence[DiagramaLido], caixa: Caixa,

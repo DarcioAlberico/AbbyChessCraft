@@ -33,6 +33,8 @@ Exemplo de erro:
 {"versao_contrato":"1.0","ok":false,"dados":null,"avisos":[],"erro":{"codigo":3,"mensagem":"Página não encontrada"},"revisao":null,"operacao_id":null}
 ```
 
+O `exportar --origem ocr` põe em `avisos` quantos caracteres ninguém leu: eles não saem no arquivo. A conta por página está em `dados.relatorio.nao_lidos` (a página conta de 0).
+
 Os códigos reservados são: 0 sucesso; 2 argumentos inválidos; 3 projeto ou recurso inexistente; 4 conflito de versão ou trava; 5 validação recusada; 6 dependência ausente; 7 falha de leitura ou gravação; 8 cancelamento; 9 falha interna. As operações atuais usam apenas os códigos aplicáveis; conflito de revisão em `texto contexto` atualmente retorna 5. A opção `--eventos-jsonl` está reservada e ainda não existe.
 
 A posição `--pagina` começa em 1; `--pid` identifica a página e as opções são mutuamente exclusivas. Listas seguem a ordem atual do livro; cursor é o deslocamento a partir de zero e limite varia de 1 a 1000. Na saída de texto, cada gid é string decimal ou null. `pagina mostrar` preserva a estrutura do domínio e converte referências conhecidas de glifos em strings.

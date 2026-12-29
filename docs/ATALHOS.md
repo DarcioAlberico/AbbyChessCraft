@@ -14,6 +14,8 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Borracha (apagar uma mancha da imagem) | Ctrl+Shift+E | Ctrl+Shift+E | global | L |
 | Cancelar o lote (também o ✕ da barra de status) | — | — | global | A2 |
 | Ciclar o modo da fila | F7 | Ctrl+Shift+F7 | global | A2 |
+| Conferir com o Stockfish os mates e as avaliações do livro | — | — | global | PP7 |
+| Corrigir os lances quebrados do livro que têm prova | — | — | global | PP7 |
 | Desfazer | Ctrl+Z | Ctrl+Z | global | A2 |
 | Editor de áreas | Ctrl+Shift+A | Ctrl+Shift+A | global | A2 |
 | Exportar | Ctrl+E | Ctrl+E | global | A2 |
@@ -165,12 +167,14 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Corrigir a palavra | Enter | Enter | palavra | A2 |
 | Corrigir a palavra e ensinar os glifos dela | Ctrl+Enter | Ctrl+Enter | palavra | A2 |
 | Ignorar a palavra | Ctrl+Shift+I | Ctrl+Shift+I | palavra | A2 |
+| Pôr no campo o lance que cabe na posição | Ctrl+Shift+S | Ctrl+Shift+S | palavra | PP7 |
 
 ## diagrama
 
 | Ação | Padrão | FineReader | Escopo | Desde |
 |---|---|---|---|---|
 | Diagrama conferido (grava e vai ao próximo por conferir) | Ctrl+Enter | Ctrl+Enter | diagrama | H |
+| No editor Diagrama: aceitar o que os lances dizem | Ctrl+Shift+S | Ctrl+Shift+S | diagrama | PP7 |
 | No editor Diagrama: brancas a jogar | Ctrl+W | Ctrl+W | diagrama | PPL |
 | No editor Diagrama: pretas a jogar | Ctrl+B | Ctrl+B | diagrama | PPL |
 | O diagrama anterior do livro | PgUp | PgUp | diagrama | H |

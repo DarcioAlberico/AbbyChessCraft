@@ -574,3 +574,17 @@ def test_o_intervalo_do_dialogo_vai_ate_a_ultima_pagina_do_livro(tmp_path, monke
     janela.config, janela.livro = _Config(), None
     assert de.perguntar(janela, falso, tmp_path / "livro.epub") is None
     assert maximos == [61]
+
+
+def test_o_paragrafo_partido_entre_paginas_so_se_junta_sem_paginas_separadas():
+    from core.pagina import PaginaExtraida, Paragrafo
+
+    def paginas():
+        return [PaginaExtraida(0, [Paragrafo("As brancas ganham com a")]),
+                PaginaExtraida(1, [Paragrafo("manobra da torre.")])]
+
+    separadas, juntas = paginas(), paginas()
+    ex._passadas_do_livro(separadas, {}, ex.Opcoes(paginas_separadas=True))
+    ex._passadas_do_livro(juntas, {}, ex.Opcoes())
+    assert [len(p.blocos) for p in separadas] == [1, 1]
+    assert [len(p.blocos) for p in juntas] == [1, 0]

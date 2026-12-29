@@ -17,7 +17,10 @@ from PySide6.QtWidgets import (QColorDialog, QComboBox, QDialog, QDialogButtonBo
 from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import extras_editorial as extras
+from abbychess.app import folhas_editorial as folhas
 from abbychess.app.icones import icone
+from abbychess.app.objetos_editorial import perguntar_objeto
+from abbychess.modelo_editorial import LINHAS_CORRIDAS, LINHAS_IMPRESSAS
 
 TAMANHOS = ("8", "9", "9.5", "10", "10.5", "11", "12", "14", "16", "18", "20", "22", "24",
             "28", "32", "36", "48", "72")
@@ -108,7 +111,12 @@ class Acoes:
           dica="Fechar o modo de edição e voltar à revisão OCR nesta página")
         a("reimportar_pagina", "Recriar esta página a partir do OCR…",
           lambda: w.reimportar_solicitado.emit(w.pagina_atual), None, "refresh-cw")
-        a("reimportar_livro", "Recriar o livro todo a partir do OCR…", lambda: w.reimportar_solicitado.emit(None))
+        a("reimportar_livro", "Recriar o livro todo em texto corrido…",
+          lambda: w.reimportar_solicitado.emit(LINHAS_CORRIDAS),
+          dica="Do OCR, com as linhas de cada parágrafo juntas, justificado e com recuo")
+        a("reimportar_impresso", "Recriar o livro todo com as linhas do impresso…",
+          lambda: w.reimportar_solicitado.emit(LINHAS_IMPRESSAS),
+          dica="Do OCR, com uma quebra no fim de cada linha do livro")
         for formato in ("docx", "epub", "html", "pdf"):
             a(f"exportar_{formato}", f"Exportar {formato.upper()}…",
               lambda f=formato: w.exportar_solicitado.emit(f))
@@ -146,6 +154,13 @@ class Acoes:
         a("juntar_linhas", "Juntar as linhas do parágrafo", p.juntar_linhas, "Ctrl+Shift+J",
           "editor/juntar_linhas", dica="Tira as quebras de linha do impresso (e o hífen de quebra) "
                                        "na seleção ou no parágrafo")
+        a("paragrafos_pagina", "Reconhecer parágrafos e tirar as quebras: esta página",
+          lambda: w.paragrafos_solicitados.emit(w.pagina_atual), "Ctrl+Shift+P", "editor/juntar_linhas",
+          dica="Separa os parágrafos pelo recuo e pela linha curta do impresso e junta as linhas "
+               "de cada um. O que você editou fica")
+        a("paragrafos_livro", "Reconhecer parágrafos e tirar as quebras: o livro todo",
+          lambda: w.paragrafos_solicitados.emit(None),
+          dica="O mesmo em todas as páginas, num passo só do desfazer, com o corpo justificado")
         a("titulo1", "Título 1", lambda: w.aplicar_estilo("Título 1"), "Ctrl+Alt+1")
         a("titulo2", "Título 2", lambda: w.aplicar_estilo("Título 2"), "Ctrl+Alt+2")
         a("corpo", "Corpo", lambda: w.aplicar_estilo("Corpo"), "Ctrl+Alt+0")
@@ -156,9 +171,12 @@ class Acoes:
         a("quebra_pagina", "Quebra de página", i.quebra_de_pagina, "Ctrl+Return", "editor/quebra_de_pagina")
         a("tabela", "Tabela…", lambda: perguntar_tabela(w), None, "editor/tabela")
         a("diagrama", "Diagrama (FEN)…", lambda: perguntar_diagrama(w), None, "grid-3x3")
+        a("objeto", "Propriedades do diagrama ou da imagem…", lambda: perguntar_objeto(w))
         a("marcas", "Marcas de formatação", w.mostrar_marcas, "Ctrl+Shift+8", "editor/marcas", True)
         a("modo_pagina", "Modo Página", lambda ligado: w.modo_layout.setCurrentText("pagina" if ligado else "fluxo"),
           None, "editor/folha", True, "Alternar entre Fluxo (largura da janela) e Página (a folha)")
+        a("ver_folhas", "Ver em folhas", w.folhas.ligar, None, "editor/ver_folhas", True,
+          "O livro nas folhas em que sai na impressão e no PDF, só para ver")
         a("ver_original", "Página original", lambda ligado: _mostrar_original(w, ligado), None, "editor/pagina_original", True,
           "Mostrar ou ocultar a página do PDF ao lado")
         a("ver_estrutura", "Estrutura do livro", lambda ligado: w.estrutura.setVisible(ligado), None, "editor/estrutura", True,
@@ -177,6 +195,8 @@ class Acoes:
 
     def _impressao_e_tabelas(self):
         a, w, t = self.nova, self.area, self.area.tabelas
+        a("configurar_folha", "Configurar a folha…", lambda: folhas.perguntar_folha(w),
+          dica="As margens, a orientação, o cabeçalho, o rodapé e o número das folhas")
         a("imprimir", "&Imprimir o livro…", lambda: w.impressao.imprimir(True), "Ctrl+P", "editor/imprimir")
         a("imprimir_pagina", "Imprimir esta página…", lambda: w.impressao.imprimir(False))
         a("visualizar", "Visualizar impressão do livro…", lambda: w.impressao.visualizar(True))
@@ -377,7 +397,7 @@ def barra_padrao(area) -> QToolBar:
     barra.addSeparator()
     _zoom_do_texto(area, barra)
     barra.addSeparator()
-    for nome in ("ver_estrutura", "ver_original", "modo_pagina", "marcas"):
+    for nome in ("ver_estrutura", "ver_original", "modo_pagina", "ver_folhas", "marcas"):
         barra.addAction(acoes[nome])
     area.modo_layout = QComboBox()
     area.modo_layout.addItems(["fluxo", "pagina"])
@@ -385,7 +405,8 @@ def barra_padrao(area) -> QToolBar:
     espaco = QWidget()
     espaco.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
     barra.addWidget(espaco)
-    barra.addWidget(botao("Recriar do OCR", menu_de_acoes(area, acoes, ["reimportar_pagina", "reimportar_livro"]),
+    barra.addWidget(botao("Recriar do OCR", menu_de_acoes(area, acoes, ["reimportar_pagina", "reimportar_livro",
+                                                              "reimportar_impresso"]),
                           "refresh-cw", "Recriar a página ou o livro a partir do texto do OCR"))
     exportar = menu_de_acoes(area, acoes, [f"exportar_{f}" for f in ("docx", "epub", "html", "pdf")])
     barra.addWidget(botao("Exportar", exportar, "editor/exportar", "Exportar o documento editorial"))
@@ -442,7 +463,9 @@ def barra_de_formatacao(area) -> QToolBar:
         barra.addSeparator() if nome is None else barra.addAction(acoes[nome])
     barra.addWidget(botao("Espaçamento", menu_de_espacamento(area), "editor/espacamento",
                           "Espaçamento entre linhas e entre parágrafos"))
-    barra.addAction(acoes["juntar_linhas"])
+    barra.addWidget(botao("Parágrafos", menu_de_acoes(area, acoes, [
+        "paragrafos_pagina", "paragrafos_livro", None, "juntar_linhas"]), "editor/juntar_linhas",
+        "Reconhecer os parágrafos e tirar as quebras de linha do impresso"))
     barra.addSeparator()
     simbolos = botao("♘ Símbolos", menu_de_simbolos(area))
     simbolos.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
@@ -499,17 +522,19 @@ def menus_da_janela(janela, area) -> None:
     barra = janela.menuBar()
     exportar = menu_de_acoes(janela, acoes, [f"exportar_{f}" for f in ("docx", "epub", "html", "pdf")], "Exportar")
     arquivo = barra.addMenu(menu_de_acoes(janela, acoes, [
-        "salvar", None, exportar, None, "imprimir", "imprimir_pagina", "visualizar", "visualizar_pagina", None,
-        "reimportar_pagina", "reimportar_livro", None, "voltar_ocr"], "&Arquivo"))
+        "salvar", None, exportar, None, "configurar_folha", "imprimir", "imprimir_pagina", "visualizar", "visualizar_pagina", None,
+        "reimportar_pagina", "reimportar_livro", "reimportar_impresso", None, "voltar_ocr"], "&Arquivo"))
     arquivo.menu().addAction("Fechar", janela.close, QKeySequence("Ctrl+W"))
     barra.addMenu(menu_de_acoes(janela, acoes, ["desfazer", "refazer", None, "recortar", "copiar", "colar",
                                                 "colar_texto", "pincel", "colar_formato", "selecionar_tudo",
                                                 None, "localizar",
                                                 "substituir", None, "ir_origem", "corrigir_origem"], "&Editar"))
-    barra.addMenu(menu_de_acoes(janela, acoes, ["ver_estrutura", "ver_original", "modo_pagina", "marcas",
+    barra.addMenu(menu_de_acoes(janela, acoes, ["ver_estrutura", "ver_original", "modo_pagina", "ver_folhas", "marcas",
                                                 None, "zoom_mais", "zoom_menos", "zoom_100"], "E&xibir"))
+    simbolos = menu_de_simbolos(area, "Símbolo")
+    area.controles_da_edicao.append(simbolos)
     barra.addMenu(menu_de_acoes(janela, acoes, ["quebra_linha", "quebra_pagina", None, "tabela", "imagem",
-                                                "diagrama", None, menu_de_simbolos(area, "Símbolo")], "&Inserir"))
+                                                "diagrama", "objeto", None, simbolos], "&Inserir"))
     barra.addMenu(_menu_formatar(janela, area))
     barra.addMenu(menu_de_tabela(janela, acoes, "&Tabela"))
     barra.addMenu(menu_de_acoes(janela, acoes, ["primeira", "anterior", "proxima", "ultima", "ir_para"], "&Página"))
@@ -518,6 +543,7 @@ def menus_da_janela(janela, area) -> None:
 def _menu_formatar(janela, area) -> QMenu:
     acoes = area.acoes
     estilos = QMenu("Estilo do parágrafo", janela)
+    area.controles_da_edicao.append(estilos)
     for nome in area.documento.styles:
         estilos.addAction(nome, lambda n=nome: area.aplicar_estilo(n))
     estilos.addSeparator()
@@ -529,7 +555,7 @@ def _menu_formatar(janela, area) -> QMenu:
         "fonte_maior", "fonte_menor", caixa,
         "limpar", None, "alinhar_esquerda", "alinhar_centro", "alinhar_direita", "alinhar_justificar", None,
         "lista", "lista_numerada", "recuo_menos", "recuo_mais", "primeira_linha", "espaco_antes",
-        "espaco_depois", None, "juntar_linhas"], "F&ormatar")
+        "espaco_depois", None, "juntar_linhas", "paragrafos_pagina", "paragrafos_livro"], "F&ormatar")
 
 
 def completar_menu_de_contexto(area, menu: QMenu) -> None:
@@ -538,10 +564,13 @@ def completar_menu_de_contexto(area, menu: QMenu) -> None:
     estilo = QMenu("Estilo do parágrafo", menu)
     for nome in area.documento.styles:
         estilo.addAction(nome, lambda n=nome: area.aplicar_estilo(n))
-    extras_do_menu = [acoes["colar_texto"], None, estilo.menuAction(), acoes["juntar_linhas"], acoes["limpar"],
+    extras_do_menu = [acoes["colar_texto"], None, estilo.menuAction(), acoes["juntar_linhas"],
+                      acoes["paragrafos_pagina"], acoes["limpar"],
                       None, acoes["ir_origem"], acoes["corrigir_origem"], None]
     if area.tabelas.tabela() is not None:
         extras_do_menu[2:2] = [menu_de_tabela(menu, acoes, "Tabela").menuAction()]
+    if area.objetos.do_cursor() is not None:
+        extras_do_menu[2:2] = [acoes["objeto"]]
     for acao in extras_do_menu:
         if acao is None:
             menu.insertSeparator(primeira)
@@ -587,7 +616,12 @@ def _combos(area, fmt, estilo: str) -> None:
 
 
 def atualizar_controles(area) -> None:
-    """Os botões e as listas mostram o formato do cursor."""
+    """Os botões e as listas mostram o formato do cursor. Com as folhas no lugar do editor, não
+    há cursor à vista: ficam desligados."""
+    if area.folhas.ligada:
+        area.acoes["desfazer"].setEnabled(area.pode_desfazer)
+        area.acoes["refazer"].setEnabled(area.historico.tem_refazer)
+        return
     cursor = area.editor.textCursor()
     fmt = area.editor.currentCharFormat()
     bloco = cursor.block()
@@ -603,6 +637,7 @@ def atualizar_controles(area) -> None:
         acao.setChecked(abs(valor - altura) < 0.01)
     area.acoes["desfazer"].setEnabled(area.pode_desfazer)
     area.acoes["refazer"].setEnabled(area.historico.tem_refazer)
+    area.acoes["objeto"].setEnabled(area.objetos.do_cursor() is not None)
     na_tabela = cursor.currentTable() is not None
     for nome in ACOES_DE_TABELA:
         area.acoes[nome].setEnabled(na_tabela)

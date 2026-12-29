@@ -1,0 +1,134 @@
+{
+ "livro": "aagaard",
+ "metas": {
+  "alarme": 0.005
+ },
+ "leituras": {
+  "gravada": {
+   "paginas": 896,
+   "hoje": {
+    "lances": 41216,
+    "com_posicao": 9005,
+    "ilegais": 74,
+    "cobertura": 0.2185
+   },
+   "com_volta": {
+    "lances": 41216,
+    "com_posicao": 31133,
+    "ilegais": 5166,
+    "cobertura": 0.7554
+   },
+   "pgn": {
+    "partidas": 21,
+    "lances": 7681,
+    "ausentes": 129,
+    "paginas": 165
+   },
+   "ajuste": {
+    "certos": 4084,
+    "certos_na_posicao": 2075,
+    "certos_na_posicao_errada": 715,
+    "certos_marcados": 580,
+    "certos_sem_posicao": 714,
+    "errados": 15,
+    "errados_sem_forma": 6,
+    "errados_marcados": 3,
+    "errados_legais": 3,
+    "errados_sem_posicao": 3,
+    "sugestoes": 2,
+    "sugestoes_certas": 2,
+    "cobertura": 0.8252,
+    "alarme": 0.1721,
+    "posicao_errada": 0.2122,
+    "erros_vistos": 0.6
+   },
+   "validacao": {
+    "certos": 3433,
+    "certos_na_posicao": 1876,
+    "certos_na_posicao_errada": 584,
+    "certos_marcados": 392,
+    "certos_sem_posicao": 581,
+    "errados": 20,
+    "errados_sem_forma": 7,
+    "errados_marcados": 3,
+    "errados_legais": 3,
+    "errados_sem_posicao": 7,
+    "sugestoes": 2,
+    "sugestoes_certas": 1,
+    "cobertura": 0.8308,
+    "alarme": 0.1374,
+    "posicao_errada": 0.2048,
+    "erros_vistos": 0.5
+   }
+  },
+  "crua": {
+   "paginas": 897,
+   "hoje": {
+    "lances": 40918,
+    "com_posicao": 8479,
+    "ilegais": 86,
+    "cobertura": 0.2072
+   },
+   "com_volta": {
+    "lances": 40918,
+    "com_posicao": 31433,
+    "ilegais": 6241,
+    "cobertura": 0.7682
+   },
+   "pgn": {
+    "partidas": 21,
+    "lances": 7681,
+    "ausentes": 174,
+    "paginas": 165
+   },
+   "ajuste": {
+    "certos": 4040,
+    "certos_na_posicao": 1982,
+    "certos_na_posicao_errada": 710,
+    "certos_marcados": 629,
+    "certos_sem_posicao": 719,
+    "errados": 28,
+    "errados_sem_forma": 20,
+    "errados_marcados": 2,
+    "errados_legais": 3,
+    "errados_sem_posicao": 3,
+    "sugestoes": 1,
+    "sugestoes_certas": 1,
+    "cobertura": 0.822,
+    "alarme": 0.1894,
+    "posicao_errada": 0.2138,
+    "erros_vistos": 0.7857
+   },
+   "validacao": {
+    "certos": 3408,
+    "certos_na_posicao": 1775,
+    "certos_na_posicao_errada": 577,
+    "certos_marcados": 411,
+    "certos_sem_posicao": 645,
+    "errados": 31,
+    "errados_sem_forma": 16,
+    "errados_marcados": 4,
+    "errados_legais": 3,
+    "errados_sem_posicao": 8,
+    "sugestoes": 3,
+    "sugestoes_certas": 1,
+    "cobertura": 0.8107,
+    "alarme": 0.1488,
+    "posicao_errada": 0.2088,
+    "erros_vistos": 0.6452
+   }
+  }
+ },
+ "data": "2026-12-23",
+ "commit": "e6f111474",
+ "arvore_suja": true,
+ "arquivos_sujos": [
+  "?? docs/revisoes/lances-etapa-1.md",
+  "?? ferramentas/folha_de_lances.py",
+  "?? ferramentas/lances_com_volta.py",
+  "?? ferramentas/medir_lances.py",
+  "?? ferramentas/verdade_do_pgn.py",
+  "?? plans/plano-lances.md",
+  "?? tests/test_medir_lances.py"
+ ]
+}

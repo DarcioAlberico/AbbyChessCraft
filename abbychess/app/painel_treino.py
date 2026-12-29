@@ -180,6 +180,7 @@ NOMES_DAS_FONTES = {
     "livro?": "padrão deste livro (fraco)",
     "neural": "rede global",
     "learner": "base global",
+    "lances": "corrigido pelos lances",
     "easyocr": "EasyOCR",
     "none": "ninguém leu",
 }

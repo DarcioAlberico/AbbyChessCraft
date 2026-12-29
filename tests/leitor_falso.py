@@ -53,6 +53,9 @@ class LeitorFalso(LeitorDoLivro):
         # O palpite da rede falsa sem a rede: o estado dos modelos continua "sem rede".
         return RedeFalsa().predict(recorte)
 
+    def alternativas(self, recorte, k):
+        return dict(RedeFalsa().predict_topk(recorte, k))
+
 
 def _defeito_no_glifo(n: int) -> None:
     if n == int(os.environ.get("ABBY_FALSO_CAI_NO_GLIFO", "0")):

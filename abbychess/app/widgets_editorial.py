@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QGridLayout, QLabel, QLineEdit, QPushB
 
 from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
+from abbychess.app.colagem_editorial import FORMATO
 from abbychess.app.icones import icone
 
 FUNDO_DA_MESA = tema.MESA_DO_EDITORIAL.name()
@@ -29,6 +30,41 @@ class EditorRico(QTextEdit):
     paragrafo_depois_de_titulo = Signal()
     #: O botão do mouse soltou (o fim de uma seleção, para o pincel de formatação).
     mouse_solto = Signal()
+    #: Acabou de colar (ou de soltar um arraste): os objetos que vieram junto, ou ``None``.
+    colado = Signal(object)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        #: Dá os objetos da seleção (``Colagem.empacotar``), para a cópia os levar.
+        self.empacotar = None
+        self._soltando = False
+        self._colados = []
+
+    def createMimeDataFromSelection(self):
+        mime = super().createMimeDataFromSelection()
+        dados = self.empacotar(self.textCursor()) if self.empacotar is not None else None
+        if dados:
+            mime.setData(FORMATO, dados)
+        return mime
+
+    def insertFromMimeData(self, mime):
+        super().insertFromMimeData(mime)
+        dados = bytes(mime.data(FORMATO).data()) if mime.hasFormat(FORMATO) else None
+        if self._soltando:
+            self._colados.append(dados)
+        else:
+            self.colado.emit(dados)
+
+    def dropEvent(self, evento):
+        # O Qt solta o arraste num bloco de edição só: a página é acertada depois dele.
+        self._soltando = True
+        try:
+            super().dropEvent(evento)
+        finally:
+            self._soltando = False
+        colados, self._colados = self._colados, []
+        for dados in colados:
+            self.colado.emit(dados)
 
     def mouseReleaseEvent(self, evento):
         super().mouseReleaseEvent(evento)

@@ -17,6 +17,7 @@ página original.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import List, Optional
 from uuid import uuid4
 
@@ -30,15 +31,19 @@ from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import pagina_editorial as pe
 from abbychess.app.aviso_pagina_mudada import AvisoDePaginaMudada
+from abbychess.app.colagem_editorial import Colagem
 from abbychess.app.comandos_editorial import Busca, Caracteres, Insercao, Paragrafos
 from abbychess.app.extras_editorial import Impressao, Pincel, Tabelas
+from abbychess.app.folhas_editorial import CM_POR_POLEGADA, VistaEmFolhas
+from abbychess.app.objetos_editorial import Objetos
 from abbychess.app.widgets_editorial import (FUNDO_DA_MESA, BarraDeBusca, EditorRico,
                                              PainelDaEstrutura, PainelDaPagina)
 from abbychess.layout_editorial import LayoutEditorial
 from abbychess.modelo_editorial import (DocumentoEditorial, ElementoEditorial, HistoricoEditorial,
                                         formatar, mudou_desde_origem, normalizar_estilos)
 
-LARGURA_DA_FOLHA = 794          # A4 a 96 dpi, em pixels de escala 1
+PIXELS_POR_CM = 96 / CM_POR_POLEGADA    # na escala 1
+MARGEM_DO_FLUXO = 28
 MARCAS = QTextOption.Flag.ShowTabsAndSpaces | QTextOption.Flag.ShowLineAndParagraphSeparators
 
 
@@ -88,8 +93,11 @@ class WorkspaceEdicaoTexto(QWidget):
     voltar_ocr_solicitado = Signal(int)
     visor_selecionou_origem = Signal(int, object)
     pagina_mudou = Signal(int)
-    #: Recriar do OCR: ``None`` é o livro todo; um inteiro, a página do editorial.
+    #: Recriar do OCR: um inteiro é a página do editorial; ``"corridas"`` ou ``"impressas"``, o
+    #: livro todo com as linhas assim; ``None``, o livro todo como está.
     reimportar_solicitado = Signal(object)
+    #: Reconhecer os parágrafos e tirar as quebras: a página do editorial, ou ``None``, o livro.
+    paragrafos_solicitados = Signal(object)
     #: "docx", "epub", "html" ou "pdf".
     exportar_solicitado = Signal(str)
     #: Um recurso novo (o nome e os bytes: a imagem inserida de um arquivo), para gravar.
@@ -111,7 +119,9 @@ class WorkspaceEdicaoTexto(QWidget):
         self._pronto = False
         self._ultima_origem = None
         self.sujo = False
-        self.layout_editorial = LayoutEditorial("fluxo")
+        self._modo = "fluxo"
+        #: O que se desliga com as folhas no lugar do editor, além das ações.
+        self.controles_da_edicao: List[QWidget] = []
         self._rajada = QTimer(self, singleShot=True, interval=900)
         self._rajada.timeout.connect(self._fechar_rajada)
         self._relogio_lento = QTimer(self, singleShot=True, interval=500)
@@ -120,9 +130,12 @@ class WorkspaceEdicaoTexto(QWidget):
         self.paragrafos = Paragrafos(self)
         self.localizador = Busca(self)
         self.insercao = Insercao(self)
+        self.colagem = Colagem(self)
         self.impressao = Impressao(self)
         self.pincel = Pincel(self)
         self.tabelas = Tabelas(self)
+        self.objetos = Objetos(self)
+        self.folhas = VistaEmFolhas(self)
         self.recursos_novos: dict = {}
         #: A revisão da leitura de agora de uma página do livro (pid), dada por quem abre o
         #: modo; sem ela, a página mudada não ganha aviso.
@@ -145,7 +158,8 @@ class WorkspaceEdicaoTexto(QWidget):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.setSpacing(0)
         raiz.addWidget(barras.barra_padrao(self))
-        raiz.addWidget(barras.barra_de_formatacao(self))
+        self.controles_da_edicao.append(barras.barra_de_formatacao(self))
+        raiz.addWidget(self.controles_da_edicao[0])
         self.divisor = QSplitter(Qt.Orientation.Horizontal)
         for n, (painel, peso) in enumerate(((self.estrutura, 0), (self.painel, 2), (editor, 3))):
             self.divisor.addWidget(painel)
@@ -175,13 +189,14 @@ class WorkspaceEdicaoTexto(QWidget):
             f"selection-background-color: {tema.SELECAO_DO_EDITORIAL.name()}; "
             f"selection-color: {tema.TINTA.name()}; }}")
         self.editor.document().setUndoRedoEnabled(False)
-        self.editor.document().setDocumentMargin(28)
+        self.editor.document().setDocumentMargin(MARGEM_DO_FLUXO)
         self._linha_da_mesa.addStretch(0)
         self._linha_da_mesa.addWidget(self.editor, 1)
         self._linha_da_mesa.addStretch(0)
         self.aviso_de_origem = AvisoDePaginaMudada(self)
         coluna.addWidget(self.aviso_de_origem)
         coluna.addWidget(self.mesa, 1)
+        coluna.addWidget(self.folhas.visor, 1)
         self.busca = BarraDeBusca(self)
         self.busca.hide()
         coluna.addWidget(self.busca)
@@ -209,6 +224,8 @@ class WorkspaceEdicaoTexto(QWidget):
         e.desfazer_pedido.connect(self.desfazer)
         e.refazer_pedido.connect(self.refazer)
         e.zoom_pedido.connect(self.passo_de_zoom_do_texto)
+        e.empacotar = self.colagem.empacotar
+        e.colado.connect(self.colagem.acolher)
         e.menu_pedido.connect(lambda menu: barras.completar_menu_de_contexto(self, menu))
         e.paragrafo_depois_de_titulo.connect(lambda: self.estilo_do_bloco_atual("Corpo"))
         e.mouse_solto.connect(self._pincel_no_mouse)
@@ -247,6 +264,7 @@ class WorkspaceEdicaoTexto(QWidget):
         try:
             pe.escrever_pagina(self.editor.document(), pe.elementos_da_pagina(self.documento, self._indice),
                                self.documento.styles, self._escala, self.imagem_do_objeto)
+            self._aplicar_largura_da_folha()        # o documento reescrito volta à margem do Fluxo
             self.editor.setExtraSelections([])
             fim = self.editor.document().characterCount() - 1
             cursor = self.editor.textCursor()
@@ -368,6 +386,7 @@ class WorkspaceEdicaoTexto(QWidget):
         self.editor.setTextCursor(cursor)
         self.editor.blockSignals(anterior)
         self.editor.ensureCursorVisible()
+        self.folhas.ir_ao_elemento(elemento_id)
 
     def selecionar_elemento(self, elemento_id: str) -> bool:
         elemento = _elemento(self.documento, elemento_id)
@@ -585,8 +604,13 @@ class WorkspaceEdicaoTexto(QWidget):
         return self._elemento_selecionado
 
     @property
+    def layout_editorial(self) -> LayoutEditorial:
+        """A folha do documento no modo em que o editor está."""
+        return replace(self.documento.folha, modo=self._modo)
+
+    @property
     def modo_atual(self) -> str:
-        return self.layout_editorial.modo
+        return self._modo
 
     @property
     def zoom_percentual(self) -> int:
@@ -601,9 +625,19 @@ class WorkspaceEdicaoTexto(QWidget):
         """O zoom do texto: os pontos do modelo vezes ``escala`` no editor."""
         return self._escala
 
+    def configurar_folha(self, **campos) -> bool:
+        """As margens, a orientação, o cabeçalho, o rodapé e o número, num passo do desfazer."""
+        folha = replace(self.documento.folha, **campos)
+        if folha == self.documento.folha:
+            return False
+
+        def mudar():
+            self.documento.folha = folha
+        self.mudar_modelo("Folha configurada", mudar)
+        return True
+
     def definir_orientacao(self, orientacao: str):
-        self.layout_editorial = LayoutEditorial(self.layout_editorial.modo, orientacao=orientacao)
-        self._aplicar_largura_da_folha()
+        self.configurar_folha(orientacao=orientacao)
 
     def definir_zoom(self, valor: int):
         self.zoom.setValue(max(25, min(300, valor)))
@@ -621,7 +655,7 @@ class WorkspaceEdicaoTexto(QWidget):
         self._fechar_rajada()
         self._escala = valor / 100
         self.recarregar()
-        self._aplicar_largura_da_folha()
+        self.folhas.mudar_zoom()
 
     def passo_de_zoom_do_texto(self, direcao: int):
         valores = [int(z.rstrip("%")) for z in barras.ZOOMS_DO_TEXTO]
@@ -633,7 +667,7 @@ class WorkspaceEdicaoTexto(QWidget):
         self.definir_zoom_do_texto(proximo)
 
     def mudar_layout(self, modo: str):
-        self.layout_editorial = LayoutEditorial(modo, orientacao=self.layout_editorial.orientacao)  # type: ignore[arg-type]
+        self._modo = LayoutEditorial(modo).modo  # type: ignore[arg-type]
         acao = self.acoes.get("modo_pagina")
         if acao is not None:
             acao.setChecked(modo == "pagina")
@@ -653,23 +687,34 @@ class WorkspaceEdicaoTexto(QWidget):
         if not self._pronto:
             return
         linha = self._linha_da_mesa
-        pagina = self.layout_editorial.modo == "pagina"
+        pagina = self._modo == "pagina"
+        folha = self.documento.folha
         with self._sem_sinais_do_editor():
             if pagina:
-                largura = LARGURA_DA_FOLHA * (1.414 if self.layout_editorial.orientacao == "paisagem" else 1)
-                self.editor.setFixedWidth(min(int(largura * self._escala), max(300, self.mesa.width() - 40)))
-                self.editor.document().setDocumentMargin(72 * self._escala)
+                por_cm = PIXELS_POR_CM * self._escala
+                self.editor.setFixedWidth(min(round(folha.papel_cm[0] * por_cm), max(300, self.mesa.width() - 40)))
+                self._margens_do_texto(*(margem * por_cm for margem in folha.margens))
                 linha.setContentsMargins(20, 16, 20, 0)
             else:
                 self.editor.setMinimumWidth(0)
                 self.editor.setMaximumWidth(16777215)
-                self.editor.document().setDocumentMargin(28)
+                self._margens_do_texto(*[MARGEM_DO_FLUXO] * 4)
                 linha.setContentsMargins(0, 0, 0, 0)
         for coluna, peso in enumerate((1, 0, 1) if pagina else (0, 1, 0)):
             linha.setStretch(coluna, peso)
 
+    def _margens_do_texto(self, esquerda: float, direita: float, superior: float, inferior: float):
+        quadro = self.editor.document().rootFrame()
+        fmt = quadro.frameFormat()
+        fmt.setLeftMargin(esquerda)
+        fmt.setRightMargin(direita)
+        fmt.setTopMargin(superior)
+        fmt.setBottomMargin(inferior)
+        if fmt != quadro.frameFormat():
+            quadro.setFrameFormat(fmt)
+
     def alternar_layout(self):
-        self.modo_layout.setCurrentText("pagina" if self.layout_editorial.modo == "fluxo" else "fluxo")
+        self.modo_layout.setCurrentText("pagina" if self._modo == "fluxo" else "fluxo")
 
     def mostrar_marcas(self, ligado: bool):
         opcao = self.editor.document().defaultTextOption()
@@ -797,6 +842,7 @@ class WorkspaceEdicaoTexto(QWidget):
         def mudar():
             self.documento.source_revision = documento.source_revision
             self.documento.styles = documento.styles
+            self.documento.linhas = documento.linhas
             self.documento.elements = documento.elements
         self.mudar_modelo("Livro recriado a partir do OCR", mudar, recarregar=False)
         self._indice = min(self._indice, self.documento.paginas - 1)
@@ -807,6 +853,9 @@ class WorkspaceEdicaoTexto(QWidget):
 
 class JanelaEdicaoTexto(QMainWindow):
     """A janela do modo editorial: os menus (com as ações do workspace) e a área."""
+
+    #: Fechou de vez (salva, descartada ou sem alteração).
+    fechada = Signal()
 
     def __init__(self, documento: DocumentoEditorial, parent=None, renderizar_pagina=None,
                  carregar_recurso=None):
@@ -833,6 +882,7 @@ class JanelaEdicaoTexto(QMainWindow):
         if self.workspace.sujo and not self._pode_fechar():
             evento.ignore()
             return
+        self.fechada.emit()
         super().closeEvent(evento)
 
     def _pode_fechar(self) -> bool:

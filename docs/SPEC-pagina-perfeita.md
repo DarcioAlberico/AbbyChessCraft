@@ -342,6 +342,8 @@ A certa do Gemma em palavra aceita é quase sempre a letra que o OCR não leu, c
 - **CA-L4.4.** Um Ctrl+Z volta `char`, `source`, `confidence` e `revisado` de todos.
 - **CA-L4.5.** A busca por fonte acha o aceito em "opinião", e não em "rede".
 
+**O lance quebrado (etapa 5 do plano dos lances, 23/12/2026).** Ferramentas ▸ Corrigir os lances quebrados troca sozinho só o token que **não tem forma de lance** (`Exg4`), quando um lance legal a uma letra dele deixa jogar todos os seguintes e a rede admite a letra na imagem (`abbychess/correcao_de_lances.py`). Valem CA-L4.2, para o lance de forma válida, e CA-L4.4; a fonte é própria ("lances"), e a lista do que mudou fica em Resultados. A figurina pode mudar: `W` por `♕`. Medido: 0 erro em 60 correções reais e em 975 fabricadas.
+
 ### 4.5 L-5. O k-NN global (P2, Medido)
 
 Lê 11,5 % dos caracteres e faz 52 % dos erros no Seirawan. A confiança não é probabilidade (erro de calibração 0,391).
@@ -484,6 +486,8 @@ A prosa da linha não muda de estado.
 
 **Lance ilegal.** Na linha, o motivo: `Bf3 não se joga aqui. Erro de leitura, de impressão ou do diagrama?` Enter sem editar quer dizer "está assim no livro": o lance fica como está, sem marca, e conta no relatório como `aceito como impresso`. Só o **primeiro** ilegal de cada sequência é marcado; os seguintes ficam `sem posição`, até uma âncora. Corrigir recalcula a linha em 500 ms.
 
+**A sugestão do lance (etapa 3 do plano dos lances, 23/12/2026).** A linha com um lance que não se joga, ou que a leitura estragou (`4.Exg5`), mostra abaixo do campo até três lances legais, ordenados pela letra, pelo que a rede vê no glifo e pela continuação da linha. O clique ou Ctrl+Shift+S põe a opção no campo, e a tecla roda as opções; só o Enter grava. A conta roda em segundo plano, com duas páginas antes e uma depois, e não mexe no que já se digitou (`abbychess/sugestoes_na_pagina.py`). A linha em que o lance numerado está sozinho e estragado também entra na fila.
+
 **Estados vazios.** Nunca dizem "nada a revisar" enquanto houver lance por conferir: **sem marca não quer dizer conferido.**
 
 | Situação | Texto |
@@ -547,6 +551,10 @@ Hoje só a primeira linha depois do diagrama é testada. Faltam: as duas orienta
 
 **Derruba:** se os erros reais de FEN do gabarito não tiverem a posição certa entre as candidatas.
 
+**Feito em parte (etapa 4 do plano dos lances, 23/12/2026).** O editor Diagrama compara as 64 casas com as posições dos lances de perto (`abbychess/diagrama_pelos_lances.py`): ou as **confirma**, ou propõe a peça trocada, o tabuleiro girado ou o lado a jogar. A peça só é proposta se a rede também a via naquela casa (≥ 0,1 %). O botão, ou Ctrl+Shift+S, muda só o tabuleiro do editor; quem grava é o Conferido. O lado impresso ou dito por alguém não é contestado. Falta o xeque do lado que não joga.
+
+**O mate anunciado (etapa 6, 23/12/2026).** Com o Stockfish escolhido pela pessoa, o "mate em N" impresso junto do diagrama também o confere (`abbychess/mate_anunciado.py`), onde os lances não dizem nada. Se o mate não aparece, o editor oferece a troca de uma casa, entre as que a rede também via, em que ele aparece; sem uma, só avisa. Achar o mate não confirma as 64 casas.
+
 - **CA-X2.1.** Entre diagramas lidos errados, a sugestão recupera o FEN do gabarito sem piorar os certos. Medir em erros reais, além de perturbações.
 - **CA-X2.2.** "Confiável pelos lances" diz quantas casas a validação cobriu.
 
@@ -562,6 +570,8 @@ Certo em 2 de 5. **Fazer:** sem o livro dizer, **não afirmar**. O estado é "la
 A legalidade não os protege. A CNN tem as classes (`±`, `⩲`, `!!`…), parte delas sem validação; `⨁ ⇆ ⟫` estão em `lances.py:85`, mas não são classes dela, e a classe `'č\t'` é lixo. Não se confirmou amostra nos modelos de fábrica dos outros motores, que erram de 3 a 4 vezes mais em símbolo (45 e 55 contra 15, em 247).
 
 **Fazer.** Vocabulário de sinais por livro, ensinado na amostra. Métrica própria. Toda ocorrência de sinal em que a opinião não concorda vai à fila.
+
+**Os sinais de avaliação contra o motor (etapa 6 do plano dos lances, 23/12/2026).** Ferramentas ▸ Conferir mates e avaliações lista o sinal que o Stockfish contradiz por 1,5 peão ou mais (3 no `=`), sem trocar nada. No Berg, nenhum sinal estava trocado: o que a lista acha é o lance estragado antes dele. O sinal que se perdeu na leitura continua sem quem o acuse.
 
 **Derruba:** se a marca nos sinais só trouxer falso alarme, porque os outros motores os erram quase sempre.
 

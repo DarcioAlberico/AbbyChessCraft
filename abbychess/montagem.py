@@ -16,7 +16,9 @@ from PIL import Image
 from core.box_model import BoxEntry
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
+from abbychess import captura
 from abbychess import marcas_do_diagrama
+from abbychess import paragrafos as pf
 from abbychess import tabelas as tb
 from abbychess import texto as tx
 from abbychess.diagramas import DiagramaLido, em_ordem, para_caixas
@@ -229,6 +231,7 @@ class _Linha:
     #: hífen de quebra decidido, e os trechos `(início, fim)` em negrito e em itálico.
     funcao: str = "texto"
     paragrafo: bool = False
+    continua: bool = False      # do parágrafo de cima, em outra coluna (`paragrafos.marcar`)
     hifen: bool = False
     #: Os ids do primeiro e do último glifo da linha (as junções entre linhas, §6.3).
     primeiro: int = 0
@@ -291,7 +294,7 @@ def _palavras_da_linha(linha, trecho, boxes: Sequence[BoxEntry], documento: Opti
 
 
 def _pela_geometria(linha, trecho, letra) -> List[Tuple[str, List[int]]]:
-    return [(_captura_minuscula("".join(letra(trecho[s.indice]) for s in p.simbolos)),
+    return [(captura.corrigida("".join(letra(trecho[s.indice]) for s in p.simbolos)),
              [trecho[s.indice] for s in p.simbolos])
             for p in linha if p.simbolos]
 
@@ -335,16 +338,7 @@ def _palavra_do_documento(itens, indice_de: Dict[int, int], letra, normalizar
     grupo = [indice_de[item] for item in itens if item in indice_de]
     texto = "".join(normalizar(item) if isinstance(item, str) else letra(indice_de[item])
                     for item in itens if isinstance(item, str) or item in indice_de)
-    return _captura_minuscula(texto), grupo
-
-
-#: O `X` de captura entre a peça (ou a coluna do peão) e a casa: `♖Xf2` é `♖xf2`.
-_CAPTURA_MAIUSCULA = re.compile(r"(?<=[♔♕♖♗♘♚♛♜♝♞KQRBNa-h1-8])X(?=[a-h][1-8])")
-
-
-def _captura_minuscula(palavra: str) -> str:
-    """A captura sempre em minúscula: nenhum lance se escreve com `X`."""
-    return _CAPTURA_MAIUSCULA.sub("x", palavra)
+    return captura.corrigida(texto), grupo
 
 
 def _primeiras_letras(linha, trecho, boxes: Sequence[BoxEntry]) -> AbstractSet[int]:
@@ -398,7 +392,8 @@ def _trocaveis(boxes: Sequence[BoxEntry], indices: Sequence[int],
 def corrigir_a_caixa_na_leitura(boxes: Sequence[BoxEntry], tabuleiros: Sequence = ()) -> None:
     """A caixa pela altura nos glifos recém-lidos, para o Documento (SPEC-qualidade §13.9): só
     nas palavras sem número nem figurina, porque no lance a medida achou o "W" que era a dama mal
-    lida. Esse fica como foi lido, na fila de revisão, e a exportação segue com a regra inteira."""
+    lida. Esse fica como foi lido, na fila de revisão, e a exportação segue com a regra inteira.
+    No lance só o `X` da captura desce, pela palavra e não pela altura ("♖Xh7" é "♖xh7")."""
     lidos = [b for b in boxes if b.char]
     leitura = OrdemDeLeitura.da_pagina(lidos, tabuleiros)
     for _chave, trecho in leitura.trechos(lidos):
@@ -414,6 +409,13 @@ def _corrigir_a_linha(linha, trecho, lidos: Sequence[BoxEntry]) -> None:
         if trocas and not any(_e_de_lance(lidos[i].char) for i in dela):
             for i in dela:
                 lidos[i].char = trocas.get(i, lidos[i].char)
+        _corrigir_a_captura(dela, lidos)
+
+
+def _corrigir_a_captura(palavra: Sequence[int], lidos: Sequence[BoxEntry]) -> None:
+    """O `X` da captura vira `x` nos glifos da palavra, menos no manual e no nativo."""
+    captura.corrigir([lidos[i] for i in palavra],
+                     {id(lidos[i]) for i in _trocaveis(lidos, palavra, ())})
 
 
 def _e_de_lance(char: str) -> bool:
@@ -582,9 +584,8 @@ def _emenda(texto: str, anterior: Optional[_Linha], linha: _Linha, manter_quebra
 
 
 def _hifen_de_quebra(texto: str, anterior: _Linha, linha: _Linha) -> bool:
-    """O hífen decidido no Documento, ou o da regra: a letra antes e a minúscula depois."""
-    return anterior.hifen or (texto.endswith("-") and len(texto) > 1 and texto[-2].isalpha()
-                              and linha.texto[:1].islower())
+    """O hífen decidido no Documento, ou o da regra (`paragrafos.e_hifen_de_quebra`)."""
+    return anterior.hifen or pf.e_hifen_de_quebra(texto, linha.texto)
 
 
 @dataclass
@@ -712,17 +713,23 @@ def paragrafos(boxes: Sequence[BoxEntry], cortes: Sequence[int] = ()) -> List[Pa
 def _paragrafos_por_trecho(boxes: Sequence[BoxEntry], cortes: Sequence[int] = (),
                            leitura: Optional[OrdemDeLeitura] = None,
                            estrutura: Optional[Estrutura] = None,
-                           manter_quebras: bool = False
+                           manter_quebras: bool = False,
+                           pela_forma: Optional[Sequence[Tuple[int, int, int, int]]] = None
                            ) -> List[Tuple[Tuple[int, int], Paragrafo]]:
     """Os parágrafos de `paragrafos`, cada um com o trecho de leitura em que começa.
 
     Com a `Estrutura`, também abre parágrafo onde a função da área muda (o título, a
     nota, a legenda) e onde o Documento pediu (`paragrafo_antes`); a linha de área
     `capitulo` ou `titulo` sai como título de capítulo (o `<h1>` do sumário; o título desce
-    ao nível 2 no livro com capítulo marcado, `niveis_dos_titulos`)."""
+    ao nível 2 no livro com capítulo marcado, `niveis_dos_titulos`).
+
+    Com `pela_forma` (os tabuleiros da página, mesmo nenhum), também abre pelo recuo e pela
+    linha curta (`paragrafos.comecos`); `None`, só pelo vão, como era."""
     linhas = _linhas(boxes, leitura, estrutura)
     if not linhas:
         return []
+    if pela_forma is not None:
+        pf.marcar(linhas, boxes, pela_forma)
     passo = _passo_mediano(linhas, no_trecho=True)
     grupos: List[List[_Linha]] = [[linhas[0]]]
     for anterior, linha in zip(linhas, linhas[1:]):
@@ -744,11 +751,13 @@ def _passo_mediano(linhas: List[_Linha], *, no_trecho: bool = False) -> float:
 def _abre_paragrafo(anterior: _Linha, linha: _Linha, passo: float, cortes: Sequence[int]) -> bool:
     """O vão cresce, a linha volta para cima, muda de trecho (a coluna seguinte, a faixa que
     atravessa) ou de função, passa por um corte, ou o Documento pediu."""
+    if linha.continua:
+        return False
     salto = linha.topo - anterior.topo
-    return (salto <= 0 or linha.trecho != anterior.trecho
-            or (passo and salto > SALTO_DE_PARAGRAFO * passo)
+    return (salto <= 0 or bool(passo and salto > SALTO_DE_PARAGRAFO * passo) or linha.paragrafo
             or any(anterior.pe <= y < linha.topo for y in cortes)
-            or linha.funcao != anterior.funcao or linha.paragrafo or linha.ordem != anterior.ordem)
+            or (linha.trecho, linha.funcao, linha.ordem)
+            != (anterior.trecho, anterior.funcao, anterior.ordem))
 
 
 def _paragrafo_do_grupo(g: List[_Linha], manter_quebras: bool
@@ -851,7 +860,8 @@ def pagina_extraida(indice: int, boxes: Sequence[BoxEntry],
                     estrutura: Optional[Estrutura] = None,
                     manter_margens: bool = False,
                     desenhar_diagramas: bool = True,
-                    manter_quebras: bool = False) -> PaginaExtraida:
+                    manter_quebras: bool = False,
+                    reconhecer_paragrafos: bool = True) -> PaginaExtraida:
     """A página gravada no formato que os escritores do PyBoxEditor pedem.
 
     Os diagramas entram na altura em que estão, quando há a imagem: os lidos
@@ -863,7 +873,8 @@ def pagina_extraida(indice: int, boxes: Sequence[BoxEntry],
     texto = _texto_da_pagina(boxes, tabuleiros, estrutura, manter_margens)
     leitura = OrdemDeLeitura.da_pagina(texto, tabuleiros)
     com_trecho = _paragrafos_por_trecho(texto, _cortes(tabuleiros, imagem, areas_de_tabela),
-                                        leitura, estrutura, manter_quebras)
+                                        leitura, estrutura, manter_quebras,
+                                        tabuleiros if reconhecer_paragrafos else None)
     figuras, com_trecho_e_topo = [], [(t, p.topo or 0, p) for t, p in com_trecho]
     if imagem is not None:
         figuras = _figuras_da_pagina(imagem, leitura, tabuleiros, diagramas, desenhar_diagramas)

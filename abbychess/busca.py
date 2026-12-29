@@ -33,6 +33,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, List, Mapping, Optional,
 
 import regex
 
+from abbychess import figurinas_da_edicao as fe
 from abbychess.modelo import FIGURINAS, PECAS, Pagina
 
 log = logging.getLogger(__name__)
@@ -80,12 +81,10 @@ def e_lance(token: str, idioma: str) -> bool:
     idioma do livro."""
     from core.notacao import e_token_de_notacao
 
-    from abbychess import sessao as ss
-
     if e_token_de_notacao(token):
         return True
-    nucleo = token.strip(ss.PONTUACAO_DE_BORDA)
-    return bool(nucleo) and ss._lance(idioma).match(nucleo) is not None
+    nucleo = token.strip(fe.PONTUACAO_DE_BORDA)
+    return bool(nucleo) and fe.lance(idioma).match(nucleo) is not None
 
 
 def indexar_pagina(pagina: Pagina, idioma: str = "pt", margens: Optional[Iterable[int]] = None,
@@ -302,6 +301,15 @@ class PoolDoIndice:
         self._fechar(lambda: True)
 
 
+#: Com menos páginas que isto, o índice é montado neste processo mesmo com o pool.
+MINIMO_DO_POOL = 8
+
+
+def vai_ao_pool(paginas: int, paralelo: bool) -> bool:
+    """O índice de `paginas` páginas é montado nos processos do pool (e não aqui)?"""
+    return paralelo and paginas >= MINIMO_DO_POOL
+
+
 def construir(fontes: Mapping[int, Tuple[object, int]], idioma: str = "pt", *,
               paralelo: bool = True, cancelado: Callable[[], bool] = lambda: False,
               ao_indexar: Optional[Callable[[PaginaIndexada], None]] = None,
@@ -315,7 +323,7 @@ def construir(fontes: Mapping[int, Tuple[object, int]], idioma: str = "pt", *,
     if not tarefas:
         return saida
     usado = None
-    if paralelo and len(tarefas) >= 8:
+    if vai_ao_pool(len(tarefas), paralelo):
         usado = pool if pool is not None else PoolDoIndice()
     resultados = _indexadas(tarefas, usado)
     try:
@@ -703,14 +711,15 @@ class GlifoAchado:
 
 
 REDE, BASE, LIVRO_, MANUAL, SEM_LEITURA = "rede", "base", "livro", "manual", "sem leitura"
+LANCES = "lances"
 
 
 def grupo_da_fonte(fonte: str) -> str:
     """A fonte da leitura no grupo da busca por glifo (§7.1): manual, livro (os padrões do
-    livro), base (a base global do PyBoxEditor), rede (a rede e as cadeias do core) ou sem
-    leitura."""
-    if fonte == "manual":
-        return MANUAL
+    livro), base (a base global do PyBoxEditor), lances (o lance que se corrigiu sozinho), rede
+    (a rede e as cadeias do core) ou sem leitura."""
+    if fonte in (MANUAL, LANCES):
+        return fonte
     if fonte.startswith("livro"):
         return LIVRO_
     if fonte in ("", "none"):

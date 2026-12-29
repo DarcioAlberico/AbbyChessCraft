@@ -39,7 +39,7 @@ def _conferir_publicacao(destino, sobrescrever):
 def _exportar_ocr(projeto, temporario, formato):
     resumo, relatorio = ocr.exportar_com_relatorio(projeto, temporario)
     problemas = editorial.validar_exportacao(temporario, formato) if formato in _VALIDADOS_NO_OCR else []
-    return resumo, asdict(relatorio), problemas
+    return resumo, {**asdict(relatorio), "avisos": relatorio.avisos()}, problemas
 
 
 def _documento_editorial(raiz):
@@ -94,6 +94,7 @@ def exportar(projeto, destino, origem, formato, sobrescrever=False):
         else:
             os.link(temporario, destino)
         return {"caminho": str(destino), "origem": origem, "formato": formato,
-                "resumo": resumo, "relatorio": relatorio, "validacao": problemas}
+                "resumo": resumo, "relatorio": relatorio, "validacao": problemas,
+                "avisos": relatorio["avisos"]}
     finally:
         temporario.unlink(missing_ok=True)

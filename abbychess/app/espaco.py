@@ -895,9 +895,27 @@ def _restaurar_a_pagina(janela, dados: dict) -> None:
         pela_sequencia = janela.projeto.ordem.posicao_de(dados["pid"])
         if pela_sequencia is not None:          # a página aberta, onde ela estiver agora
             pagina = pela_sequencia
-    # Ao abrir pelo `trocar_projeto`, o índice ainda é o do projeto anterior (ou o 0 da janela
-    # nova) e nenhuma página está aberta: a gravada abre mesmo se o número for o mesmo.
-    if 0 <= pagina < total and (pagina != p.indice or p.imagem is None):
+    if not 0 <= pagina < total:
+        return
+    if p.imagem is None:
+        # Ao abrir pelo `trocar_projeto`, nenhuma página está aberta e o índice ainda é o do
+        # projeto anterior (ou o 0 da janela nova): a gravada abre mesmo se o número for o
+        # mesmo. Abre na próxima volta do laço, com o painel de Páginas já cheio: abri-la aqui
+        # (o texto, o leiaute, a fila) punha ~250 ms antes do painel (CA-8.3: de 166 para
+        # 398 ms). Continua bem antes dos modelos, que é quando ela abria antes do espaço.
+        projeto = janela.projeto
+        QTimer.singleShot(0, janela, lambda: _abrir_a_gravada(janela, projeto, pagina))
+    elif pagina != p.indice:
+        p.ir_para(pagina)
+
+
+def _abrir_a_gravada(janela, projeto, pagina: int) -> None:
+    """A página gravada do espaço, se o projeto ainda é o aberto e ela não é já a aberta (os
+    modelos prontos antes desta volta do laço abrem a última lida, e a gravada vale mais)."""
+    p = janela.pagina
+    if janela.projeto is not projeto or p.fonte is None or not 0 <= pagina < p.fonte.total:
+        return
+    if pagina != p.indice or p.imagem is None:
         p.ir_para(pagina)
 
 

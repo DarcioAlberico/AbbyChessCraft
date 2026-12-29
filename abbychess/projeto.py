@@ -76,6 +76,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
 from core.box_model import BoxEntry
 
+from abbychess import captura
 from abbychess import gravacao as gv
 from abbychess import procedencia
 from abbychess.antes_do_lote import AntesDoLote
@@ -520,6 +521,8 @@ class ProjetoDeLivro:
         if posicao is not None:
             pagina.indice = posicao
         self._na_geometria_da_entrada(pagina)
+        # A página lida antes da regra da captura chega com o `x`: nenhum lance tem `X`.
+        captura.corrigir_a_pagina([b.entry for b in pagina.boxes], pagina.tabuleiros)
         return pagina
 
     def _na_geometria_da_entrada(self, pagina: Pagina) -> None:

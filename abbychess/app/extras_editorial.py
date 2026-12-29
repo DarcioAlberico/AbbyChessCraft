@@ -88,9 +88,12 @@ class Impressao:
         return Folhas(self.documento(None if livro else self.area.pagina_atual), documento.folha,
                       documento.styles, papel)
 
-    def _impressora(self) -> QPrinter:
-        """Uma impressora em A4, na orientação da folha."""
+    def _impressora(self, pdf: bool = False) -> QPrinter:
+        """Uma impressora em A4, na orientação da folha. O formato vem antes do papel: com a
+        impressora padrão do Windows de recibo, ela recusa o A4 e o PDF saía com 72 mm."""
         impressora = QPrinter(QPrinter.PrinterMode.HighResolution)
+        if pdf:
+            impressora.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
         deitada = self.area.documento.folha.orientacao == "paisagem"
         impressora.setPageLayout(QPageLayout(
             QPageSize(QPageSize.PageSizeId.A4),
@@ -128,8 +131,7 @@ class Impressao:
         gv.gravar_por(caminho, lambda temporario: self._escrever_pdf(temporario, livro), conferir)
 
     def _escrever_pdf(self, caminho, livro: bool) -> None:
-        impressora = self._impressora()
-        impressora.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        impressora = self._impressora(pdf=True)
         impressora.setOutputFileName(str(caminho))
         self.imprimir_em(impressora, livro)
 

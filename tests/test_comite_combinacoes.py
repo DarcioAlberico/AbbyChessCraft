@@ -127,18 +127,29 @@ def test_sem_nada_no_alfabeto_nao_sugere():
     assert cb.sugerir(linha, 1, 2, [[("z", 0.6), ("y", 0.4)]]) is None
 
 
-def test_pior_caso_seis_glifos_abaixo_de_2_ms():
-    """CA-KG3.2: 6 glifos em disputa (64 combinações), numa linha de 60 caracteres."""
+def pior_caso() -> tuple:
+    """6 glifos em disputa (64 combinações), numa linha de 60 caracteres."""
     alfabeto = "abcdefghijklmnopqrstuvwxyz "
     texto = "the quick brown fox jumps overthelazy dog and some more words"
     linha = cb.Linha(com_picos(texto, alfabeto), alfabeto, texto)
     inicio = texto.index("overthelazy")
     glifos = [[(c, 0.5), ("x", 0.5)] if i % 2 == 0 else [(c, 1.0)] for i, c in enumerate("overthelazy")]
+    return linha, inicio, inicio + 11, glifos
+
+
+def test_pior_caso_seis_glifos_acha_o_token():
+    linha, inicio, fim, glifos = pior_caso()
     assert len(cb.enumerar(glifos)) == 64
+    assert cb.sugerir(linha, inicio, fim, glifos).texto == "overthelazy"
+
+
+@pytest.mark.desempenho
+def test_pior_caso_seis_glifos_abaixo_de_2_ms():
+    """CA-KG3.2. Fora da suíte rápida: com os outros workers do xdist, o tempo é o da carga."""
+    linha, inicio, fim, glifos = pior_caso()
     tempos = []
     for _ in range(10):
         t0 = time.perf_counter()
-        sugestao = cb.sugerir(linha, inicio, inicio + 11, glifos)
+        cb.sugerir(linha, inicio, fim, glifos)
         tempos.append(time.perf_counter() - t0)
-    assert sugestao.texto == "overthelazy"
     assert min(tempos) < 0.002

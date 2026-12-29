@@ -16,6 +16,7 @@ from PIL import Image
 from core.box_model import BoxEntry
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
+from abbychess import captura
 from abbychess import marcas_do_diagrama
 from abbychess import paragrafos as pf
 from abbychess import tabelas as tb
@@ -293,7 +294,7 @@ def _palavras_da_linha(linha, trecho, boxes: Sequence[BoxEntry], documento: Opti
 
 
 def _pela_geometria(linha, trecho, letra) -> List[Tuple[str, List[int]]]:
-    return [(_captura_minuscula("".join(letra(trecho[s.indice]) for s in p.simbolos)),
+    return [(captura.corrigida("".join(letra(trecho[s.indice]) for s in p.simbolos)),
              [trecho[s.indice] for s in p.simbolos])
             for p in linha if p.simbolos]
 
@@ -337,16 +338,7 @@ def _palavra_do_documento(itens, indice_de: Dict[int, int], letra, normalizar
     grupo = [indice_de[item] for item in itens if item in indice_de]
     texto = "".join(normalizar(item) if isinstance(item, str) else letra(indice_de[item])
                     for item in itens if isinstance(item, str) or item in indice_de)
-    return _captura_minuscula(texto), grupo
-
-
-#: O `X` de captura entre a peça (ou a coluna do peão) e a casa: `♖Xf2` é `♖xf2`.
-_CAPTURA_MAIUSCULA = re.compile(r"(?<=[♔♕♖♗♘♚♛♜♝♞KQRBNa-h1-8])X(?=[a-h][1-8])")
-
-
-def _captura_minuscula(palavra: str) -> str:
-    """A captura sempre em minúscula: nenhum lance se escreve com `X`."""
-    return _CAPTURA_MAIUSCULA.sub("x", palavra)
+    return captura.corrigida(texto), grupo
 
 
 def _primeiras_letras(linha, trecho, boxes: Sequence[BoxEntry]) -> AbstractSet[int]:
@@ -400,7 +392,8 @@ def _trocaveis(boxes: Sequence[BoxEntry], indices: Sequence[int],
 def corrigir_a_caixa_na_leitura(boxes: Sequence[BoxEntry], tabuleiros: Sequence = ()) -> None:
     """A caixa pela altura nos glifos recém-lidos, para o Documento (SPEC-qualidade §13.9): só
     nas palavras sem número nem figurina, porque no lance a medida achou o "W" que era a dama mal
-    lida. Esse fica como foi lido, na fila de revisão, e a exportação segue com a regra inteira."""
+    lida. Esse fica como foi lido, na fila de revisão, e a exportação segue com a regra inteira.
+    No lance só o `X` da captura desce, pela palavra e não pela altura ("♖Xh7" é "♖xh7")."""
     lidos = [b for b in boxes if b.char]
     leitura = OrdemDeLeitura.da_pagina(lidos, tabuleiros)
     for _chave, trecho in leitura.trechos(lidos):
@@ -416,6 +409,13 @@ def _corrigir_a_linha(linha, trecho, lidos: Sequence[BoxEntry]) -> None:
         if trocas and not any(_e_de_lance(lidos[i].char) for i in dela):
             for i in dela:
                 lidos[i].char = trocas.get(i, lidos[i].char)
+        _corrigir_a_captura(dela, lidos)
+
+
+def _corrigir_a_captura(palavra: Sequence[int], lidos: Sequence[BoxEntry]) -> None:
+    """O `X` da captura vira `x` nos glifos da palavra, menos no manual e no nativo."""
+    captura.corrigir([lidos[i] for i in palavra],
+                     {id(lidos[i]) for i in _trocaveis(lidos, palavra, ())})
 
 
 def _e_de_lance(char: str) -> bool:

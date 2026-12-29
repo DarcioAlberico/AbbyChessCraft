@@ -145,3 +145,31 @@ def test_a_quarentena_recusa_decisao_desconhecida(tmp_path):
     arquivo.write_text('{"caminho": "a/1.png", "decisao": "apagar"}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="apagar"):
         emp.ler_quarentena(arquivo)
+
+
+def test_dec_k6_a_ligadura_rara_sai_do_pacote(base, tmp_path):
+    """Dec-K6 a: a ligadura com menos de 20 recortes some como classe; a de 20 fica."""
+    origem, registros = base
+    for n, classe in ((19, "ligature_ff"), (20, "ligature_fi")):
+        for g in range(n):
+            caminho = f"{classe}/g{g}.png"
+            pixels = _png(origem, caminho, semente=5000 + g + len(classe) * 100)
+            registros.append({"caminho": caminho, "classe": classe, "grupo": g % 20,
+                              "sha1_pixels": hashlib.sha1(pixels).hexdigest(), "copia_de": None,
+                              "duplicata_de": None, "esticado": False})
+    pacote, carregado, saida = _empacotar(base, tmp_path)
+    assert pacote["ligaduras_desfeitas"] == {"ligature_ff": 19}
+    assert "ligature_ff" not in pacote["pastas"] and "ligature_fi" in pacote["pastas"]
+    caminhos = (saida / "caminhos.txt").read_text(encoding="utf-8").splitlines()
+    assert not any(c.startswith("ligature_ff/") for c in caminhos)
+    assert len(caminhos) == 61 + 20 == len(carregado["rotulos"])
+    mantido, _c, _s = _empacotar(base, tmp_path, desfazer_ligaduras=False)
+    assert mantido["ligaduras_desfeitas"] == {} and "ligature_ff" in mantido["pastas"]
+
+
+def test_dec_k6_conta_depois_da_quarentena():
+    escolhidos = [(k, "ligature_ab", "treino") for k in range(20)] + [(99, "lower_a", "treino")]
+    ficam, desfeitas = emp.desfazer_ligaduras_raras(escolhidos)
+    assert desfeitas == {} and len(ficam) == 21
+    ficam, desfeitas = emp.desfazer_ligaduras_raras(escolhidos[1:])
+    assert desfeitas == {"ligature_ab": 19} and ficam == [(99, "lower_a", "treino")]

@@ -20,6 +20,10 @@ disco e não acrescenta nada ao treino. A **quarentena** (`quarentena.jsonl`, KD
 `decisao` = `descartar` ou `trocar`, e `classe` na troca) vale **só no treino**: o descartado sai,
 o trocado muda de classe; a validação fica como está.
 
+**Dec-K6 (a, o padrão):** a ligadura com menos de 20 recortes únicos (`LIGADURA_RARA`) sai do
+pacote; a classe deixa de existir, e as letras que a compõem são lidas como letras. O
+`pacote.json` lista as desfeitas em `ligaduras_desfeitas`. `--manter-ligaduras-raras` é a Dec-K6 b.
+
 O relatório vai a `docs/medidas/AAAA-MM-DD-comite-pacote.json`, sem caminho nem texto de livro.
 """
 
@@ -50,6 +54,8 @@ from comum import destino_da_medida, estado_do_git  # noqa: E402
 import partes as pt  # noqa: E402
 
 RECEITAS = ("r32e", "r32b")
+LIGADURA_RARA = 20
+PREFIXO_DA_LIGADURA = "ligature_"
 PARTE_COD = {pt.TREINO: 0, pt.VALIDACAO: 1}
 
 
@@ -113,6 +119,17 @@ def escolher(registros: Sequence[dict], partes: Sequence[str],
     return escolhidos
 
 
+def desfazer_ligaduras_raras(escolhidos: Sequence[Tuple[int, str, str]],
+                             minimo: int = LIGADURA_RARA
+                             ) -> Tuple[List[Tuple[int, str, str]], Dict[str, int]]:
+    """Dec-K6 a: tira as ligaduras com menos de `minimo` recortes (contados depois da quarentena,
+    treino e validação juntos). Devolve o que fica e as desfeitas com a contagem."""
+    contagem = Counter(classe for _k, classe, _p in escolhidos)
+    desfeitas = {c: n for c, n in sorted(contagem.items())
+                 if c.startswith(PREFIXO_DA_LIGADURA) and n < minimo}
+    return [e for e in escolhidos if e[1] not in desfeitas], desfeitas
+
+
 def classes_do_pacote(escolhidos: Sequence[Tuple[int, str, str]],
                       caractere=caractere_da_pasta) -> Tuple[List[str], Dict[str, str]]:
     """As pastas em ordem de texto, como o core numera (`sorted` das pastas com amostra)."""
@@ -122,12 +139,15 @@ def classes_do_pacote(escolhidos: Sequence[Tuple[int, str, str]],
 
 def empacotar(registros: Sequence[dict], sha_do_manifesto: str, origem: Path, saida: Path,
               processos: int = 4, quarentena: Optional[Dict[str, dict]] = None,
-              caractere=caractere_da_pasta) -> dict:
+              caractere=caractere_da_pasta, desfazer_ligaduras: bool = True) -> dict:
     inicio = time.perf_counter()
     if saida.resolve().is_relative_to(RAIZ.resolve()):
         raise ValueError(f"o pacote não pode ficar sob o repositório (CA-KD5.3): {saida}")
     divisao = pt.dividir(registros)
     escolhidos = escolher(registros, divisao["partes"], quarentena or {})
+    desfeitas: Dict[str, int] = {}
+    if desfazer_ligaduras:
+        escolhidos, desfeitas = desfazer_ligaduras_raras(escolhidos)
     pastas, idx_to_char = classes_do_pacote(escolhidos, caractere)
     indice_da_pasta = {p: i for i, p in enumerate(pastas)}
     n = len(escolhidos)
@@ -156,6 +176,7 @@ def empacotar(registros: Sequence[dict], sha_do_manifesto: str, origem: Path, sa
               "por_classe": contagem, "divisao": divisao["resumo"],
               "grupos_da_validacao": divisao["grupos_da_validacao"],
               "quarentena": dict(Counter(d["decisao"] for d in (quarentena or {}).values())),
+              "ligaduras_desfeitas": desfeitas,
               "esticado": round(float(esticado.mean()), 4) if n else None}
     _gravar(saida, arrays, rotulos, parte, grupo, esticado, caminhos, pacote)
     pacote["segundos"] = round(time.perf_counter() - inicio, 1)
@@ -207,13 +228,16 @@ def main(argv=None) -> int:
     analisador.add_argument("--saida", type=Path, default=None)
     analisador.add_argument("--processos", type=int, default=4)
     analisador.add_argument("--quarentena", type=Path, default=None)
+    analisador.add_argument("--manter-ligaduras-raras", action="store_true",
+                            help="Dec-K6 b: as ligaduras com menos de 20 recortes ficam")
     analisador.add_argument("--sem-relatorio", action="store_true")
     args = analisador.parse_args(argv)
     inventario = args.inventario or pasta_base() / "inventario"
     registros, sha = ler_manifesto(inventario)
     saida = args.saida or pasta_base() / "dados" / sha
     pacote = empacotar(registros, sha, args.origem or pasta_de_origem(), saida, args.processos,
-                       ler_quarentena(args.quarentena))
+                       ler_quarentena(args.quarentena),
+                       desfazer_ligaduras=not args.manter_ligaduras_raras)
     print(json.dumps({c: pacote[c] for c in ("recortes", "num_classes", "esticado", "segundos")}
                      | {"treino": pacote["divisao"]["treino"],
                         "validacao": pacote["divisao"]["validacao"], "saida": str(saida)},

@@ -1,0 +1,1491 @@
+{
+ "data": "2026-12-17",
+ "commit": "d002749b",
+ "arvore_suja": true,
+ "arquivos_sujos": [
+  "M ferramentas/comite/empacotar.py",
+  "M tests/test_comite_empacotar.py"
+ ],
+ "versao": 1,
+ "sha256_do_manifesto": "f8e51b2b312ecfc6c59d6026d02007f822dde8e93c6715b3303ff8c73207f0c3",
+ "sha256_da_particao": "3eb8c2dde0e4efd75c062ec0a1ea81e820ac114eb88425c9bda5aca934466a50",
+ "recortes": 205235,
+ "receitas": [
+  "r32e",
+  "r32b"
+ ],
+ "pastas": [
+  "digit_0",
+  "digit_1",
+  "digit_2",
+  "digit_3",
+  "digit_4",
+  "digit_5",
+  "digit_6",
+  "digit_7",
+  "digit_8",
+  "digit_9",
+  "ligature_-g",
+  "ligature_Ex",
+  "ligature_Th",
+  "ligature_Wh",
+  "ligature_a2",
+  "ligature_a3",
+  "ligature_am",
+  "ligature_an",
+  "ligature_as",
+  "ligature_ax",
+  "ligature_b4",
+  "ligature_b6",
+  "ligature_be",
+  "ligature_c4",
+  "ligature_c5",
+  "ligature_c6",
+  "ligature_co",
+  "ligature_cx",
+  "ligature_d2",
+  "ligature_d3",
+  "ligature_e4",
+  "ligature_e6",
+  "ligature_em",
+  "ligature_en",
+  "ligature_f1",
+  "ligature_f2",
+  "ligature_f3",
+  "ligature_f5",
+  "ligature_f6",
+  "ligature_f7",
+  "ligature_f8",
+  "ligature_ff",
+  "ligature_ffi",
+  "ligature_fi",
+  "ligature_fl",
+  "ligature_fr",
+  "ligature_ft",
+  "ligature_fx",
+  "ligature_g6",
+  "ligature_gu",
+  "ligature_hex_002e2657",
+  "ligature_hex_00e70061",
+  "ligature_hex_00e700e3",
+  "ligature_hex_010d0009",
+  "ligature_hex_26550066",
+  "ligature_hex_26550078",
+  "ligature_hex_26570078",
+  "ligature_ki",
+  "ligature_pe",
+  "ligature_ra",
+  "ligature_ri",
+  "ligature_rt",
+  "ligature_rv",
+  "ligature_ry",
+  "ligature_sp",
+  "ligature_ta",
+  "ligature_tr",
+  "ligature_ty",
+  "ligature_wn",
+  "ligature_xf3",
+  "ligature_xf6",
+  "lower_a",
+  "lower_b",
+  "lower_c",
+  "lower_d",
+  "lower_e",
+  "lower_f",
+  "lower_g",
+  "lower_h",
+  "lower_i",
+  "lower_j",
+  "lower_k",
+  "lower_l",
+  "lower_m",
+  "lower_n",
+  "lower_o",
+  "lower_p",
+  "lower_q",
+  "lower_r",
+  "lower_s",
+  "lower_t",
+  "lower_u",
+  "lower_v",
+  "lower_w",
+  "lower_x",
+  "lower_y",
+  "lower_z",
+  "sym_10005",
+  "sym_10013",
+  "sym_10218",
+  "sym_10227",
+  "sym_10752",
+  "sym_10812",
+  "sym_10865",
+  "sym_10866",
+  "sym_11012",
+  "sym_11164",
+  "sym_11166",
+  "sym_11257",
+  "sym_11258",
+  "sym_11259",
+  "sym_11260",
+  "sym_11261",
+  "sym_124",
+  "sym_126",
+  "sym_128504",
+  "sym_169",
+  "sym_177",
+  "sym_186",
+  "sym_189",
+  "sym_193",
+  "sym_195",
+  "sym_196",
+  "sym_197",
+  "sym_200",
+  "sym_201",
+  "sym_203",
+  "sym_205",
+  "sym_209",
+  "sym_211",
+  "sym_213",
+  "sym_214",
+  "sym_218",
+  "sym_221",
+  "sym_224",
+  "sym_225",
+  "sym_226",
+  "sym_227",
+  "sym_228",
+  "sym_229",
+  "sym_231",
+  "sym_232",
+  "sym_233",
+  "sym_234",
+  "sym_237",
+  "sym_243",
+  "sym_244",
+  "sym_245",
+  "sym_246",
+  "sym_250",
+  "sym_252",
+  "sym_253",
+  "sym_262",
+  "sym_263",
+  "sym_268",
+  "sym_269",
+  "sym_324",
+  "sym_33",
+  "sym_34",
+  "sym_35",
+  "sym_352",
+  "sym_353",
+  "sym_37",
+  "sym_38",
+  "sym_381",
+  "sym_382",
+  "sym_39",
+  "sym_40",
+  "sym_41",
+  "sym_42",
+  "sym_43",
+  "sym_44",
+  "sym_45",
+  "sym_46",
+  "sym_47",
+  "sym_58",
+  "sym_59",
+  "sym_61",
+  "sym_63",
+  "sym_64",
+  "sym_8211",
+  "sym_8212",
+  "sym_8226",
+  "sym_8593",
+  "sym_8594",
+  "sym_8644",
+  "sym_8660",
+  "sym_8663",
+  "sym_8723",
+  "sym_8734",
+  "sym_8735",
+  "sym_8862",
+  "sym_8869",
+  "sym_8979",
+  "sym_91",
+  "sym_916",
+  "sym_93",
+  "sym_95",
+  "sym_9632",
+  "sym_9633",
+  "sym_9651",
+  "sym_9660",
+  "sym_9675",
+  "sym_9733",
+  "sym_9734",
+  "sym_9812",
+  "sym_9813",
+  "sym_9814",
+  "sym_9815",
+  "sym_9816",
+  "sym_9817",
+  "upper_A",
+  "upper_B",
+  "upper_C",
+  "upper_D",
+  "upper_E",
+  "upper_F",
+  "upper_G",
+  "upper_H",
+  "upper_I",
+  "upper_J",
+  "upper_K",
+  "upper_L",
+  "upper_M",
+  "upper_N",
+  "upper_O",
+  "upper_P",
+  "upper_Q",
+  "upper_R",
+  "upper_S",
+  "upper_T",
+  "upper_U",
+  "upper_V",
+  "upper_W",
+  "upper_X",
+  "upper_Y",
+  "upper_Z"
+ ],
+ "classes_sha256": "5efd4d722cafeae1196347f7b4eb3b6541e51dc5cfb1ac2c635d666db4e8cf95",
+ "num_classes": 237,
+ "por_classe": {
+  "digit_0": [
+   374,
+   14
+  ],
+  "digit_1": [
+   6307,
+   4153
+  ],
+  "digit_2": [
+   6173,
+   4516
+  ],
+  "digit_3": [
+   2223,
+   178
+  ],
+  "digit_4": [
+   2995,
+   396
+  ],
+  "digit_5": [
+   3072,
+   167
+  ],
+  "digit_6": [
+   2982,
+   134
+  ],
+  "digit_7": [
+   1518,
+   190
+  ],
+  "digit_8": [
+   2200,
+   9
+  ],
+  "digit_9": [
+   1390,
+   33
+  ],
+  "ligature_-g": [
+   21,
+   0
+  ],
+  "ligature_Ex": [
+   170,
+   27
+  ],
+  "ligature_Th": [
+   84,
+   14
+  ],
+  "ligature_Wh": [
+   810,
+   0
+  ],
+  "ligature_a2": [
+   56,
+   5
+  ],
+  "ligature_a3": [
+   141,
+   2
+  ],
+  "ligature_am": [
+   113,
+   0
+  ],
+  "ligature_an": [
+   210,
+   6
+  ],
+  "ligature_as": [
+   38,
+   0
+  ],
+  "ligature_ax": [
+   56,
+   9
+  ],
+  "ligature_b4": [
+   74,
+   5
+  ],
+  "ligature_b6": [
+   27,
+   4
+  ],
+  "ligature_be": [
+   31,
+   0
+  ],
+  "ligature_c4": [
+   42,
+   20
+  ],
+  "ligature_c5": [
+   29,
+   6
+  ],
+  "ligature_c6": [
+   52,
+   0
+  ],
+  "ligature_co": [
+   19,
+   31
+  ],
+  "ligature_cx": [
+   19,
+   1
+  ],
+  "ligature_d2": [
+   50,
+   1
+  ],
+  "ligature_d3": [
+   52,
+   1
+  ],
+  "ligature_e4": [
+   16,
+   12
+  ],
+  "ligature_e6": [
+   60,
+   1
+  ],
+  "ligature_em": [
+   28,
+   0
+  ],
+  "ligature_en": [
+   24,
+   0
+  ],
+  "ligature_f1": [
+   251,
+   5
+  ],
+  "ligature_f2": [
+   456,
+   12
+  ],
+  "ligature_f3": [
+   197,
+   14
+  ],
+  "ligature_f5": [
+   96,
+   8
+  ],
+  "ligature_f6": [
+   79,
+   15
+  ],
+  "ligature_f7": [
+   323,
+   81
+  ],
+  "ligature_f8": [
+   159,
+   5
+  ],
+  "ligature_ff": [
+   67,
+   3
+  ],
+  "ligature_ffi": [
+   27,
+   1
+  ],
+  "ligature_fi": [
+   109,
+   6
+  ],
+  "ligature_fl": [
+   53,
+   8
+  ],
+  "ligature_fr": [
+   25,
+   16
+  ],
+  "ligature_ft": [
+   40,
+   1
+  ],
+  "ligature_fx": [
+   96,
+   1
+  ],
+  "ligature_g6": [
+   72,
+   7
+  ],
+  "ligature_gu": [
+   20,
+   0
+  ],
+  "ligature_hex_002e2657": [
+   37,
+   76
+  ],
+  "ligature_hex_00e70061": [
+   21,
+   17
+  ],
+  "ligature_hex_00e700e3": [
+   43,
+   16
+  ],
+  "ligature_hex_010d0009": [
+   99,
+   0
+  ],
+  "ligature_hex_26550066": [
+   52,
+   2
+  ],
+  "ligature_hex_26550078": [
+   20,
+   0
+  ],
+  "ligature_hex_26570078": [
+   163,
+   79
+  ],
+  "ligature_ki": [
+   32,
+   0
+  ],
+  "ligature_pe": [
+   30,
+   9
+  ],
+  "ligature_ra": [
+   39,
+   2
+  ],
+  "ligature_ri": [
+   108,
+   15
+  ],
+  "ligature_rt": [
+   222,
+   83
+  ],
+  "ligature_rv": [
+   57,
+   0
+  ],
+  "ligature_ry": [
+   26,
+   2
+  ],
+  "ligature_sp": [
+   27,
+   0
+  ],
+  "ligature_ta": [
+   131,
+   21
+  ],
+  "ligature_tr": [
+   66,
+   4
+  ],
+  "ligature_ty": [
+   56,
+   126
+  ],
+  "ligature_wn": [
+   22,
+   0
+  ],
+  "ligature_xf3": [
+   42,
+   0
+  ],
+  "ligature_xf6": [
+   49,
+   0
+  ],
+  "lower_a": [
+   6366,
+   222
+  ],
+  "lower_b": [
+   1338,
+   113
+  ],
+  "lower_c": [
+   2287,
+   161
+  ],
+  "lower_d": [
+   2684,
+   169
+  ],
+  "lower_e": [
+   5710,
+   288
+  ],
+  "lower_f": [
+   4295,
+   171
+  ],
+  "lower_g": [
+   1461,
+   83
+  ],
+  "lower_h": [
+   1742,
+   273
+  ],
+  "lower_i": [
+   3175,
+   51
+  ],
+  "lower_j": [
+   128,
+   9
+  ],
+  "lower_k": [
+   826,
+   50
+  ],
+  "lower_l": [
+   1499,
+   18
+  ],
+  "lower_m": [
+   1017,
+   119
+  ],
+  "lower_n": [
+   3230,
+   90
+  ],
+  "lower_o": [
+   2549,
+   240
+  ],
+  "lower_p": [
+   828,
+   130
+  ],
+  "lower_q": [
+   170,
+   25
+  ],
+  "lower_r": [
+   2233,
+   121
+  ],
+  "lower_s": [
+   2199,
+   131
+  ],
+  "lower_t": [
+   2747,
+   83
+  ],
+  "lower_u": [
+   1405,
+   108
+  ],
+  "lower_v": [
+   469,
+   141
+  ],
+  "lower_w": [
+   542,
+   13
+  ],
+  "lower_x": [
+   949,
+   48
+  ],
+  "lower_y": [
+   288,
+   213
+  ],
+  "lower_z": [
+   90,
+   7
+  ],
+  "sym_10005": [
+   31,
+   0
+  ],
+  "sym_10013": [
+   418,
+   58
+  ],
+  "sym_10218": [
+   0,
+   1
+  ],
+  "sym_10227": [
+   0,
+   1
+  ],
+  "sym_10752": [
+   2,
+   1
+  ],
+  "sym_10812": [
+   13,
+   0
+  ],
+  "sym_10865": [
+   464,
+   14
+  ],
+  "sym_10866": [
+   1928,
+   41
+  ],
+  "sym_11012": [
+   42,
+   20
+  ],
+  "sym_11164": [
+   216,
+   42
+  ],
+  "sym_11166": [
+   100,
+   251
+  ],
+  "sym_11257": [
+   60,
+   0
+  ],
+  "sym_11258": [
+   0,
+   1
+  ],
+  "sym_11259": [
+   0,
+   1
+  ],
+  "sym_11260": [
+   0,
+   1
+  ],
+  "sym_11261": [
+   1,
+   0
+  ],
+  "sym_124": [
+   2,
+   0
+  ],
+  "sym_126": [
+   1,
+   0
+  ],
+  "sym_128504": [
+   79,
+   2
+  ],
+  "sym_169": [
+   12,
+   0
+  ],
+  "sym_177": [
+   723,
+   30
+  ],
+  "sym_186": [
+   1,
+   0
+  ],
+  "sym_189": [
+   48,
+   8
+  ],
+  "sym_193": [
+   53,
+   4
+  ],
+  "sym_195": [
+   1,
+   0
+  ],
+  "sym_196": [
+   5,
+   0
+  ],
+  "sym_197": [
+   25,
+   1
+  ],
+  "sym_200": [
+   1,
+   0
+  ],
+  "sym_201": [
+   25,
+   56
+  ],
+  "sym_203": [
+   1,
+   0
+  ],
+  "sym_205": [
+   83,
+   9
+  ],
+  "sym_209": [
+   1,
+   0
+  ],
+  "sym_211": [
+   2,
+   1
+  ],
+  "sym_213": [
+   1,
+   0
+  ],
+  "sym_214": [
+   5,
+   0
+  ],
+  "sym_218": [
+   2,
+   0
+  ],
+  "sym_221": [
+   0,
+   1
+  ],
+  "sym_224": [
+   92,
+   90
+  ],
+  "sym_225": [
+   1159,
+   695
+  ],
+  "sym_226": [
+   33,
+   19
+  ],
+  "sym_227": [
+   2682,
+   1135
+  ],
+  "sym_228": [
+   9,
+   3
+  ],
+  "sym_229": [
+   1,
+   0
+  ],
+  "sym_231": [
+   77,
+   33
+  ],
+  "sym_232": [
+   2,
+   0
+  ],
+  "sym_233": [
+   900,
+   840
+  ],
+  "sym_234": [
+   206,
+   143
+  ],
+  "sym_237": [
+   19,
+   3
+  ],
+  "sym_243": [
+   203,
+   167
+  ],
+  "sym_244": [
+   10,
+   0
+  ],
+  "sym_245": [
+   636,
+   598
+  ],
+  "sym_246": [
+   3,
+   0
+  ],
+  "sym_250": [
+   69,
+   61
+  ],
+  "sym_252": [
+   93,
+   39
+  ],
+  "sym_253": [
+   1,
+   0
+  ],
+  "sym_262": [
+   0,
+   3
+  ],
+  "sym_263": [
+   167,
+   4
+  ],
+  "sym_268": [
+   1,
+   2
+  ],
+  "sym_269": [
+   59,
+   0
+  ],
+  "sym_324": [
+   16,
+   0
+  ],
+  "sym_33": [
+   8949,
+   33
+  ],
+  "sym_34": [
+   87,
+   0
+  ],
+  "sym_35": [
+   137,
+   58
+  ],
+  "sym_352": [
+   8,
+   1
+  ],
+  "sym_353": [
+   7,
+   0
+  ],
+  "sym_37": [
+   1,
+   0
+  ],
+  "sym_38": [
+   1,
+   0
+  ],
+  "sym_381": [
+   1,
+   0
+  ],
+  "sym_382": [
+   2,
+   0
+  ],
+  "sym_39": [
+   105,
+   0
+  ],
+  "sym_40": [
+   1579,
+   266
+  ],
+  "sym_41": [
+   1434,
+   320
+  ],
+  "sym_42": [
+   3304,
+   49
+  ],
+  "sym_43": [
+   1938,
+   586
+  ],
+  "sym_44": [
+   434,
+   6
+  ],
+  "sym_45": [
+   269,
+   13
+  ],
+  "sym_46": [
+   8722,
+   79
+  ],
+  "sym_47": [
+   779,
+   15
+  ],
+  "sym_58": [
+   568,
+   48
+  ],
+  "sym_59": [
+   123,
+   13
+  ],
+  "sym_61": [
+   116,
+   19
+  ],
+  "sym_63": [
+   3890,
+   149
+  ],
+  "sym_64": [
+   9,
+   1
+  ],
+  "sym_8211": [
+   96,
+   1
+  ],
+  "sym_8212": [
+   177,
+   2
+  ],
+  "sym_8226": [
+   74,
+   0
+  ],
+  "sym_8593": [
+   112,
+   3
+  ],
+  "sym_8594": [
+   158,
+   0
+  ],
+  "sym_8644": [
+   174,
+   2
+  ],
+  "sym_8660": [
+   1,
+   0
+  ],
+  "sym_8663": [
+   11,
+   1
+  ],
+  "sym_8723": [
+   256,
+   16
+  ],
+  "sym_8734": [
+   472,
+   5
+  ],
+  "sym_8735": [
+   1,
+   0
+  ],
+  "sym_8862": [
+   0,
+   1
+  ],
+  "sym_8869": [
+   0,
+   1
+  ],
+  "sym_8979": [
+   66,
+   16
+  ],
+  "sym_91": [
+   648,
+   440
+  ],
+  "sym_916": [
+   2,
+   1
+  ],
+  "sym_93": [
+   438,
+   399
+  ],
+  "sym_95": [
+   9,
+   0
+  ],
+  "sym_9632": [
+   6,
+   0
+  ],
+  "sym_9633": [
+   12,
+   9
+  ],
+  "sym_9651": [
+   464,
+   172
+  ],
+  "sym_9660": [
+   398,
+   0
+  ],
+  "sym_9675": [
+   1,
+   0
+  ],
+  "sym_9733": [
+   586,
+   0
+  ],
+  "sym_9734": [
+   8,
+   0
+  ],
+  "sym_9812": [
+   4382,
+   1096
+  ],
+  "sym_9813": [
+   5913,
+   1367
+  ],
+  "sym_9814": [
+   9068,
+   1002
+  ],
+  "sym_9815": [
+   3857,
+   2114
+  ],
+  "sym_9816": [
+   5988,
+   2280
+  ],
+  "sym_9817": [
+   54,
+   13
+  ],
+  "upper_A": [
+   2300,
+   751
+  ],
+  "upper_B": [
+   968,
+   10
+  ],
+  "upper_C": [
+   503,
+   42
+  ],
+  "upper_D": [
+   889,
+   27
+  ],
+  "upper_E": [
+   1019,
+   66
+  ],
+  "upper_F": [
+   542,
+   11
+  ],
+  "upper_G": [
+   771,
+   171
+  ],
+  "upper_H": [
+   711,
+   67
+  ],
+  "upper_I": [
+   281,
+   3
+  ],
+  "upper_J": [
+   124,
+   12
+  ],
+  "upper_K": [
+   172,
+   5
+  ],
+  "upper_L": [
+   388,
+   42
+  ],
+  "upper_M": [
+   445,
+   124
+  ],
+  "upper_N": [
+   475,
+   28
+  ],
+  "upper_O": [
+   138,
+   17
+  ],
+  "upper_P": [
+   350,
+   15
+  ],
+  "upper_Q": [
+   58,
+   10
+  ],
+  "upper_R": [
+   514,
+   14
+  ],
+  "upper_S": [
+   275,
+   32
+  ],
+  "upper_T": [
+   1372,
+   115
+  ],
+  "upper_U": [
+   79,
+   10
+  ],
+  "upper_V": [
+   74,
+   15
+  ],
+  "upper_W": [
+   221,
+   134
+  ],
+  "upper_X": [
+   12,
+   3
+  ],
+  "upper_Y": [
+   200,
+   26
+  ],
+  "upper_Z": [
+   198,
+   9
+  ]
+ },
+ "divisao": {
+  "semente": 0,
+  "fracao_pedida": 0.1,
+  "teto": 0.15,
+  "unicos": 205837,
+  "treino": 175420,
+  "validacao": 30417,
+  "fracao_da_validacao": 0.1478,
+  "classes": 323,
+  "classes_so_no_treino": [
+   "ligature_+-",
+   "ligature_-g",
+   "ligature_0-",
+   "ligature_Bl",
+   "ligature_Kh",
+   "ligature_Wh",
+   "ligature_a6",
+   "ligature_a8",
+   "ligature_ac",
+   "ligature_ai",
+   "ligature_ak",
+   "ligature_al",
+   "ligature_am",
+   "ligature_ar",
+   "ligature_as",
+   "ligature_aw",
+   "ligature_b3",
+   "ligature_b5",
+   "ligature_b8",
+   "ligature_ba",
+   "ligature_be",
+   "ligature_bo",
+   "ligature_c6",
+   "ligature_ck",
+   "ligature_ct",
+   "ligature_d4",
+   "ligature_d5",
+   "ligature_d6",
+   "ligature_d8",
+   "ligature_da",
+   "ligature_do",
+   "ligature_dx",
+   "ligature_dz",
+   "ligature_e8",
+   "ligature_em",
+   "ligature_en",
+   "ligature_ey",
+   "ligature_fb",
+   "ligature_fu",
+   "ligature_fy",
+   "ligature_g5",
+   "ligature_g8",
+   "ligature_gu",
+   "ligature_h2",
+   "ligature_h3",
+   "ligature_h4",
+   "ligature_h5",
+   "ligature_h6",
+   "ligature_ha",
+   "ligature_hex_00210021",
+   "ligature_hex_010d0009",
+   "ligature_hex_26540065",
+   "ligature_hex_26550062",
+   "ligature_hex_26550078",
+   "ligature_hex_26570061",
+   "ligature_hex_26580063",
+   "ligature_in",
+   "ligature_is",
+   "ligature_it",
+   "ligature_ki",
+   "ligature_kn",
+   "ligature_ks",
+   "ligature_ky",
+   "ligature_la",
+   "ligature_od",
+   "ligature_of",
+   "ligature_ok",
+   "ligature_om",
+   "ligature_on",
+   "ligature_oo",
+   "ligature_or",
+   "ligature_ow",
+   "ligature_rf",
+   "ligature_ru",
+   "ligature_rv",
+   "ligature_rw",
+   "ligature_sp",
+   "ligature_ti",
+   "ligature_tl",
+   "ligature_ts",
+   "ligature_tt",
+   "ligature_wn",
+   "ligature_xf3",
+   "ligature_xf6",
+   "ligature_xf8",
+   "ligature_xh",
+   "sym_10005",
+   "sym_10812",
+   "sym_11257",
+   "sym_11261",
+   "sym_124",
+   "sym_126",
+   "sym_169",
+   "sym_186",
+   "sym_195",
+   "sym_196",
+   "sym_200",
+   "sym_203",
+   "sym_209",
+   "sym_213",
+   "sym_214",
+   "sym_218",
+   "sym_229",
+   "sym_232",
+   "sym_244",
+   "sym_246",
+   "sym_253",
+   "sym_269",
+   "sym_324",
+   "sym_34",
+   "sym_353",
+   "sym_37",
+   "sym_38",
+   "sym_381",
+   "sym_382",
+   "sym_39",
+   "sym_8226",
+   "sym_8594",
+   "sym_8660",
+   "sym_8735",
+   "sym_95",
+   "sym_9632",
+   "sym_9660",
+   "sym_9675",
+   "sym_9733",
+   "sym_9734"
+  ],
+  "classes_sem_validacao": [
+   "ligature_-g",
+   "ligature_Wh",
+   "ligature_a3",
+   "ligature_am",
+   "ligature_as",
+   "ligature_be",
+   "ligature_c6",
+   "ligature_cx",
+   "ligature_d2",
+   "ligature_d3",
+   "ligature_e6",
+   "ligature_em",
+   "ligature_en",
+   "ligature_ffi",
+   "ligature_ft",
+   "ligature_fx",
+   "ligature_gu",
+   "ligature_hex_010d0009",
+   "ligature_hex_26550066",
+   "ligature_hex_26550078",
+   "ligature_ki",
+   "ligature_ra",
+   "ligature_rv",
+   "ligature_ry",
+   "ligature_sp",
+   "ligature_wn",
+   "ligature_xf3",
+   "ligature_xf6",
+   "sym_10005",
+   "sym_11257",
+   "sym_128504",
+   "sym_197",
+   "sym_269",
+   "sym_34",
+   "sym_39",
+   "sym_8211",
+   "sym_8212",
+   "sym_8226",
+   "sym_8594",
+   "sym_8644",
+   "sym_9660",
+   "sym_9733"
+  ],
+  "vazamentos": {
+   "pixels_em_duas_partes": 0,
+   "duplicatas_em_duas_partes": 0
+  }
+ },
+ "grupos_da_validacao": [
+  0,
+  1,
+  12,
+  34
+ ],
+ "quarentena": {},
+ "ligaduras_desfeitas": {
+  "ligature_+-": 13,
+  "ligature_-+": 16,
+  "ligature_0-": 1,
+  "ligature_Bl": 5,
+  "ligature_Kh": 1,
+  "ligature_a6": 2,
+  "ligature_a8": 1,
+  "ligature_ac": 17,
+  "ligature_agr": 11,
+  "ligature_ai": 4,
+  "ligature_ak": 15,
+  "ligature_al": 9,
+  "ligature_ar": 8,
+  "ligature_aw": 19,
+  "ligature_b3": 7,
+  "ligature_b5": 6,
+  "ligature_b8": 1,
+  "ligature_ba": 1,
+  "ligature_bo": 9,
+  "ligature_c2": 11,
+  "ligature_c3": 18,
+  "ligature_c8": 11,
+  "ligature_ck": 19,
+  "ligature_ct": 19,
+  "ligature_d4": 10,
+  "ligature_d5": 10,
+  "ligature_d6": 7,
+  "ligature_d8": 17,
+  "ligature_da": 3,
+  "ligature_do": 6,
+  "ligature_dx": 2,
+  "ligature_dz": 14,
+  "ligature_e3": 10,
+  "ligature_e8": 12,
+  "ligature_ea": 11,
+  "ligature_ey": 10,
+  "ligature_fb": 14,
+  "ligature_ffl": 1,
+  "ligature_fu": 2,
+  "ligature_fy": 1,
+  "ligature_g3": 10,
+  "ligature_g4": 7,
+  "ligature_g5": 7,
+  "ligature_g8": 3,
+  "ligature_h2": 18,
+  "ligature_h3": 8,
+  "ligature_h4": 14,
+  "ligature_h5": 2,
+  "ligature_h6": 17,
+  "ligature_ha": 11,
+  "ligature_hex_00210021": 1,
+  "ligature_hex_0021003f": 2,
+  "ligature_hex_003f0021": 2,
+  "ligature_hex_003f003f": 2,
+  "ligature_hex_26540065": 8,
+  "ligature_hex_26550062": 1,
+  "ligature_hex_26570061": 1,
+  "ligature_hex_26580063": 1,
+  "ligature_in": 1,
+  "ligature_is": 7,
+  "ligature_it": 2,
+  "ligature_kn": 1,
+  "ligature_ks": 2,
+  "ligature_ky": 2,
+  "ligature_la": 2,
+  "ligature_ll": 4,
+  "ligature_ls": 1,
+  "ligature_od": 5,
+  "ligature_of": 7,
+  "ligature_ok": 4,
+  "ligature_om": 14,
+  "ligature_on": 1,
+  "ligature_oo": 3,
+  "ligature_or": 2,
+  "ligature_ow": 7,
+  "ligature_rf": 1,
+  "ligature_ru": 2,
+  "ligature_rw": 8,
+  "ligature_ti": 5,
+  "ligature_tl": 1,
+  "ligature_ts": 8,
+  "ligature_tt": 3,
+  "ligature_um": 12,
+  "ligature_xf": 15,
+  "ligature_xf8": 12,
+  "ligature_xh": 1
+ },
+ "esticado": 0.4224,
+ "segundos": 23.4
+}

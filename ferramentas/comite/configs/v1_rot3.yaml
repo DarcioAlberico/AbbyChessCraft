@@ -1,0 +1,13 @@
+# V1 com rotação de ±3° (SPEC-ocr-comite, KV-1): a variante medida do V1. Só o giro muda.
+votante: v1_rot3
+arquitetura: simple_cnn
+receita: r32e
+aumento: {base: core, rotacao: 3}
+perda: {nome: entropia}
+otimizador: {nome: adam, lr: 0.001}
+agenda: {nome: step, passo: 7, gama: 0.5}
+lote: 64
+epocas: 30
+paciencia: 5
+amostragem: {modo: sqrt, teto_de_repeticao: 50}
+semente: 0

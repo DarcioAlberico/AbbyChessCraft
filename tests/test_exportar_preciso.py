@@ -21,6 +21,7 @@ from PIL import Image
 
 from core.box_model import BoxEntry
 
+from abbychess import captura
 from abbychess import exportar as ex
 from abbychess import margens as mg
 from abbychess import montagem as mo
@@ -406,9 +407,9 @@ def test_o_idioma_do_arquivo():
 
 
 def test_a_captura_sai_em_minuscula():
-    assert mo._captura_minuscula("♖Xf2!") == "♖xf2!"
-    assert mo._captura_minuscula("eXd5") == "exd5"
-    assert mo._captura_minuscula("XIIIIIY") == "XIIIIIY"
+    assert captura.corrigida("♖Xf2!") == "♖xf2!"
+    assert captura.corrigida("eXd5") == "exd5"
+    assert captura.corrigida("XIIIIIY") == "XIIIIIY"
 
 
 def _com_lacunas(*partes, y=3300):

@@ -1,0 +1,59 @@
+{
+ "fase": "KC8, prévia (antes da quarentena e sem a Seleção)",
+ "data": "2026-12-18",
+ "ramo": "comite-kc8",
+ "maquina": "RTX 5060 (treino); CPU da mesma máquina, ONNX Runtime (leitura)",
+ "linhas_reais": {
+  "livro": "A Matter of Endgame Technique (o único das 1.301 linhas fora do teste e da Seleção)",
+  "conferidas_no_pacote_antigo": 1301,
+  "usadas": 994,
+  "treino": 828,
+  "validacao": 166,
+  "paginas_de_validacao": [11, 122, 606],
+  "fora": "páginas 5, 6, 9, 19, 20 e 23: Calculation (Seleção), estilo Yusupov, provável Rubinstein (teste) e uma desconhecida",
+  "alfabeto": 178
+ },
+ "linhas_sinteticas": {"n": 60000, "sementes": [0, 1, 2, 3], "pdfs_de_prosa": 52, "pdfs_proibidos": 10, "ms_por_linha": 25.7},
+ "verdade_corrigida": {
+  "linhas": 26,
+  "como": "inspeção visual das linhas em que a CRNN completa ou o Tesseract (só sem figurina) discordou; as linhas em que todos concordam com a verdade não foram revistas"
+ },
+ "rede_do_core_sem_batchnorm": {"epocas": 12, "perda_final": 3.42, "cer_validacao": 0.9931},
+ "variantes": {
+  "completa": {
+   "convolucoes": [64, 128, 256], "bilstm": "2 x 128", "batchnorm": true, "lote": 16, "lr": 0.001,
+   "melhor_epoca": 10, "treino_s": 957, "onnx_bytes": 4945385, "onnx_sha256_16": "fb3341571e10ceff",
+   "paridade": {"logp_max_diferenca": 5.3e-05, "textos_diferentes": 0},
+   "ms_por_linha": {"1_thread": 16.8, "4_threads": 9.1},
+   "verdade_do_pacote": {"cer": 0.0059, "cer_sem_figurina": 0.0056, "linha_exata": 0.837,
+                         "token_prosa": {"erros": 40, "n": 1149, "ic95": [0.0257, 0.0471]},
+                         "token_lance": {"erros": 1, "n": 71, "ic95": [0.0025, 0.0756]}},
+   "verdade_corrigida": {"cer": 0.0019, "cer_sem_figurina": 0.002, "linha_exata": 0.934,
+                         "token_prosa": {"erros": 12, "n": 1141, "ic95": [0.006, 0.0183]},
+                         "token_lance": {"erros": 0, "n": 71, "ic95": [0.0, 0.0513]}}
+  },
+  "leve": {
+   "convolucoes": [24, 48, 96], "bilstm": "2 x 128", "batchnorm": true, "lote": 16, "lr": 0.001,
+   "melhor_epoca": 7, "treino_s": 646, "onnx_bytes": 3020229, "onnx_sha256_16": "7b2d969cbe7f5fd4",
+   "paridade": {"logp_max_diferenca": 4.2e-05, "textos_diferentes": 0},
+   "ms_por_linha": {"1_thread": 5.3, "4_threads": 3.6, "lotes_de_16_1_thread": 5.9, "lotes_de_16_4_threads": 3.2},
+   "verdade_do_pacote": {"cer": 0.0059, "cer_sem_figurina": 0.0056, "linha_exata": 0.843,
+                         "token_prosa": {"erros": 41, "n": 1149, "ic95": [0.0264, 0.048]},
+                         "token_lance": {"erros": 1, "n": 71, "ic95": [0.0025, 0.0756]}},
+   "verdade_corrigida": {"cer": 0.0014, "cer_sem_figurina": 0.0015, "linha_exata": 0.946,
+                         "token_prosa": {"erros": 9, "n": 1141, "ic95": [0.0042, 0.0149]},
+                         "token_lance": {"erros": 0, "n": 71, "ic95": [0.0, 0.0513]}}
+  }
+ },
+ "tesseract": {
+  "versao": "5.5.0", "modo": "--psm 7 -l eng, no recorte original",
+  "verdade_do_pacote": {"cer": 0.0263, "cer_sem_figurina": 0.012, "linha_exata": 0.669,
+                        "token_prosa": {"erros": 76, "n": 1149, "ic95": [0.0532, 0.082]},
+                        "token_lance": {"erros": 55, "n": 71, "ic95": [0.6648, 0.8563]}},
+  "verdade_corrigida": {"cer": 0.0203, "cer_sem_figurina": 0.0064, "linha_exata": 0.789,
+                        "token_prosa": {"erros": 34, "n": 1141, "ic95": [0.0214, 0.0414]},
+                        "token_lance": {"erros": 55, "n": 71, "ic95": [0.6648, 0.8563]}}
+ },
+ "medida_de_largura_mediana_px": 559,
+ "feixe": "largura 8: o primeiro do feixe é igual ao guloso em todas as 166 linhas"
+}

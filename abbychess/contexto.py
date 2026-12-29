@@ -61,6 +61,7 @@ import threading
 from types import MappingProxyType
 from typing import Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
+from abbychess import captura
 from abbychess import descritiva as dsc
 from abbychess import idioma
 from abbychess.modelo import LETRAS_DAS_PECAS
@@ -201,6 +202,8 @@ def _na_outra_caixa(c: str, maiuscula: bool) -> str:
 
 def julgar_palavra(chars: Sequence[str]) -> List[Optional[str]]:
     """Para cada glifo da palavra: None se ele é provável; senão a sugestão ("" sem uma)."""
+    if capturas := captura.maiusculas(chars):
+        return captura.julgar(chars, capturas, julgar_palavra)
     saida: List[Optional[str]] = [None] * len(chars)
     algarismos = _algarismos_pedidos(chars)
     if any(algarismos):

@@ -1,0 +1,77 @@
+{
+ "banco": {
+  "votante": "v5",
+  "onnx_sha256": "b40b0474ece47c28bfc7aeb50b7eab8d0f21b5949295cb67eb18b288ba0d72d8",
+  "classes_sha256": "5efd4d722cafeae1196347f7b4eb3b6541e51dc5cfb1ac2c635d666db4e8cf95",
+  "sha256_da_particao": "3eb8c2dde0e4efd75c062ec0a1ea81e820ac114eb88425c9bda5aca934466a50",
+  "por_classe": 64,
+  "vizinhos": 10,
+  "escala": 30.0,
+  "limiar_de": "validação interna, 1º percentil dos certos (provisório até a Seleção)",
+  "montado_em": "2026-12-17T13:55:15",
+  "prototipos": 9890,
+  "bytes": 2531840,
+  "recortes_de_treino": 125660,
+  "segundos": 25.7
+ },
+ "acerto_da_cabeca_de_cossenos": 0.991541,
+ "validacao_interna": {
+  "n": 30382,
+  "acerto_knn": 0.9905,
+  "limiar_provisorio": 0.8937538266181946,
+  "abstencao": 0.0129,
+  "abstencao_nos_certos": 0.01,
+  "abstencao_nos_erros": 0.3172,
+  "acerto_sem_os_abstidos": 0.9934,
+  "cosseno_mais_proximo_quantis": [
+   0.8733,
+   0.9492,
+   0.9847
+  ]
+ },
+ "fora_da_distribuicao": {
+  "manchas_e_ruido": {
+   "n": 2000,
+   "abstencao": 0.838
+  },
+  "casa_vazia": {
+   "n": 769,
+   "abstencao": 0.9844
+  },
+  "casa_ocupada": {
+   "n": 629,
+   "abstencao": 1.0
+  },
+  "casa_do_corpus": {
+   "n": 2000,
+   "abstencao": 0.989
+  },
+  "classes_retidas": {
+   "classes": [
+    2,
+    3,
+    5,
+    56,
+    73,
+    76,
+    91,
+    98,
+    107,
+    134,
+    137,
+    140,
+    145,
+    150,
+    167,
+    169,
+    205,
+    215,
+    218,
+    230
+   ],
+   "n": 8812,
+   "abstencao": 0.9736
+  }
+ },
+ "knn_por_pagina_de_2500_s": 0.2741
+}

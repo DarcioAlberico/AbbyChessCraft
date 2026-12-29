@@ -9,6 +9,7 @@ from PIL import Image
 from abbychess import servidor_de_leitura as sl
 from abbychess import trama
 from abbychess.leitor import Leitura
+from core.box_model import BoxEntry
 
 #: O painel da página de teste: as linhas e as colunas dele.
 PAINEL = np.s_[0:1500, 0:700]
@@ -76,6 +77,9 @@ class _LeitorQueGuarda:
         self.recortes.append(np.array(recorte))
         return Leitura("x", "neural", 0.9)
 
+    def sugerir(self, *_):
+        return None
+
 
 @pytest.fixture
 def leitor(monkeypatch):
@@ -113,3 +117,62 @@ def test_a_releitura_do_glifo_recorta_da_limpa(leitor):
 
     (recorte,) = leitor.recortes
     assert (recorte[:, 14:] == 255).all()
+
+
+# --- O que ninguém leu -------------------------------------------------------------------
+
+
+def _linha(*pontos) -> Image.Image:
+    """Cinco letras de 20 px de altura, um traço de 14 x 4 depois delas, e os `pontos`."""
+    folha = np.full((200, 400), 255, np.uint8)
+    for k in range(5):
+        folha[100:120, 20 + 20 * k:30 + 20 * k] = 0
+    folha[110:114, 125:139] = 0
+    for y, x in pontos:
+        folha[y:y + 2, x:x + 2] = 0
+    return Image.fromarray(folha)
+
+
+def _caixas(*extras) -> list:
+    letras = [BoxEntry("n", 20 + 20 * k, 100, 30 + 20 * k, 120) for k in range(5)]
+    return letras + [BoxEntry("", *e) for e in extras]
+
+
+TRACO, CACO = (125, 110, 139, 114), (300, 50, 304, 54)
+RETICULO = [(44 + 4 * i, 294 + 4 * j) for i in range(5) for j in range(5)]
+
+
+def test_o_respingo_que_ninguem_leu_sai_e_o_sinal_solto_fica():
+    boxes = _caixas(CACO)
+
+    assert len(trama.resolver_os_nao_lidos(_linha(*RETICULO), boxes, lambda *_: None)) == 5
+    assert len(trama.resolver_os_nao_lidos(_linha((50, 300)), boxes, lambda *_: None)) == 6
+
+
+def test_o_respingo_marcado_a_mao_fica():
+    boxes = _caixas(CACO)
+
+    ficam = trama.resolver_os_nao_lidos(_linha(*RETICULO), boxes, lambda *_: None, boxes[-1:])
+
+    assert len(ficam) == 6
+
+
+@pytest.mark.parametrize("palpite, esperado", [(("-", 0.7), "-"), (("r", 0.7), ""), (None, "")])
+def test_o_traco_curto_so_e_hifen_quando_a_rede_tambem_o_acha(palpite, esperado):
+    boxes = trama.resolver_os_nao_lidos(_linha(), _caixas(TRACO), lambda *_: palpite)
+
+    assert boxes[-1].char == esperado
+
+
+def test_o_que_foi_lido_nao_muda():
+    """As reticências de um lance perto do retículo têm a mesma forma do respingo."""
+    boxes = _caixas(CACO)
+    boxes[-1].char = "."
+
+    assert trama.resolver_os_nao_lidos(_linha(*RETICULO), boxes, lambda *_: None) == boxes
+
+
+def test_o_traco_curto_que_a_rede_acha_travessao_e_hifen():
+    boxes = trama.resolver_os_nao_lidos(_linha(), _caixas(TRACO), lambda *_: ("–", 0.7))
+
+    assert boxes[-1].char == "-"

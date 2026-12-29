@@ -7,8 +7,11 @@ linha e "cab bca" na segunda, nove e seis glifos.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
+
+from PIL import Image
 
 from core.box_model import BoxEntry
 
@@ -895,3 +898,63 @@ def test_a_figura_sem_leitura_encostada_nao_entra_na_area():
     zonas = zn.depois_de_ler([], titulo + [figura] + corpo, [], [], 1000, 1400)
 
     assert not _centro_em_alguma(zonas, figura)
+
+
+def test_a_area_gravada_curta_estica_ate_a_letra_ao_lado():
+    """O "g" de "Scoring" (Chess Evolution 1): a área automática gravada acabava antes dele, e
+    a releitura não o trazia de volta. A do usuário fica como ele a desenhou."""
+    titulo, corpo = _titulo_e_corpo()
+    curta = zn.Zona(zn.TEXTO, 296, 96, titulo[-1].x1 - 2, 136, funcao="titulo", automatica=True)
+
+    (esticada,) = zn.depois_de_ler([curta], titulo + corpo, [], [], 1000, 1400)
+    (do_usuario,) = zn.depois_de_ler([replace(curta, automatica=False)], titulo + corpo, [], [],
+                                     1000, 1400)
+
+    assert esticada.contem_o_centro(titulo[-1])
+    assert not do_usuario.contem_o_centro(titulo[-1])
+
+
+def test_a_segmentacao_com_a_area_gravada_curta_traz_a_letra_ao_lado(monkeypatch):
+    titulo, _corpo = _titulo_e_corpo()
+    sem_leitura = [replace(b, char="") for b in titulo]
+    monkeypatch.setattr(pg, "segmentar_tudo", lambda *_: pg.PaginaSegmentada(sem_leitura, []))
+    curta = zn.Zona(zn.TEXTO, 296, 96, titulo[-1].x1 - 2, 136, automatica=True)
+
+    segmentada = zn.segmentar_com_zonas(Image.new("L", (1000, 1400), 255), [curta])
+
+    assert len(segmentada.boxes) == len(titulo)
+
+
+def test_a_letra_do_titulo_grande_tambem_volta_para_a_area():
+    """O "g" de 63 px numa página de prosa de 16: passa do tamanho da prosa, não do título."""
+    _titulo, corpo = _titulo_e_corpo()
+    titulo = _linha_de_boxes("Scoring", 300, 60, passo=46, altura=64)
+    curta = zn.Zona(zn.TEXTO, 296, 56, titulo[-1].x1 + 2, 128, funcao="titulo", automatica=True)
+
+    (area,) = zn.depois_de_ler([curta], titulo + corpo, [], [], 1000, 1400)
+
+    assert area.contem_o_centro(titulo[-1])
+
+
+def test_o_cisco_ao_lado_da_area_gravada_fica_fora():
+    titulo, corpo = _titulo_e_corpo()
+    inteira = zn.Zona(zn.TEXTO, 296, 96, titulo[-1].x2 + 4, 136, funcao="titulo", automatica=True)
+    cisco = BoxEntry("L", inteira.x2 + 6, 110, inteira.x2 + 8, 112)
+
+    (area,) = zn.depois_de_ler([inteira], titulo + corpo + [cisco], [], [], 1000, 1400)
+
+    assert area.caixa == inteira.caixa
+
+
+def test_a_perna_da_letra_nao_impede_a_area_de_esticar_para_o_lado():
+    """O "g" de "involving", na primeira de duas linhas de título (Chess Evolution 1, p. 1908)."""
+    titulo, corpo = _titulo_e_corpo()
+    perna = replace(titulo[-1], char="g", y1=108, y2=140)
+    curta = zn.Zona(zn.TEXTO, 296, 96, perna.x1 - 2, 136, funcao="titulo", automatica=True)
+    de_baixo = replace(curta, y1=140, y2=180, x2=perna.x2)
+
+    area, outra = zn.depois_de_ler([curta, de_baixo], titulo[:-1] + [perna] + corpo, [], [],
+                                   1000, 1400)
+
+    assert area.contem_o_centro(perna) and (area.y1, area.y2) == (96, 136)
+    assert outra.caixa == de_baixo.caixa

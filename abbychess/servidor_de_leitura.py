@@ -156,7 +156,8 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     pg.ler_boxes(imagem, segmentada.boxes, leitor, progresso=progresso, cancelado=cancelado)
     if cancelado():
         raise Cancelado
-    segmentada.boxes = capitular.sem_as_figuras(segmentada.boxes)
+    segmentada.boxes = trama.resolver_os_nao_lidos(
+        imagem, capitular.sem_as_figuras(segmentada.boxes), leitor.sugerir, marcados)
     lidos = dg.ler_diagramas(original, segmentada.tabuleiros, escala=segmentada.escala,
                              classificar=leitor.arbitro, boxes=segmentada.boxes)
     efeitos = ef.medir_efeitos(imagem, segmentada.boxes, regua_do_livro)

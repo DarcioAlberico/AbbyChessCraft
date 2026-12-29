@@ -434,6 +434,10 @@ Na ordem, cada etapa gravando zonas, funções e decisões:
    ("55   ♕f6   ♕d5", muito recuada ou com o branco entre as colunas) são um parágrafo, e o
    comentário, outro; a **linha principal em negrito** se separa do texto comum; e o parágrafo
    que não acabou no pé da coluna **segue na coluna seguinte**, se ela começa na margem.
+   A **capitular** (a letra de duas linhas ou mais que abre o capítulo, com o texto ao lado) é
+   um glifo como os outros, e entra na primeira linha como a inicial da palavra ("T" + "he") ou
+   como a palavra que é ("A game", pelo léxico); o risco vertical da borda do scan não é texto
+   (`abbychess/capitular.py`, `abbychess/fios.py`, `tests/test_capitular.py`).
 7. **Notas de rodapé**: corpo menor no pé, depois de fio ou vão grande.
 8. **Tabelas**: fase posterior (`core.livro`, `core.pagina.Tabela`).
 

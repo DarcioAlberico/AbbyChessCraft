@@ -26,7 +26,7 @@ EXCECOES = {
     ("abbychess/editar_boxes.py", "BoxService._vale_mais_fundo"): "test_contrato_do_vale_mais_fundo",
     ("abbychess/leitor.py", "LearningService._get_learner"): "test_contrato_do_servico_de_aprendizado",
     ("abbychess/leitor.py", "LearningService._predictor"): "test_contrato_do_servico_de_aprendizado",
-    ("abbychess/verificacao.py", "lexico._ler"): "test_contrato_da_lista_de_palavras",
+    ("abbychess/lexicos.py", "lexico._ler"): "test_contrato_da_lista_de_palavras",
 }
 
 

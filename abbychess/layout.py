@@ -17,6 +17,7 @@ import numpy as np
 
 from core.box_model import BoxEntry
 
+from abbychess.capitular import na_primeira_linha
 from abbychess.modelo import FIGURINAS
 
 #: Quanto da calha, de cada lado, não conta para um box atravessar: o `9` que abre a coluna
@@ -141,13 +142,13 @@ class OrdemDeLeitura:
 
     def linhas_do_trecho(self, indices: Sequence[int], boxes: Sequence[BoxEntry]) -> list:
         """As linhas de palavras do trecho (`palavras_da_pagina` do core, com os índices dos
-        símbolos relativos ao trecho), partidas depois do gancho do "f" (`partir_depois_do_f`)
+        símbolos relativos ao trecho), com a capitular na primeira linha dela, partidas depois do gancho do "f" (`partir_depois_do_f`)
         e nos vãos largos demais (`partir_nos_vaos`)."""
         from core.notacao import palavras_da_pagina
 
         trecho = [boxes[i] for i in indices]
         deteccao = self.deteccao_do_trecho(indices, boxes)
-        trocados = _os_de_duas_linhas(trecho)
+        trocados = {**_os_de_duas_linhas(trecho), **na_primeira_linha(trecho)}
         if trocados:
             trecho = [trocados.get(id(b), b) for b in trecho]
             if deteccao is not None:            # os transversais vêm por identidade

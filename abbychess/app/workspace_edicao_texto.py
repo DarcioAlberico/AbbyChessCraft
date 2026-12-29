@@ -96,6 +96,8 @@ class WorkspaceEdicaoTexto(QWidget):
     #: Recriar do OCR: um inteiro é a página do editorial; ``"corridas"`` ou ``"impressas"``, o
     #: livro todo com as linhas assim; ``None``, o livro todo como está.
     reimportar_solicitado = Signal(object)
+    #: Reconhecer os parágrafos e tirar as quebras: a página do editorial, ou ``None``, o livro.
+    paragrafos_solicitados = Signal(object)
     #: "docx", "epub", "html" ou "pdf".
     exportar_solicitado = Signal(str)
     #: Um recurso novo (o nome e os bytes: a imagem inserida de um arquivo), para gravar.
@@ -852,6 +854,9 @@ class WorkspaceEdicaoTexto(QWidget):
 class JanelaEdicaoTexto(QMainWindow):
     """A janela do modo editorial: os menus (com as ações do workspace) e a área."""
 
+    #: Fechou de vez (salva, descartada ou sem alteração).
+    fechada = Signal()
+
     def __init__(self, documento: DocumentoEditorial, parent=None, renderizar_pagina=None,
                  carregar_recurso=None):
         super().__init__(parent)
@@ -877,6 +882,7 @@ class JanelaEdicaoTexto(QMainWindow):
         if self.workspace.sujo and not self._pode_fechar():
             evento.ignore()
             return
+        self.fechada.emit()
         super().closeEvent(evento)
 
     def _pode_fechar(self) -> bool:

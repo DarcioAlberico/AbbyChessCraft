@@ -413,7 +413,8 @@ def _pagina_pelos_boxes(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDePagin
     return pagina_extraida(indice, texto, tabuleiros, imagem, projeto.carregar_diagramas(indice),
                            estrutura=estrutura, manter_margens=opcoes.manter_margens,
                            desenhar_diagramas=opcoes.desenhar_diagramas,
-                           manter_quebras=opcoes.manter_quebras)
+                           manter_quebras=opcoes.manter_quebras,
+                           reconhecer_paragrafos=opcoes.reconhecer_paragrafos)
 
 
 def _da_pagina_de_imagem(projeto: ProjetoDeLivro, fonte, indice: int) -> Optional[PaginaExtraida]:

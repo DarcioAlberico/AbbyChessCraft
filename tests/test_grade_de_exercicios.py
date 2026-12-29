@@ -95,8 +95,9 @@ def test_cada_exercicio_da_grade_sai_estrelas_diagrama_solucao_na_exportacao():
                                   Image.new("RGB", (LARGURA, ALTURA)), pagina.diagramas,
                                   estrutura=estrutura, desenhar_diagramas=False)
     blocos = ["figura" if isinstance(b, mo.Figura) else b.texto for b in extraida.blocos]
-    assert blocos[:2] == [TITULO, " ".join(TABELA)]
-    assert blocos[2:] == _esperado(lambda _k: "figura")
+    # Cada linha da tabela é curta: um parágrafo por nível, e não os cinco emendados.
+    assert blocos[0] == TITULO and blocos[-18:] == _esperado(lambda _k: "figura")
+    assert " ".join(blocos[1:-18]) == " ".join(TABELA) and len(blocos[1:-18]) > 1
 
 
 def test_sem_areas_ordenadas_a_linha_da_grade_fica_inteira():

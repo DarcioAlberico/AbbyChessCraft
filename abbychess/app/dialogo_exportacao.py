@@ -396,6 +396,8 @@ def _campos_lembrados(padrao: ex.Opcoes, marcadas: set) -> dict:
     escolhas = dict(m.split("=", 1) for m in marcadas if "=" in m)
     campos = {}
     for campo, valor in vars(padrao).items():
+        if campo == "reconhecer_paragrafos":    # o diálogo não a tem: a gravada sem ela é a padrão
+            continue
         if isinstance(valor, bool):
             campos[campo] = campo in marcadas
         elif campo == "links_de_analise" and escolhas.get(campo) in la.SITES:

@@ -17,6 +17,7 @@ from core.box_model import BoxEntry
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import marcas_do_diagrama
+from abbychess import paragrafos as pf
 from abbychess import tabelas as tb
 from abbychess import texto as tx
 from abbychess.diagramas import DiagramaLido, em_ordem, para_caixas
@@ -229,6 +230,7 @@ class _Linha:
     #: hífen de quebra decidido, e os trechos `(início, fim)` em negrito e em itálico.
     funcao: str = "texto"
     paragrafo: bool = False
+    continua: bool = False      # do parágrafo de cima, em outra coluna (`paragrafos.marcar`)
     hifen: bool = False
     #: Os ids do primeiro e do último glifo da linha (as junções entre linhas, §6.3).
     primeiro: int = 0
@@ -582,9 +584,8 @@ def _emenda(texto: str, anterior: Optional[_Linha], linha: _Linha, manter_quebra
 
 
 def _hifen_de_quebra(texto: str, anterior: _Linha, linha: _Linha) -> bool:
-    """O hífen decidido no Documento, ou o da regra: a letra antes e a minúscula depois."""
-    return anterior.hifen or (texto.endswith("-") and len(texto) > 1 and texto[-2].isalpha()
-                              and linha.texto[:1].islower())
+    """O hífen decidido no Documento, ou o da regra (`paragrafos.e_hifen_de_quebra`)."""
+    return anterior.hifen or pf.e_hifen_de_quebra(texto, linha.texto)
 
 
 @dataclass
@@ -712,17 +713,23 @@ def paragrafos(boxes: Sequence[BoxEntry], cortes: Sequence[int] = ()) -> List[Pa
 def _paragrafos_por_trecho(boxes: Sequence[BoxEntry], cortes: Sequence[int] = (),
                            leitura: Optional[OrdemDeLeitura] = None,
                            estrutura: Optional[Estrutura] = None,
-                           manter_quebras: bool = False
+                           manter_quebras: bool = False,
+                           pela_forma: Optional[Sequence[Tuple[int, int, int, int]]] = None
                            ) -> List[Tuple[Tuple[int, int], Paragrafo]]:
     """Os parágrafos de `paragrafos`, cada um com o trecho de leitura em que começa.
 
     Com a `Estrutura`, também abre parágrafo onde a função da área muda (o título, a
     nota, a legenda) e onde o Documento pediu (`paragrafo_antes`); a linha de área
     `capitulo` ou `titulo` sai como título de capítulo (o `<h1>` do sumário; o título desce
-    ao nível 2 no livro com capítulo marcado, `niveis_dos_titulos`)."""
+    ao nível 2 no livro com capítulo marcado, `niveis_dos_titulos`).
+
+    Com `pela_forma` (os tabuleiros da página, mesmo nenhum), também abre pelo recuo e pela
+    linha curta (`paragrafos.comecos`); `None`, só pelo vão, como era."""
     linhas = _linhas(boxes, leitura, estrutura)
     if not linhas:
         return []
+    if pela_forma is not None:
+        pf.marcar(linhas, boxes, pela_forma)
     passo = _passo_mediano(linhas, no_trecho=True)
     grupos: List[List[_Linha]] = [[linhas[0]]]
     for anterior, linha in zip(linhas, linhas[1:]):
@@ -744,11 +751,13 @@ def _passo_mediano(linhas: List[_Linha], *, no_trecho: bool = False) -> float:
 def _abre_paragrafo(anterior: _Linha, linha: _Linha, passo: float, cortes: Sequence[int]) -> bool:
     """O vão cresce, a linha volta para cima, muda de trecho (a coluna seguinte, a faixa que
     atravessa) ou de função, passa por um corte, ou o Documento pediu."""
+    if linha.continua:
+        return False
     salto = linha.topo - anterior.topo
-    return (salto <= 0 or linha.trecho != anterior.trecho
-            or (passo and salto > SALTO_DE_PARAGRAFO * passo)
+    return (salto <= 0 or bool(passo and salto > SALTO_DE_PARAGRAFO * passo) or linha.paragrafo
             or any(anterior.pe <= y < linha.topo for y in cortes)
-            or linha.funcao != anterior.funcao or linha.paragrafo or linha.ordem != anterior.ordem)
+            or (linha.trecho, linha.funcao, linha.ordem)
+            != (anterior.trecho, anterior.funcao, anterior.ordem))
 
 
 def _paragrafo_do_grupo(g: List[_Linha], manter_quebras: bool
@@ -851,7 +860,8 @@ def pagina_extraida(indice: int, boxes: Sequence[BoxEntry],
                     estrutura: Optional[Estrutura] = None,
                     manter_margens: bool = False,
                     desenhar_diagramas: bool = True,
-                    manter_quebras: bool = False) -> PaginaExtraida:
+                    manter_quebras: bool = False,
+                    reconhecer_paragrafos: bool = True) -> PaginaExtraida:
     """A página gravada no formato que os escritores do PyBoxEditor pedem.
 
     Os diagramas entram na altura em que estão, quando há a imagem: os lidos
@@ -863,7 +873,8 @@ def pagina_extraida(indice: int, boxes: Sequence[BoxEntry],
     texto = _texto_da_pagina(boxes, tabuleiros, estrutura, manter_margens)
     leitura = OrdemDeLeitura.da_pagina(texto, tabuleiros)
     com_trecho = _paragrafos_por_trecho(texto, _cortes(tabuleiros, imagem, areas_de_tabela),
-                                        leitura, estrutura, manter_quebras)
+                                        leitura, estrutura, manter_quebras,
+                                        tabuleiros if reconhecer_paragrafos else None)
     figuras, com_trecho_e_topo = [], [(t, p.topo or 0, p) for t, p in com_trecho]
     if imagem is not None:
         figuras = _figuras_da_pagina(imagem, leitura, tabuleiros, diagramas, desenhar_diagramas)

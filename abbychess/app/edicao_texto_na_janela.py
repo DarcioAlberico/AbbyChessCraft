@@ -10,6 +10,7 @@ pergunta.
 """
 from __future__ import annotations
 import logging
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from PySide6.QtCore import Qt
@@ -20,8 +21,11 @@ from abbychess.modelo_editorial import (LINHAS_CORRIDAS, LINHAS_IMPRESSAS, abrir
 from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_pagina,
                                             importar_paginas)
 from abbychess import exportador_editorial as ee
+from abbychess import gravacao as gv
 from abbychess import exportar
+from abbychess.app.paragrafos_na_edicao import reconhecer_paragrafos
 from abbychess.app.preparo_da_edicao import PreparoDaEdicao
+from abbychess.app.rascunho_da_edicao import Rascunho, caminho_antes_de_recriar, recuperar
 from abbychess.pagina_mudada import revisao_da_leitura
 from abbychess.app.workspace_edicao_texto import JanelaEdicaoTexto
 
@@ -78,6 +82,12 @@ class EdicaoTextoNaJanela:
                         avisar=lambda m: QMessageBox.warning(self, "Edição de Texto", m))
 
     def _abrir_edicao_gravada(self, project_id: str, caminho):
+        rascunho = None if caminho is None else recuperar(self, caminho)
+        if rascunho is not None:
+            self._mostrar_edicao(rascunho)
+            self._janela_edicao_texto.workspace.marcar_alterado(
+                "Alterações recuperadas: salve para guardá-las")
+            return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             if caminho and caminho.is_file():
@@ -86,7 +96,7 @@ class EdicaoTextoNaJanela:
                     documento = self._atualizar_documento_antigo(documento, project_id, caminho)
             else:
                 documento = novo_documento(project_id)
-        except ValueError as erro:
+        except (OSError, ValueError) as erro:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, "Edição de Texto", str(erro))
             return
@@ -104,12 +114,14 @@ class EdicaoTextoNaJanela:
         #: O livro da edição: é nele que ela grava, mesmo que a principal já esteja em outro.
         janela.projeto = self.projeto
         ws = janela.workspace
+        janela.rascunho = _rascunho_de(janela)
         _ler_a_revisao(ws, self.projeto, self.fonte)
         ws.origem_solicitada.connect(self._ir_para_origem_editorial)
         ws.corrigir_na_origem_solicitada.connect(self._corrigir_na_origem_editorial)
         ws.voltar_ocr_solicitado.connect(self._voltar_ao_ocr)
         ws.salvar_solicitado.connect(self.salvar_modo_edicao_texto)
         ws.reimportar_solicitado.connect(self._reimportar_editorial)
+        ws.paragrafos_solicitados.connect(partial(reconhecer_paragrafos, self, janela))
         ws.exportar_solicitado.connect(self._exportar_editorial)
         ws.recurso_criado.connect(lambda nome, dados: self._gravar_recursos({nome: dados}))
         janela.showMaximized()
@@ -124,11 +136,13 @@ class EdicaoTextoNaJanela:
         destino = self._pasta_de_recursos()
         if destino is None or not recursos:
             return
-        destino.mkdir(parents=True, exist_ok=True)
+        if gv.protegida(destino):
+            _so_na_memoria(self, destino).update(recursos)
+            return
         for nome, dados in recursos.items():
             arquivo = destino / nome
             if not arquivo.is_file() or arquivo.read_bytes() != dados:
-                arquivo.write_bytes(dados)
+                gv.gravar_bytes(arquivo, dados)
 
     def _importar_livro(self, project_id: str, linhas: str):
         paginas = exportar.paginas_do_projeto(self.projeto, self.fonte,
@@ -146,13 +160,16 @@ class EdicaoTextoNaJanela:
                 "Este documento editorial foi criado por uma versão que não trazia o negrito, "
                 "o itálico nem as quebras de linha do Documento.\n\n"
                 "Recriá-lo agora a partir do OCR? As edições feitas nele serão perdidas "
-                "(a versão de agora fica em documento-editorial.json.bak).",
+                "(a versão de agora fica em documento-editorial.antes-de-recriar.json).",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes)
             if resposta != QMessageBox.StandardButton.Yes:
                 return documento
+        if not gv.protegida(caminho):
+            salvar(documento.clonar(), caminho_antes_de_recriar(caminho), backup=False)
         novo = self._importar_livro(project_id, documento.linhas)
-        salvar(novo, caminho, backup=True)
+        if not gv.protegida(caminho):
+            salvar(novo, caminho, backup=True)
         return novo
 
     def _reimportar_editorial(self, pagina):
@@ -164,11 +181,10 @@ class EdicaoTextoNaJanela:
         project_id = Path(projeto.pasta).name if getattr(projeto, "pasta", None) else "sem-projeto"
         if not isinstance(pagina, int):
             linhas = pagina or ws.documento.linhas
-            resposta = QMessageBox.question(
-                janela, "Recriar a partir do OCR",
-                f"Recriar o livro todo a partir do texto do OCR, {_COMO_FICAM[linhas]}? As edições do documento editorial "
-                "serão substituídas (Desfazer volta ao de antes).")
-            if resposta != QMessageBox.StandardButton.Yes:
+            if not _confirmar_o_recriar(
+                    janela, f"Recriar o livro todo a partir do texto do OCR, {_COMO_FICAM[linhas]}? "
+                    "As edições do documento editorial serão substituídas (Desfazer volta ao de "
+                    "antes)."):
                 return
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:
@@ -182,11 +198,10 @@ class EdicaoTextoNaJanela:
             QMessageBox.information(janela, "Recriar a partir do OCR",
                                     "Não sei de que página do livro esta página veio.")
             return
-        resposta = QMessageBox.question(
-            janela, "Recriar a partir do OCR",
-            f"Recriar a página {pagina + 1} a partir do texto do OCR (página {pid + 1} do livro)? "
-            "As edições desta página serão substituídas (Desfazer volta ao de antes).")
-        if resposta != QMessageBox.StandardButton.Yes:
+        if not _confirmar_o_recriar(
+                janela, f"Recriar a página {pagina + 1} a partir do texto do OCR (página {pid + 1} "
+                "do livro)? As edições desta página serão substituídas (Desfazer volta ao de "
+                "antes)."):
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -204,6 +219,9 @@ class EdicaoTextoNaJanela:
         pasta = self._pasta_de_recursos()
         if pasta is None or Path(nome).name != nome:
             return None
+        na_memoria = _so_na_memoria(self, pasta).get(nome)
+        if na_memoria is not None:
+            return na_memoria
         arquivo = pasta / nome
         return arquivo.read_bytes() if arquivo.is_file() else None
 
@@ -240,6 +258,9 @@ class EdicaoTextoNaJanela:
         except (OSError, ValueError) as erro:
             janela.workspace.marcar_falha_ao_salvar(str(erro))
             QMessageBox.warning(janela, "Salvar o documento editorial", str(erro))
+            return
+        if janela.rascunho is not None:
+            janela.rascunho.apagar()
 
     def _exportar_editorial(self, formato: str):
         janela = getattr(self, "_janela_edicao_texto", None)
@@ -258,6 +279,7 @@ class EdicaoTextoNaJanela:
         recursos = {}
         if self._pasta_de_recursos() is not None:
             recursos = ee.carregar_recursos(self._pasta_de_recursos(), documento)
+            recursos.update(_so_na_memoria(self, self._pasta_de_recursos()))
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             if formato == "docx":
@@ -306,6 +328,42 @@ def _esquecer_a_janela(principal, janela, *_):
         principal._janela_edicao_texto = None
 
 
+def _so_na_memoria(principal, pasta: Path) -> dict:
+    """Os recursos de um projeto só para leitura, que não vão ao disco: por pasta, para os de
+    um livro não aparecerem em outro."""
+    todos = getattr(principal, "recursos_so_na_memoria", None)
+    if todos is None:
+        todos = principal.recursos_so_na_memoria = {}
+    return todos.setdefault(pasta, {})
+
+
+def _rascunho_de(janela):
+    """O rascunho contra a queda, da janela de um projeto; sem projeto, nenhum."""
+    _id, caminho = _caminho_da_edicao(janela.projeto)
+    return None if caminho is None else Rascunho(janela, caminho)
+
+
+def _confirmar_o_recriar(janela, pergunta: str) -> bool:
+    """O usuário quer recriar do OCR, e a cópia do que há agora ficou gravada."""
+    resposta = QMessageBox.question(janela, "Recriar a partir do OCR", pergunta)
+    return resposta == QMessageBox.StandardButton.Yes and _guardar_o_que_ha(janela)
+
+
+def _guardar_o_que_ha(janela) -> bool:
+    """A cópia do documento da tela antes de recriar do OCR; sem ela, não se recria."""
+    _id, caminho = _caminho_da_edicao(janela.projeto)
+    if caminho is None or gv.protegida(caminho):
+        return True
+    try:
+        salvar(janela.workspace.documento.clonar(), caminho_antes_de_recriar(caminho),
+               backup=False)
+    except (OSError, ValueError) as erro:
+        QMessageBox.warning(janela, "Recriar a partir do OCR",
+                            f"Não recriei: a cópia do que há agora falhou ({erro}).")
+        return False
+    return True
+
+
 def _caminho_da_edicao(projeto):
     """(o id do projeto, o arquivo da edição); sem projeto, nenhum arquivo."""
     pasta = getattr(projeto, "pasta", None)
@@ -317,17 +375,29 @@ def _caminho_da_edicao(projeto):
 # ------------------------------------------------------------ a página mudada (M6)
 # Funções, e não métodos: a `JanelaPrincipal` está no teto de métodos da MRO.
 
-def _pagina_da_leitura(projeto, fonte, pid: int, linhas: str):
-    [extraida] = exportar.paginas_do_projeto(projeto, fonte, indices=[pid],
-                                             opcoes=_opcoes_do_editorial(linhas))
+def _pagina_da_leitura(projeto, fonte, pid: int, linhas: str, **outras):
+    opcoes = replace(_opcoes_do_editorial(linhas), **outras)
+    [extraida] = exportar.paginas_do_projeto(projeto, fonte, indices=[pid], opcoes=opcoes)
     return extraida
 
 
 def _revisao_da_leitura(projeto, fonte, ws, pid: int):
     """A revisão da página `pid` como a leitura a dá agora, com as linhas da edição; None se
-    ela não sai."""
+    ela não sai. Se a gravada é a mesma leitura montada de outro jeito (com as outras linhas, ou
+    sem os parágrafos pela forma, que a edição de antes não tinha), a página não mudou, e a
+    revisão é a gravada."""
+    gravada = ws.documento.source_revision.get(pid)
+    linhas = ws.documento.linhas
+    outras = LINHAS_IMPRESSAS if linhas == LINHAS_CORRIDAS else LINHAS_CORRIDAS
     try:
-        return revisao_da_leitura(_pagina_da_leitura(projeto, fonte, pid, ws.documento.linhas))
+        agora = revisao_da_leitura(_pagina_da_leitura(projeto, fonte, pid, linhas))
+        if gravada is None or agora == gravada:
+            return agora
+        for modo, pela_forma in ((linhas, False), (outras, True), (outras, False)):
+            if gravada == revisao_da_leitura(_pagina_da_leitura(
+                    projeto, fonte, pid, modo, reconhecer_paragrafos=pela_forma)):
+                return gravada
+        return agora
     except (ValueError, exportar.NadaParaExportar):
         return None
 

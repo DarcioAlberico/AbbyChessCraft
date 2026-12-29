@@ -68,7 +68,8 @@ def _extraida(opcoes: ex.Opcoes):
                                pagina.diagramas, estrutura=estrutura,
                                manter_margens=opcoes.manter_margens,
                                desenhar_diagramas=opcoes.desenhar_diagramas,
-                               manter_quebras=opcoes.manter_quebras)]
+                               manter_quebras=opcoes.manter_quebras,
+                               reconhecer_paragrafos=opcoes.reconhecer_paragrafos)]
 
 
 # ----------------------------------------------------------------------

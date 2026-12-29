@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from abbychess.pagina import apagar_fios
+from abbychess.fios import apagar_fios
 from core import preprocess
 from core.services.box_service import BoxService
 

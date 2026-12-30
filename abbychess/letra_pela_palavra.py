@@ -482,12 +482,18 @@ def _escolhido(opcoes: list) -> tuple:
 #: medianas da página, e quantas vezes ela passa da segunda maior lacuna da palavra.
 ESPACO_DA_PALAVRA = 0.4
 VEZES_A_SEGUNDA = 2
+#: O gancho do "f", em larguras medianas, somado à lacuna depois dele: o box do "f" passa da
+#: tinta do corpo e a lacuna sai menor ("ofa", lacuna 6 com largura 17). O medido nos livros
+#: fica de 0,32 a 0,35 (`layout.gancho_relativo`); este é menor, de folga.
+GANCHO_DO_F = 0.25
 
 
 def espacos_pela_palavra(boxes: Sequence) -> List[int]:
     """Os índices dos glifos antes dos quais começa palavra nova: na palavra que o dicionário
-    não conhece, a maior lacuna, se passa de `ESPACO_DA_PALAVRA` larguras e de
-    `VEZES_A_SEGUNDA` vezes a segunda, e se parte a palavra em duas que ele conhece.
+    não conhece, as lacunas que passam de `ESPACO_DA_PALAVRA` larguras e de `VEZES_A_SEGUNDA`
+    vezes a maior das outras (sem as da pontuação), se partem a palavra em palavras que ele
+    conhece. Pode ser mais de uma: na leitura, "whichmakesuse" é uma palavra só. Depois do
+    "f", a lacuna ganha o `GANCHO_DO_F`.
 
     **O limiar do core é a metade da largura mediana do trecho**, e na linha justificada
     apertada o espaço fica abaixo dele: "rookand" (lacuna 10, as outras até 4, largura 17),
@@ -502,27 +508,45 @@ def espacos_pela_palavra(boxes: Sequence) -> List[int]:
     largura = layout.largura_mediana(list(boxes))
     saida = []
     for palavra in palavras:
-        k = _o_espaco(palavra, char, [boxes[indice[g]] for g in palavra], largura, lingua)
-        if k is not None:
-            saida.append(indice[palavra[k]])
+        cortes = _os_espacos(palavra, char, [boxes[indice[g]] for g in palavra], largura,
+                             lingua)
+        saida.extend(indice[palavra[k]] for k in cortes)
     return sorted(saida)
 
 
-def _o_espaco(palavra: Sequence[int], char: Dict[int, str], entries: Sequence, largura: float,
-              lingua: str) -> Optional[int]:
-    """A posição, na palavra, do glifo que começa a segunda (`espacos_pela_palavra`)."""
-    if len(palavra) < 3 or not all(char[g] for g in palavra):
-        return None
-    lacunas = [b.x1 - a.x2 for a, b in zip(entries, entries[1:])]
-    k = max(range(len(lacunas)), key=lacunas.__getitem__)
-    segunda = max(lacunas[:k] + lacunas[k + 1:], default=0)
-    if lacunas[k] < max(ESPACO_DA_PALAVRA * largura, VEZES_A_SEGUNDA * max(segunda, 1)):
-        return None
-    esquerda, direita = _texto(palavra[:k + 1], char), _texto(palavra[k + 1:], char)
-    if _conhece(esquerda + direita, lingua) is not False:
-        return None
-    return k + 1 if _de_letras_conhecida(esquerda, lingua) and _de_letras_conhecida(
-        direita, lingua) else None
+def _os_espacos(palavra: Sequence[int], char: Dict[int, str], entries: Sequence,
+                largura: float, lingua: str) -> List[int]:
+    """As posições, na palavra, dos glifos que começam palavra nova (`espacos_pela_palavra`)."""
+    if len(palavra) < 3 or not all(char[g] for g in palavra) or _conhece(
+            _texto(palavra, char), lingua) is not False:
+        return []
+    cortes = _cortes_pela_lacuna(_lacunas(entries, largura), entries, largura)
+    pedacos = [_texto(palavra[a:b], char) for a, b in zip([0] + cortes, cortes + [len(palavra)])]
+    if not cortes or not all(_de_letras_conhecida(p, lingua) for p in pedacos):
+        return []
+    return cortes
+
+
+def _lacunas(entries: Sequence, largura: float) -> List[float]:
+    """As lacunas entre os glifos vizinhos, a de depois do "f" com o `GANCHO_DO_F`."""
+    return [b.x1 - a.x2 + (GANCHO_DO_F * largura if a.char == "f" else 0)
+            for a, b in zip(entries, entries[1:])]
+
+
+def _cortes_pela_lacuna(lacunas: Sequence[float], entries: Sequence, largura: float
+                        ) -> List[int]:
+    """As posições depois das lacunas largas (`ESPACO_DA_PALAVRA`), se todas passam de
+    `VEZES_A_SEGUNDA` vezes a maior das estreitas entre letras; [] senão."""
+    limiar = ESPACO_DA_PALAVRA * largura
+    estreitas = [v for k, v in enumerate(lacunas) if v < limiar and _entre_letras(entries, k)]
+    largas = [k for k, v in enumerate(lacunas) if v >= limiar]
+    if any(lacunas[k] < VEZES_A_SEGUNDA * max(estreitas + [1]) for k in largas):
+        return []
+    return [k + 1 for k in largas]
+
+
+def _entre_letras(entries: Sequence, k: int) -> bool:
+    return entries[k].char.isalpha() and entries[k + 1].char.isalpha()
 
 
 def _de_letras_conhecida(texto: str, lingua: str) -> bool:

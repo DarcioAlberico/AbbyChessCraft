@@ -127,14 +127,15 @@ class PonteDeLeitura:
             marcados = [b for b in marcados if zona.contem_o_centro(b)]
         servidor = self.servidor_para_pedir()
         regua = self._p.projeto.resumo.regua_do_negrito(sem_o_pid=pagina.pid)
+        vocabulario = self._p.projeto.resumo.vocabulario_do_livro(sem_o_pid=pagina.pid)
 
         def trabalho(progresso):
             if servidor is None:                # sem servidor: a vez da carga é aqui (G1-f5)
                 with carga.VEZ.leitura():
-                    return sl.ler_pagina(imagem, zonas, marcados, leitor,
-                                         regua_do_livro=regua, progresso=progresso)
+                    return sl.ler_pagina(imagem, zonas, marcados, leitor, regua_do_livro=regua,
+                                         vocabulario=vocabulario, progresso=progresso)
             try:
-                lida = servidor.chamar("ler_pagina", (imagem, zonas, marcados, regua),
+                lida = servidor.chamar("ler_pagina", (imagem, zonas, marcados, regua, vocabulario),
                                        timeout=sl.TEMPO_DO_PEDIDO)
             except sl.Cancelado:                # o projeto fechou: nada a pôr
                 return None

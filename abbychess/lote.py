@@ -255,10 +255,12 @@ class CondutorDoLote:
                         if modelo is not None else [])                     # §4.6
             imagem = fonte.pagina_da_entrada(entrada)
             regua = projeto.resumo.regua_do_negrito(sem_o_pid=pid)
+            vocabulario = projeto.resumo.vocabulario_do_livro(sem_o_pid=pid)
             if servidor is None:
                 return sl.ler_pagina(imagem, zonas, marcados, leitor, regua_do_livro=regua,
-                                     cancelado=cancelado)
-            return self._ler_no_servidor(servidor, (imagem, zonas, marcados, regua), cancelado)
+                                     vocabulario=vocabulario, cancelado=cancelado)
+            return self._ler_no_servidor(servidor, (imagem, zonas, marcados, regua, vocabulario),
+                                         cancelado)
 
         def voltou(resultado) -> None:
             self._pedido = None

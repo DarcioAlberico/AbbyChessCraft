@@ -643,6 +643,16 @@ corte da tinta (o "gr" de "Diagram" num box de 36 px lido "g"). Nas 264 páginas
 vol. 7, 8 palavras ("Diagam" → "Diagram" 5, "strengh" → "strength", "motfs" → "motifs",
 "quichy" → "quickly"), nenhuma errada.
 
+**CA-6.15** O espaço perdido entre duas palavras na linha justificada apertada ("rookand":
+lacuna 10, as outras até 4, largura 17, e o limiar do core é a metade da largura) ganha a marca
+automática do espaço na leitura, como a do itálico (CA-6.10): na palavra que o dicionário não
+conhece, a maior lacuna, se passa de 0,4 larguras medianas da página e do dobro da segunda, e se
+as duas metades são palavras de letras do dicionário (`letra_pela_palavra.espacos_pela_palavra`).
+Sem o dicionário, a lacuna sozinha partiria "fi|rst" (a ligadura), "1|947" e os lances. Nas
+264 páginas gravadas do vol. 7 do Yusupov, 98 marcas ("which you" 20, "of points", "New
+York", "the World"), uma só numa linha já embaralhada; relendo 30 delas, 31 palavras
+partidas, todas certas.
+
 ## 7. Localizar e substituir
 
 ### 7.1 Localizar (Ctrl+F)

@@ -176,7 +176,15 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     return PaginaLida(segmentada.boxes, [procedencia.amostra_de(b) for b in segmentada.boxes],
                       list(segmentada.tabuleiros), segmentada.escala, lidos, efeitos.negritos,
                       efeitos.italicos, efeitos.regua,
-                      espacos=ef.espacos_do_italico(imagem, segmentada.boxes, efeitos.italicos))
+                      espacos=_espacos(ef, lp, imagem, segmentada.boxes, efeitos.italicos))
+
+
+def _espacos(ef, lp, imagem, boxes, italicos) -> list:
+    """A marca automática do espaço: o escondido pela cauda do itálico
+    (`efeitos.espacos_do_italico`) e o perdido entre duas palavras
+    (`letra_pela_palavra.espacos_pela_palavra`). `ef` e `lp`, importados por quem chama."""
+    return sorted(set(ef.espacos_do_italico(imagem, boxes, italicos))
+                  | set(lp.espacos_pela_palavra(boxes)))
 
 
 def _ver(imagem, leitor, pg, k: int) -> Callable[[list], list]:

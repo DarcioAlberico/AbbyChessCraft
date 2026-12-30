@@ -144,7 +144,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     from abbychess import efeitos as ef
     from abbychess import procedencia
     from abbychess import tabelas as tb
-    from abbychess import tipo_de_pagina as tp, trama
+    from abbychess import edicao as ed, letra_pela_palavra as lp, tipo_de_pagina as tp, trama
     from abbychess import zonas as zn
 
     if not zonas and not marcados and tp.e_imagem(imagem):
@@ -165,10 +165,28 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                              classificar=leitor.arbitro, boxes=segmentada.boxes)
     efeitos = ef.medir_efeitos(imagem, segmentada.boxes, regua_do_livro)
     ef.reler_pelo_efeito(imagem, segmentada.boxes, leitor, efeitos.negritos, efeitos.italicos)
+    # O glifo sem leitura completado pela palavra ("wr□ng"); o par colado vira dois boxes.
+    lp.completar_os_nao_lidos(segmentada.boxes, (efeitos.negritos, efeitos.italicos),
+                              _ver(imagem, leitor, pg, lp.PALPITES),
+                              lambda entry: ed.partes_pela_tinta(imagem, entry, 2),
+                              _ids(marcados))
     return PaginaLida(segmentada.boxes, [procedencia.amostra_de(b) for b in segmentada.boxes],
                       list(segmentada.tabuleiros), segmentada.escala, lidos, efeitos.negritos,
                       efeitos.italicos, efeitos.regua,
                       espacos=ef.espacos_do_italico(imagem, segmentada.boxes, efeitos.italicos))
+
+
+def _ver(imagem, leitor, pg, k: int) -> Callable[[list], list]:
+    """O que a rede vê nos boxes dados (`LeitorDoLivro.alternativas`); `pg` é o
+    `abbychess.pagina`, importado por quem chama."""
+    def ver(partes: list) -> list:
+        return [leitor.alternativas(recorte, k)
+                for recorte, _altura in pg.recortes_para_ler(imagem, partes, range(len(partes)))]
+    return ver
+
+
+def _ids(boxes) -> set:
+    return {id(b) for b in boxes or ()}
 
 
 def reler_boxes(imagem, boxes, leitor, *, so_pendentes: bool, progresso=None, nao_ler=()):

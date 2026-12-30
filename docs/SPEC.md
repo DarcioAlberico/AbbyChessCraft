@@ -623,6 +623,13 @@ mais não muda a versão do `livro.json`: a página conta quando é gravada de n
 `livro.json` refeito. Com o gancho emprestado (da página ou do livro), o "f" sozinho no começo
 da palavra fica ("f-pawn", com o hífen no box do "f"). No vol. 7, 57 palavras mudam, todas
 para melhor ("of a" 12, "of points" 10, "of games" 7); nas 300 primeiras do Aagaard, nenhuma.
+**CA-6.14** Na leitura, o glifo sem leitura sozinho numa palavra de letras ganha a letra pelo
+palpite da rede (as 8 classes que ela mais vê, e as do box cortado em dois pela tinta, para o
+par colado): vale a que faz uma palavra do dicionário que a página já leu inteira, com
+probabilidade de 0,1 ou mais e o dobro da segunda (`letra_pela_palavra.completar_os_nao_lidos`).
+A leitura fica na revisão, com a probabilidade como confiança. Só o dicionário não basta ("□ur"
+de "Your" virava "wur"). Medido relendo 40 páginas do vol. 7 do Yusupov: 25 completadas
+("W□ite" → "White", "Dia□am" → "Diagram", "Position□" → "Positional"), nenhuma errada.
 
 ## 7. Localizar e substituir
 

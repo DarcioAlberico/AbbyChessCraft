@@ -261,6 +261,12 @@ def _e_o_eu(anterior: str, seguinte: str) -> bool:
 # como duas (o corte pela tinta), com a mesma regra. Medido nas 264 páginas gravadas do vol.
 # 7: 8 palavras ("Diagam" → "Diagram" 5, "strengh" → "strength", "motfs" → "motifs",
 # "quichy" → "quickly"), nenhuma errada.
+#
+# **A letra trocada.** Na palavra desconhecida sem glifo largo, cada glifo lido pela máquina é
+# tentado pelas alternativas da rede, e vale a melhor palavra entre todos, com a mesma regra
+# ("Exetcise" → "Exercise", "dways" → "always", "seFies" → "series", "StockhoIm" →
+# "Stockholm"). A letra que a rede lê com quase certeza não muda: a alternativa fica abaixo
+# da `PROBABILIDADE_DO_PALPITE` ("variafions", com o "fi" a 0,92).
 
 #: Quantas classes da rede se tentam em cada letra do glifo sem leitura.
 PALPITES = 8
@@ -271,6 +277,9 @@ PROBABILIDADE_DO_PALPITE = 0.1
 #: página, ou mais (com ao menos `AMOSTRAS_DA_LARGURA` delas).
 LARGURA_DO_PAR = 1.3
 AMOSTRAS_DA_LARGURA = 3
+#: A letra trocada: só o glifo lido com menos desta confiança é tentado pelas alternativas.
+#: Os trocados do vol. 7 vinham de 0,19 a 0,81; tentar todos custava 18 % do tempo da leitura.
+CONFIANCA_DA_TROCA = 0.9
 
 #: O que a rede vê em cada recorte: `[BoxEntry]` → `[{caractere: probabilidade}]`.
 Ver = Callable[[list], List[Dict[str, float]]]
@@ -313,25 +322,34 @@ def _completados(boxes: list, ver: Ver, cortar: Cortar, fora: Collection[int],
     larguras = _larguras_das_letras(boxes)
     achados = {}
     for palavra in palavras:
-        alvo, tentativas = _o_alvo(palavra, char, boxes, indice, fora, larguras, cortar, lingua)
-        partes = None if alvo is None else _o_melhor(palavra, alvo, char, tentativas, ver,
-                                                     vista, lingua)
+        alvos = _os_alvos(palavra, char, boxes, indice, fora, larguras, cortar, lingua)
+        alvo, partes = _o_melhor(palavra, alvos, char, ver, vista, lingua)
         if partes:
             achados[indice[alvo]] = partes
     return achados
 
 
-def _o_alvo(palavra, char, boxes, indice, fora, larguras, cortar: Cortar, lingua) -> tuple:
-    """(gid, as tentativas de partes): o glifo sem leitura, lido como uma letra ou duas, ou o
-    largo da palavra desconhecida, só como duas; (None, ()) sem nenhum."""
+def _os_alvos(palavra, char, boxes, indice, fora, larguras, cortar: Cortar, lingua) -> list:
+    """[(gid, as tentativas de partes)]: o glifo sem leitura, lido como uma letra ou duas; ou o
+    largo da palavra desconhecida, só como duas; ou, nela, cada glifo como uma letra (a letra
+    trocada, "Exetcise"); [] sem nenhum."""
     vazio = _o_vazio(palavra, char, boxes, indice, fora)
     if vazio is not None:
         entry = boxes[indice[vazio]]
-        return vazio, ([copy.copy(entry)], cortar(entry))
+        return [(vazio, ([copy.copy(entry)], cortar(entry)))]
     largo = _o_largo(palavra, char, boxes, indice, fora, larguras, lingua)
     if largo is not None:
-        return largo, (cortar(boxes[indice[largo]]),)
-    return None, ()
+        return [(largo, (cortar(boxes[indice[largo]]),))]
+    if not _desconhecida(palavra, char, lingua):
+        return []
+    return [(g, ([copy.copy(boxes[indice[g]])],)) for g in palavra
+            if _trocavel(boxes[indice[g]], fora)]
+
+
+def _trocavel(entry, fora: Collection[int]) -> bool:
+    """O glifo lido pela máquina com menos de `CONFIANCA_DA_TROCA`, que não foi mantido à mão."""
+    return (entry.confidence < CONFIANCA_DA_TROCA and id(entry) not in fora
+            and contexto.volta_pelo_contexto(entry.source))
 
 
 def _larguras_das_letras(boxes: list) -> Dict[str, float]:
@@ -395,13 +413,24 @@ def _de_letras(palavra: Sequence[int], char: Dict[int, str]) -> bool:
     return all(char[g].isalpha() for g in palavra if char[g])
 
 
-def _o_melhor(palavra: Sequence[int], alvo: int, char: Dict[int, str], tentativas, ver: Ver,
-              vista: Callable[[str], bool], lingua: str) -> Optional[list]:
-    """As partes lidas da melhor palavra (`PROBABILIDADE_DO_PALPITE`), ou None. `tentativas`:
-    o glifo `alvo` como uma lista de partes (cópias) em cada jeito de lê-lo."""
+def _o_melhor(palavra: Sequence[int], alvos: list, char: Dict[int, str], ver: Ver,
+              vista: Callable[[str], bool], lingua: str) -> tuple:
+    """(gid, as partes lidas) da melhor palavra entre as de todos os `alvos`
+    (`PROBABILIDADE_DO_PALPITE`), ou (None, None). `alvos`: cada glifo com as listas de partes
+    (cópias) em cada jeito de lê-lo."""
+    opcoes: Dict[str, tuple] = {}
+    for alvo, tentativas in alvos:
+        _as_opcoes(opcoes, palavra, alvo, char, tentativas, ver, vista, lingua)
+    return _escolhido(sorted(opcoes.values(), key=lambda o: -o[0]))
+
+
+def _as_opcoes(opcoes: Dict[str, tuple], palavra: Sequence[int], alvo: int,
+               char: Dict[int, str], tentativas, ver: Ver, vista: Callable[[str], bool],
+               lingua: str) -> None:
+    """Põe em `opcoes` ({palavra nova: (probabilidade, partes, combinação, gid)}) as do glifo
+    `alvo`, a de maior probabilidade de cada palavra."""
     k = list(palavra).index(alvo)
     antes, depois = _texto(palavra[:k], char), _texto(palavra[k + 1:], char)
-    opcoes: Dict[str, tuple] = {}
     for partes in tentativas:
         if not 1 <= len(partes) <= 2:
             continue
@@ -410,8 +439,7 @@ def _o_melhor(palavra: Sequence[int], alvo: int, char: Dict[int, str], tentativa
             nova = antes + meio + depois
             prob = _produto(p for _c, p in combo)
             if prob > opcoes.get(nova, (0.0,))[0] and _vale(antes, meio, depois, vista, lingua):
-                opcoes[nova] = (prob, partes, combo)
-    return _escolhido(sorted(opcoes.values(), key=lambda o: -o[0]))
+                opcoes[nova] = (prob, partes, combo, alvo)
 
 
 def _na_caixa(antes: str, meio: str, depois: str) -> bool:
@@ -435,18 +463,18 @@ def _vale(antes: str, meio: str, depois: str, vista: Callable[[str], bool], ling
             and bool(_conhece(nova, lingua)))
 
 
-def _escolhido(opcoes: list) -> Optional[list]:
-    """As partes da primeira opção, lidas, se ela passa da `PROBABILIDADE_DO_PALPITE` e do
-    dobro da segunda."""
+def _escolhido(opcoes: list) -> tuple:
+    """(gid, as partes lidas) da primeira opção, se ela passa da `PROBABILIDADE_DO_PALPITE` e
+    do dobro da segunda; (None, None) senão."""
     if not opcoes:
-        return None
-    prob, partes, combo = opcoes[0]
+        return None, None
+    prob, partes, combo, alvo = opcoes[0]
     segunda = opcoes[1][0] if len(opcoes) > 1 else 0.0
     if prob < PROBABILIDADE_DO_PALPITE or prob < 2 * segunda:
-        return None
+        return None, None
     for parte, (c, p) in zip(partes, combo):
         parte.char, parte.confidence, parte.source = c, float(p), "neural"
-    return list(partes)
+    return alvo, list(partes)
 
 
 

@@ -642,6 +642,11 @@ glifo com 1,3 vez ou mais a largura mediana da mesma letra na página é tentado
 corte da tinta (o "gr" de "Diagram" num box de 36 px lido "g"). Nas 264 páginas gravadas do
 vol. 7, 8 palavras ("Diagam" → "Diagram" 5, "strengh" → "strength", "motfs" → "motifs",
 "quichy" → "quickly"), nenhuma errada.
+A letra trocada também: na palavra desconhecida sem glifo largo, cada glifo lido pela máquina
+com menos de 0,9 de confiança é tentado pelas alternativas da rede, e vale a melhor palavra
+entre todos, com a mesma regra. Relendo 51 páginas do vol. 7: "dways" → "always",
+"diagonds" → "diagonals", "WThite" → "White", nenhuma errada; a letra que a rede lê com
+quase certeza não muda ("variafions", o "fi" a 0,92).
 
 **CA-6.15** O espaço perdido entre duas palavras na linha justificada apertada ("rookand":
 lacuna 10, as outras até 4, largura 17, e o limiar do core é a metade da largura) ganha a marca

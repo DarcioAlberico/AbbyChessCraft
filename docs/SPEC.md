@@ -605,6 +605,11 @@ palavra sem box no meio, e marca acima de 0,6 larguras do trecho. No vol. 7 do Y
 (263 páginas gravadas), 49 palavras partidas, todas certas ("that you" 20, "which you" 18,
 "read the", "chapter again"), nenhuma errada, 5,5 ms por página. No romano não vale: 222 de
 37 mil lacunas dentro da palavra passam do limiar.
+**CA-6.11** O "of" colado à palavra seguinte no trecho curto ("ofthe", "ofpoints") parte: o
+gancho do "f" (`layout.partir_depois_do_f`), que o trecho de menos de três amostras não mede,
+vem da página inteira, em larguras. A casa de um lance depois do "f", sem minúscula antes
+("15.♖fb1", "fxe5"), não parte. No vol. 7 do Yusupov, 47 palavras mudam, todas para melhor
+("of a" 20, "of the" 12, "Of course", "of ♘g5"); nas 300 primeiras páginas do Aagaard, uma.
 
 ## 7. Localizar e substituir
 

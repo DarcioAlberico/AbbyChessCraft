@@ -27,10 +27,11 @@ from __future__ import annotations
 import copy
 import itertools
 import re
+import statistics
 from functools import lru_cache
 from typing import Callable, Collection, Dict, Iterator, List, Optional, Sequence
 
-from abbychess import contexto, idioma, lexicos
+from abbychess import contexto, idioma, layout, lexicos
 from abbychess import palavras_lidas as pl
 from abbychess import texto as tx
 
@@ -253,12 +254,23 @@ def _e_o_eu(anterior: str, seguinte: str) -> bool:
 # Vale também a palavra lida inteira em outra página do livro (o vocabulário do livro,
 # `ResumoDoLivro.vocabulario_do_livro`, das `palavras_lidas.da_pagina` de cada página): "wr□ng" e
 # "Conten□" estão em páginas que não têm "wrong" e "Contents" inteiros.
+#
+# **O par colado lido como uma letra só.** O "gr" de "Diagram" colado num box de 36 px sai
+# "g" com confiança 0,97, e a palavra, "Diagam". Na palavra que o dicionário não conhece, o
+# glifo mais largo que `LARGURA_DO_PAR` vezes a mediana da mesma letra na página é tentado
+# como duas (o corte pela tinta), com a mesma regra. Medido nas 264 páginas gravadas do vol.
+# 7: 8 palavras ("Diagam" → "Diagram" 5, "strengh" → "strength", "motfs" → "motifs",
+# "quichy" → "quickly"), nenhuma errada.
 
 #: Quantas classes da rede se tentam em cada letra do glifo sem leitura.
 PALPITES = 8
 #: A probabilidade mínima do palpite escolhido (o produto, no par colado), que também precisa
 #: ser o dobro da da segunda palavra possível.
 PROBABILIDADE_DO_PALPITE = 0.1
+#: O glifo lido que pode ser um par colado: esta vez a largura mediana da mesma letra na
+#: página, ou mais (com ao menos `AMOSTRAS_DA_LARGURA` delas).
+LARGURA_DO_PAR = 1.3
+AMOSTRAS_DA_LARGURA = 3
 
 #: O que a rede vê em cada recorte: `[BoxEntry]` → `[{caractere: probabilidade}]`.
 Ver = Callable[[list], List[Dict[str, float]]]
@@ -298,14 +310,64 @@ def _completados(boxes: list, ver: Ver, cortar: Cortar, fora: Collection[int],
     def vista(palavra: str) -> bool:
         return bool(lidas[palavra]) or palavra in vocabulario
 
+    larguras = _larguras_das_letras(boxes)
     achados = {}
     for palavra in palavras:
-        vazio = _o_vazio(palavra, char, boxes, indice, fora)
-        partes = None if vazio is None else _o_melhor(
-            palavra, vazio, char, boxes[indice[vazio]], ver, cortar, vista, lingua)
+        alvo, tentativas = _o_alvo(palavra, char, boxes, indice, fora, larguras, cortar, lingua)
+        partes = None if alvo is None else _o_melhor(palavra, alvo, char, tentativas, ver,
+                                                     vista, lingua)
         if partes:
-            achados[indice[vazio]] = partes
+            achados[indice[alvo]] = partes
     return achados
+
+
+def _o_alvo(palavra, char, boxes, indice, fora, larguras, cortar: Cortar, lingua) -> tuple:
+    """(gid, as tentativas de partes): o glifo sem leitura, lido como uma letra ou duas, ou o
+    largo da palavra desconhecida, só como duas; (None, ()) sem nenhum."""
+    vazio = _o_vazio(palavra, char, boxes, indice, fora)
+    if vazio is not None:
+        entry = boxes[indice[vazio]]
+        return vazio, ([copy.copy(entry)], cortar(entry))
+    largo = _o_largo(palavra, char, boxes, indice, fora, larguras, lingua)
+    if largo is not None:
+        return largo, (cortar(boxes[indice[largo]]),)
+    return None, ()
+
+
+def _larguras_das_letras(boxes: list) -> Dict[str, float]:
+    """A largura mediana de cada letra lida na página, com `AMOSTRAS_DA_LARGURA` ou mais."""
+    por_letra: Dict[str, list] = {}
+    for b in boxes:
+        if len(b.char) == 1 and b.char.isalpha():
+            por_letra.setdefault(b.char, []).append(b.x2 - b.x1)
+    return {c: statistics.median(v) for c, v in por_letra.items() if len(v) >= AMOSTRAS_DA_LARGURA}
+
+
+def _o_largo(palavra, char, boxes, indice, fora, larguras: Dict[str, float], lingua
+             ) -> Optional[int]:
+    """O gid do glifo mais largo para a letra dele (`LARGURA_DO_PAR`), na palavra de letras
+    toda lida que o dicionário não conhece; None sem ele."""
+    if not _desconhecida(palavra, char, lingua):
+        return None
+    razoes = {g: _razao(boxes[indice[g]], larguras) for g in palavra}
+    gid = max(razoes, key=razoes.get)
+    entry = boxes[indice[gid]]
+    if (razoes[gid] < LARGURA_DO_PAR or id(entry) in fora
+            or not contexto.volta_pelo_contexto(entry.source)):
+        return None
+    return gid
+
+
+def _desconhecida(palavra: Sequence[int], char: Dict[int, str], lingua) -> bool:
+    """A palavra de letras (3 ou mais), toda lida, que o dicionário do idioma não conhece."""
+    return (len(palavra) >= 3 and all(char[g] for g in palavra) and _de_letras(palavra, char)
+            and _conhece(_texto(palavra, char), lingua) is False)
+
+
+def _razao(entry, larguras: Dict[str, float]) -> float:
+    """A largura do glifo em larguras medianas da letra dele (0 sem a mediana)."""
+    mediana = larguras.get(entry.char)
+    return (entry.x2 - entry.x1) / mediana if mediana else 0.0
 
 
 def _palavras_e_lingua(pagina, char: Dict[int, str]) -> tuple:
@@ -333,13 +395,14 @@ def _de_letras(palavra: Sequence[int], char: Dict[int, str]) -> bool:
     return all(char[g].isalpha() for g in palavra if char[g])
 
 
-def _o_melhor(palavra: Sequence[int], vazio: int, char: Dict[int, str], entry, ver: Ver,
-              cortar: Cortar, vista: Callable[[str], bool], lingua: str) -> Optional[list]:
-    """As partes lidas da melhor palavra (`PROBABILIDADE_DO_PALPITE`), ou None."""
-    k = list(palavra).index(vazio)
+def _o_melhor(palavra: Sequence[int], alvo: int, char: Dict[int, str], tentativas, ver: Ver,
+              vista: Callable[[str], bool], lingua: str) -> Optional[list]:
+    """As partes lidas da melhor palavra (`PROBABILIDADE_DO_PALPITE`), ou None. `tentativas`:
+    o glifo `alvo` como uma lista de partes (cópias) em cada jeito de lê-lo."""
+    k = list(palavra).index(alvo)
     antes, depois = _texto(palavra[:k], char), _texto(palavra[k + 1:], char)
     opcoes: Dict[str, tuple] = {}
-    for partes in ([copy.copy(entry)], cortar(entry)):
+    for partes in tentativas:
         if not 1 <= len(partes) <= 2:
             continue
         for combo in itertools.product(*[list(a.items()) for a in ver(partes)]):
@@ -385,3 +448,56 @@ def _escolhido(opcoes: list) -> Optional[list]:
         parte.char, parte.confidence, parte.source = c, float(p), "neural"
     return list(partes)
 
+
+
+#: O espaço perdido entre duas palavras (`espacos_pela_palavra`): a lacuna, em larguras
+#: medianas da página, e quantas vezes ela passa da segunda maior lacuna da palavra.
+ESPACO_DA_PALAVRA = 0.4
+VEZES_A_SEGUNDA = 2
+
+
+def espacos_pela_palavra(boxes: Sequence) -> List[int]:
+    """Os índices dos glifos antes dos quais começa palavra nova: na palavra que o dicionário
+    não conhece, a maior lacuna, se passa de `ESPACO_DA_PALAVRA` larguras e de
+    `VEZES_A_SEGUNDA` vezes a segunda, e se parte a palavra em duas que ele conhece.
+
+    **O limiar do core é a metade da largura mediana do trecho**, e na linha justificada
+    apertada o espaço fica abaixo dele: "rookand" (lacuna 10, as outras até 4, largura 17),
+    "whichyou", "NewYork". No vol. 7 do Yusupov (264 páginas), 106 palavras; sem o
+    dicionário, a lacuna sozinha partiria também "fi|rst" (a ligadura), "1|947" e os lances."""
+    pagina = tx.pagina_avulsa(list(boxes))
+    char = {b.gid: b.entry.char for b in pagina.boxes}
+    palavras, lingua = _palavras_e_lingua(pagina, char)
+    if not lingua or not _lexico(lingua).palavras:
+        return []
+    indice = {b.gid: i for i, b in enumerate(pagina.boxes)}
+    largura = layout.largura_mediana(list(boxes))
+    saida = []
+    for palavra in palavras:
+        k = _o_espaco(palavra, char, [boxes[indice[g]] for g in palavra], largura, lingua)
+        if k is not None:
+            saida.append(indice[palavra[k]])
+    return sorted(saida)
+
+
+def _o_espaco(palavra: Sequence[int], char: Dict[int, str], entries: Sequence, largura: float,
+              lingua: str) -> Optional[int]:
+    """A posição, na palavra, do glifo que começa a segunda (`espacos_pela_palavra`)."""
+    if len(palavra) < 3 or not all(char[g] for g in palavra):
+        return None
+    lacunas = [b.x1 - a.x2 for a, b in zip(entries, entries[1:])]
+    k = max(range(len(lacunas)), key=lacunas.__getitem__)
+    segunda = max(lacunas[:k] + lacunas[k + 1:], default=0)
+    if lacunas[k] < max(ESPACO_DA_PALAVRA * largura, VEZES_A_SEGUNDA * max(segunda, 1)):
+        return None
+    esquerda, direita = _texto(palavra[:k + 1], char), _texto(palavra[k + 1:], char)
+    if _conhece(esquerda + direita, lingua) is not False:
+        return None
+    return k + 1 if _de_letras_conhecida(esquerda, lingua) and _de_letras_conhecida(
+        direita, lingua) else None
+
+
+def _de_letras_conhecida(texto: str, lingua: str) -> bool:
+    """O núcleo (sem a pontuação em volta) só de letras, e no dicionário."""
+    nucleo = texto.strip(_PONTUACAO)
+    return nucleo.isalpha() and bool(_conhece(nucleo, lingua))

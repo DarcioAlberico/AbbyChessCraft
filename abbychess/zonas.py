@@ -878,20 +878,21 @@ def tipo_no_ponto(zonas: Sequence[Zona], x: float, y: float) -> Optional[str]:
     return max(tipos, key=PRIORIDADE.__getitem__) if tipos else None
 
 
-def filtrar(boxes: Sequence[BoxEntry], tabuleiros: Sequence[Caixa],
-            zonas: Sequence[Zona]) -> Tuple[List[BoxEntry], List[Caixa]]:
+def filtrar(boxes: Sequence[BoxEntry], tabuleiros: Sequence[Caixa], zonas: Sequence[Zona],
+            margem: float = 0.0) -> Tuple[List[BoxEntry], List[Caixa]]:
     """Os boxes de texto e os tabuleiros que as áreas deixam passar.
 
-    Um box fica se o centro dele cai numa área cujo tipo vencedor é texto. Cada
+    Um box fica se o centro dele cai numa área cujo tipo vencedor é texto (`_no_texto`). Cada
     área de diagrama dá um tabuleiro: o achado pela segmentação dentro dela,
     que é a caixa justa das 64 casas, ou a própria área, se não achou nenhum.
-    A ordem dos boxes é mantida.
+    A ordem dos boxes é mantida. A `margem` é a do tabuleiro, em pixels.
     """
     saida = _tabuleiros_das_areas(tabuleiros, zonas)
     for tabuleiro in _tabuleiros_dos_snips(tabuleiros, zonas):
         if tabuleiro not in saida:
             saida.append(tabuleiro)
-    texto = [b for b in boxes if _no_texto(b, zonas, saida)]
+    com_margem = [(t[0] - margem, t[1] - margem, t[2] + margem, t[3] + margem) for t in saida]
+    texto = [b for b in boxes if _no_texto(b, zonas, saida, com_margem)]
     return texto, saida
 
 
@@ -902,11 +903,29 @@ def _tabuleiros_dos_snips(tabuleiros: Sequence[Caixa], zonas: Sequence[Zona]) ->
             if z.contem(*c) and tipo_no_ponto(zonas, *c) == TEXTO]
 
 
-def _no_texto(b: BoxEntry, zonas: Sequence[Zona], tabuleiros: Sequence[Caixa]) -> bool:
-    """O centro do box cai onde o texto vence e fora de todo tabuleiro."""
+def _no_texto(b: BoxEntry, zonas: Sequence[Zona], tabuleiros: Sequence[Caixa],
+              com_margem: Sequence[Caixa] = ()) -> bool:
+    """O centro do box cai onde o texto vence e fora de todo tabuleiro. Sob só a automática de
+    diagrama ou de ignorar, sai só o glifo inteiro no tabuleiro com a margem (reler tirava o △)."""
     x, y = (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2
-    return (tipo_no_ponto(zonas, x, y) == TEXTO
-            and not any(t[0] <= x <= t[2] and t[1] <= y <= t[3] for t in tabuleiros))
+    if any(_dentro(t, x, y) for t in tabuleiros):
+        return False
+    tipo = _tipo_que_decide(zonas, x, y)
+    if tipo is not None:
+        return tipo == TEXTO
+    return not any(_dentro(c, b.x1, b.y1) and _dentro(c, b.x2, b.y2) for c in com_margem)
+
+
+def _tipo_que_decide(zonas: Sequence[Zona], x: float, y: float) -> Optional[str]:
+    """O tipo vencedor das áreas no ponto, sem a automática de diagrama e a de ignorar, que só
+    sugerem; `IGNORAR` em área nenhuma; `None` sob só as que sugerem."""
+    cobrem = [z for z in zonas if z.contem(x, y)]
+    decidem = [z.tipo for z in cobrem if not (z.automatica and z.tipo in (DIAGRAMA, IGNORAR))]
+    return (max(decidem, key=PRIORIDADE.__getitem__) if decidem else None) if cobrem else IGNORAR
+
+
+def _dentro(t, x: float, y: float) -> bool:
+    return t[0] <= x <= t[2] and t[1] <= y <= t[3]
 
 
 def sem_diagramas_vencidos(zonas: Sequence[Zona], tabuleiros: Sequence[Caixa]) -> List[Zona]:
@@ -967,7 +986,7 @@ def segmentar_com_zonas(imagem, zonas: Sequence[Zona], leitor=None):
     """
     from core.services.box_service import BoxService
 
-    from abbychess.pagina import PaginaSegmentada, segmentar_tudo
+    from abbychess.pagina import MARGEM_DO_TABULEIRO, PaginaSegmentada, segmentar_tudo
 
     if not any(z.tipo in (TEXTO, DIAGRAMA) for z in zonas):     # só figura e ignorar: nada a ler
         return PaginaSegmentada([], [])
@@ -976,5 +995,6 @@ def segmentar_com_zonas(imagem, zonas: Sequence[Zona], leitor=None):
     # cobria é lido nesta mesma leitura.
     zonas = _com_a_ponta_da_linha(sem_diagramas_vencidos(zonas, bruta.tabuleiros), bruta.boxes,
                                   *imagem.size)
-    boxes, tabuleiros = filtrar(bruta.boxes, bruta.tabuleiros, zonas)
+    boxes, tabuleiros = filtrar(bruta.boxes, bruta.tabuleiros, zonas,
+                                (bruta.escala or 0) * MARGEM_DO_TABULEIRO)
     return PaginaSegmentada(BoxService.sort_boxes_reading_order(boxes), tabuleiros)

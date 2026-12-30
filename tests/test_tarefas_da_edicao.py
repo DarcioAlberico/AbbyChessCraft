@@ -6,16 +6,19 @@ from __future__ import annotations
 import threading
 import zipfile
 
+import fitz
 import pytest
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from abbychess import exportador_editorial as ee
 from abbychess import exportar
 from abbychess.app import edicao_texto_na_janela
 from abbychess.app import tarefas_da_edicao as te
+from abbychess.app import extras_editorial as extras
 from abbychess.app.edicao_texto_na_janela import CHAVE_DAS_LINHAS
 from abbychess.app.rascunho_da_edicao import caminho_antes_de_recriar
-from abbychess.modelo_editorial import abrir
+from abbychess.modelo_editorial import ElementoEditorial, abrir, salvar
 from tests.ajudantes import _escrever, _esperar
 from tests.fixturas_janela import janela  # noqa: F401
 
@@ -132,7 +135,7 @@ def test_fechar_a_edicao_durante_a_leitura_nao_a_reabre(app, janela, edicao):  #
     assert getattr(janela, "_janela_edicao_texto", None) is not edicao
 
 
-@pytest.mark.parametrize("formato", ["docx", "epub", "html"])
+@pytest.mark.parametrize("formato", ["docx", "epub", "html", "pdf"])
 def test_exportar_sai_fora_da_tela(app, janela, edicao, tmp_path, monkeypatch, formato):  # noqa: F811
     destino = tmp_path / f"saida.{formato}"
     _escolher(monkeypatch, destino)
@@ -155,6 +158,9 @@ def test_exportar_sai_fora_da_tela(app, janela, edicao, tmp_path, monkeypatch, f
 def _texto_do_arquivo(caminho, formato):
     if formato == "html":
         return caminho.read_text(encoding="utf-8")
+    if formato == "pdf":
+        with fitz.open(caminho) as pdf:
+            return "".join(pagina.get_text() for pagina in pdf)
     with zipfile.ZipFile(caminho) as z:
         return "".join(z.read(n).decode("utf-8") for n in z.namelist()
                        if n.endswith(("xml", "html")))
@@ -183,3 +189,119 @@ def test_fechar_a_edicao_durante_a_exportacao_termina_o_arquivo(
     _fechar(janela)
     _esperar(app, janela)
     assert ee.validar_exportacao(destino, "docx") == []
+
+
+def test_o_pdf_de_fora_da_tela_e_igual_ao_da_tela(app, janela, edicao, tmp_path, monkeypatch):  # noqa: F811
+    ws = edicao.workspace
+    foto = QImage(60, 40, QImage.Format.Format_RGB32)
+    foto.fill(QColor("#a03050"))
+    foto.save(str(tmp_path / "foto.png"))
+    assert extras.inserir_imagem(ws, tmp_path / "foto.png")
+    ws.documento.inserir(ElementoEditorial(
+        "diagram", propriedades={"fen": "8/8/8/4k3/8/8/4K3/8 w - - 0 1", "legenda": "Reis"}))
+    ws.impressao.gravar_pdf(str(tmp_path / "tela.pdf"))
+    _escolher(monkeypatch, tmp_path / "fora.pdf")
+    janela._exportar_editorial("pdf")
+    _esperar(app, janela)
+    folhas = [_folhas(tmp_path / nome) for nome in ("tela.pdf", "fora.pdf")]
+    assert folhas[0] == folhas[1]
+    with fitz.open(tmp_path / "fora.pdf") as pdf:
+        assert any(pagina.get_images() for pagina in pdf)
+
+
+def _folhas(caminho):
+    with fitz.open(caminho) as pdf:
+        return [pagina.get_pixmap(dpi=72).samples for pagina in pdf]
+
+
+# ---------------------------------------------------------------- a edição de um importador antigo
+
+@pytest.fixture
+def antiga(app, janela):  # noqa: F811
+    """Um livro lido, com a edição gravada pelo importador 1; o arquivo dela."""
+    janela.pagina._gravar(_escrever(janela, "Texto da leitura"))
+    janela.abrir_modo_edicao_texto()
+    _esperar(app, janela)
+    documento = janela._janela_edicao_texto.workspace.documento.clonar()
+    _fechar(janela)
+    app.processEvents()
+    for elemento in documento.elements:
+        elemento.metadados["importador"] = 1
+        if elemento.propriedades.get("text"):
+            elemento.propriedades["text"] = elemento.metadados["texto_origem"] = "Texto antigo"
+    destino = janela.projeto.pasta / "edicao" / "documento-editorial.json"
+    salvar(documento, destino, backup=False)
+    yield destino
+    _fechar(janela)
+
+
+def _editar_a_antiga(destino):
+    documento = abrir(destino)
+    for elemento in documento.elements:
+        if elemento.propriedades.get("text"):
+            elemento.propriedades["text"] = "Texto antigo editado"
+    salvar(documento, destino, backup=False)
+
+
+def _perguntas(monkeypatch, resposta):
+    feitas = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **_k: feitas.append(a[2]) or resposta)
+    return feitas
+
+
+def test_a_edicao_antiga_e_atualizada_fora_da_tela(app, janela, antiga, monkeypatch):  # noqa: F811
+    perguntas = _perguntas(monkeypatch, QMessageBox.StandardButton.No)
+    threads = _anotar_a_thread(monkeypatch, exportar, "paginas_do_projeto")
+    janela.abrir_modo_edicao_texto()
+    assert getattr(janela, "_janela_edicao_texto", None) is None      # abre quando o livro chega
+    janela.abrir_modo_edicao_texto()                                  # e pedir de novo não lê duas
+    _esperar(app, janela)
+    assert not perguntas
+    assert [t is threading.main_thread() for t in threads] == [False]
+    assert "Texto da leitura" in _texto(janela._janela_edicao_texto)
+    assert "Texto antigo" in _copia(janela)
+    assert "Texto antigo" not in antiga.read_text(encoding="utf-8")
+
+
+def test_a_edicao_antiga_mexida_so_e_trocada_com_o_sim(app, janela, antiga, monkeypatch):  # noqa: F811
+    _editar_a_antiga(antiga)
+    perguntas = _perguntas(monkeypatch, QMessageBox.StandardButton.No)
+    janela.abrir_modo_edicao_texto()
+    assert len(perguntas) == 1
+    assert "Texto antigo editado" in _texto(janela._janela_edicao_texto)
+    _fechar(janela)
+    app.processEvents()
+    _perguntas(monkeypatch, QMessageBox.StandardButton.Yes)
+    janela.abrir_modo_edicao_texto()
+    _esperar(app, janela)
+    assert "Texto da leitura" in _texto(janela._janela_edicao_texto)
+    assert "Texto antigo editado" in _copia(janela)
+
+
+def test_sem_a_copia_a_edicao_antiga_nao_e_trocada(app, janela, antiga, monkeypatch):  # noqa: F811
+    avisos, antes = [], antiga.read_bytes()
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **_k: avisos.append(a[2]))
+
+    def disco_cheio(*_a, **_k):
+        raise OSError("disco cheio")
+    with monkeypatch.context() as m:
+        m.setattr(edicao_texto_na_janela, "salvar", disco_cheio)
+        janela.abrir_modo_edicao_texto()
+        _esperar(app, janela)
+    assert "disco cheio" in avisos[0] and antiga.read_bytes() == antes
+
+
+@pytest.mark.erro_esperado
+def test_a_edicao_antiga_que_nao_da_para_recriar_abre_como_esta(
+        app, janela, antiga, monkeypatch):  # noqa: F811
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **_k: avisos.append(a[2]))
+
+    def quebrada(*_a, **_k):
+        raise ValueError("a página 3 não abriu")
+    with monkeypatch.context() as m:
+        m.setattr(exportar, "paginas_do_projeto", quebrada)
+        janela.abrir_modo_edicao_texto()
+        _esperar(app, janela)
+    assert "a página 3 não abriu" in avisos[0]
+    assert "Texto antigo" in _texto(janela._janela_edicao_texto)

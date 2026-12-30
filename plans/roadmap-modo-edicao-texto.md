@@ -111,7 +111,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [x] O comando "Modo de Edição de Texto", com a tecla em `atalhos.yaml`.
 - [x] A tela em módulos próprios de `app/`: a página impressa à esquerda (o visor de hoje, só referência), o editor à direita, a barra de estilos e o estado da gravação.
 - [x] Navegação de página e zoom no visor; voltar ao modo OCR na mesma página.
-- [ ] A medida de carga: abrir o maior livro dos projetos inteiro no editor. Acima da meta, carregar por seção. (Reaberto em 2026-12-16: a primeira abertura do Aagaard (62 páginas lidas) leva 30,8 s, com a tela parada. Desde então a primeira abertura importa fora da tela; em 2026-12-30, também o recriar do livro todo e a exportação em DOCX, EPUB e HTML. Falta medir o maior livro inteiro, e o PDF ainda sai na tela.)
+- [ ] A medida de carga: abrir o maior livro dos projetos inteiro no editor. Acima da meta, carregar por seção. (Reaberto em 2026-12-16: a primeira abertura do Aagaard (62 páginas lidas) leva 30,8 s, com a tela parada. Desde então a primeira abertura importa fora da tela; em 2026-12-30, também o recriar do livro todo, a exportação nos quatro formatos e a atualização de uma edição de importador antigo. Falta medir o maior livro inteiro.)
 
 **CA:** CA-ED1. **Pronto quando:** abrir, olhar, fechar e reabrir não muda nada no modo OCR.
 

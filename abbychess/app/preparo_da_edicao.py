@@ -1,6 +1,6 @@
-"""A primeira abertura do modo de edição: o livro é importado no executor, fora da tela, e a
-janela da edição abre quando ele chega. No projeto do Aagaard, com 62 páginas lidas, a
-importação na tela parava a janela por 30,8 s."""
+"""A primeira abertura do modo de edição, e a de uma edição gravada por um importador antigo: o
+livro é importado no executor, fora da tela, e a janela da edição abre quando ele chega. No
+projeto do Aagaard, com 62 páginas lidas, a importação na tela parava a janela por 30,8 s."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class PreparoDaEdicao:
                 documento, recursos = resultado
                 gravar_recursos(recursos)
                 if not gv.protegida(caminho):
-                    salvar(documento, caminho, backup=False)
+                    salvar(documento, caminho)      # sobre a de um importador antigo, com .bak
                 mostrar(documento)
             return trabalho, chegou
 

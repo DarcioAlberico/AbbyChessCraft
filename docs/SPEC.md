@@ -491,6 +491,14 @@ coberta ao aplicar, e o Snip seguinte começa na automática. Na exportação, o
 36" sozinho embaixo de um diagrama sai título do diagrama, e a linha curta embaixo dele,
 legenda, as duas ligadas ao diagrama (`tests/test_capitulo_e_titulo_do_diagrama.py`,
 `tests/test_capitulo_na_tela.py`).
+**CA-5.8** (releitura com as áreas automáticas, 2026-12-30) Reler a página com as áreas
+automáticas gravadas dá os glifos da primeira leitura: a área automática de diagrama e a de
+ignorar (a poeira) não apagam o glifo de fora do tabuleiro, e o glifo inteiro no tabuleiro com a
+margem sai, como em `pagina.segmentar_pagina`. A área do usuário decide como antes, e o glifo
+em área nenhuma sai (apagar a área tira o texto dela). Antes, o rótulo ("Ex. 20-8", "Diagram
+35"), o símbolo da vez (△, ▼), as setas e as estrelas sumiam: na cópia do Yusupov de antes da
+releitura de 2026-12-29 eram 7.259 glifos em 1.201 páginas, e a p. 1257 relida voltava com 51 dos
+186 glifos (`zonas.filtrar`, `tests/test_rotulo_na_releitura.py`).
 
 ## 6. O Documento
 

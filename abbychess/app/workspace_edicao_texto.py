@@ -33,7 +33,7 @@ from abbychess.app import pagina_editorial as pe
 from abbychess.app.aviso_pagina_mudada import AvisoDePaginaMudada
 from abbychess.app.colagem_editorial import Colagem
 from abbychess.app.comandos_editorial import Busca, Caracteres, Insercao, Paragrafos
-from abbychess.app.extras_editorial import Impressao, Pincel, Tabelas
+from abbychess.app.extras_editorial import Impressao, Pincel, Tabelas, imagem_do_recurso
 from abbychess.app.folhas_editorial import CM_POR_POLEGADA, VistaEmFolhas
 from abbychess.app.objetos_editorial import Objetos
 from abbychess.app.widgets_editorial import (FUNDO_DA_MESA, BarraDeBusca, EditorRico,
@@ -241,12 +241,8 @@ class WorkspaceEdicaoTexto(QWidget):
 
     def imagem_do_objeto(self, elemento: ElementoEditorial) -> Optional[QImage]:
         """A imagem do recurso; o diagrama com FEN é desenhado do FEN (``None`` aqui)."""
-        recurso = str(elemento.propriedades.get("resource") or "")
-        if not recurso or (elemento.tipo == "diagram" and elemento.propriedades.get("fen")):
-            return None
-        dados = self.recursos_novos.get(recurso) or self._ler_recurso(recurso)
-        imagem = QImage()
-        return imagem if dados and imagem.loadFromData(dados) else None
+        return imagem_do_recurso(
+            elemento, lambda nome: self.recursos_novos.get(nome) or self._ler_recurso(nome))
 
     def _ler_recurso(self, nome: str) -> Optional[bytes]:
         if self._carregar_recurso is None:

@@ -1,6 +1,7 @@
 """Mais comandos do editor do modo editorial, sobre a área (``WorkspaceEdicaoTexto``):
 
-- ``Impressao``: imprimir o livro ou a página, e visualizar a impressão;
+- ``Impressao``: imprimir o livro ou a página, e visualizar a impressão; com uma
+  ``AreaForaDaTela``, o PDF sai em qualquer thread;
 - ``Pincel``: o pincel de formatação (copia a formatação do cursor e a aplica na seleção);
 - ``mudar_corpo``: aumentar e diminuir a fonte, trecho a trecho (Ctrl+] e Ctrl+[);
 - ``Tabelas``: linhas e colunas novas, apagar linha, coluna ou a tabela;
@@ -9,7 +10,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterator, Optional, Set, Tuple
+from typing import Callable, Iterator, Mapping, Optional, Set, Tuple
 
 from PySide6.QtCore import QMarginsF, QSizeF, Qt
 from PySide6.QtGui import (QImage, QPageLayout, QPageSize, QTextBlockFormat, QTextCharFormat, QTextCursor,
@@ -58,6 +59,30 @@ def _quebrar_antes(doc: QTextDocument, ids: Set[str]) -> None:
             quadro.setFrameFormat(fmt)
 
 
+def imagem_do_recurso(elemento: ElementoEditorial,
+                      ler: Callable[[str], Optional[bytes]]) -> Optional[QImage]:
+    """A imagem do recurso, que ``ler`` dá pelo nome; o diagrama com FEN é desenhado do FEN
+    (``None`` aqui)."""
+    recurso = str(elemento.propriedades.get("resource") or "")
+    if not recurso or (elemento.tipo == "diagram" and elemento.propriedades.get("fen")):
+        return None
+    dados = ler(recurso)
+    imagem = QImage()
+    return imagem if dados and imagem.loadFromData(dados) else None
+
+
+class AreaForaDaTela:
+    """O que a ``Impressao`` usa da área para o PDF, sem nenhum widget: um documento que ninguém
+    mais muda e os recursos dele, pelo nome ou pelo id do elemento."""
+
+    def __init__(self, documento: DocumentoEditorial, recursos: Mapping[str, bytes]):
+        self.documento, self.recursos = documento, recursos
+
+    def imagem_do_objeto(self, elemento: ElementoEditorial) -> Optional[QImage]:
+        return imagem_do_recurso(
+            elemento, lambda nome: self.recursos.get(nome) or self.recursos.get(elemento.id))
+
+
 class Impressao:
     """O livro (ou uma página) num ``QTextDocument`` de impressão, em escala 1."""
 
@@ -66,7 +91,7 @@ class Impressao:
 
     def documento(self, pagina: Optional[int] = None) -> QTextDocument:
         livro = self.area.documento
-        doc = QTextDocument(self.area)
+        doc = QTextDocument()           # sem dono: nasce e morre na thread de quem pediu
         if pagina is None:
             elementos = [e for e in livro.elements if e.tipo != "page_break"]
             inicios = inicios_das_paginas(livro)

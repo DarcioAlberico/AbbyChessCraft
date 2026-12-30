@@ -11,7 +11,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from core.box_model import BoxEntry  # noqa: E402
 
-from abbychess.app.painel_treino import FONTES_DO_CARACTERE, PainelDeTreino  # noqa: E402
+from abbychess.app.linha import FONTE, fonte_da_letra  # noqa: E402
+from abbychess.app.painel_treino import (FONTES_DO_CARACTERE, PainelDeTreino,  # noqa: E402
+                                         aviso_em_html)
 
 
 @pytest.fixture
@@ -43,3 +45,35 @@ def test_o_palpite_da_rede_usa_a_fonte_do_caractere(painel):
 def test_o_sinal_de_menor_lido_aparece_na_leitura(painel):
     _mostrar(painel, "<")
     assert "&lt;</b>" in painel.leitura.text()
+
+
+def _citados(texto):
+    """Os trechos do aviso que saem na fonte do caractere."""
+    from PySide6.QtGui import QTextDocument
+
+    documento = QTextDocument()
+    documento.setHtml(aviso_em_html(texto))
+    assert documento.toPlainText() == texto
+    achados, pedaco = [], documento.begin().begin()
+    while not pedaco.atEnd():
+        familias = pedaco.fragment().charFormat().fontFamilies() or []
+        if FONTES_DO_CARACTERE[0] in familias:
+            achados.append(pedaco.fragment().text())
+        pedaco += 1
+    return achados
+
+
+def test_o_aviso_de_ensino_cita_os_caracteres_na_fonte_deles(app):
+    texto = "Enter ensina 'l' · 21 iguais nesta página · Ctrl+Enter corrige também 9 'I'/'0' que"
+    assert _citados(texto) == ["'l'", "'I'", "'0'"]
+    assert _citados("Enter ensina '!!' · 1 igual") == ["'!!'"]
+    assert _citados("Enter ensina ''' · 1 igual") == ["'''"]
+    assert _citados("Enter ensina '<' · 1 igual") == ["'<'"]
+    assert _citados("sem caractere citado") == []
+
+
+def test_na_faixa_so_o_i_maiusculo_e_o_zero_mudam_de_fonte(app):
+    for letra in "I0":
+        assert fonte_da_letra(letra, 12).families() == list(FONTES_DO_CARACTERE)
+    for letra in "l1Oo♘□":
+        assert fonte_da_letra(letra, 12).family() == FONTE

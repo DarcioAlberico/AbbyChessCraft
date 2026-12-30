@@ -12,11 +12,12 @@ from typing import List, Optional, Sequence
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QFont, QPainter, QPen, QPixmap
+from PySide6.QtGui import QFont, QFontMetricsF, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSizePolicy, QWidget
 
 from abbychess.app.imagens import pixmap_de_cinza
 from abbychess.app import estilo, teclado
+from abbychess.app.painel_treino import fonte_do_caractere
 
 FONTE = "Segoe UI Symbol"
 #: A altura da parte do texto, embaixo da imagem.
@@ -27,6 +28,13 @@ ALTURA_DO_AVISO = 20
 #: O corpo das letras embaixo da imagem, e quantos pixels de largura cada ponto de corpo pede.
 CORPO_MAXIMO, CORPO_MINIMO = 12, 7
 LARGURA_POR_PONTO = 0.75
+#: Os que a Segoe confunde com o l e o O. Só eles saem na fonte do caractere: nela o l também é
+#: largo, e no corpo da faixa os de "still" encostariam um no outro.
+AMBIGUOS = "I0"
+
+
+def fonte_da_letra(letra: str, corpo: int) -> QFont:
+    return fonte_do_caractere(corpo) if letra in AMBIGUOS else QFont(FONTE, corpo)
 
 
 class FaixaDaLinha(QWidget):
@@ -145,7 +153,7 @@ class FaixaDaLinha(QWidget):
         pintor.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         pintor.drawPixmap(alvo, self._recorte, QRectF(self._recorte.rect()))
         ox, oy = self._origem
-        pintor.setFont(QFont(FONTE, self.corpo_do_texto()))
+        corpo = self.corpo_do_texto()
         base = alvo.bottom() + 2
         for n, b in enumerate(self._boxes):
             gx1 = esquerda + (b.x1 - ox) * self.escala
@@ -156,17 +164,20 @@ class FaixaDaLinha(QWidget):
                 for caneta in estilo.canetas_da_selecao(2):
                     pintor.setPen(caneta)
                     pintor.drawRect(retangulo)
-            self._pintar_a_letra(pintor, n, b, gx1, gx2, base)
+            self._pintar_a_letra(pintor, n, b, gx1, gx2, base, corpo)
         largura_do_aviso = self._pintar_o_aviso(pintor)
         self._pintar_a_sugestao(pintor, largura_do_aviso)
         pintor.end()
 
-    def _pintar_a_letra(self, pintor, n: int, b, gx1: float, gx2: float, base: float) -> None:
+    def _pintar_a_letra(self, pintor, n: int, b, gx1: float, gx2: float, base: float,
+                        corpo: int) -> None:
         """A letra embaixo do glifo, com o traço do lance (azul) e o do ilegal (forte)."""
         forte = n in self._fortes
         pintor.setPen(estilo.TINTA if b.char and not forte else estilo.VERMELHAO)
-        pintor.drawText(QRectF(gx1 - 8, base, gx2 - gx1 + 16, ALTURA_DO_TEXTO),
-                        Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, b.char or "□")
+        letra, pe = b.char or "□", base + QFontMetricsF(QFont(FONTE, corpo)).ascent()
+        pintor.setFont(fonte_da_letra(letra, corpo))    # todas no mesmo pé, qualquer que seja
+        largura = QFontMetricsF(pintor.font()).horizontalAdvance(letra)
+        pintor.drawText(QPointF((gx1 + gx2 - largura) / 2, pe), letra)
         if n in self._sublinhados or forte:
             caneta = QPen(estilo.VERMELHAO if forte else estilo.AZUL)
             caneta.setWidthF(2.5 if forte else 1)
@@ -178,7 +189,7 @@ class FaixaDaLinha(QWidget):
         """A sugestão de outra leitura, à esquerda da faixa de cima (o aviso fica à direita)."""
         if not self.sugestao:
             return
-        pintor.setFont(QFont(FONTE, 9))
+        pintor.setFont(fonte_do_caractere(9))           # a leitura proposta: I, l, 1, O e 0
         metricas = pintor.fontMetrics()
         livre = self.width() - 2 * MARGEM - largura_do_aviso - 16
         texto = metricas.elidedText(self.sugestao, Qt.TextElideMode.ElideRight, max(int(livre), 0))

@@ -657,6 +657,12 @@ Sem o dicionário, a lacuna sozinha partiria "fi|rst" (a ligadura), "1|947" e os
 264 páginas gravadas do vol. 7 do Yusupov, 98 marcas ("which you" 20, "of points", "New
 York", "the World"), uma só numa linha já embaralhada; relendo 30 delas, 31 palavras
 partidas, todas certas.
+Pode haver mais de um espaço na mesma palavra (na leitura, "whichmakesuse" vem inteira): parte
+em todas as lacunas largas, se cada uma passa do dobro da maior estreita entre letras e todos os
+pedaços estão no dicionário. Depois do "f", a lacuna ganha 0,25 larguras, o gancho que o box
+dele passa da tinta ("ofcourse", lacuna 6 com largura 17). Relendo 51 páginas, mais 9
+palavras ("which makes", "of course", "already studied various", "are very easy to"),
+todas certas.
 
 ## 7. Localizar e substituir
 

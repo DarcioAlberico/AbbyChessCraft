@@ -38,6 +38,7 @@ def aplicar_lida(pagina: Pagina, lida, idioma: str, *,
     if zona is None and lida.regua_do_negrito:   # a de uma área só não é a da página
         pagina.regua_do_negrito = dict(lida.regua_do_negrito)
     depois = list(lida.boxes)
+    marcados = _marcados(lida, depois)
     tabuleiros = [tuple(int(v) for v in t) for t in lida.tabuleiros]
     # Antes da caixa, que mede a altura do "o" que chegou como "0".
     letra_pela_palavra.corrigir_na_leitura(depois, _confirmados(pagina, depois))
@@ -48,6 +49,7 @@ def aplicar_lida(pagina: Pagina, lida, idioma: str, *,
                              estilo_de=lambda entry: estilos.get(id(entry)),
                              iou_minimo=IOU_DA_RELEITURA)
     pagina.aplicar(dif, novos)
+    pagina.espacos = _espacos_lidos(pagina, marcados, zona)
     pagina.tabuleiros = tabuleiros
     pagina.diagramas = dg.com_ids(dg.mesclar(lida.diagramas,
                                              dg.para_caixas(pagina.tabuleiros, pagina.diagramas)))
@@ -56,6 +58,26 @@ def aplicar_lida(pagina: Pagina, lida, idioma: str, *,
     arrumar(pagina, idioma)
     pagina.estado = proximo_estado(pagina.estado, "reconhecer")
     return descrever_caidas(dif.caidas, de_antes) if dif.caidas else []
+
+
+def _marcados(lida, depois: list) -> list:
+    """O lugar dos glifos que a leitura marcou com o espaço antes (`PaginaLida.espacos`)."""
+    return [_lugar(depois[i]) for i in getattr(lida, "espacos", ()) if i < len(depois)]
+
+
+def _lugar(entry) -> Tuple[int, int, int, int]:
+    return entry.x1, entry.y1, entry.x2, entry.y2
+
+
+def _espacos_lidos(pagina: Pagina, marcados: list, zona) -> frozenset:
+    """A marca automática do espaço depois de ler: a dos glifos marcados pela leitura, achados
+    pelo lugar (a reconciliação pode manter o box de antes); com `zona`, a de fora dela fica."""
+    gid_do_lugar = {_lugar(b.entry): b.gid for b in pagina.boxes}
+    novos = {gid_do_lugar[lugar] for lugar in marcados if lugar in gid_do_lugar}
+    if zona is None:
+        return frozenset(novos)
+    fora = {b.gid for b in pagina.boxes if not zona.contem_o_centro(b.entry)}
+    return frozenset(novos | (pagina.espacos & fora))
 
 
 def _confirmados(pagina: Pagina, depois: list) -> Set[int]:

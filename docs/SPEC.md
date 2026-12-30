@@ -303,6 +303,10 @@ FineReader) só passam declaradas no YAML com o motivo.
   list[GlifoVirtual(gid, char, depois_de: gid | None, palavra_nova: bool, zona_id)]`;
   `hifen_de_quebra: set[gid]`. Pelos sucessores, "antes de g" vira "antes do primeiro
   sucessor" e "depois de g" vira "depois do último".
+- **A marca automática do espaço** (`Pagina.espacos: set[gid]`, palavra nova antes do gid) não
+  é decisão do usuário: a leitura a mede (`efeitos.espacos_do_italico`) e cada leitura a refaz.
+  O Documento parte nela como na quebra; a junção do usuário vale mais, e juntar as palavras
+  a tira (com desfazer). Vai ao JSON da página só quando há.
 - **O glifo virtual não tem caixa**: não entra em `boxes`, na altura de referência, no
   clique, na ordem de leitura nem na camada do PDF; nunca ensina.
 - **O documento é derivado**: `montar(pagina) -> Documento` é função pura de boxes, zonas,
@@ -594,6 +598,13 @@ lance dá "♘f3"; em modo letras, fica "Cf3".
 **CA-6.8** Apagar uma seleção que cruza um diagrama apaga o texto e mantém o diagrama.
 **CA-6.9** Esc numa sessão restaura a palavra e Ctrl+Y a reaplica; Enter numa palavra sem
 mudança a tira da fila sem trocar a fonte dos glifos.
+**CA-6.10** O espaço que a cauda do itálico esconde (o "y" de "that you" desce para a
+esquerda, por baixo do "t", e o box dele começa antes do espaço) sai do Documento como espaço:
+a leitura mede a lacuna pela tinta na faixa da letra baixa, entre duas letras itálicas da mesma
+palavra sem box no meio, e marca acima de 0,6 larguras do trecho. No vol. 7 do Yusupov
+(263 páginas gravadas), 49 palavras partidas, todas certas ("that you" 20, "which you" 18,
+"read the", "chapter again"), nenhuma errada, 5,5 ms por página. No romano não vale: 222 de
+37 mil lacunas dentro da palavra passam do limiar.
 
 ## 7. Localizar e substituir
 

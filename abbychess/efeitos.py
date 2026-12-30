@@ -15,10 +15,11 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 from PIL import Image
 
-from core import proporcao, vertical
+from core import preprocess, proporcao, vertical
 from core.box_model import BoxEntry
 
 from abbychess import procedencia
+from abbychess.layout import OrdemDeLeitura, largura_mediana
 from abbychess.leitor import LeitorDoLivro
 from abbychess.pagina import cinza, por_leitura, recorte
 
@@ -352,3 +353,113 @@ def _lidos_com_outro_efeito(boxes: Sequence[BoxEntry], padroes,
         if not efeitos_compativeis(padroes.efeito_de(amostra), (negrito, italico)):
             alvos.append((i, (negrito, italico)))
     return alvos
+
+
+#: O espaço que a cauda do itálico esconde (`espacos_do_italico`): a lacuna pela tinta, em
+#: larguras medianas do trecho, de onde começa palavra nova. No vol. 7 do Yusupov (88
+#: páginas), dentro da palavra itálica a lacuna pela tinta fica até 0,44 no p99, e entre
+#: palavras itálicas de 0,68 para cima; "that|you" e "which|you" ficam de 0,73 a 1,06. No
+#: romano não serve: 222 de 37 mil lacunas dentro da palavra passam de 0,6.
+ESPACO_PELA_TINTA = 0.6
+#: As letras que medem a faixa da letra baixa: a altura do x e a linha de base.
+LETRAS_BAIXAS = frozenset("acemnorsuvwxz")
+SEM_DESCENDENTE = frozenset("abcdefhiklmnorstuvwxz")
+#: Quantas letras baixas a linha precisa ter para a faixa valer.
+MINIMO_DE_LETRAS_BAIXAS = 3
+
+
+def espacos_do_italico(imagem, boxes: Sequence[BoxEntry], italicos: Sequence[Optional[bool]]
+                       ) -> List[int]:
+    """Os índices dos glifos antes dos quais começa palavra nova, medida pela tinta.
+
+    **A cauda da letra itálica entra no espaço**: o "y" de "that you" desce para a esquerda,
+    por baixo do "t", e o box dele começa antes do espaço; a lacuna de box a box fica a de
+    dentro da palavra (4 px no Yusupov, p. 1738, contra 11 a 23 entre as palavras da linha), e
+    a palavra saía colada. Na faixa da letra baixa (da linha de base à altura do x) a cauda
+    não entra, e o espaço aparece: a lacuna é a menor distância, linha a linha da faixa, da
+    tinta da letra da esquerda à da direita.
+
+    Só entre duas letras itálicas da mesma palavra, sem box no meio (a letra que a leitura
+    perdeu, "wr|ng", não é espaço), e acima de `ESPACO_PELA_TINTA` larguras do trecho."""
+    if not any(italicos):
+        return []
+    tinta: List[np.ndarray] = []                 # a página binarizada, uma vez, se precisar
+    leitura = OrdemDeLeitura.da_pagina(list(boxes))
+    saida = []
+    for _chave, trecho in leitura.trechos(boxes):
+        if any(italicos[i] for i in trecho if i < len(italicos)):
+            saida.extend(_espacos_do_trecho(imagem, boxes, italicos, leitura, trecho, tinta))
+    return sorted(saida)
+
+
+def _espacos_do_trecho(imagem, boxes, italicos, leitura, trecho, tinta) -> List[int]:
+    do_trecho = [boxes[i] for i in trecho]
+    limiar = ESPACO_PELA_TINTA * largura_mediana(do_trecho)
+    saida = []
+    for linha in leitura.linhas_do_trecho(trecho, boxes):
+        faixa = _faixa_baixa([do_trecho[s.indice] for p in linha for s in p.simbolos])
+        if faixa is not None:
+            saida.extend(j for i, j in _pares_italicos(boxes, italicos, linha, trecho)
+                         if _espaco_entre(imagem, tinta, boxes[i], boxes[j], faixa, limiar,
+                                          do_trecho))
+    return saida
+
+
+def _pares_italicos(boxes, italicos, linha, trecho) -> list:
+    """Os pares de letras itálicas vizinhas dentro da mesma palavra da linha, em índices."""
+    pares = [(trecho[a.indice], trecho[b.indice])
+             for p in linha for a, b in zip(p.simbolos, p.simbolos[1:])]
+    return [(i, j) for i, j in pares
+            if _italica(boxes, italicos, i) and _italica(boxes, italicos, j)]
+
+
+def _espaco_entre(imagem, tinta: list, esquerda: BoxEntry, direita: BoxEntry,
+                  faixa: Tuple[int, int], limiar: float, do_trecho: Sequence[BoxEntry]) -> bool:
+    """Há espaço pela tinta entre as duas letras, e nada no meio. A página é binarizada na
+    primeira vez que precisa (`tinta`, a lista que a guarda)."""
+    if not tinta:
+        tinta.append(preprocess.binarize(cinza(imagem).astype(np.uint8), "otsu") > 0)
+    lacuna = _lacuna_pela_tinta(tinta[0], esquerda, direita, faixa)
+    return lacuna is not None and lacuna > limiar and _nada_entre(do_trecho, esquerda, direita)
+
+
+def _italica(boxes, italicos, i: int) -> bool:
+    return (i < len(italicos) and italicos[i] is True and len(boxes[i].char) == 1
+            and boxes[i].char.isalpha())
+
+
+def _faixa_baixa(linha: Sequence[BoxEntry]) -> Optional[Tuple[int, int]]:
+    """`(topo, base)` da letra baixa na linha: a base é a mediana do pé das letras sem
+    descendente, e o topo fica uma altura do x acima. None com letras baixas de menos."""
+    baixas = [b for b in linha if b.char in LETRAS_BAIXAS]
+    bases = sorted(b.y2 for b in linha if b.char in SEM_DESCENDENTE)
+    if len(baixas) < MINIMO_DE_LETRAS_BAIXAS or not bases:
+        return None
+    alturas = sorted(b.y2 - b.y1 for b in baixas)
+    base = bases[len(bases) // 2]
+    return base - alturas[len(alturas) // 2], base
+
+
+def _lacuna_pela_tinta(tinta: np.ndarray, esquerda: BoxEntry, direita: BoxEntry,
+                       faixa: Tuple[int, int]) -> Optional[int]:
+    """A menor distância, linha a linha da faixa, da última tinta da letra da esquerda à
+    primeira da direita; None sem linha com tinta nas duas."""
+    topo = max(faixa[0], esquerda.y1, direita.y1, 0)
+    base = min(faixa[1], esquerda.y2, direita.y2, tinta.shape[0])
+    if base - topo < 2:
+        return None
+    da_esquerda = tinta[topo:base, max(esquerda.x1, 0):max(esquerda.x2, 0)]
+    da_direita = tinta[topo:base, max(direita.x1, 0):max(direita.x2, 0)]
+    com_as_duas = da_esquerda.any(axis=1) & da_direita.any(axis=1)
+    if not com_as_duas.any() or not da_esquerda.size or not da_direita.size:
+        return None
+    ultima = esquerda.x1 + da_esquerda.shape[1] - 1 - np.argmax(da_esquerda[:, ::-1], axis=1)
+    primeira = direita.x1 + np.argmax(da_direita, axis=1)
+    return int((primeira - ultima - 1)[com_as_duas].min())
+
+
+def _nada_entre(boxes: Sequence[BoxEntry], esquerda: BoxEntry, direita: BoxEntry) -> bool:
+    """Nenhum outro box entre as duas letras, na altura delas."""
+    return not any(c.x1 < direita.x1 and c.x2 > esquerda.x2 and c.y1 < esquerda.y2
+                   and c.y2 > esquerda.y1 and c is not esquerda and c is not direita
+                   for c in boxes)

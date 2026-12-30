@@ -116,6 +116,9 @@ class PaginaLida:
     regua_do_negrito: dict = field(default_factory=dict)
     #: A página é imagem, e não texto (L-9): nada foi segmentado nem lido.
     imagem: bool = False
+    #: Os índices dos boxes antes dos quais começa palavra nova pela tinta
+    #: (`efeitos.espacos_do_italico`): a marca automática do espaço.
+    espacos: list = field(default_factory=list)
 
     def estilos(self) -> dict:
         """`{id(entry): Estilo}` dos boxes com o negrito ou o itálico medido; o eixo sem
@@ -164,7 +167,8 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     ef.reler_pelo_efeito(imagem, segmentada.boxes, leitor, efeitos.negritos, efeitos.italicos)
     return PaginaLida(segmentada.boxes, [procedencia.amostra_de(b) for b in segmentada.boxes],
                       list(segmentada.tabuleiros), segmentada.escala, lidos, efeitos.negritos,
-                      efeitos.italicos, efeitos.regua)
+                      efeitos.italicos, efeitos.regua,
+                      espacos=ef.espacos_do_italico(imagem, segmentada.boxes, efeitos.italicos))
 
 
 def reler_boxes(imagem, boxes, leitor, *, so_pendentes: bool, progresso=None, nao_ler=()):

@@ -20,9 +20,9 @@ from abbychess.modelo_editorial import (LINHAS_CORRIDAS, LINHAS_IMPRESSAS, abrir
                                         mudou_desde_origem, novo_documento, salvar)
 from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_pagina,
                                             importar_paginas)
-from abbychess import exportador_editorial as ee
 from abbychess import gravacao as gv
 from abbychess import exportar
+from abbychess.app import tarefas_da_edicao as tarefas
 from abbychess.app.paragrafos_na_edicao import reconhecer_paragrafos
 from abbychess.app.preparo_da_edicao import PreparoDaEdicao
 from abbychess.app.rascunho_da_edicao import Rascunho, caminho_antes_de_recriar, recuperar
@@ -186,12 +186,10 @@ class EdicaoTextoNaJanela:
                     "As edições do documento editorial serão substituídas (Desfazer volta ao de "
                     "antes)."):
                 return
-            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            try:
-                ws.substituir_documento(self._importar_livro(project_id, linhas))
-                self.config.setValue(CHAVE_DAS_LINHAS, linhas)
-            finally:
-                QApplication.restoreOverrideCursor()
+            tarefas.recriar_o_livro(
+                self, janela, project_id, linhas, _opcoes_do_editorial(linhas),
+                guardar=partial(_guardar_o_que_ha, janela), gravar_recursos=self._gravar_recursos,
+                chegou=lambda: self.config.setValue(CHAVE_DAS_LINHAS, linhas))
             return
         pid = ws.pid_da_pagina(pagina)
         if pid is None:
@@ -267,7 +265,6 @@ class EdicaoTextoNaJanela:
         projeto = self.projeto
         if janela is None:
             return
-        documento = janela.workspace.documento
         pasta = Path(getattr(projeto, "pasta", ".") or ".")
         titulo = pasta.name
         filtros = {"docx": "Documento do Word (*.docx)", "epub": "EPUB (*.epub)",
@@ -276,20 +273,14 @@ class EdicaoTextoNaJanela:
                                                  str(pasta / f"{titulo}.{formato}"), filtros[formato])
         if not caminho:
             return
-        recursos = {}
-        if self._pasta_de_recursos() is not None:
-            recursos = ee.carregar_recursos(self._pasta_de_recursos(), documento)
-            recursos.update(_so_na_memoria(self, self._pasta_de_recursos()))
+        if formato != "pdf":
+            recursos = self._pasta_de_recursos()
+            na_memoria = {} if recursos is None else _so_na_memoria(self, recursos)
+            tarefas.exportar_a_edicao(self, janela, formato, caminho, titulo, recursos, na_memoria)
+            return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            if formato == "docx":
-                ee.exportar_docx(documento, caminho, titulo=titulo, recursos=recursos)
-            elif formato == "epub":
-                ee.exportar_epub(documento, caminho, titulo=titulo, recursos=recursos)
-            elif formato == "html":
-                ee.gravar_html(documento, caminho, titulo=titulo, recursos=recursos)
-            else:
-                janela.workspace.impressao.gravar_pdf(caminho)
+            janela.workspace.impressao.gravar_pdf(caminho)
         except Exception as erro:          # o exportador diz o porquê; a janela não cai
             log.warning("exportar o editorial em %s falhou: %s", formato, erro, exc_info=True)
             QApplication.restoreOverrideCursor()

@@ -126,6 +126,7 @@ def test_recriar_como_impresso_troca_as_linhas_e_a_escolha_e_lembrada(app, janel
     edicao = _abrir(app, janela, "as brancas ga-", "nham o final")
     ws = edicao.workspace
     ws.acoes["reimportar_impresso"].trigger()               # a pergunta responde "sim" (fixture)
+    _esperar(app, janela)
     assert "as brancas ga-\nnham o final" in ws.editor.toPlainText()
     assert ws.documento.linhas == LINHAS_IMPRESSAS
     assert linhas_da_edicao_nova(janela.config) == LINHAS_IMPRESSAS
@@ -135,6 +136,7 @@ def test_recriar_como_impresso_troca_as_linhas_e_a_escolha_e_lembrada(app, janel
     ws.acoes["reimportar_pagina"].trigger()                 # a página segue o modo do documento
     assert "as brancas ga-\nnham o final" in ws.editor.toPlainText()
     ws.acoes["reimportar_livro"].trigger()
+    _esperar(app, janela)
     assert "as brancas ganham o final" in ws.editor.toPlainText()
     assert linhas_da_edicao_nova(janela.config) == LINHAS_CORRIDAS
     _fechar(edicao)

@@ -138,11 +138,12 @@ def test_projeto_so_leitura_nao_tem_rascunho(principal):
 def test_recriar_o_livro_guarda_o_que_havia(principal, monkeypatch):
     edicao = _abrir(principal)
     edicao.workspace.editor.insertPlainText("NAO SALVO ")
-    monkeypatch.setattr(principal, "_importar_livro", lambda *_a: novo_documento("Livro"),
-                        raising=False)
-    principal.config = SimpleNamespace(setValue=lambda *_a: None)
+    recriados = []
+    monkeypatch.setattr(edicao_texto_na_janela.tarefas, "recriar_o_livro",
+                        lambda *a, **_k: recriados.append(a))
     _responder(monkeypatch, QMessageBox.StandardButton.Yes)
     principal._reimportar_editorial("impressas")
+    assert recriados
     assert _texto(caminho_antes_de_recriar(principal.destino)) == "NAO SALVO salvo"
 
 
@@ -156,7 +157,7 @@ def test_sem_a_copia_nao_recria(principal, monkeypatch):
         raise OSError("disco cheio")
 
     monkeypatch.setattr(gv, "_fsync", disco_cheio)
-    monkeypatch.setattr(principal, "_importar_livro", lambda *_a: pytest.fail("recriou"),
-                        raising=False)
+    monkeypatch.setattr(edicao_texto_na_janela.tarefas, "recriar_o_livro",
+                        lambda *_a, **_k: pytest.fail("recriou"))
     principal._reimportar_editorial("impressas")
     assert avisos and "salvo" in edicao.workspace.editor.toPlainText()

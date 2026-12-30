@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+from collections import Counter
 from typing import TYPE_CHECKING, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from core.box_model import BoxEntry
@@ -22,6 +23,7 @@ from core.box_model import BoxEntry
 from abbychess import contexto
 from abbychess import gravacao as gv
 from abbychess import layout
+from abbychess import palavras_lidas as pl
 from abbychess import texto as tx
 from abbychess.modelo import FIGURINAS, LIDAS, NAO_RECONHECIDA, Pagina, PaginaDeOutraVersao
 from abbychess.pagina_em_json import pagina_de_json
@@ -37,7 +39,8 @@ log = logging.getLogger(__name__)
 #: estados de §4.4; 4: chaveado por `pid` (passo L), com o índice da página no PDF em cada
 #: resumo (os caches anteriores são refeitos). Uma chave a mais não muda a versão (M2): a
 #: página sem ela conta como desconhecida até ser gravada de novo (as amostras da forma,
-#: `forma_do_l_e_1`, desde 09/12/2026; o gancho do "f", `gancho_do_f`, desde 30/12/2026).
+#: `forma_do_l_e_1`, desde 09/12/2026; o gancho do "f", `gancho_do_f`, e as palavras lidas,
+#: `palavras`, desde 30/12/2026).
 VERSAO_DO_LIVRO = 4
 
 
@@ -49,6 +52,9 @@ class ResumoDoLivro:
         self._livro: Optional[dict] = None
         #: (o `livro.json` lido, o gancho do livro dele): a conta de `gancho_do_livro`.
         self._gancho: Tuple[Optional[dict], float] = (None, 0.0)
+        #: (o `livro.json` lido, em quantas páginas cada palavra foi lida): a conta de
+        #: `vocabulario_do_livro`.
+        self._vocabulario: Tuple[Optional[dict], Counter] = (None, Counter())
         #: (o `livro.json` lido, a forma do livro dele): a conta de `forma_do_livro`.
         self._forma: tuple = (None, None)
 
@@ -131,6 +137,21 @@ class ResumoDoLivro:
                 r.get("gancho_do_f") for pid, r in livro["paginas"].items()
                 if sequencia.posicao_de(int(pid)) is not None))
         return self._gancho[1]
+
+    def vocabulario_do_livro(self, sem_o_pid: Optional[int] = None) -> frozenset:
+        """As palavras que ao menos `PAGINAS_DA_PALAVRA` páginas gravadas, fora a `sem_o_pid`,
+        leram inteiras (`palavras`, de `palavras_lidas.da_pagina`): o que
+        completa o glifo sem leitura na leitura (CA-6.14). A contagem é refeita só quando o
+        `livro.json` lido muda."""
+        livro = self._lido()
+        if self._vocabulario[0] is not livro:
+            sequencia = self._p.sequencia
+            self._vocabulario = (livro, Counter(
+                w for pid, r in livro["paginas"].items()
+                if sequencia.posicao_de(int(pid)) is not None for w in r.get("palavras", ())))
+        proprias = set((livro["paginas"].get(str(sem_o_pid)) or {}).get("palavras", ()))
+        return frozenset(w for w, n in self._vocabulario[1].items()
+                         if n - (w in proprias) >= PAGINAS_DA_PALAVRA)
 
     def reaplicar_limiar(self) -> None:
         """Os `pendentes` de `livro.json` com o limiar de revisão de agora, pelo histograma
@@ -256,29 +277,19 @@ class ResumoDoLivro:
                 **_da_imagem(pagina), **regua, **self._das_amostras(pagina, leve)}
 
     def _das_amostras(self, pagina: Pagina, leve: bool) -> dict:
-        """Os rótulos do contexto para a forma do l e do 1 do livro (`forma_do_livro`) e o
-        gancho do "f" dela para o do livro (`gancho_do_livro`), quando ela os mede; `leve`, os
-        da última gravação."""
+        """Os rótulos do contexto para a forma do l e do 1 do livro (`forma_do_livro`), o
+        gancho do "f" dela para o do livro (`gancho_do_livro`), quando ela os mede, e as
+        palavras que ela leu inteiras (`vocabulario_do_livro`); `leve`, os da última
+        gravação: o Enter não monta as linhas da página duas vezes."""
         if leve:
-            return {**self._da_forma_guardada(pagina), **self._do_gancho_guardado(pagina)}
-        return {**self._da_forma(pagina), **_do_gancho(pagina)}
+            guardado = ((self._livro or {}).get("paginas") or {}).get(str(pagina.pid)) or {}
+            return {k: guardado[k] for k in _AMOSTRAS if k in guardado}
+        return {**self._da_forma(pagina), **_do_gancho(pagina), **_das_palavras(pagina)}
 
     @staticmethod
     def _da_forma(pagina: Pagina) -> dict:
         amostras = amostras_da_forma(pagina) if pagina.boxes else {}
         return {"forma_do_l_e_1": amostras} if any(amostras.values()) else {}
-
-    def _da_forma_guardada(self, pagina: Pagina) -> dict:
-        """As amostras da última gravação, como `_dos_lances_guardados`: o Enter não monta as
-        linhas da página duas vezes."""
-        guardado = ((self._livro or {}).get("paginas") or {}).get(str(pagina.pid)) or {}
-        return {"forma_do_l_e_1": guardado["forma_do_l_e_1"]} if "forma_do_l_e_1" in guardado \
-            else {}
-
-    def _do_gancho_guardado(self, pagina: Pagina) -> dict:
-        """O gancho da última gravação, como `_da_forma_guardada`."""
-        guardado = ((self._livro or {}).get("paginas") or {}).get(str(pagina.pid)) or {}
-        return {"gancho_do_f": guardado["gancho_do_f"]} if "gancho_do_f" in guardado else {}
 
     def _dos_lances_guardados(self, pagina: Pagina) -> dict:
         """As contagens da última gravação; sem nenhuma, a chave falta, e a página conta como
@@ -436,6 +447,21 @@ def _medidas_do_histograma(contagem: Dict[str, int]) -> List[Tuple[int, int]]:
 
 #: As páginas que precisam medir o gancho para o do livro valer.
 PAGINAS_DO_GANCHO = 5
+
+#: Em quantas outras páginas a palavra precisa ter sido lida para entrar no vocabulário do
+#: livro. Medido no vol. 7 do Yusupov: com 2, o "Your" (lido inteiro numa página só) saía, e o
+#: lixo da linha embaralhada do fim de capítulo ("wread theron"), que se repete, ficava.
+PAGINAS_DA_PALAVRA = 1
+
+#: As chaves do resumo que a gravação `leve` copia da anterior (`ResumoDoLivro._das_amostras`).
+_AMOSTRAS = ("forma_do_l_e_1", "gancho_do_f", "palavras")
+
+
+def _das_palavras(pagina: Pagina) -> dict:
+    """As palavras que a página leu inteiras (vazio sem nenhuma)."""
+    char = {b.gid: b.entry.char for b in pagina.boxes}
+    palavras = pl.da_pagina(tx.linhas_dos_gids(pagina), char) if pagina.boxes else []
+    return {"palavras": palavras} if palavras else {}
 
 
 def _do_gancho(pagina: Pagina) -> dict:

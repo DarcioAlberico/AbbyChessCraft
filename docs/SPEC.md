@@ -630,6 +630,13 @@ probabilidade de 0,1 ou mais e o dobro da segunda (`letra_pela_palavra.completar
 A leitura fica na revisão, com a probabilidade como confiança. Só o dicionário não basta ("□ur"
 de "Your" virava "wur"). Medido relendo 40 páginas do vol. 7 do Yusupov: 25 completadas
 ("W□ite" → "White", "Dia□am" → "Diagram", "Position□" → "Positional"), nenhuma errada.
+Vale também a palavra lida inteira em outra página do livro: cada página guarda as palavras de
+letras que leu inteiras no resumo do `livro.json` (`palavras`), e a leitura recebe o vocabulário
+das outras (`ResumoDoLivro.vocabulario_do_livro`) como a régua do negrito. A letra posta no
+meio da palavra é minúscula, salvo na palavra toda em maiúsculas ("BuiLl" não é "Build"). Com
+o vocabulário, as mesmas 40 páginas completam mais 13 ("□ur" → "Your" 4, "Conten□" → "Contents"
+4, "wr□ng" → "wrong", "□ainst" → "against"); erram só "rong" e "theron", na linha já
+embaralhada do fim de capítulo.
 
 ## 7. Localizar e substituir
 

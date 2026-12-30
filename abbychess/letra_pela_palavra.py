@@ -27,11 +27,11 @@ from __future__ import annotations
 import copy
 import itertools
 import re
-from collections import Counter
 from functools import lru_cache
 from typing import Callable, Collection, Dict, Iterator, List, Optional, Sequence
 
 from abbychess import contexto, idioma, lexicos
+from abbychess import palavras_lidas as pl
 from abbychess import texto as tx
 
 _PARA_LETRA = {("0", "o"), ("1", "l")}
@@ -250,6 +250,9 @@ def _e_o_eu(anterior: str, seguinte: str) -> bool:
 # metades dele, cortado pela tinta), vale a que faz uma palavra que o dicionário conhece **e
 # que a página já leu inteira** em outro lugar. Só o dicionário não basta: o inglês dele traz
 # "wur", "theron", "piay", "Diam", e o "□ur" de "Your" (o "Yo" colado) virava "wur" 16 vezes.
+# Vale também a palavra lida inteira em outra página do livro (o vocabulário do livro,
+# `ResumoDoLivro.vocabulario_do_livro`, das `palavras_lidas.da_pagina` de cada página): "wr□ng" e
+# "Conten□" estão em páginas que não têm "wrong" e "Contents" inteiros.
 
 #: Quantas classes da rede se tentam em cada letra do glifo sem leitura.
 PALPITES = 8
@@ -264,14 +267,16 @@ Cortar = Callable[[object], list]
 
 
 def completar_os_nao_lidos(boxes: list, paralelas: Sequence[list], ver: Ver, cortar: Cortar,
-                           fora: Collection[int] = ()) -> int:
+                           fora: Collection[int] = (),
+                           vocabulario: Collection[str] = frozenset()) -> int:
     """Dá ao glifo sem leitura, sozinho numa palavra de letras, a letra (ou as duas, no par
     colado, que vira dois boxes) que faz uma palavra conhecida e já lida na página. Muda
     `boxes` no lugar, e com ele as listas `paralelas` (uma entrada por box: o negrito e o
     itálico medidos), que repetem a do box partido. `fora`: os `id` dos que ficam (os mantidos
-    à mão). A leitura vem com a probabilidade da rede como confiança, e fica na revisão.
-    Devolve quantos completou."""
-    achados = _completados(boxes, ver, cortar, fora)
+    à mão). `vocabulario`: as palavras lidas inteiras nas outras páginas do livro. A leitura
+    vem com a probabilidade da rede como confiança, e fica na revisão. Devolve quantos
+    completou."""
+    achados = _completados(boxes, ver, cortar, fora, vocabulario)
     for i, partes in sorted(achados.items(), reverse=True):
         boxes[i:i + 1] = partes
         for lista in paralelas:
@@ -279,7 +284,8 @@ def completar_os_nao_lidos(boxes: list, paralelas: Sequence[list], ver: Ver, cor
     return len(achados)
 
 
-def _completados(boxes: list, ver: Ver, cortar: Cortar, fora: Collection[int]) -> Dict[int, list]:
+def _completados(boxes: list, ver: Ver, cortar: Cortar, fora: Collection[int],
+                 vocabulario: Collection[str]) -> Dict[int, list]:
     """{índice do glifo sem leitura: as partes lidas que o completam}."""
     pagina = tx.pagina_avulsa(list(boxes))
     indice = {b.gid: i for i, b in enumerate(pagina.boxes)}
@@ -287,12 +293,16 @@ def _completados(boxes: list, ver: Ver, cortar: Cortar, fora: Collection[int]) -
     palavras, lingua = _palavras_e_lingua(pagina, char)
     if not lingua or not _lexico(lingua).palavras:
         return {}
-    lidas = _lidas_inteiras(palavras, char)
+    lidas = pl.contadas(palavras, char)
+
+    def vista(palavra: str) -> bool:
+        return bool(lidas[palavra]) or palavra in vocabulario
+
     achados = {}
     for palavra in palavras:
         vazio = _o_vazio(palavra, char, boxes, indice, fora)
         partes = None if vazio is None else _o_melhor(
-            palavra, vazio, char, boxes[indice[vazio]], ver, cortar, lidas, lingua)
+            palavra, vazio, char, boxes[indice[vazio]], ver, cortar, vista, lingua)
         if partes:
             achados[indice[vazio]] = partes
     return achados
@@ -306,10 +316,6 @@ def _palavras_e_lingua(pagina, char: Dict[int, str]) -> tuple:
     return [p for linha in linhas for p in linha], lingua
 
 
-def _lidas_inteiras(palavras: list, char: Dict[int, str]) -> Counter:
-    """Quantas vezes a página leu cada palavra sem glifo sem leitura (sem a pontuação)."""
-    return Counter(_texto(p, char).strip(_PONTUACAO) for p in palavras
-                   if all(char[g] for g in p))
 
 
 def _o_vazio(palavra: Sequence[int], char: Dict[int, str], boxes: list, indice: Dict[int, int],
@@ -328,7 +334,7 @@ def _de_letras(palavra: Sequence[int], char: Dict[int, str]) -> bool:
 
 
 def _o_melhor(palavra: Sequence[int], vazio: int, char: Dict[int, str], entry, ver: Ver,
-              cortar: Cortar, lidas: Counter, lingua: str) -> Optional[list]:
+              cortar: Cortar, vista: Callable[[str], bool], lingua: str) -> Optional[list]:
     """As partes lidas da melhor palavra (`PROBABILIDADE_DO_PALPITE`), ou None."""
     k = list(palavra).index(vazio)
     antes, depois = _texto(palavra[:k], char), _texto(palavra[k + 1:], char)
@@ -337,11 +343,18 @@ def _o_melhor(palavra: Sequence[int], vazio: int, char: Dict[int, str], entry, v
         if not 1 <= len(partes) <= 2:
             continue
         for combo in itertools.product(*[list(a.items()) for a in ver(partes)]):
-            nova = antes + "".join(c for c, _p in combo) + depois
+            meio = "".join(c for c, _p in combo)
+            nova = antes + meio + depois
             prob = _produto(p for _c, p in combo)
-            if (prob > opcoes.get(nova, (0.0,))[0] and _vale(nova, combo, lidas, lingua)):
+            if prob > opcoes.get(nova, (0.0,))[0] and _vale(antes, meio, depois, vista, lingua):
                 opcoes[nova] = (prob, partes, combo)
     return _escolhido(sorted(opcoes.values(), key=lambda o: -o[0]))
+
+
+def _na_caixa(antes: str, meio: str, depois: str) -> bool:
+    """A letra posta no meio da palavra é minúscula, salvo na palavra toda em maiúsculas
+    ("BuiLl" não é "Build")."""
+    return not antes or meio.islower() or (antes + depois).isupper()
 
 
 def _produto(valores) -> float:
@@ -351,9 +364,11 @@ def _produto(valores) -> float:
     return total
 
 
-def _vale(nova: str, combo: tuple, lidas: Counter, lingua: str) -> bool:
-    """Letras só, a palavra lida inteira em outro lugar da página, e no dicionário."""
-    return (all(c.isalpha() for c, _p in combo) and bool(lidas[nova.strip(_PONTUACAO)])
+def _vale(antes: str, meio: str, depois: str, vista: Callable[[str], bool], lingua: str) -> bool:
+    """Letras só, na caixa da palavra (`_na_caixa`), a palavra lida inteira em outro lugar (da
+    página ou do livro), e no dicionário."""
+    nova = antes + meio + depois
+    return (meio.isalpha() and _na_caixa(antes, meio, depois) and vista(nova.strip(pl.PONTUACAO))
             and bool(_conhece(nova, lingua)))
 
 

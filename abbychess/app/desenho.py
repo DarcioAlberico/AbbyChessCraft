@@ -377,6 +377,7 @@ class DesenhoDaJanela:
         projeto.ao_falhar_gravacao = self.falha_de_gravacao.emit
         projeto.ao_achar_ilegivel = self.pagina_ilegivel.emit
         self.abrir_avisos_do_projeto(projeto)
+        self.tabuleiros_em_disco.abrir(projeto)
 
     def _pagina_ilegivel(self, indice, guardado) -> None:
         """SPEC-qualidade Q-P7: a página cujo arquivo não se lê passa a não reconhecida; o

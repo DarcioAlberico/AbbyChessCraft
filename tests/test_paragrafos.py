@@ -285,6 +285,7 @@ def edicao(app, janela):  # noqa: F811
     janela.abrir_modo_edicao_texto()
     _esperar(app, janela)
     janela._janela_edicao_texto.workspace.acoes["reimportar_impresso"].trigger()
+    _esperar(app, janela)
     yield janela._janela_edicao_texto
     janela.config.remove(CHAVE_DAS_LINHAS)      # a escolha lembrada é das outras janelas também
     if janela._janela_edicao_texto is not None:

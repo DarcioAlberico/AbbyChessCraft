@@ -195,3 +195,16 @@ def test_o_g_sozinho_que_escapou_da_segmentacao_e_coordenada():
     # Na coluna errada não é coordenada, mesmo sozinha.
     fora = _box("g", 1015, 1410, 1035, 1445)
     assert md.sem_as_marcas([fora], [TABULEIRO]) == [fora]
+
+
+def test_as_coordenadas_de_cada_tabuleiro_sao_procuradas_uma_vez(monkeypatch):
+    """Numa página de seis diagramas eram 42 buscas: as de todos para cada um, e as dele."""
+    chamadas = []
+    original = md._coordenadas
+    monkeypatch.setattr(md, "_coordenadas", lambda boxes, caixa: (
+        chamadas.append(caixa) or original(boxes, caixa)))
+    x1, y1, x2, y2 = TABULEIRO
+    passo = 2 * (x2 - x1)
+    tabuleiros = [(x1 + n * passo, y1, x2 + n * passo, y2) for n in range(6)]
+    md.marcas([], tabuleiros)
+    assert chamadas == tabuleiros

@@ -88,10 +88,10 @@ def _sozinho(k: int, boxes: Sequence, casa: float) -> bool:
     b = boxes[k]
     cx, cy = _centro(b)
     for j, o in enumerate(boxes):
-        if j == k or not o.char:
+        # A coluna primeiro, sem chamar `_centro`: quase todos os boxes da página param aqui.
+        if abs((o.x1 + o.x2) / 2 - cx) >= 0.5 * casa or j == k or not o.char:
             continue
-        ox, oy = _centro(o)
-        if abs(ox - cx) < 0.5 * casa and abs(oy - cy) < 0.5 * (b.y2 - b.y1 + o.y2 - o.y1):
+        if abs((o.y1 + o.y2) / 2 - cy) < 0.5 * (b.y2 - b.y1 + o.y2 - o.y1):
             return False
     return True
 
@@ -196,19 +196,21 @@ def _faixa_so_delas(boxes: Sequence, caixa: Caixa, lado: str, marcas: Sequence[i
     return dentro <= set(marcas)
 
 
-def _candidatos_a_simbolo(boxes: Sequence, caixa: Caixa, tabuleiros: Sequence[Caixa]) -> list:
+def _candidatos_a_simbolo(boxes: Sequence, caixa: Caixa, tabuleiros: Sequence[Caixa],
+                          coordenadas: Set[int]) -> list:
     """[(distância a `caixa`, índice)] dos símbolos da vez isolados, no alcance deste tabuleiro."""
-    coordenadas = {k for t in tabuleiros for k in _coordenadas(boxes, t)}
     return [(_distancia(*_centro(b), caixa), k) for k, b in enumerate(boxes)
             if b.char in SIMBOLOS_DO_LADO and _do_tabuleiro(b, caixa, tabuleiros)
             and _isolado(k, boxes, (caixa[2] - caixa[0]) / 8, coordenadas)]
 
 
-def _simbolo(boxes: Sequence, caixa: Caixa, tabuleiros: Sequence[Caixa]) -> Optional[int]:
+def _simbolo(boxes: Sequence, caixa: Caixa, tabuleiros: Sequence[Caixa],
+             coordenadas: Set[int]) -> Optional[int]:
     """O índice do símbolo da vez de `caixa`: fora do tabuleiro, a menos de
     `ALCANCE_DO_SIMBOLO` casas dele, longe dos outros caracteres da linha e mais perto deste
-    tabuleiro que de outro. Dois símbolos que dizem lados diferentes não dizem nada."""
-    achados = _candidatos_a_simbolo(boxes, caixa, tabuleiros)
+    tabuleiro que de outro. Dois símbolos que dizem lados diferentes não dizem nada.
+    `coordenadas`: os índices das de todos os `tabuleiros`, que não contam como vizinhas."""
+    achados = _candidatos_a_simbolo(boxes, caixa, tabuleiros, coordenadas)
     if not achados or len({SIMBOLOS_DO_LADO[boxes[k].char] for _d, k in achados}) > 1:
         return None
     return min(achados)[1]
@@ -252,16 +254,23 @@ def marcas(boxes: Sequence, tabuleiros: Iterable[Caixa]) -> List[MarcasDoTabulei
     """As marcas de cada tabuleiro, na ordem de `tabuleiros`. `boxes` são `BoxEntry` (ou
     qualquer coisa com `char`, `x1`, `y1`, `x2`, `y2`)."""
     tabuleiros = [tuple(int(v) for v in t) for t in tabuleiros]
+    # Uma vez por tabuleiro: o símbolo de cada um precisa das coordenadas de todos.
+    por_caixa = {t: tuple(_coordenadas(boxes, t)) for t in tabuleiros}
+    todas = {k for dele in por_caixa.values() for k in dele}
     saida = []
     for caixa in tabuleiros:
         if caixa[2] - caixa[0] < 8 or caixa[3] - caixa[1] < 8:
             saida.append(MarcasDoTabuleiro(caixa))
             continue
-        simbolo = _simbolo(boxes, caixa, tabuleiros)
-        char = boxes[simbolo].char if simbolo is not None else ""
-        saida.append(MarcasDoTabuleiro(caixa, tuple(_coordenadas(boxes, caixa)), simbolo,
-                                       SIMBOLOS_DO_LADO.get(char), char))
+        saida.append(_marcas_de(boxes, caixa, por_caixa[caixa],
+                                _simbolo(boxes, caixa, tabuleiros, todas)))
     return saida
+
+
+def _marcas_de(boxes: Sequence, caixa: Caixa, coordenadas: Tuple[int, ...],
+               simbolo: Optional[int]) -> MarcasDoTabuleiro:
+    char = boxes[simbolo].char if simbolo is not None else ""
+    return MarcasDoTabuleiro(caixa, coordenadas, simbolo, SIMBOLOS_DO_LADO.get(char), char)
 
 
 def indices_das_marcas(boxes: Sequence, tabuleiros: Iterable[Caixa]) -> Set[int]:
@@ -283,7 +292,7 @@ def lado_do_simbolo(boxes: Sequence, caixa: Caixa,
     """(o lado que o símbolo da vez de `caixa` diz, o símbolo), ou (None, "")."""
     caixa = tuple(int(v) for v in caixa)
     todos = list(dict.fromkeys([tuple(int(v) for v in t) for t in tabuleiros] + [caixa]))
-    simbolo = _simbolo(boxes, caixa, todos)
+    simbolo = _simbolo(boxes, caixa, todos, {k for t in todos for k in _coordenadas(boxes, t)})
     if simbolo is None:
         return None, ""
     return SIMBOLOS_DO_LADO[boxes[simbolo].char], boxes[simbolo].char

@@ -62,9 +62,10 @@ def test_sincronizar_sem_linhas_guarda_as_de_antes(editor):
 
 def test_a_janela_passa_as_linhas_de_agora_ao_editor(app, janela, monkeypatch):  # noqa: F811
     recebido = []
-    monkeypatch.setattr(type(janela.editor_diagrama), "aberto", property(lambda _: True))
-    monkeypatch.setattr(janela.editor_diagrama, "sincronizar",
-                        lambda diagramas, linhas=None: recebido.append(linhas) or True)
-    monkeypatch.setattr(janela.pagina, "linhas_dos_diagramas", lambda: ["as de agora"])
-    janela._sincronizar_conferencia()
+    with monkeypatch.context() as m:            # só aqui: fechar a janela fecha o editor aberto
+        m.setattr(type(janela.editor_diagrama), "aberto", property(lambda _: True))
+        m.setattr(janela.editor_diagrama, "sincronizar",
+                  lambda diagramas, linhas=None: recebido.append(linhas) or True)
+        m.setattr(janela.pagina, "linhas_dos_diagramas", lambda: ["as de agora"])
+        janela._sincronizar_conferencia()
     assert recebido == [["as de agora"]]

@@ -1,6 +1,6 @@
 """O que demora com a edição de texto aberta, no executor, fora da tela: recriar o livro todo a
-partir do OCR e exportar em DOCX, EPUB e HTML. Na tela, a janela parava até o fim, o tempo de
-ler cada página do livro. (O PDF é do `QTextDocument`, que mora na tela.)"""
+partir do OCR e exportar em DOCX, EPUB, HTML e PDF. Na tela, a janela parava até o fim, o tempo
+de ler cada página do livro."""
 
 from __future__ import annotations
 
@@ -12,9 +12,18 @@ from PySide6.QtWidgets import QMessageBox
 
 from abbychess import exportador_editorial as ee
 from abbychess import exportar
+from abbychess.app.extras_editorial import AreaForaDaTela, Impressao
 from abbychess.importador_editorial import importar_paginas
 
-_EXPORTADORES = {"docx": ee.exportar_docx, "epub": ee.exportar_epub, "html": ee.gravar_html}
+
+def _gravar_pdf(documento, caminho: str, *, titulo: str, recursos: dict) -> None:
+    """O PDF do motor da impressão, igual à vista em folhas (Dec-ED9). O `QTextDocument` pode
+    ser composto fora da tela, desde que nasça e morra na mesma thread."""
+    Impressao(AreaForaDaTela(documento, recursos)).gravar_pdf(caminho)
+
+
+_EXPORTADORES = {"docx": ee.exportar_docx, "epub": ee.exportar_epub, "html": ee.gravar_html,
+                 "pdf": _gravar_pdf}
 
 
 def recriar_o_livro(principal, janela, project_id: str, linhas: str, opcoes, *,
@@ -72,7 +81,7 @@ def exportar_a_edicao(principal, janela, formato: str, caminho: str, titulo: str
     """Exporta o documento como está agora; o que se digitar depois não entra no arquivo."""
     # A foto do documento: o pickle leva 5 ms onde o `clonar` leva 120, e é ele que a tela espera.
     foto = pickle.dumps(janela.workspace.documento)
-    na_memoria = dict(so_na_memoria)
+    na_memoria = {**janela.workspace.recursos_novos, **so_na_memoria}
 
     def preparar():
         def trabalho(_progresso):
@@ -80,7 +89,7 @@ def exportar_a_edicao(principal, janela, formato: str, caminho: str, titulo: str
             recursos = {}
             if pasta_de_recursos is not None:
                 recursos = ee.carregar_recursos(pasta_de_recursos, documento)
-                recursos.update(na_memoria)
+            recursos.update(na_memoria)
             _EXPORTADORES[formato](documento, caminho, titulo=titulo, recursos=recursos)
 
         def pronto(_resultado):

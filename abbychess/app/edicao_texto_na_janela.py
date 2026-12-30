@@ -9,7 +9,6 @@ antigo (sem formatação) e nunca editado é recriado sozinho ao abrir; editado,
 pergunta.
 """
 from __future__ import annotations
-import logging
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -18,8 +17,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 from abbychess.app.imagens import pixmap_da_pagina
 from abbychess.modelo_editorial import (LINHAS_CORRIDAS, LINHAS_IMPRESSAS, abrir,
                                         mudou_desde_origem, novo_documento, salvar)
-from abbychess.importador_editorial import (VERSAO_DO_IMPORTADOR, elementos_da_pagina,
-                                            importar_paginas)
+from abbychess.importador_editorial import VERSAO_DO_IMPORTADOR, elementos_da_pagina
 from abbychess import gravacao as gv
 from abbychess import exportar
 from abbychess.app import tarefas_da_edicao as tarefas
@@ -28,9 +26,6 @@ from abbychess.app.preparo_da_edicao import PreparoDaEdicao
 from abbychess.app.rascunho_da_edicao import Rascunho, caminho_antes_de_recriar, recuperar
 from abbychess.pagina_mudada import revisao_da_leitura
 from abbychess.app.workspace_edicao_texto import JanelaEdicaoTexto
-
-log = logging.getLogger(__name__)
-
 
 #: Onde a última escolha das linhas (corridas ou impressas) fica no `QSettings`.
 CHAVE_DAS_LINHAS = "edicao_de_texto/linhas"
@@ -75,11 +70,21 @@ class EdicaoTextoNaJanela:
         if self.projeto is None or caminho is None or caminho.is_file():
             self._abrir_edicao_gravada(project_id, caminho)
             return
+        self._preparar_a_edicao(project_id, caminho, linhas_da_edicao_nova(self.config))
+
+    def _preparar_a_edicao(self, project_id: str, caminho: Path, linhas: str, antigo=None):
+        """Importa o livro fora da tela, grava a edição e a mostra. Se não dá, avisa e mostra o
+        documento `antigo`, quando há um."""
+        def falhou(mensagem: str):
+            QMessageBox.warning(self, "Edição de Texto", mensagem)
+            if antigo is not None:
+                self._mostrar_edicao(antigo)
+
         self.statusBar().showMessage("Preparando a edição do livro…", 4000)
-        linhas = linhas_da_edicao_nova(self.config)
-        preparo.comecar(project_id, caminho, _opcoes_do_editorial(linhas), linhas,
-                        gravar_recursos=self._gravar_recursos, mostrar=self._mostrar_edicao,
-                        avisar=lambda m: QMessageBox.warning(self, "Edição de Texto", m))
+        self.preparo_da_edicao.comecar(
+            project_id, caminho, _opcoes_do_editorial(linhas), linhas,
+            gravar_recursos=self._gravar_recursos, mostrar=self._mostrar_edicao,
+            avisar=falhou)
 
     def _abrir_edicao_gravada(self, project_id: str, caminho):
         rascunho = None if caminho is None else recuperar(self, caminho)
@@ -88,22 +93,16 @@ class EdicaoTextoNaJanela:
             self._janela_edicao_texto.workspace.marcar_alterado(
                 "Alterações recuperadas: salve para guardá-las")
             return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            if caminho and caminho.is_file():
-                documento = abrir(caminho)
-                if documento_de_importador_antigo(documento):
-                    documento = self._atualizar_documento_antigo(documento, project_id, caminho)
-            else:
-                documento = novo_documento(project_id)
+            documento = _ler_a_gravada(project_id, caminho)
         except (OSError, ValueError) as erro:
-            QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, "Edição de Texto", str(erro))
             return
-        finally:
-            if QApplication.overrideCursor() is not None:
-                QApplication.restoreOverrideCursor()
-        self._mostrar_edicao(documento)
+        if documento_de_importador_antigo(documento) and _quer_atualizar(self, documento):
+            if _guardar_a_copia(self, documento, caminho, "Edição de Texto"):
+                self._preparar_a_edicao(project_id, caminho, documento.linhas, documento)
+        else:
+            self._mostrar_edicao(documento)
 
     def _mostrar_edicao(self, documento):
         janela = JanelaEdicaoTexto(documento, self, self._pixmap_da_pagina_editorial,
@@ -143,34 +142,6 @@ class EdicaoTextoNaJanela:
             arquivo = destino / nome
             if not arquivo.is_file() or arquivo.read_bytes() != dados:
                 gv.gravar_bytes(arquivo, dados)
-
-    def _importar_livro(self, project_id: str, linhas: str):
-        paginas = exportar.paginas_do_projeto(self.projeto, self.fonte,
-                                              opcoes=_opcoes_do_editorial(linhas))
-        recursos: dict = {}
-        documento = importar_paginas(project_id, paginas, recursos, linhas)
-        self._gravar_recursos(recursos)
-        return documento
-
-    def _atualizar_documento_antigo(self, documento, project_id: str, caminho: Path):
-        editado = any(mudou_desde_origem(e) for e in documento.elements)
-        if editado:
-            resposta = QMessageBox.question(
-                self, "Edição de Texto",
-                "Este documento editorial foi criado por uma versão que não trazia o negrito, "
-                "o itálico nem as quebras de linha do Documento.\n\n"
-                "Recriá-lo agora a partir do OCR? As edições feitas nele serão perdidas "
-                "(a versão de agora fica em documento-editorial.antes-de-recriar.json).",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.Yes)
-            if resposta != QMessageBox.StandardButton.Yes:
-                return documento
-        if not gv.protegida(caminho):
-            salvar(documento.clonar(), caminho_antes_de_recriar(caminho), backup=False)
-        novo = self._importar_livro(project_id, documento.linhas)
-        if not gv.protegida(caminho):
-            salvar(novo, caminho, backup=True)
-        return novo
 
     def _reimportar_editorial(self, pagina):
         janela = getattr(self, "_janela_edicao_texto", None)
@@ -273,21 +244,9 @@ class EdicaoTextoNaJanela:
                                                  str(pasta / f"{titulo}.{formato}"), filtros[formato])
         if not caminho:
             return
-        if formato != "pdf":
-            recursos = self._pasta_de_recursos()
-            na_memoria = {} if recursos is None else _so_na_memoria(self, recursos)
-            tarefas.exportar_a_edicao(self, janela, formato, caminho, titulo, recursos, na_memoria)
-            return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            janela.workspace.impressao.gravar_pdf(caminho)
-        except Exception as erro:          # o exportador diz o porquê; a janela não cai
-            log.warning("exportar o editorial em %s falhou: %s", formato, erro, exc_info=True)
-            QApplication.restoreOverrideCursor()
-            QMessageBox.warning(janela, "Exportar", f"Não foi possível exportar: {erro}")
-            return
-        QApplication.restoreOverrideCursor()
-        janela.workspace.estado.setText(f"Exportado: {caminho}")
+        recursos = self._pasta_de_recursos()
+        na_memoria = {} if recursos is None else _so_na_memoria(self, recursos)
+        tarefas.exportar_a_edicao(self, janela, formato, caminho, titulo, recursos, na_memoria)
 
     def _voltar_ao_ocr(self, indice):
         janela = getattr(self, "_janela_edicao_texto", None)
@@ -343,16 +302,45 @@ def _confirmar_o_recriar(janela, pergunta: str) -> bool:
 def _guardar_o_que_ha(janela) -> bool:
     """A cópia do documento da tela antes de recriar do OCR; sem ela, não se recria."""
     _id, caminho = _caminho_da_edicao(janela.projeto)
+    return _guardar_a_copia(janela, janela.workspace.documento, caminho, "Recriar a partir do OCR")
+
+
+def _guardar_a_copia(dona, documento, caminho, titulo: str) -> bool:
+    """A cópia do `documento` ao lado da edição; falso, com o aviso, se ela não foi gravada."""
     if caminho is None or gv.protegida(caminho):
         return True
     try:
-        salvar(janela.workspace.documento.clonar(), caminho_antes_de_recriar(caminho),
-               backup=False)
+        salvar(documento.clonar(), caminho_antes_de_recriar(caminho), backup=False)
     except (OSError, ValueError) as erro:
-        QMessageBox.warning(janela, "Recriar a partir do OCR",
+        QMessageBox.warning(dona, titulo,
                             f"Não recriei: a cópia do que há agora falhou ({erro}).")
         return False
     return True
+
+
+def _ler_a_gravada(project_id: str, caminho):
+    """O documento gravado em `caminho`; sem arquivo, um novo."""
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        return (abrir(caminho) if caminho and caminho.is_file()
+                else novo_documento(project_id))
+    finally:
+        QApplication.restoreOverrideCursor()
+
+
+def _quer_atualizar(principal, documento) -> bool:
+    """O documento antigo que ninguém editou é recriado sem perguntar."""
+    if not any(mudou_desde_origem(e) for e in documento.elements):
+        return True
+    resposta = QMessageBox.question(
+        principal, "Edição de Texto",
+        "Este documento editorial foi criado por uma versão que não trazia o negrito, "
+        "o itálico nem as quebras de linha do Documento.\n\n"
+        "Recriá-lo agora a partir do OCR? As edições feitas nele serão perdidas "
+        "(a versão de agora fica em documento-editorial.antes-de-recriar.json).",
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.Yes)
+    return resposta == QMessageBox.StandardButton.Yes
 
 
 def _caminho_da_edicao(projeto):

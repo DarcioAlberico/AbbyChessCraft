@@ -31,7 +31,7 @@ import statistics
 from functools import lru_cache
 from typing import Callable, Collection, Dict, Iterator, List, Optional, Sequence
 
-from abbychess import contexto, idioma, lexicos
+from abbychess import contexto, idioma, layout, lexicos
 from abbychess import palavras_lidas as pl
 from abbychess import texto as tx
 
@@ -448,3 +448,56 @@ def _escolhido(opcoes: list) -> Optional[list]:
         parte.char, parte.confidence, parte.source = c, float(p), "neural"
     return list(partes)
 
+
+
+#: O espaço perdido entre duas palavras (`espacos_pela_palavra`): a lacuna, em larguras
+#: medianas da página, e quantas vezes ela passa da segunda maior lacuna da palavra.
+ESPACO_DA_PALAVRA = 0.4
+VEZES_A_SEGUNDA = 2
+
+
+def espacos_pela_palavra(boxes: Sequence) -> List[int]:
+    """Os índices dos glifos antes dos quais começa palavra nova: na palavra que o dicionário
+    não conhece, a maior lacuna, se passa de `ESPACO_DA_PALAVRA` larguras e de
+    `VEZES_A_SEGUNDA` vezes a segunda, e se parte a palavra em duas que ele conhece.
+
+    **O limiar do core é a metade da largura mediana do trecho**, e na linha justificada
+    apertada o espaço fica abaixo dele: "rookand" (lacuna 10, as outras até 4, largura 17),
+    "whichyou", "NewYork". No vol. 7 do Yusupov (264 páginas), 106 palavras; sem o
+    dicionário, a lacuna sozinha partiria também "fi|rst" (a ligadura), "1|947" e os lances."""
+    pagina = tx.pagina_avulsa(list(boxes))
+    char = {b.gid: b.entry.char for b in pagina.boxes}
+    palavras, lingua = _palavras_e_lingua(pagina, char)
+    if not lingua or not _lexico(lingua).palavras:
+        return []
+    indice = {b.gid: i for i, b in enumerate(pagina.boxes)}
+    largura = layout.largura_mediana(list(boxes))
+    saida = []
+    for palavra in palavras:
+        k = _o_espaco(palavra, char, [boxes[indice[g]] for g in palavra], largura, lingua)
+        if k is not None:
+            saida.append(indice[palavra[k]])
+    return sorted(saida)
+
+
+def _o_espaco(palavra: Sequence[int], char: Dict[int, str], entries: Sequence, largura: float,
+              lingua: str) -> Optional[int]:
+    """A posição, na palavra, do glifo que começa a segunda (`espacos_pela_palavra`)."""
+    if len(palavra) < 3 or not all(char[g] for g in palavra):
+        return None
+    lacunas = [b.x1 - a.x2 for a, b in zip(entries, entries[1:])]
+    k = max(range(len(lacunas)), key=lacunas.__getitem__)
+    segunda = max(lacunas[:k] + lacunas[k + 1:], default=0)
+    if lacunas[k] < max(ESPACO_DA_PALAVRA * largura, VEZES_A_SEGUNDA * max(segunda, 1)):
+        return None
+    esquerda, direita = _texto(palavra[:k + 1], char), _texto(palavra[k + 1:], char)
+    if _conhece(esquerda + direita, lingua) is not False:
+        return None
+    return k + 1 if _de_letras_conhecida(esquerda, lingua) and _de_letras_conhecida(
+        direita, lingua) else None
+
+
+def _de_letras_conhecida(texto: str, lingua: str) -> bool:
+    """O núcleo (sem a pontuação em volta) só de letras, e no dicionário."""
+    nucleo = texto.strip(_PONTUACAO)
+    return nucleo.isalpha() and bool(_conhece(nucleo, lingua))

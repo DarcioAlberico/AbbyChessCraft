@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QGridLayou
 
 from core.tabuleiro_edicao import AVISO_CONVENCAO, SIMBOLOS, TabuleiroEdicao
 
-from abbychess import lances
+from abbychess import lances, tabuleiros_em_edicao
 from abbychess.diagrama_pelos_lances import VAZIA
 from abbychess.diagramas import LADO_DA_LEGENDA, DiagramaLido, afirmar_lado
 from abbychess.app import estilo, teclado
@@ -252,7 +252,8 @@ class EditorDeDiagrama(QWidget):
         super().__init__(parent)
         self.diagramas: List[DiagramaLido] = []
         #: A página dos diagramas abertos, e os tabuleiros alterados das páginas de que se saiu:
-        #: (pid, caixa) -> (o FEN da leitura ao sair, o tabuleiro).
+        #: (pid, caixa) -> (o FEN da leitura ao sair, o tabuleiro, ou o registro que veio do
+        #: disco e vira tabuleiro quando o diagrama for aberto).
         self.pid: Optional[int] = None
         self._guardados: Dict[tuple, tuple] = {}
         #: A primeira linha de lances do texto depois de cada diagrama (§10).
@@ -325,15 +326,36 @@ class EditorDeDiagrama(QWidget):
         self._mostrar()
 
     def _guardar_os_alterados(self) -> None:
-        for indice, tabuleiro in self.tabuleiros.items():
-            if tabuleiro.pode_desfazer and indice < len(self.diagramas):
-                d = self.diagramas[indice]
-                self._guardados[(self.pid, tuple(d.caixa))] = (d.fen, tabuleiro)
+        self._guardados.update(self._abertos_alterados())
+
+    def _abertos_alterados(self) -> Dict[tuple, tuple]:
+        return {(self.pid, tuple(self.diagramas[i].caixa)): (self.diagramas[i].fen, t)
+                for i, t in self.tabuleiros.items()
+                if t.pode_desfazer and i < len(self.diagramas)}
 
     def alterados(self) -> int:
         """Quantos diagramas têm casas alteradas e ainda não conferidas, guardados ou abertos."""
         abertos = sum(t.pode_desfazer for t in self.tabuleiros.values())
         return len(self._guardados) + abertos
+
+    def por_conferir(self) -> dict:
+        """O que está alterado e não conferido, e os números informados, como vai ao disco.
+        Vazio, se não há nada."""
+        todos = {**self._guardados, **self._abertos_alterados()}
+        tabuleiros = [{"pid": pid, "caixa": [int(v) for v in caixa], "fen": fen,
+                       **(t if isinstance(t, dict) else tabuleiros_em_edicao.registro(t))}
+                      for (pid, caixa), (fen, t) in todos.items()]
+        numeros = [{"pid": pid, "caixa": [int(v) for v in caixa], "numero": n}
+                   for (pid, caixa), n in self._numeros.items()]
+        return {"tabuleiros": tabuleiros, "numeros": numeros} if tabuleiros or numeros else {}
+
+    def retomar(self, dados: dict) -> None:
+        """O `por_conferir` de outra sessão: cada tabuleiro volta ao abrir o diagrama dele."""
+        for t in dados["tabuleiros"]:
+            campos = {"casas": dict(t["casas"]), **{k: t[k] for k in ("lado", "roque") if k in t}}
+            self._guardados[(t["pid"], tuple(t["caixa"]))] = (t["fen"], campos)
+        for n in dados["numeros"]:
+            self._numeros[(n["pid"], tuple(n["caixa"]))] = n["numero"]
 
     def esquecer(self) -> None:
         """O projeto fechou: as edições guardadas eram dele."""
@@ -358,6 +380,8 @@ class EditorDeDiagrama(QWidget):
         if fen_base.rsplit(" ", 1)[0] != diagrama.fen.rsplit(" ", 1)[0]:
             self.edicao_descartada.emit()
             return None
+        if isinstance(tabuleiro, dict):
+            return tabuleiros_em_edicao.refazer(diagrama.edicao(), tabuleiro)
         return tabuleiro
 
     @property

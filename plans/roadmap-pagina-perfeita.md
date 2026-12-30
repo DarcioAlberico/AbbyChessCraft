@@ -40,7 +40,7 @@ Feita sobre os registros de `docs/revisoes/`, os testes e o git, sem rodar o pro
 - [ ] **O efeito no treino dos glifos `revisado` por linha conferida** (SPEC §12). Conferir uma linha na fila Lances marca seus glifos como revisados, e eles saem da fila de hoje. Ninguém mediu se o treino perde amostras por isso.
 - [ ] **D-3: uma mudança do core vira edição em silêncio** (revisão independente, item 10). Página importada com edição, depois um core que lê diferente: a diferença é remendada como se fosse do usuário. Resolver pede guardar as palavras da importação no projeto.
 - [ ] **Trocar as letras das peças revalida só a página aberta** (revisão, item 4). As outras são validadas de novo só quando editadas; o relatório e a exportação validam todas.
-- [ ] **D-2: o tabuleiro editado é guardado enquanto o projeto está aberto,** não em disco. Fechar o programa no meio da edição perde o tabuleiro.
+- [x] **D-2: o tabuleiro editado é guardado enquanto o projeto está aberto,** não em disco. Fechar o programa no meio da edição perde o tabuleiro. Feito em 2026-12-30: vai a `tabuleiros-em-edicao.json`, no projeto, a cada 10 s e ao fechar.
 - [ ] **U-10: os mais usados da paleta são da sessão, não do livro,** porque contar por livro pediria gravar mais no projeto.
 - [ ] **CA-7.1: a meta de 2 s não é cumprida.** O índice pela janela passa pela tolerância de 20 % (mediana de 2,2 a 2,4 s); faltam ~450 ms por página, sem um ponto só para atacar (`docs/revisoes/ca-7-1.md`).
 - [ ] **PPD sem livro real em duas pontas:** a descritiva inglesa não tem livro entre os projetos, e a fila Lances e o F-3 da descritiva foram vistos por teste, não por captura.

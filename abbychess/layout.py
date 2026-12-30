@@ -11,7 +11,7 @@ import re
 import copy
 import statistics
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -157,7 +157,11 @@ class OrdemDeLeitura:
         linhas = palavras_da_pagina(trecho, deteccao)
         if len(indices) < len(boxes):
             linhas = partir_pela_pagina(linhas, trecho, boxes)
-        return partir_nos_vaos(partir_depois_do_f(linhas, trecho), trecho)
+
+        def gancho_da_pagina() -> float:
+            return gancho_relativo(palavras_da_pagina(list(boxes), self.deteccao), boxes)
+
+        return partir_nos_vaos(partir_depois_do_f(linhas, trecho, gancho_da_pagina), trecho)
 
 
 #: A caixa de duas linhas, em alturas de letra alta do trecho: daqui para cima é candidata. O
@@ -527,7 +531,8 @@ def partir_pela_pagina(linhas: list, trecho: Sequence[BoxEntry], pagina: Sequenc
 AMOSTRAS_DO_GANCHO = 3
 
 
-def partir_depois_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> list:
+def partir_depois_do_f(linhas: list, trecho: Sequence[BoxEntry],
+                       gancho_da_pagina: Callable[[], float] = lambda: 0.0) -> list:
     """Cada palavra do core partida entre um "f" e a letra seguinte quando a lacuna, somada ao
     gancho do "f", passa do limiar de espaço do core (`notacao.LIMIAR_ESPACO`).
 
@@ -543,14 +548,36 @@ def partir_depois_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> list:
     1045 do Yusupov uma amostra só (-4) dava um gancho de 7 px, e "fr" ("for" com o "o"
     perdido) saía partido.
 
+    **O trecho curto não tem amostras** (o parágrafo de pontuação do fim de capítulo do
+    Yusupov, uma linha só): aí vale o gancho da página (`gancho_da_pagina`, em larguras
+    medianas, `gancho_relativo`), medido só se o trecho tem alguma lacuna depois do "f" acima
+    de zero. No vol. 7 do Yusupov, "ofthe" (lacuna 7, limiar do core 8,5) e "ofpoints"
+    ficavam colados: com o da página, 47 palavras partidas a mais, todas certas ("of a" 20,
+    "of the" 14, "Of course", "of pieces").
+
     **Com um box sem leitura entre o "f" e a letra** ("fo|llowed" sem o "o"), a palavra fica
-    como o core a fez: ele não faz símbolo do box, mas mede a lacuna por ele."""
+    como o core a fez: ele não faz símbolo do box, mas mede a lacuna por ele. **Com a casa de
+    um lance depois do "f"** ("15.♖fb1", a torre da coluna f para b1; "fxe5"), também fica."""
     from core.notacao import LIMIAR_ESPACO
 
+    largura = largura_mediana(trecho)
     gancho = _gancho_do_f(linhas, trecho)
+    if gancho <= 0 and _ha_lacuna_depois_do_f(linhas, trecho):
+        gancho = gancho_da_pagina() * largura
     if gancho <= 0:
         return linhas
-    return _partidas_depois_do_f(linhas, trecho, LIMIAR_ESPACO * largura_mediana(trecho) - gancho)
+    return _partidas_depois_do_f(linhas, trecho, LIMIAR_ESPACO * largura - gancho)
+
+
+def gancho_relativo(linhas: list, boxes: Sequence[BoxEntry]) -> float:
+    """O gancho do "f" (`_gancho_do_f`) nas linhas, em larguras medianas dos `boxes`."""
+    return _gancho_do_f(linhas, boxes) / largura_mediana(boxes)
+
+
+def _ha_lacuna_depois_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> bool:
+    """Alguma palavra tem lacuna acima de zero depois de um "f" (sem ela, nada a partir)."""
+    return any(_depois_do_f(a, b) and _lacuna(trecho, a, b) > 0
+               for linha in linhas for p in linha for a, b in zip(p.simbolos, p.simbolos[1:]))
 
 
 def _depois_do_f(a, b) -> bool:
@@ -594,6 +621,20 @@ def _lacunas_dentro_da_palavra(linhas: list, trecho: Sequence[BoxEntry]
     return comuns, do_f
 
 
+def _e_lance(antes: list, depois: list) -> bool:
+    """O "f" é a coluna de um lance, e não o do "of": depois dele vem a casa ("♖f|b1") ou a
+    captura ("f|xe5"), e antes dele não vem letra minúscula (a peça, "♖f", "Nf"). "of|h2-h4"
+    (minúscula antes), "of|♖g6#" e "130f|Buila" (sem casa depois) partem."""
+    texto = "".join(s.char for s in depois)
+    casa = texto[:1] == "x" or (len(texto) == 2 and texto[0] in "abcdefgh" and texto[1] in "12345678")
+    return casa and not (len(antes) >= 2 and antes[-2].char.islower())
+
+
+def _parte_depois_do_f(trecho: Sequence[BoxEntry], a, b, limiar: float) -> bool:
+    return (_depois_do_f(a, b) and _lacuna(trecho, a, b) > limiar
+            and _nada_no_meio(trecho, a, b))
+
+
 def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: float) -> list:
     """Cada palavra partida entre o "f" e a letra seguinte com a lacuna acima do `limiar` e
     nenhum box entre os dois."""
@@ -604,9 +645,9 @@ def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: floa
         palavras = []
         for palavra in linha:
             atual = []
-            for s in palavra.simbolos:
-                if (atual and _depois_do_f(atual[-1], s) and _lacuna(trecho, atual[-1], s) > limiar
-                        and _nada_no_meio(trecho, atual[-1], s)):
+            for k, s in enumerate(palavra.simbolos):
+                if (atual and not _e_lance(atual, palavra.simbolos[k:k + 2])
+                        and _parte_depois_do_f(trecho, atual[-1], s, limiar)):
                     palavras.append(Palavra(atual))
                     atual = []
                 atual.append(s)

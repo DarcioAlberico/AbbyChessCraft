@@ -192,12 +192,18 @@ def test_a_crnn_aprende_um_conjunto_pequeno(tmp_path):
         registros.append({"texto": texto, "parte": "validacao" if i % 5 == 0 else "treino"})
     ln.gravar_conjunto(tmp_path / "reais", imagens, registros, {"alfabeto": alfabeto})
     reais = ln.ler_conjunto(tmp_path / "reais")
-    resumo = tl.treinar(reais, [], tmp_path / "saida", "cpu", epocas=16, lote=8, repetir_reais=3,
-                        larguras=(8, 16, 32), aviso=lambda _m: None)
+    # Uma thread: com a CPU ocupada (a suíte em paralelo), as do torch esperam umas pelas outras,
+    # e o treino de 20 s passava do prazo do teste.
+    antes = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        resumo = tl.treinar(reais, [], tmp_path / "saida", "cpu", epocas=16, lote=8,
+                            repetir_reais=3, larguras=(8, 16, 32), aviso=lambda _m: None)
+    finally:
+        torch.set_num_threads(antes)
     assert resumo["melhor"]["cer"] < 0.5
     assert (tmp_path / "saida" / "melhor.pt").is_file()
     assert tl.cer(["ab", "a"], ["ab", "b"]) == pytest.approx(1 / 3)
-    torch.set_num_threads(torch.get_num_threads())
 
 
 # ----------------------------------------------------------------------

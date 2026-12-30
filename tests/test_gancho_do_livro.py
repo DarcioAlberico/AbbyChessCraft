@@ -9,13 +9,35 @@ from __future__ import annotations
 import json
 
 import pytest
+from core.box_model import BoxEntry
 from core.notacao import palavras_da_pagina
 
 from abbychess import layout, sessao
 from abbychess import resumo_do_livro as rl
 from abbychess.pasta_do_projeto import ARQUIVO_DO_LIVRO
 from abbychess.projeto import ProjetoDeLivro
-from tests.test_gancho_da_pagina import LARGURA, _linha, _palavras
+
+LARGURA, DENTRO, ESPACO = 17, 2, 14
+
+
+def _linha(*palavras, lacuna_depois_do_f=7):
+    """Uma linha de boxes: as letras a `DENTRO`, as palavras a `ESPACO`; depois do "f"
+    seguido de letra na mesma palavra, `lacuna_depois_do_f`."""
+    boxes, x = [], 10
+    for palavra in palavras:
+        for k, char in enumerate(palavra):
+            boxes.append(BoxEntry(char, x, 100, x + LARGURA, 130, source="net", confidence=0.95))
+            seguinte = palavra[k + 1] if k + 1 < len(palavra) else ""
+            x += LARGURA + (lacuna_depois_do_f if char == "f" and seguinte.isalpha() else DENTRO)
+        x += ESPACO - DENTRO
+    return boxes
+
+
+def _palavras(boxes, gancho_da_pagina):
+    linhas = layout.partir_depois_do_f(palavras_da_pagina(boxes), boxes, gancho_da_pagina)
+    return [" ".join("".join(boxes[s.indice].char for s in p.simbolos) for p in linha)
+            for linha in linhas]
+
 
 #: Uma página que mede: três "f" dentro de palavra a -4 (a lacuna comum 2, gancho 6/17).
 _MEDE = ("after", "offer", "fit", "game")

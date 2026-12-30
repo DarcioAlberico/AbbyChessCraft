@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox
 from abbychess import exportador_editorial as ee
 from abbychess.app import edicao_texto_na_janela
 from abbychess.app.edicao_texto_na_janela import EdicaoTextoNaJanela, fechar_a_edicao
+from abbychess.app.trabalho import Executor
 from abbychess.app.workspace_edicao_texto import WorkspaceEdicaoTexto
 from abbychess.modelo_editorial import ElementoEditorial, abrir, novo_documento, salvar
 
@@ -92,7 +93,8 @@ class _Janela(EdicaoTextoNaJanela, QMainWindow):
 
     def __init__(self, projeto):
         super().__init__()
-        self.projeto, self.pagina, self.fonte = projeto, None, None
+        self.projeto, self.fonte = projeto, None
+        self.pagina = SimpleNamespace(tarefa=Executor(self), cache=None)
 
 
 def _livro(pasta, texto="texto"):
@@ -169,16 +171,19 @@ def test_fechar_o_projeto_e_salvar_grava_a_edicao(edicao, monkeypatch):
     assert abrir(edicao.destino).elements[0].texto.startswith("NOVO ")
 
 
-def test_o_pdf_do_menu_sai_inteiro(edicao, tmp_path, monkeypatch):
+def test_o_pdf_do_menu_sai_inteiro(edicao, qtbot, tmp_path, monkeypatch):
     destino = tmp_path / "livro.pdf"
     ws = edicao._janela_edicao_texto.workspace
     ws.substituir_documento(_livro_longo())
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a: (str(destino), ""))
     edicao._exportar_editorial("pdf")
+    qtbot.waitUntil(lambda: not edicao.pagina.tarefa.ocupado, timeout=20000)
     _conferir_o_pdf(destino)
 
 
-def test_o_pdf_do_menu_que_nao_grava_avisa_e_guarda_o_anterior(edicao, tmp_path, monkeypatch):
+@pytest.mark.erro_esperado
+def test_o_pdf_do_menu_que_nao_grava_avisa_e_guarda_o_anterior(
+        edicao, qtbot, tmp_path, monkeypatch):
     destino = tmp_path / "livro.pdf"
     destino.write_bytes(b"anterior")
     avisos = []
@@ -187,6 +192,7 @@ def test_o_pdf_do_menu_que_nao_grava_avisa_e_guarda_o_anterior(edicao, tmp_path,
     impressao = edicao._janela_edicao_texto.workspace.impressao
     monkeypatch.setattr(type(impressao), "_escrever_pdf", lambda *_a: None, raising=False)
     edicao._exportar_editorial("pdf")
+    qtbot.waitUntil(lambda: not edicao.pagina.tarefa.ocupado, timeout=20000)
     assert avisos and destino.read_bytes() == b"anterior"
 
 

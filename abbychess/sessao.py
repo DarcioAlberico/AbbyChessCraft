@@ -879,7 +879,10 @@ def _juntar_as_palavras(pagina: Pagina, juntas: List[Tuple[int, int]]) -> None:
 
     sem_quebra = []
     for ultimo, comeco in juntas:
-        if comeco in pagina.decisoes.quebras:       # o espaço era uma quebra: ela sai
+        if comeco in pagina.espacos:                # o espaço era a marca automática: ela sai
+            pagina.espacos = pagina.espacos - {comeco}
+            sem_quebra.append((ultimo, comeco))
+        elif comeco in pagina.decisoes.quebras:     # o espaço era uma quebra: ela sai
             pagina.decisoes = replace(pagina.decisoes, quebras=pagina.decisoes.quebras - {comeco})
             sem_quebra.append((ultimo, comeco))
         else:

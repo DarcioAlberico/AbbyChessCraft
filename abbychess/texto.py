@@ -351,7 +351,10 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
     linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, caixas)
     if caixas and any(z.tipo == zn.TEXTO and z.ordem is not None for z in pagina.zonas):
         linhas, topos, trechos = _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, caixas)
-    linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, pagina.decisoes)
+    decisoes = pagina.decisoes           # a marca automática do espaço parte como a quebra
+    if pagina.espacos:
+        decisoes = replace(decisoes, quebras=decisoes.quebras | pagina.espacos)
+    linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, decisoes)
     if ordem.coluna_da_pilha is None:
         return linhas, topos, trechos, ordem, tabelas
     linhas, topos, trechos = _legendas_junto_dos_tabuleiros(pagina, ordem, linhas, topos, trechos,

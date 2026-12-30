@@ -87,6 +87,23 @@ NOMES_DOS_SIMBOLOS = {
 }
 
 FONTE_DE_SIMBOLOS = "Segoe UI Symbol"
+#: A fonte do caractere em revisão. Na Segoe o I e o l são o mesmo traço, e o 0 parece o O; a
+#: Consolas dá serifa ao I, corta o 0 e ainda separa o hífen do travessão. As figurinas e os
+#: símbolos que ela não tem vêm da segunda.
+FONTES_DO_CARACTERE = ("Consolas", FONTE_DE_SIMBOLOS)
+
+
+def fonte_do_caractere(corpo: int) -> QFont:
+    fonte = QFont()
+    fonte.setFamilies(list(FONTES_DO_CARACTERE))
+    fonte.setPointSize(corpo)
+    return fonte
+
+
+def caractere_em_html(char: str) -> str:
+    """O caractere em destaque na leitura, na fonte que separa o I do l e o 0 do O."""
+    familias = ",".join(f"'{familia}'" for familia in FONTES_DO_CARACTERE)
+    return f'<b style="font-family:{familias}; font-size:16pt">{html.escape(char)}</b>'
 
 
 #: O que se digita para achar o símbolo na paleta, além do nome: o que ele parece. ± em 3 teclas:
@@ -320,8 +337,7 @@ class PainelDeTreino(QWidget):
         self.leitura.setWordWrap(True)
 
         self.campo = _CampoDoCaractere()
-        fonte = QFont(FONTE_DE_SIMBOLOS, 22)
-        self.campo.setFont(fonte)
+        self.campo.setFont(fonte_do_caractere(22))
         self.campo.setPlaceholderText("caractere")
         self.campo.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -469,7 +485,7 @@ class PainelDeTreino(QWidget):
         lido = box.char if box.char else "—"
         confianca = f"{box.confidence:.2f}".replace(".", ",")
         linhas = ([posicao] if posicao else []) + [
-            f"Leitura: <b style='font-size:16pt'>{lido}</b> &nbsp;({fonte}, confiança {confianca})"]
+            f"Leitura: {caractere_em_html(lido)} &nbsp;({fonte}, confiança {confianca})"]
         self.leitura.setText("<br>".join(linhas))
         self.campo.setText(box.char)
         self.campo.selectAll()
@@ -483,8 +499,8 @@ class PainelDeTreino(QWidget):
         if self._box is None or self._box.char or self.campo.text():
             return
         numero = f"{confianca:.2f}".replace(".", ",")
-        self.leitura.setText(self.leitura.text() + "<br>Palpite da rede: <b style='font-size:"
-                             f"16pt'>{html.escape(char)}</b> &nbsp;(abaixo do limiar, confiança "
+        self.leitura.setText(self.leitura.text() + "<br>Palpite da rede: "
+                             f"{caractere_em_html(char)} &nbsp;(abaixo do limiar, confiança "
                              f"{numero}): confira antes do Enter")
         self.campo.setText(char)
         self.campo.selectAll()
@@ -498,8 +514,8 @@ class PainelDeTreino(QWidget):
             return
         tecla = teclado.com_teclas("{so_corrigir}" if mesmo_desenho else "{ensinar}")
         porque = (" — o desenho é o mesmo: corrija só esta" if mesmo_desenho else "")
-        self.leitura.setText(self.leitura.text() + "<br>Pelo contexto: <b style='font-size:"
-                             f"16pt'>{html.escape(char)}</b> &nbsp;({html.escape(tecla)}"
+        self.leitura.setText(self.leitura.text() + "<br>Pelo contexto: "
+                             f"{caractere_em_html(char)} &nbsp;({html.escape(tecla)}"
                              f"{porque})")
         self.campo.setText(char)
         self.campo.selectAll()

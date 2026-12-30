@@ -663,6 +663,9 @@ pedaços estão no dicionário. Depois do "f", a lacuna ganha 0,25 larguras, o g
 dele passa da tinta ("ofcourse", lacuna 6 com largura 17). Relendo 51 páginas, mais 9
 palavras ("which makes", "of course", "already studied various", "are very easy to"),
 todas certas.
+A palavra de uma letra só, que o dicionário não traz, vale pelo idioma ("a" e "I" no inglês;
+"a", "y", "o", "e", "u" no espanhol; "a", "e", "o", "à" no português): relendo 15
+páginas, "ofa" → "of a" 13, "astudyby" → "a study by", "apassed" → "a passed", todas certas.
 
 ## 7. Localizar e substituir
 

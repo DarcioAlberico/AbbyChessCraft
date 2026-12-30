@@ -5,10 +5,11 @@ sem disco, sem histórico (quem chama grava e registra)."""
 
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import List, Optional, Set, Tuple
 
 from abbychess import diagramas as dg
 from abbychess import lances as lc
+from abbychess import letra_pela_palavra
 from abbychess import montagem as mo
 from abbychess import procedencia
 from abbychess import zonas as zn
@@ -38,6 +39,8 @@ def aplicar_lida(pagina: Pagina, lida, idioma: str, *,
         pagina.regua_do_negrito = dict(lida.regua_do_negrito)
     depois = list(lida.boxes)
     tabuleiros = [tuple(int(v) for v in t) for t in lida.tabuleiros]
+    # Antes da caixa, que mede a altura do "o" que chegou como "0".
+    letra_pela_palavra.corrigir_na_leitura(depois, _confirmados(pagina, depois))
     mo.corrigir_a_caixa_na_leitura(depois, tabuleiros)
     if zona is not None:
         depois, tabuleiros = _com_o_de_fora_da_zona(pagina, zona, depois, tabuleiros)
@@ -53,6 +56,13 @@ def aplicar_lida(pagina: Pagina, lida, idioma: str, *,
     arrumar(pagina, idioma)
     pagina.estado = proximo_estado(pagina.estado, "reconhecer")
     return descrever_caidas(dif.caidas, de_antes) if dif.caidas else []
+
+
+def _confirmados(pagina: Pagina, depois: list) -> Set[int]:
+    """O `id` dos glifos lidos que são um revisado da página: decidido não muda (D-5)."""
+    revisados = {(b.entry.x1, b.entry.y1, b.entry.x2, b.entry.y2, b.entry.char)
+                 for b in pagina.boxes if b.revisado}
+    return {id(e) for e in depois if (e.x1, e.y1, e.x2, e.y2, e.char) in revisados}
 
 
 def _zonas_depois_de_ler(pagina: Pagina, lida, tamanho: Tuple[int, int]) -> list:

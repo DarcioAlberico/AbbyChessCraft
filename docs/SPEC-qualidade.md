@@ -391,8 +391,13 @@ regra inteira, e ler `montar` inteira continua sem ser feito, pelo hífen de que
 
 **A captura desce também no lance, em 2026-12-29.** O `X` de "♖Xh7", "eXd5" ou "TXT" só pode ser o
 `x` da captura, e quem o diz é a palavra, não a altura (`captura.maiusculas`). A leitura o
-troca, menos no glifo manual e no nativo; na página já lida ele vai para a revisão com a sugestão
-`x`. O número romano ("CXC") fica.
+troca, e na página já lida ele vai para a revisão com a sugestão `x`. O número romano ("CXC")
+fica.
+
+**A captura desce sempre, desde 2026-12-29 (decisão do usuário).** O `X` da captura vira `x` também
+no glifo manual e no nativo, e a página lida antes da regra chega com o `x` ao ser carregada
+(`captura.corrigir_a_pagina`, chamada em `ProjetoDeLivro.pagina_do_json`); ela grava o `x` na
+próxima vez que for salva.
 
 ### Q-E7 (Média) — privados do core
 

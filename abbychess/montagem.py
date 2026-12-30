@@ -413,9 +413,8 @@ def _corrigir_a_linha(linha, trecho, lidos: Sequence[BoxEntry]) -> None:
 
 
 def _corrigir_a_captura(palavra: Sequence[int], lidos: Sequence[BoxEntry]) -> None:
-    """O `X` da captura vira `x` nos glifos da palavra, menos no manual e no nativo."""
-    captura.corrigir([lidos[i] for i in palavra],
-                     {id(lidos[i]) for i in _trocaveis(lidos, palavra, ())})
+    """O `X` da captura vira `x` nos glifos da palavra, de qualquer fonte."""
+    captura.corrigir([lidos[i] for i in palavra])
 
 
 def _e_de_lance(char: str) -> bool:

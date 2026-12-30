@@ -606,13 +606,21 @@ def depois_de_ler(zonas: Sequence[Zona], boxes: Sequence[BoxEntry], tabuleiros: 
     tabuleiros = list(tabuleiros)
     zonas = sem_diagramas_vencidos(zonas, tabuleiros)
     if zonas:
-        return reclassificar_automaticas(zonas, boxes, largura, altura)
+        return reclassificar_automaticas(_com_a_ponta_da_linha(zonas, boxes, largura, altura),
+                                         boxes, largura, altura)
     lidos = [b for b in boxes if b.char]
     if not lidos:
         return []
     zonas = com_os_sem_leitura(automaticas(lidos, tabuleiros, largura, altura), boxes,
                                largura, altura, FOLGA_DO_BLOCO, lambda z: z.tipo == TEXTO)
     return vincular_legendas(zonas, diagramas)
+
+
+def _com_a_ponta_da_linha(zonas: Sequence[Zona], boxes: Sequence[BoxEntry], largura: int,
+                          altura: int) -> List[Zona]:
+    """As áreas automáticas de texto gravadas, esticadas até o glifo encostado que ficou fora."""
+    return com_os_sem_leitura(zonas, boxes, largura, altura, FOLGA_DO_BLOCO,
+                              lambda z: z.automatica and z.tipo == TEXTO, todos=True)
 
 
 def _continuacoes_da_legenda(zonas: List[Zona], boxes: Sequence[BoxEntry],
@@ -966,6 +974,7 @@ def segmentar_com_zonas(imagem, zonas: Sequence[Zona], leitor=None):
     bruta = segmentar_tudo(imagem, leitor)
     # A automática vencida sai já aqui, e não só ao gravar (`depois_de_ler`): o texto que ela
     # cobria é lido nesta mesma leitura.
-    zonas = sem_diagramas_vencidos(zonas, bruta.tabuleiros)
+    zonas = _com_a_ponta_da_linha(sem_diagramas_vencidos(zonas, bruta.tabuleiros), bruta.boxes,
+                                  *imagem.size)
     boxes, tabuleiros = filtrar(bruta.boxes, bruta.tabuleiros, zonas)
     return PaginaSegmentada(BoxService.sort_boxes_reading_order(boxes), tabuleiros)

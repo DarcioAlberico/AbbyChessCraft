@@ -144,7 +144,7 @@ class OrdemDeLeitura:
         """As linhas de palavras do trecho (`palavras_da_pagina` do core, com os índices dos
         símbolos relativos ao trecho), com a capitular na primeira linha dela, partidas depois do gancho do "f" (`partir_depois_do_f`)
         e nos vãos largos demais (`partir_nos_vaos`)."""
-        from core.notacao import palavras_da_pagina
+        from core.notacao import LIMIAR_ESPACO, Palavra, palavras_da_pagina
 
         trecho = [boxes[i] for i in indices]
         deteccao = self.deteccao_do_trecho(indices, boxes)
@@ -157,6 +157,7 @@ class OrdemDeLeitura:
         linhas = palavras_da_pagina(trecho, deteccao)
         if len(indices) < len(boxes):
             linhas = partir_pela_pagina(linhas, trecho, boxes)
+        linhas = refazer_os_titulos(linhas, trecho, boxes, Palavra, LIMIAR_ESPACO)
 
         def gancho_da_pagina() -> float:
             return gancho_relativo(palavras_da_pagina(list(boxes), self.deteccao), boxes)
@@ -654,6 +655,73 @@ def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: floa
             palavras.append(Palavra(atual))
         saida.append(palavras)
     return saida
+
+
+#: A linha de título (`refazer_os_titulos`): a largura mediana das letras dela, em larguras
+#: da letra minúscula da página, daqui para cima. No Yusupov, o "CHAPTER" tem 78 contra 17
+#: (4,6); o cabeçalho do Mirkovic que `partir_pela_pagina` parte é de letras de tamanho de
+#: texto. A régua é a minúscula, e não a mediana de tudo: a página de ciscos e pontos tem
+#: mediana de 4 a 5, e a linha de texto (18) virava título ("Morphywas", Yusupov p. 1796).
+LARGURA_DO_TITULO = 3.0
+#: As letras que a linha de título precisa ter, em fração dos símbolos: a legenda de
+#: exercício ("⮞ Ex. 20-4 ⮜ ★ ★", setas e estrelas largas) não é título.
+LETRAS_DO_TITULO = 0.75
+#: As minúsculas que a página precisa ter para a régua dela valer.
+MINUSCULAS_DA_REGUA = 10
+
+
+def largura_da_minuscula(pagina: Sequence[BoxEntry]) -> float:
+    """A largura mediana das minúsculas da página; sem elas que bastem, a de tudo."""
+    minusculas = [b for b in pagina if len(b.char) == 1 and b.char.islower()]
+    if len(minusculas) < MINUSCULAS_DA_REGUA:
+        return largura_mediana(pagina)
+    return largura_mediana(minusculas)
+
+
+def refazer_os_titulos(linhas: list, trecho: Sequence[BoxEntry], pagina: Sequence[BoxEntry],
+                       palavra, limiar_do_core: float) -> list:
+    """Cada linha de letras grandes (`LARGURA_DO_TITULO`) refeita em palavras pelo limiar de
+    espaço dela: o do core (`notacao.LIMIAR_ESPACO`) vezes a largura mediana das letras da
+    linha, e não a do trecho ou da página.
+
+    **O título espaçado saía partido**: o "CHAPTER" do Yusupov (letras de 78 px) mede o espaço
+    pelo texto do trecho (largura 18, limiar 9), e as lacunas do "C" e do "R", de lados
+    abertos, passam disso (10 e 11): "C HAPTE R". Pelo limiar da linha (39) ele fica inteiro,
+    e o "1" depois dele, a 59, fica à parte. `palavra` é a `core.notacao.Palavra`, e
+    `limiar_do_core`, o `LIMIAR_ESPACO` dela."""
+    da_pagina = largura_da_minuscula(pagina)
+    saida = []
+    for linha in linhas:
+        simbolos = [s for p in linha for s in p.simbolos]
+        largura = _largura_do_titulo([trecho[s.indice] for s in simbolos], da_pagina)
+        saida.append(_palavras_pelo_limiar(simbolos, trecho, limiar_do_core * largura, palavra)
+                     if largura else linha)
+    return saida
+
+
+def _largura_do_titulo(glifos: Sequence[BoxEntry], da_pagina: float) -> float:
+    """A largura mediana da linha, se ela é título (letras grandes, quase só letras); 0 se
+    não é."""
+    if len(glifos) < 2:
+        return 0.0
+    letras = sum(1 for b in glifos if b.char[:1].isalpha())
+    largura = largura_mediana(glifos)
+    if letras < LETRAS_DO_TITULO * len(glifos) or largura < LARGURA_DO_TITULO * da_pagina:
+        return 0.0
+    return largura
+
+
+def _palavras_pelo_limiar(simbolos: list, trecho: Sequence[BoxEntry], limiar: float,
+                          palavra) -> list:
+    """Os símbolos da linha, em ordem, em palavras partidas onde a lacuna passa do `limiar`."""
+    palavras, atual = [], [simbolos[0]]
+    for a, b in zip(simbolos, simbolos[1:]):
+        if _lacuna(trecho, a, b) > limiar:
+            palavras.append(palavra(atual))
+            atual = []
+        atual.append(b)
+    palavras.append(palavra(atual))
+    return palavras
 
 
 #: O vão entre palavras que parte uma linha, em alturas de glifo (a mediana da linha), e as

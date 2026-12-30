@@ -610,6 +610,11 @@ gancho do "f" (`layout.partir_depois_do_f`), que o trecho de menos de três amos
 vem da página inteira, em larguras. A casa de um lance depois do "f", sem minúscula antes
 ("15.♖fb1", "fxe5"), não parte. No vol. 7 do Yusupov, 47 palavras mudam, todas para melhor
 ("of a" 20, "of the" 12, "Of course", "of ♘g5"); nas 300 primeiras páginas do Aagaard, uma.
+**CA-6.12** O título espaçado de letras grandes ("CHAPTER" no Yusupov, letras de 78 px num trecho
+de texto de 18) sai inteiro: a linha cujas letras têm 3 ou mais larguras da minúscula da página,
+com 3/4 de letras, refaz as palavras pelo limiar dela (`layout.refazer_os_titulos`). No vol. 7,
+30 palavras mudam, todas para melhor ("C HAPTE R" → "CHAPTER" 22, "Exe rci ses" → "Exercises"
+7); nas 300 primeiras páginas do Aagaard, nenhuma.
 
 ## 7. Localizar e substituir
 

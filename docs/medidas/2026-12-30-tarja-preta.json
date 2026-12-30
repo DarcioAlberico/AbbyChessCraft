@@ -1,0 +1,112 @@
+{
+ "data": "2026-12-30",
+ "commit": "8c94f2d5",
+ "arvore_suja": true,
+ "arquivos_sujos": [
+  "M abbychess/leitor.py",
+  "M abbychess/pagina.py",
+  "?? abbychess/tarja.py",
+  "?? ferramentas/medir_tarjas.py",
+  "?? tests/test_tarja.py"
+ ],
+ "leitura": {
+  "1 Build Up Your Chess 1": {
+   "tarjas": 35,
+   "certas": 34,
+   "letras": 667,
+   "erros": 2,
+   "cer": 0.003
+  },
+  "2 Boost Your Chess 1": {
+   "tarjas": 37,
+   "certas": 37,
+   "letras": 577,
+   "erros": 0,
+   "cer": 0.0
+  },
+  "3 Chess Evolution 1": {
+   "tarjas": 27,
+   "certas": 27,
+   "letras": 426,
+   "erros": 0,
+   "cer": 0.0
+  },
+  "3b Artur Yusupov": {
+   "tarjas": 5,
+   "certas": 5,
+   "letras": 95,
+   "erros": 0,
+   "cer": 0.0
+  },
+  "4 Build Up Your Chess 2": {
+   "tarjas": 36,
+   "certas": 25,
+   "letras": 664,
+   "erros": 21,
+   "cer": 0.0316
+  },
+  "5 Boost Your Chess 2": {
+   "tarjas": 34,
+   "certas": 34,
+   "letras": 665,
+   "erros": 0,
+   "cer": 0.0
+  },
+  "6 Chess Evolution 2": {
+   "tarjas": 32,
+   "certas": 31,
+   "letras": 641,
+   "erros": 2,
+   "cer": 0.0031
+  },
+  "7 Build Up Your Chess 3": {
+   "tarjas": 23,
+   "certas": 23,
+   "letras": 412,
+   "erros": 0,
+   "cer": 0.0
+  },
+  "8 Boost Your Chess 3": {
+   "tarjas": 25,
+   "certas": 25,
+   "letras": 516,
+   "erros": 0,
+   "cer": 0.0
+  },
+  "9 Chess Evolution 3": {
+   "tarjas": 32,
+   "certas": 29,
+   "letras": 572,
+   "erros": 3,
+   "cer": 0.0052
+  },
+  "Complete Chess Training Course 2008-2013 9Vols-TheNuttyProf.pdf": {
+   "tarjas": 27,
+   "certas": 24,
+   "letras": 538,
+   "erros": 9,
+   "cer": 0.0167
+  },
+  "ajuste": {
+   "tarjas": 126,
+   "certas": 114,
+   "letras": 2361,
+   "erros": 19,
+   "cer": 0.008
+  },
+  "ajuste-2": {
+   "tarjas": 117,
+   "certas": 114,
+   "letras": 2136,
+   "erros": 6,
+   "cer": 0.0028
+  },
+  "cego": {
+   "tarjas": 70,
+   "certas": 66,
+   "letras": 1276,
+   "erros": 12,
+   "cer": 0.0094
+  }
+ }
+}

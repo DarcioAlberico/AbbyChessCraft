@@ -35,6 +35,8 @@ FONTE_NATIVA = "nativa"
 #: O lance quebrado que se corrigiu sozinho (`correcao_de_lances`): ninguém o conferiu.
 FONTE_LANCES = "lances"
 FONTE_NENHUMA = "none"
+#: A rede global de glifos, no nome que a cadeia do core dá.
+FONTE_REDE = "neural"
 #: Ainda não lido: o leitor da interface só tem os padrões do livro, e o resto espera o
 #: servidor de leitura (SPEC §11; o estado de desenho `grade.AGUARDANDO`).
 FONTE_AGUARDANDO = ""

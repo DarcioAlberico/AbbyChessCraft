@@ -637,6 +637,11 @@ meio da palavra é minúscula, salvo na palavra toda em maiúsculas ("BuiLl" nã
 o vocabulário, as mesmas 40 páginas completam mais 13 ("□ur" → "Your" 4, "Conten□" → "Contents"
 4, "wr□ng" → "wrong", "□ainst" → "against"); erram só "rong" e "theron", na linha já
 embaralhada do fim de capítulo.
+O par colado lido como uma letra só tem a mesma regra: na palavra que o dicionário não conhece, o
+glifo com 1,3 vez ou mais a largura mediana da mesma letra na página é tentado como duas, pelo
+corte da tinta (o "gr" de "Diagram" num box de 36 px lido "g"). Nas 264 páginas gravadas do
+vol. 7, 8 palavras ("Diagam" → "Diagram" 5, "strengh" → "strength", "motfs" → "motifs",
+"quichy" → "quickly"), nenhuma errada.
 
 ## 7. Localizar e substituir
 

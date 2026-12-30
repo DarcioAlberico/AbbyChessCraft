@@ -31,12 +31,13 @@ from abbychess import contexto
 from abbychess import gravacao as gv
 from abbychess import procedencia
 from abbychess import sequencia as sq
+from abbychess import tarja
 from abbychess.borracha import com_borrachas
 from abbychess.capitular import devolver as devolver_capitulares
 from abbychess.fios import apagar_fios
 
-from abbychess.leitor import (FONTE_AGUARDANDO, FONTE_MANUAL, FONTE_NENHUMA, LeitorDoLivro,
-                              nome_de_origem, precisa_revisao)
+from abbychess.leitor import (FONTE_AGUARDANDO, FONTE_MANUAL, FONTE_NENHUMA, FONTE_REDE,
+                              LeitorDoLivro, nome_de_origem, precisa_revisao)
 from abbychess.projeto import ARQUIVO_DE_INCLINACOES, EXTENSOES_DE_IMAGEM, ProjetoDeLivro
 
 log = logging.getLogger(__name__)
@@ -638,8 +639,9 @@ def segmentar_tudo(imagem: Image.Image, leitor: Optional[LeitorDoLivro] = None
     """
     from core import diagrama
 
-    cinza = apagar_fios(imagem.convert("L"))
-    matriz = np.asarray(cinza)
+    # As tarjas pretas saem antes, com a sombra delas, e as letras voltam no fim, já lidas.
+    matriz, da_tarja = tarja.separar(np.asarray(apagar_fios(imagem.convert("L"))), leitor)
+    cinza = Image.fromarray(matriz)
     binaria = BoxService.binaria_para_segmentacao(
         matriz, max_contornos=BoxService.MAX_CONTORNOS_DE_TEXTO)
     antes, th, escala, _ = BoxService.boxes_antes_do_descarte(
@@ -651,7 +653,7 @@ def segmentar_tudo(imagem: Image.Image, leitor: Optional[LeitorDoLivro] = None
     arbitro = leitor.arbitro if leitor is not None else None
     todas = BoxService.generate_boxes_opencv(cinza, arbitro=arbitro, binaria=binaria)
     todas = devolver_capitulares(devolver_pingos(todas, binaria, escala), binaria, tabuleiros)
-    return SegmentacaoBruta(todas, tabuleiros, escala)
+    return SegmentacaoBruta(todas + da_tarja, tabuleiros, escala)
 
 
 #: O pingo perdido: até esta fração da escala de texto nos dois eixos, e com pelo menos
@@ -820,6 +822,13 @@ def _ler_os_alvos(pagina: np.ndarray, alvos: List[BoxEntry], leitor: LeitorDoLiv
 
 def _ler_um(pagina: np.ndarray, box: BoxEntry, leitor: LeitorDoLivro,
             referencia: Optional[float]) -> None:
+    """A letra da tarja já veio lida com a linha toda (`tarja`), que sabe mais que o glifo
+    sozinho: só um padrão do livro a troca."""
+    if box.negativo and box.char and box.source == FONTE_REDE:
+        pelo_livro = leitor.ler_pelo_livro(vertical.recorte_de_pe(pagina, box), referencia)
+        if pelo_livro.char:
+            por_leitura(box, pelo_livro)
+        return
     por_leitura(box, leitor.ler(vertical.recorte_de_pe(pagina, box),
                                 altura_de_referencia=referencia))
 

@@ -390,6 +390,8 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
             self.pagina.leitura.ler_os_aguardando()     # ficou aberto: o que foi abandonado volta
             return False
         self.gravar_espaco()
+        self.tabuleiros_em_disco.fechar()
+        self._fechar_conferencia()              # senão o editor aberto pega os do projeto seguinte
         self.abrir_avisos_do_projeto(None)
         self.pagina.desligar()
         projeto.fechar(5)

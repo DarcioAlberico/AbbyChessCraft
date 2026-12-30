@@ -20,6 +20,7 @@ from abbychess.app.edicao_texto_na_janela import fechar_a_edicao
 from abbychess.app.imagens import imagem_do_diagrama
 from abbychess.app.editor_diagrama import EditorDeDiagrama
 from abbychess.app.painel_diagramas import PainelDeDiagramas
+from abbychess.app.tabuleiros_em_disco import TabuleirosEmDisco
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ class DiagramasNaJanela:
         self.editor_diagrama.diagrama_mostrado.connect(self.visor.enquadrar)
         self.editor_diagrama.fora_da_pagina.connect(c.vizinho_do_livro)
         self.editor_diagrama.edicao_descartada.connect(self._edicao_descartada)
+        self.tabuleiros_em_disco = TabuleirosEmDisco(self)
         self.painel_diagramas = PainelDeDiagramas()
         self.painel_diagramas.abrir.connect(self.abrir_diagrama_do_livro)
         self.painel_diagramas.atualizar_pedido.connect(self.atualizar_diagramas)
@@ -61,16 +63,16 @@ class DiagramasNaJanela:
 
     def _edicoes_resolvidas(self) -> bool:
         """Ao fechar o projeto: a edição de texto fecha junto (e pergunta, se não foi salva), e
-        as casas alteradas e não conferidas se perdem. Falso, se o usuário prefere não fechar."""
+        as casas alteradas e não conferidas vão ao disco, para a próxima sessão; se não vão,
+        pergunta. Falso, se o usuário prefere não fechar."""
         if not fechar_a_edicao(self):
             return False
-        alterados = self.editor_diagrama.alterados()
-        if alterados and not dialogos.confirmar(
-                self, "Fechar o projeto", f"{alterados} diagrama(s) com casas alteradas e não "
-                "conferidas. Fechar assim perde essas alterações. Fechar mesmo assim?"):
-            return False
-        self.editor_diagrama.esquecer()
-        return True
+        if self.tabuleiros_em_disco.gravar():
+            return True
+        return dialogos.confirmar(
+            self, "Fechar o projeto", f"{self.editor_diagrama.alterados()} diagrama(s) com casas "
+            "alteradas e não conferidas, que não puderam ser gravadas. Fechar assim perde essas "
+            "alterações. Fechar mesmo assim?")
 
     def _sincronizar_conferencia(self, *_mudados) -> None:
         """A página mudou (desfazer, F5, áreas, a legenda): o editor acompanha, ou fecha se

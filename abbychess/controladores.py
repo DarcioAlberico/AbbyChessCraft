@@ -107,7 +107,8 @@ class ControladorDeVerificacao:
             return
         p = self.pagina
         self._gids = p.gids
-        decididas = p.modelo.decisoes.quebras if p.modelo is not None else frozenset()
+        decididas = (p.modelo.decisoes.quebras | p.modelo.espacos if p.modelo is not None
+                     else frozenset())
         quebras = [i for i, g in enumerate(self._gids) if g in decididas]
         boxes = p.boxes
         self.desconhecidas = vf.desconhecidas(boxes, self.lexico, self.ignoradas, quebras)
@@ -338,7 +339,7 @@ def _gravar_a_correcao(modelo, gids: List[int], entries, mudados, espacos) -> Li
     leitura não viu; devolve esses espaços, sem os que já eram quebra decidida."""
     for k, _char in mudados:
         ed.trocar(modelo, gids[k], entries[k])
-    espacos = [k for k in espacos if gids[k] not in modelo.decisoes.quebras]
+    espacos = [k for k in espacos if gids[k] not in modelo.decisoes.quebras | modelo.espacos]
     for k in espacos:                         # o espaço que a leitura não viu
         ed.quebrar(modelo, gids[k])
     return espacos

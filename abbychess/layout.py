@@ -11,7 +11,7 @@ import re
 import copy
 import statistics
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -140,11 +140,12 @@ class OrdemDeLeitura:
             return self.deteccao
         return _deteccao_do_trecho([boxes[i] for i in indices], boxes)
 
-    def linhas_do_trecho(self, indices: Sequence[int], boxes: Sequence[BoxEntry]) -> list:
+    def linhas_do_trecho(self, indices: Sequence[int], boxes: Sequence[BoxEntry],
+                         gancho_do_livro: float = 0.0) -> list:
         """As linhas de palavras do trecho (`palavras_da_pagina` do core, com os índices dos
         símbolos relativos ao trecho), com a capitular na primeira linha dela, partidas depois do gancho do "f" (`partir_depois_do_f`)
         e nos vãos largos demais (`partir_nos_vaos`)."""
-        from core.notacao import palavras_da_pagina
+        from core.notacao import LIMIAR_ESPACO, Palavra, palavras_da_pagina
 
         trecho = [boxes[i] for i in indices]
         deteccao = self.deteccao_do_trecho(indices, boxes)
@@ -157,7 +158,14 @@ class OrdemDeLeitura:
         linhas = palavras_da_pagina(trecho, deteccao)
         if len(indices) < len(boxes):
             linhas = partir_pela_pagina(linhas, trecho, boxes)
-        return partir_nos_vaos(partir_depois_do_f(linhas, trecho), trecho)
+        linhas = refazer_os_titulos(linhas, trecho, boxes, Palavra, LIMIAR_ESPACO)
+
+        def gancho_da_pagina() -> float:
+            """O da página; sem amostras nela, o do livro (`Pagina.gancho_do_livro`)."""
+            return (gancho_relativo(palavras_da_pagina(list(boxes), self.deteccao), boxes)
+                    or gancho_do_livro)
+
+        return partir_nos_vaos(partir_depois_do_f(linhas, trecho, gancho_da_pagina), trecho)
 
 
 #: A caixa de duas linhas, em alturas de letra alta do trecho: daqui para cima é candidata. O
@@ -527,7 +535,8 @@ def partir_pela_pagina(linhas: list, trecho: Sequence[BoxEntry], pagina: Sequenc
 AMOSTRAS_DO_GANCHO = 3
 
 
-def partir_depois_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> list:
+def partir_depois_do_f(linhas: list, trecho: Sequence[BoxEntry],
+                       gancho_da_pagina: Callable[[], float] = lambda: 0.0) -> list:
     """Cada palavra do core partida entre um "f" e a letra seguinte quando a lacuna, somada ao
     gancho do "f", passa do limiar de espaço do core (`notacao.LIMIAR_ESPACO`).
 
@@ -543,14 +552,50 @@ def partir_depois_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> list:
     1045 do Yusupov uma amostra só (-4) dava um gancho de 7 px, e "fr" ("for" com o "o"
     perdido) saía partido.
 
+    **O trecho curto não tem amostras** (o parágrafo de pontuação do fim de capítulo do
+    Yusupov, uma linha só): aí vale o gancho da página (`gancho_da_pagina`, em larguras
+    medianas, `gancho_relativo`), medido só se o trecho tem alguma lacuna depois do "f" acima
+    de zero. No vol. 7 do Yusupov, "ofthe" (lacuna 7, limiar do core 8,5) e "ofpoints"
+    ficavam colados: com o da página, 47 palavras partidas a mais, todas certas ("of a" 20,
+    "of the" 14, "Of course", "of pieces").
+
     **Com um box sem leitura entre o "f" e a letra** ("fo|llowed" sem o "o"), a palavra fica
-    como o core a fez: ele não faz símbolo do box, mas mede a lacuna por ele."""
+    como o core a fez: ele não faz símbolo do box, mas mede a lacuna por ele. **Com a casa de
+    um lance depois do "f"** ("15.♖fb1", a torre da coluna f para b1; "fxe5"), também fica."""
     from core.notacao import LIMIAR_ESPACO
 
+    largura = largura_mediana(trecho)
     gancho = _gancho_do_f(linhas, trecho)
+    emprestado = gancho <= 0
+    if emprestado and _ha_lacuna_depois_do_f(linhas, trecho):
+        gancho = gancho_da_pagina() * largura
     if gancho <= 0:
         return linhas
-    return _partidas_depois_do_f(linhas, trecho, LIMIAR_ESPACO * largura_mediana(trecho) - gancho)
+    return _partidas_depois_do_f(linhas, trecho, LIMIAR_ESPACO * largura - gancho, emprestado)
+
+
+def gancho_relativo(linhas: list, boxes: Sequence[BoxEntry]) -> float:
+    """O gancho do "f" (`_gancho_do_f`) nas linhas, em larguras medianas dos `boxes`."""
+    return _gancho_do_f(linhas, boxes) / largura_mediana(boxes)
+
+
+def gancho_das_palavras(palavras: Sequence[Sequence[BoxEntry]], boxes: Sequence[BoxEntry]
+                        ) -> float:
+    """O gancho do "f" relativo (`gancho_relativo`) medido em palavras já montadas, listas de
+    boxes (as do Documento): o que cada página guarda no resumo do livro, de onde sai o
+    gancho do livro (`ResumoDoLivro.gancho_do_livro`)."""
+    comuns: List[int] = []
+    do_f: List[int] = []
+    for palavra in palavras:
+        for a, b in zip(palavra, palavra[1:]):
+            (do_f if _depois_do_f(a, b) else comuns).append(b.x1 - a.x2)
+    return _gancho_das_lacunas(comuns, do_f) / largura_mediana(boxes)
+
+
+def _ha_lacuna_depois_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> bool:
+    """Alguma palavra tem lacuna acima de zero depois de um "f" (sem ela, nada a partir)."""
+    return any(_depois_do_f(a, b) and _lacuna(trecho, a, b) > 0
+               for linha in linhas for p in linha for a, b in zip(p.simbolos, p.simbolos[1:]))
 
 
 def _depois_do_f(a, b) -> bool:
@@ -573,7 +618,12 @@ def _gancho_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> float:
     """O gancho do "f" no trecho: a lacuna comum dentro da palavra menos a mediana das
     lacunas depois do "f" que não passam dela; 0 sem lacuna comum ou com menos de
     `AMOSTRAS_DO_GANCHO` amostras."""
-    comuns, do_f = _lacunas_dentro_da_palavra(linhas, trecho)
+    return _gancho_das_lacunas(*_lacunas_dentro_da_palavra(linhas, trecho))
+
+
+def _gancho_das_lacunas(comuns: List[int], do_f: List[int]) -> float:
+    """A lacuna comum dentro da palavra menos a mediana das depois do "f" que não passam dela;
+    0 sem lacuna comum ou com menos de `AMOSTRAS_DO_GANCHO` amostras."""
     if not comuns:
         return 0
     comum = statistics.median(comuns)
@@ -594,9 +644,26 @@ def _lacunas_dentro_da_palavra(linhas: list, trecho: Sequence[BoxEntry]
     return comuns, do_f
 
 
-def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: float) -> list:
+def _e_lance(antes: list, depois: list) -> bool:
+    """O "f" é a coluna de um lance, e não o do "of": depois dele vem a casa ("♖f|b1") ou a
+    captura ("f|xe5"), e antes dele não vem letra minúscula (a peça, "♖f", "Nf"). "of|h2-h4"
+    (minúscula antes), "of|♖g6#" e "130f|Buila" (sem casa depois) partem."""
+    texto = "".join(s.char for s in depois)
+    casa = texto[:1] == "x" or (len(texto) == 2 and texto[0] in "abcdefgh" and texto[1] in "12345678")
+    return casa and not (len(antes) >= 2 and antes[-2].char.islower())
+
+
+def _parte_depois_do_f(trecho: Sequence[BoxEntry], a, b, limiar: float) -> bool:
+    return (_depois_do_f(a, b) and _lacuna(trecho, a, b) > limiar
+            and _nada_no_meio(trecho, a, b))
+
+
+def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: float,
+                          emprestado: bool = False) -> list:
     """Cada palavra partida entre o "f" e a letra seguinte com a lacuna acima do `limiar` e
-    nenhum box entre os dois."""
+    nenhum box entre os dois. Com o gancho `emprestado` (da página ou do livro), o "f"
+    sozinho no começo da palavra fica: é a coluna, e o hífen pode estar no box dele ("f-pawn"
+    do Aagaard, p. 102, lacuna 3 como a do "f file" do Yusupov, que o gancho do trecho parte)."""
     from core.notacao import Palavra
 
     saida = []
@@ -604,15 +671,83 @@ def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: floa
         palavras = []
         for palavra in linha:
             atual = []
-            for s in palavra.simbolos:
-                if (atual and _depois_do_f(atual[-1], s) and _lacuna(trecho, atual[-1], s) > limiar
-                        and _nada_no_meio(trecho, atual[-1], s)):
+            for k, s in enumerate(palavra.simbolos):
+                if (atual and not (emprestado and k == 1)
+                        and not _e_lance(atual, palavra.simbolos[k:k + 2])
+                        and _parte_depois_do_f(trecho, atual[-1], s, limiar)):
                     palavras.append(Palavra(atual))
                     atual = []
                 atual.append(s)
             palavras.append(Palavra(atual))
         saida.append(palavras)
     return saida
+
+
+#: A linha de título (`refazer_os_titulos`): a largura mediana das letras dela, em larguras
+#: da letra minúscula da página, daqui para cima. No Yusupov, o "CHAPTER" tem 78 contra 17
+#: (4,6); o cabeçalho do Mirkovic que `partir_pela_pagina` parte é de letras de tamanho de
+#: texto. A régua é a minúscula, e não a mediana de tudo: a página de ciscos e pontos tem
+#: mediana de 4 a 5, e a linha de texto (18) virava título ("Morphywas", Yusupov p. 1796).
+LARGURA_DO_TITULO = 3.0
+#: As letras que a linha de título precisa ter, em fração dos símbolos: a legenda de
+#: exercício ("⮞ Ex. 20-4 ⮜ ★ ★", setas e estrelas largas) não é título.
+LETRAS_DO_TITULO = 0.75
+#: As minúsculas que a página precisa ter para a régua dela valer.
+MINUSCULAS_DA_REGUA = 10
+
+
+def largura_da_minuscula(pagina: Sequence[BoxEntry]) -> float:
+    """A largura mediana das minúsculas da página; sem elas que bastem, a de tudo."""
+    minusculas = [b for b in pagina if len(b.char) == 1 and b.char.islower()]
+    if len(minusculas) < MINUSCULAS_DA_REGUA:
+        return largura_mediana(pagina)
+    return largura_mediana(minusculas)
+
+
+def refazer_os_titulos(linhas: list, trecho: Sequence[BoxEntry], pagina: Sequence[BoxEntry],
+                       palavra, limiar_do_core: float) -> list:
+    """Cada linha de letras grandes (`LARGURA_DO_TITULO`) refeita em palavras pelo limiar de
+    espaço dela: o do core (`notacao.LIMIAR_ESPACO`) vezes a largura mediana das letras da
+    linha, e não a do trecho ou da página.
+
+    **O título espaçado saía partido**: o "CHAPTER" do Yusupov (letras de 78 px) mede o espaço
+    pelo texto do trecho (largura 18, limiar 9), e as lacunas do "C" e do "R", de lados
+    abertos, passam disso (10 e 11): "C HAPTE R". Pelo limiar da linha (39) ele fica inteiro,
+    e o "1" depois dele, a 59, fica à parte. `palavra` é a `core.notacao.Palavra`, e
+    `limiar_do_core`, o `LIMIAR_ESPACO` dela."""
+    da_pagina = largura_da_minuscula(pagina)
+    saida = []
+    for linha in linhas:
+        simbolos = [s for p in linha for s in p.simbolos]
+        largura = _largura_do_titulo([trecho[s.indice] for s in simbolos], da_pagina)
+        saida.append(_palavras_pelo_limiar(simbolos, trecho, limiar_do_core * largura, palavra)
+                     if largura else linha)
+    return saida
+
+
+def _largura_do_titulo(glifos: Sequence[BoxEntry], da_pagina: float) -> float:
+    """A largura mediana da linha, se ela é título (letras grandes, quase só letras); 0 se
+    não é."""
+    if len(glifos) < 2:
+        return 0.0
+    letras = sum(1 for b in glifos if b.char[:1].isalpha())
+    largura = largura_mediana(glifos)
+    if letras < LETRAS_DO_TITULO * len(glifos) or largura < LARGURA_DO_TITULO * da_pagina:
+        return 0.0
+    return largura
+
+
+def _palavras_pelo_limiar(simbolos: list, trecho: Sequence[BoxEntry], limiar: float,
+                          palavra) -> list:
+    """Os símbolos da linha, em ordem, em palavras partidas onde a lacuna passa do `limiar`."""
+    palavras, atual = [], [simbolos[0]]
+    for a, b in zip(simbolos, simbolos[1:]):
+        if _lacuna(trecho, a, b) > limiar:
+            palavras.append(palavra(atual))
+            atual = []
+        atual.append(b)
+    palavras.append(palavra(atual))
+    return palavras
 
 
 #: O vão entre palavras que parte uma linha, em alturas de glifo (a mediana da linha), e as

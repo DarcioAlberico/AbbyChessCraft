@@ -348,10 +348,14 @@ def _linhas_na_ordem(pagina: Pagina, lidos, entries, chars: Dict[int, str]) -> t
     lida na coluna só de tabuleiros, junto do tabuleiro dela."""
     lidos, entries, separadas = _separar_as_tabelas(pagina, lidos, entries)
     caixas = _caixas_dos_diagramas(pagina)
-    linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, caixas)
+    linhas, topos, trechos, ordem = _linhas_da_pagina(lidos, entries, caixas,
+                                                      pagina.gancho_do_livro)
     if caixas and any(z.tipo == zn.TEXTO and z.ordem is not None for z in pagina.zonas):
         linhas, topos, trechos = _partir_linhas_dos_diagramas(linhas, topos, trechos, lidos, caixas)
-    linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, pagina.decisoes)
+    decisoes = pagina.decisoes           # a marca automática do espaço parte como a quebra
+    if pagina.espacos:
+        decisoes = replace(decisoes, quebras=decisoes.quebras | pagina.espacos)
+    linhas, tabelas = _com_as_decisoes(linhas, separadas, chars, decisoes)
     if ordem.coluna_da_pilha is None:
         return linhas, topos, trechos, ordem, tabelas
     linhas, topos, trechos = _legendas_junto_dos_tabuleiros(pagina, ordem, linhas, topos, trechos,
@@ -679,18 +683,18 @@ def _chave_das_linhas(lidos, entries) -> Optional[tuple]:
     return chave
 
 
-def _linhas_da_pagina(lidos, entries, tabuleiros: tuple = ()
+def _linhas_da_pagina(lidos, entries, tabuleiros: tuple = (), gancho_do_livro: float = 0.0
                       ) -> Tuple[List[List[List[int]]], List[int], List[tuple], OrdemDeLeitura]:
     """As palavras (gids) de cada linha na ordem de leitura, o topo e o trecho de cada linha,
     e a ordem de leitura (os diagramas entram no trecho deles). A ordem de leitura e as
     linhas são ~85% do `montar` (~15–20 ms numa página do livro): guardadas pela chave,
     corrigir um caractere não as refaz."""
     chave = _chave_das_linhas(lidos, entries)
-    chave = None if chave is None else (tabuleiros, chave)
+    chave = None if chave is None else (tabuleiros, gancho_do_livro, chave)
     vistas = _linhas_guardadas(chave)
     if vistas is not None:
         return vistas
-    linhas, topos, trechos, ordem = _linhas_novas(lidos, entries, tabuleiros)
+    linhas, topos, trechos, ordem = _linhas_novas(lidos, entries, tabuleiros, gancho_do_livro)
     _guardar_as_linhas(chave, linhas, topos, trechos, ordem)
     return linhas, topos, trechos, ordem
 
@@ -710,7 +714,7 @@ def _linhas_guardadas(chave: Optional[tuple]):
     return [[list(p) for p in ln] for ln in linhas], list(topos), list(trechos), ordem
 
 
-def _linhas_novas(lidos, entries, tabuleiros: tuple = ()):
+def _linhas_novas(lidos, entries, tabuleiros: tuple = (), gancho_do_livro: float = 0.0):
     """As linhas de palavras (gids) montadas pela ordem de leitura, trecho a trecho, com o
     topo e o trecho de cada uma, e a ordem."""
     linhas: List[List[List[int]]] = []
@@ -719,7 +723,7 @@ def _linhas_novas(lidos, entries, tabuleiros: tuple = ()):
     ordem = OrdemDeLeitura.da_pagina(entries, tabuleiros)
     for chave_do_trecho, indices in ordem.trechos(entries):
         trecho = [entries[i] for i in indices]
-        for linha in ordem.linhas_do_trecho(indices, entries):
+        for linha in ordem.linhas_do_trecho(indices, entries, gancho_do_livro):
             palavras = _gids_das_palavras(linha, indices, lidos)
             if palavras:
                 linhas.append(palavras)

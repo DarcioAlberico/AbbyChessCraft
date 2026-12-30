@@ -303,6 +303,10 @@ FineReader) só passam declaradas no YAML com o motivo.
   list[GlifoVirtual(gid, char, depois_de: gid | None, palavra_nova: bool, zona_id)]`;
   `hifen_de_quebra: set[gid]`. Pelos sucessores, "antes de g" vira "antes do primeiro
   sucessor" e "depois de g" vira "depois do último".
+- **A marca automática do espaço** (`Pagina.espacos: set[gid]`, palavra nova antes do gid) não
+  é decisão do usuário: a leitura a mede (`efeitos.espacos_do_italico`) e cada leitura a refaz.
+  O Documento parte nela como na quebra; a junção do usuário vale mais, e juntar as palavras
+  a tira (com desfazer). Vai ao JSON da página só quando há.
 - **O glifo virtual não tem caixa**: não entra em `boxes`, na altura de referência, no
   clique, na ordem de leitura nem na camada do PDF; nunca ensina.
 - **O documento é derivado**: `montar(pagina) -> Documento` é função pura de boxes, zonas,
@@ -594,6 +598,45 @@ lance dá "♘f3"; em modo letras, fica "Cf3".
 **CA-6.8** Apagar uma seleção que cruza um diagrama apaga o texto e mantém o diagrama.
 **CA-6.9** Esc numa sessão restaura a palavra e Ctrl+Y a reaplica; Enter numa palavra sem
 mudança a tira da fila sem trocar a fonte dos glifos.
+**CA-6.10** O espaço que a cauda do itálico esconde (o "y" de "that you" desce para a
+esquerda, por baixo do "t", e o box dele começa antes do espaço) sai do Documento como espaço:
+a leitura mede a lacuna pela tinta na faixa da letra baixa, entre duas letras itálicas da mesma
+palavra sem box no meio, e marca acima de 0,6 larguras do trecho. No vol. 7 do Yusupov
+(263 páginas gravadas), 49 palavras partidas, todas certas ("that you" 20, "which you" 18,
+"read the", "chapter again"), nenhuma errada, 5,5 ms por página. No romano não vale: 222 de
+37 mil lacunas dentro da palavra passam do limiar.
+**CA-6.11** O "of" colado à palavra seguinte no trecho curto ("ofthe", "ofpoints") parte: o
+gancho do "f" (`layout.partir_depois_do_f`), que o trecho de menos de três amostras não mede,
+vem da página inteira, em larguras. A casa de um lance depois do "f", sem minúscula antes
+("15.♖fb1", "fxe5"), não parte. No vol. 7 do Yusupov, 47 palavras mudam, todas para melhor
+("of a" 20, "of the" 12, "Of course", "of ♘g5"); nas 300 primeiras páginas do Aagaard, uma.
+**CA-6.12** O título espaçado de letras grandes ("CHAPTER" no Yusupov, letras de 78 px num trecho
+de texto de 18) sai inteiro: a linha cujas letras têm 3 ou mais larguras da minúscula da página,
+com 3/4 de letras, refaz as palavras pelo limiar dela (`layout.refazer_os_titulos`). No vol. 7,
+30 palavras mudam, todas para melhor ("C HAPTE R" → "CHAPTER" 22, "Exe rci ses" → "Exercises"
+7); nas 300 primeiras páginas do Aagaard, nenhuma.
+**CA-6.13** Na página que não mede o gancho do "f" (nem no trecho nem na página inteira, 117 de
+263 no vol. 7 do Yusupov), vale o do livro: cada página guarda o dela no resumo do `livro.json`
+(`gancho_do_f`, em larguras), e o do livro é a mediana, com ao menos 5 páginas
+(`resumo_do_livro.gancho_do_livro`, posto na página como `Pagina.gancho_do_livro`). A chave a
+mais não muda a versão do `livro.json`: a página conta quando é gravada de novo, ou com o
+`livro.json` refeito. Com o gancho emprestado (da página ou do livro), o "f" sozinho no começo
+da palavra fica ("f-pawn", com o hífen no box do "f"). No vol. 7, 57 palavras mudam, todas
+para melhor ("of a" 12, "of points" 10, "of games" 7); nas 300 primeiras do Aagaard, nenhuma.
+**CA-6.14** Na leitura, o glifo sem leitura sozinho numa palavra de letras ganha a letra pelo
+palpite da rede (as 8 classes que ela mais vê, e as do box cortado em dois pela tinta, para o
+par colado): vale a que faz uma palavra do dicionário que a página já leu inteira, com
+probabilidade de 0,1 ou mais e o dobro da segunda (`letra_pela_palavra.completar_os_nao_lidos`).
+A leitura fica na revisão, com a probabilidade como confiança. Só o dicionário não basta ("□ur"
+de "Your" virava "wur"). Medido relendo 40 páginas do vol. 7 do Yusupov: 25 completadas
+("W□ite" → "White", "Dia□am" → "Diagram", "Position□" → "Positional"), nenhuma errada.
+Vale também a palavra lida inteira em outra página do livro: cada página guarda as palavras de
+letras que leu inteiras no resumo do `livro.json` (`palavras`), e a leitura recebe o vocabulário
+das outras (`ResumoDoLivro.vocabulario_do_livro`) como a régua do negrito. A letra posta no
+meio da palavra é minúscula, salvo na palavra toda em maiúsculas ("BuiLl" não é "Build"). Com
+o vocabulário, as mesmas 40 páginas completam mais 13 ("□ur" → "Your" 4, "Conten□" → "Contents"
+4, "wr□ng" → "wrong", "□ainst" → "against"); erram só "rong" e "theron", na linha já
+embaralhada do fim de capítulo.
 
 ## 7. Localizar e substituir
 

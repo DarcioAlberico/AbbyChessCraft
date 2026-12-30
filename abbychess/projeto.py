@@ -494,6 +494,7 @@ class ProjetoDeLivro:
     def _com_a_forma_do_livro(self, pagina: Optional[Pagina]) -> Optional[Pagina]:
         if pagina is not None:
             pagina.forma_do_livro = self.resumo.forma_do_livro()
+            pagina.gancho_do_livro = self.resumo.gancho_do_livro()
         return pagina
 
     def _carregar_modelo(self, indice: int) -> Optional[Pagina]:
@@ -594,7 +595,8 @@ class ProjetoDeLivro:
             pid = self.ordem.pid_em(indice, criar=True)
             self.ordem.gravar_o_contador(pid)       # antes do arquivo da página
             entrada = self.sequencia.entrada_de(pid)
-            pagina = Pagina(pid=pid, indice=indice, forma_do_livro=self.resumo.forma_do_livro())
+            pagina = Pagina(pid=pid, indice=indice, forma_do_livro=self.resumo.forma_do_livro(),
+                            gancho_do_livro=self.resumo.gancho_do_livro())
             if entrada is not None:
                 pagina.geometria, pagina.tamanho = entrada.geometria, entrada.tamanho
             self.paginas_em_memoria.guardar(pagina)

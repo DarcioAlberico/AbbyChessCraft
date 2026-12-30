@@ -15,17 +15,24 @@ seguras (844 páginas do Aagaard, *A Matter of Endgame Technique*, contra a cama
 - **`l→I`:** a palavra que o dicionário só conhece com o `I` ("lt", "lnternet"), e o `l` sozinho
   antes de uma minúscula, na página em inglês ("l think"; "(l point)" é "1 point").
 
-Ficam para a revisão a palavra com um glifo sem leitura e a que pede letra e algarismo ao mesmo
-tempo ("l0"). O que o usuário confirmou e o texto nativo do PDF não mudam.
+Fica para a revisão a que pede letra e algarismo ao mesmo tempo ("l0"). O que o usuário
+confirmou e o texto nativo do PDF não mudam.
+
+A palavra com **um glifo sem leitura** ganha a letra pelo palpite da rede que a faz conhecida
+(`completar_os_nao_lidos`, só na leitura da página, que tem a imagem e a rede).
 """
 
 from __future__ import annotations
 
+import copy
+import itertools
 import re
 from functools import lru_cache
-from typing import Collection, Dict, Iterator, Optional, Sequence
+from typing import Callable, Collection, Dict, Iterator, List, Optional, Sequence
 
 from abbychess import contexto, idioma, lexicos
+from abbychess import palavras_lidas as pl
+from abbychess import texto as tx
 
 _PARA_LETRA = {("0", "o"), ("1", "l")}
 _PARA_ALGARISMO = {("l", "1"), ("I", "1"), ("|", "1"), ("o", "0"), ("O", "0")}
@@ -53,8 +60,6 @@ _SE_CONTA = re.compile(r"^(?:p|(?:move|minute|hour|game|day|year|tempo|square|fi
 def corrigir_na_leitura(boxes: Sequence, fora: Collection[int] = ()) -> int:
     """Troca no lugar os glifos recém-lidos que a palavra desmente com segurança, menos os de
     `fora` (`id` dos confirmados), os manuais e os nativos. Devolve quantos trocou."""
-    from abbychess import texto as tx
-
     pagina = tx.pagina_avulsa(list(boxes))
     char = tx.chars_dos_gids(pagina, pagina.boxes, [b.entry for b in pagina.boxes])
     sugestoes = contexto.sugestoes(pagina)
@@ -233,3 +238,150 @@ def _e_o_eu(anterior: str, seguinte: str) -> bool:
     coisa que se conta; a anterior não é um lance ("♖f l" é o "♖f1" partido)."""
     return (seguinte[:1].islower() and seguinte != "l" and not _SE_CONTA.match(seguinte)
             and not _tem_lance(anterior))
+
+
+# ----------------------------------------------------------------------
+# O glifo sem leitura
+# ----------------------------------------------------------------------
+#
+# No vol. 7 do Yusupov ficavam 1.755 glifos sem leitura no texto: o "o" itálico de "wr□ng" e
+# "Y□ur" (a rede o vê, abaixo do limiar), o par colado num box só de "Dia□am" ("gr") e
+# "Conten□" ("ts"). A palavra decide: das classes que a rede mais vê no glifo (e nas duas
+# metades dele, cortado pela tinta), vale a que faz uma palavra que o dicionário conhece **e
+# que a página já leu inteira** em outro lugar. Só o dicionário não basta: o inglês dele traz
+# "wur", "theron", "piay", "Diam", e o "□ur" de "Your" (o "Yo" colado) virava "wur" 16 vezes.
+# Vale também a palavra lida inteira em outra página do livro (o vocabulário do livro,
+# `ResumoDoLivro.vocabulario_do_livro`, das `palavras_lidas.da_pagina` de cada página): "wr□ng" e
+# "Conten□" estão em páginas que não têm "wrong" e "Contents" inteiros.
+
+#: Quantas classes da rede se tentam em cada letra do glifo sem leitura.
+PALPITES = 8
+#: A probabilidade mínima do palpite escolhido (o produto, no par colado), que também precisa
+#: ser o dobro da da segunda palavra possível.
+PROBABILIDADE_DO_PALPITE = 0.1
+
+#: O que a rede vê em cada recorte: `[BoxEntry]` → `[{caractere: probabilidade}]`.
+Ver = Callable[[list], List[Dict[str, float]]]
+#: O box cortado pela tinta em duas partes (`edicao.partes_pela_tinta`).
+Cortar = Callable[[object], list]
+
+
+def completar_os_nao_lidos(boxes: list, paralelas: Sequence[list], ver: Ver, cortar: Cortar,
+                           fora: Collection[int] = (),
+                           vocabulario: Collection[str] = frozenset()) -> int:
+    """Dá ao glifo sem leitura, sozinho numa palavra de letras, a letra (ou as duas, no par
+    colado, que vira dois boxes) que faz uma palavra conhecida e já lida na página. Muda
+    `boxes` no lugar, e com ele as listas `paralelas` (uma entrada por box: o negrito e o
+    itálico medidos), que repetem a do box partido. `fora`: os `id` dos que ficam (os mantidos
+    à mão). `vocabulario`: as palavras lidas inteiras nas outras páginas do livro. A leitura
+    vem com a probabilidade da rede como confiança, e fica na revisão. Devolve quantos
+    completou."""
+    achados = _completados(boxes, ver, cortar, fora, vocabulario)
+    for i, partes in sorted(achados.items(), reverse=True):
+        boxes[i:i + 1] = partes
+        for lista in paralelas:
+            lista[i:i + 1] = [lista[i]] * len(partes)
+    return len(achados)
+
+
+def _completados(boxes: list, ver: Ver, cortar: Cortar, fora: Collection[int],
+                 vocabulario: Collection[str]) -> Dict[int, list]:
+    """{índice do glifo sem leitura: as partes lidas que o completam}."""
+    pagina = tx.pagina_avulsa(list(boxes))
+    indice = {b.gid: i for i, b in enumerate(pagina.boxes)}
+    char = {b.gid: b.entry.char for b in pagina.boxes}
+    palavras, lingua = _palavras_e_lingua(pagina, char)
+    if not lingua or not _lexico(lingua).palavras:
+        return {}
+    lidas = pl.contadas(palavras, char)
+
+    def vista(palavra: str) -> bool:
+        return bool(lidas[palavra]) or palavra in vocabulario
+
+    achados = {}
+    for palavra in palavras:
+        vazio = _o_vazio(palavra, char, boxes, indice, fora)
+        partes = None if vazio is None else _o_melhor(
+            palavra, vazio, char, boxes[indice[vazio]], ver, cortar, vista, lingua)
+        if partes:
+            achados[indice[vazio]] = partes
+    return achados
+
+
+def _palavras_e_lingua(pagina, char: Dict[int, str]) -> tuple:
+    """As palavras (gids) da página, com os não lidos, e o idioma provável dela."""
+    linhas = tx.linhas_dos_gids(pagina)
+    lingua = idioma.provavel((" ".join(_texto(p, char) for p in linha) for linha in linhas),
+                             minimo=contexto.MINIMO_DO_ESPANHOL)
+    return [p for linha in linhas for p in linha], lingua
+
+
+
+
+def _o_vazio(palavra: Sequence[int], char: Dict[int, str], boxes: list, indice: Dict[int, int],
+             fora: Collection[int]) -> Optional[int]:
+    """O gid do glifo sem leitura, se ele é o único da palavra de letras (3 ou mais glifos) e
+    pode ser completado."""
+    vazios = [g for g in palavra if not char[g]]
+    if len(vazios) != 1 or len(palavra) < 3 or not _de_letras(palavra, char):
+        return None
+    entry = boxes[indice[vazios[0]]]
+    return None if entry.negativo or id(entry) in fora else vazios[0]
+
+
+def _de_letras(palavra: Sequence[int], char: Dict[int, str]) -> bool:
+    return all(char[g].isalpha() for g in palavra if char[g])
+
+
+def _o_melhor(palavra: Sequence[int], vazio: int, char: Dict[int, str], entry, ver: Ver,
+              cortar: Cortar, vista: Callable[[str], bool], lingua: str) -> Optional[list]:
+    """As partes lidas da melhor palavra (`PROBABILIDADE_DO_PALPITE`), ou None."""
+    k = list(palavra).index(vazio)
+    antes, depois = _texto(palavra[:k], char), _texto(palavra[k + 1:], char)
+    opcoes: Dict[str, tuple] = {}
+    for partes in ([copy.copy(entry)], cortar(entry)):
+        if not 1 <= len(partes) <= 2:
+            continue
+        for combo in itertools.product(*[list(a.items()) for a in ver(partes)]):
+            meio = "".join(c for c, _p in combo)
+            nova = antes + meio + depois
+            prob = _produto(p for _c, p in combo)
+            if prob > opcoes.get(nova, (0.0,))[0] and _vale(antes, meio, depois, vista, lingua):
+                opcoes[nova] = (prob, partes, combo)
+    return _escolhido(sorted(opcoes.values(), key=lambda o: -o[0]))
+
+
+def _na_caixa(antes: str, meio: str, depois: str) -> bool:
+    """A letra posta no meio da palavra é minúscula, salvo na palavra toda em maiúsculas
+    ("BuiLl" não é "Build")."""
+    return not antes or meio.islower() or (antes + depois).isupper()
+
+
+def _produto(valores) -> float:
+    total = 1.0
+    for v in valores:
+        total *= v
+    return total
+
+
+def _vale(antes: str, meio: str, depois: str, vista: Callable[[str], bool], lingua: str) -> bool:
+    """Letras só, na caixa da palavra (`_na_caixa`), a palavra lida inteira em outro lugar (da
+    página ou do livro), e no dicionário."""
+    nova = antes + meio + depois
+    return (meio.isalpha() and _na_caixa(antes, meio, depois) and vista(nova.strip(pl.PONTUACAO))
+            and bool(_conhece(nova, lingua)))
+
+
+def _escolhido(opcoes: list) -> Optional[list]:
+    """As partes da primeira opção, lidas, se ela passa da `PROBABILIDADE_DO_PALPITE` e do
+    dobro da segunda."""
+    if not opcoes:
+        return None
+    prob, partes, combo = opcoes[0]
+    segunda = opcoes[1][0] if len(opcoes) > 1 else 0.0
+    if prob < PROBABILIDADE_DO_PALPITE or prob < 2 * segunda:
+        return None
+    for parte, (c, p) in zip(partes, combo):
+        parte.char, parte.confidence, parte.source = c, float(p), "neural"
+    return list(partes)
+

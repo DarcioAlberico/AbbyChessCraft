@@ -116,6 +116,9 @@ class PaginaLida:
     regua_do_negrito: dict = field(default_factory=dict)
     #: A página é imagem, e não texto (L-9): nada foi segmentado nem lido.
     imagem: bool = False
+    #: Os índices dos boxes antes dos quais começa palavra nova pela tinta
+    #: (`efeitos.espacos_do_italico`): a marca automática do espaço.
+    espacos: list = field(default_factory=list)
 
     def estilos(self) -> dict:
         """`{id(entry): Estilo}` dos boxes com o negrito ou o itálico medido; o eixo sem
@@ -131,9 +134,12 @@ class PaginaLida:
 
 
 def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict] = None,
-               progresso=None, cancelado: Callable[[], bool] = lambda: False) -> PaginaLida:
+               vocabulario: frozenset = frozenset(), progresso=None,
+               cancelado: Callable[[], bool] = lambda: False) -> PaginaLida:
     """Segmenta pelas áreas, põe no lugar os glifos que ficam (§4.6), lê e acha os diagramas.
-    O negrito é decidido com a régua do livro (`projeto.resumo.regua_do_negrito`), quando dada."""
+    O negrito é decidido com a régua do livro (`projeto.resumo.regua_do_negrito`), quando dada;
+    o glifo sem leitura é completado também pelo `vocabulario` do livro
+    (`projeto.resumo.vocabulario_do_livro`)."""
     from abbychess import capitular
     from abbychess import diagramas as dg
     from abbychess import pagina as pg
@@ -141,7 +147,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     from abbychess import efeitos as ef
     from abbychess import procedencia
     from abbychess import tabelas as tb
-    from abbychess import tipo_de_pagina as tp, trama
+    from abbychess import edicao as ed, letra_pela_palavra as lp, tipo_de_pagina as tp, trama
     from abbychess import zonas as zn
 
     if not zonas and not marcados and tp.e_imagem(imagem):
@@ -162,9 +168,28 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                              classificar=leitor.arbitro, boxes=segmentada.boxes)
     efeitos = ef.medir_efeitos(imagem, segmentada.boxes, regua_do_livro)
     ef.reler_pelo_efeito(imagem, segmentada.boxes, leitor, efeitos.negritos, efeitos.italicos)
+    # O glifo sem leitura completado pela palavra ("wr□ng"); o par colado vira dois boxes.
+    lp.completar_os_nao_lidos(segmentada.boxes, (efeitos.negritos, efeitos.italicos),
+                              _ver(imagem, leitor, pg, lp.PALPITES),
+                              lambda entry: ed.partes_pela_tinta(imagem, entry, 2),
+                              _ids(marcados), vocabulario)
     return PaginaLida(segmentada.boxes, [procedencia.amostra_de(b) for b in segmentada.boxes],
                       list(segmentada.tabuleiros), segmentada.escala, lidos, efeitos.negritos,
-                      efeitos.italicos, efeitos.regua)
+                      efeitos.italicos, efeitos.regua,
+                      espacos=ef.espacos_do_italico(imagem, segmentada.boxes, efeitos.italicos))
+
+
+def _ver(imagem, leitor, pg, k: int) -> Callable[[list], list]:
+    """O que a rede vê nos boxes dados (`LeitorDoLivro.alternativas`); `pg` é o
+    `abbychess.pagina`, importado por quem chama."""
+    def ver(partes: list) -> list:
+        return [leitor.alternativas(recorte, k)
+                for recorte, _altura in pg.recortes_para_ler(imagem, partes, range(len(partes)))]
+    return ver
+
+
+def _ids(boxes) -> set:
+    return {id(b) for b in boxes or ()}
 
 
 def reler_boxes(imagem, boxes, leitor, *, so_pendentes: bool, progresso=None, nao_ler=()):
@@ -455,10 +480,12 @@ class _Laco:
     def _operar(self, operacao: str, argumentos):
         leitor = self.leitor
         if operacao == "ler_pagina":
-            # A régua do livro é o quarto argumento (os pedidos de antes dela têm três).
-            imagem, zonas, marcados, *regua = argumentos
+            # A régua do livro é o quarto argumento (os pedidos de antes dela têm três), e o
+            # vocabulário dele, o quinto.
+            imagem, zonas, marcados, *livro = argumentos
             return ler_pagina(imagem, zonas, marcados, leitor,
-                              regua_do_livro=regua[0] if regua else None)
+                              regua_do_livro=livro[0] if livro else None,
+                              vocabulario=livro[1] if len(livro) > 1 else frozenset())
         if operacao == "reler_boxes":
             imagem, boxes, so_pendentes, nao_ler = argumentos
             return reler_boxes(imagem, boxes, leitor, so_pendentes=so_pendentes, nao_ler=nao_ler)

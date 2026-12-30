@@ -35,8 +35,9 @@ def inteiro(valor) -> Optional[int]:
 
 def pagina_para_json(pagina: Pagina, pagina_da_fonte: Optional[int] = None) -> dict:
     """O JSON da página. O `indice` gravado é o da página no PDF (`pagina_da_fonte`,
-    §12.4), e não a posição no livro, que muda ao reordenar; sem ele, o da página."""
-    return {
+    §12.4), e não a posição no livro, que muda ao reordenar; sem ele, o da página. A marca
+    automática do espaço só entra quando há (a página sem ela fica como antes)."""
+    bruto = {
         "versao": VERSAO_DA_PAGINA, "pid": pagina.pid,
         "indice": pagina.indice if pagina_da_fonte is None else pagina_da_fonte,
         "geometria": _geometria_para_json(pagina.geometria),
@@ -52,6 +53,16 @@ def pagina_para_json(pagina: Pagina, pagina_da_fonte: Optional[int] = None) -> d
         "decisoes": pagina.decisoes.para_json(),
         "regua_do_negrito": pagina.regua_do_negrito,
     }
+    espacos = _espacos_para_json(pagina)
+    if espacos:
+        bruto["espacos"] = espacos
+    return bruto
+
+
+def _espacos_para_json(pagina: Pagina) -> list:
+    """A marca automática do espaço dos glifos que a página guarda (na página ou fora dela)."""
+    guardados = {b.gid for b in pagina.boxes} | {b.gid for _lugar, b in pagina.fora}
+    return sorted(g for g in pagina.espacos if g in guardados)
 
 
 def pagina_de_json(bruto: dict) -> Pagina:
@@ -70,7 +81,12 @@ def pagina_de_json(bruto: dict) -> Pagina:
                   tamanho=_tamanho_de(bruto.get("tamanho")),
                   fora=tuple((int(lugar), Box.de_json(b)) for lugar, b in bruto.get("fora", [])),
                   areas_fora=_areas_fora_de_json(bruto.get("areas_fora", [])),
-                  regua_do_negrito=dict(bruto.get("regua_do_negrito") or {}))
+                  regua_do_negrito=dict(bruto.get("regua_do_negrito") or {}),
+                  espacos=_espacos_de_json(bruto.get("espacos")))
+
+
+def _espacos_de_json(bruto) -> frozenset:
+    return frozenset(int(g) for g in bruto or ())
 
 
 def _conferir_a_versao(versao) -> None:

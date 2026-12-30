@@ -37,7 +37,7 @@ LIMITE_DE_MEMORIA = 50 * 2**20
 #: Quantos vizinhos de antes guardar para recolocar um glifo que volta.
 VIZINHOS = 3
 #: Os campos da página que uma transação pode mudar, além dos glifos.
-CAMPOS = ("decisoes", "zonas", "tabuleiros", "diagramas", "estado")
+CAMPOS = ("decisoes", "zonas", "tabuleiros", "diagramas", "estado", "espacos")
 #: Estimativa do custo de um glifo guardado (o `Box` e o `BoxEntry`, em bytes).
 BYTES_POR_GLIFO = 600
 #: E de uma área ou um diagrama guardado (um diagrama lido tem 64 casas).
@@ -227,7 +227,7 @@ def _vizinhos(ordem: Sequence[int], quais: set) -> Dict[int, Tuple[int, ...]]:
 
 
 def _vazio(campo: str):
-    return {"decisoes": Decisoes(), "estado": NAO_RECONHECIDA}.get(campo, ())
+    return {"decisoes": Decisoes(), "estado": NAO_RECONHECIDA, "espacos": frozenset()}.get(campo, ())
 
 
 def _congelar(valor):

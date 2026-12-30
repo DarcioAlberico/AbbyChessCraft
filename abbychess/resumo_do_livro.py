@@ -21,6 +21,7 @@ from core.box_model import BoxEntry
 
 from abbychess import contexto
 from abbychess import gravacao as gv
+from abbychess import layout
 from abbychess import texto as tx
 from abbychess.modelo import FIGURINAS, LIDAS, NAO_RECONHECIDA, Pagina, PaginaDeOutraVersao
 from abbychess.pagina_em_json import pagina_de_json
@@ -36,7 +37,7 @@ log = logging.getLogger(__name__)
 #: estados de §4.4; 4: chaveado por `pid` (passo L), com o índice da página no PDF em cada
 #: resumo (os caches anteriores são refeitos). Uma chave a mais não muda a versão (M2): a
 #: página sem ela conta como desconhecida até ser gravada de novo (as amostras da forma,
-#: `forma_do_l_e_1`, desde 09/12/2026).
+#: `forma_do_l_e_1`, desde 09/12/2026; o gancho do "f", `gancho_do_f`, desde 30/12/2026).
 VERSAO_DO_LIVRO = 4
 
 
@@ -46,6 +47,8 @@ class ResumoDoLivro:
         #: O `livro.json` lido (ou refeito), trocado inteiro a cada gravação; None: a próxima
         #: leitura é a do disco (`carregar`).
         self._livro: Optional[dict] = None
+        #: (o `livro.json` lido, o gancho do livro dele): a conta de `gancho_do_livro`.
+        self._gancho: Tuple[Optional[dict], float] = (None, 0.0)
         #: (o `livro.json` lido, a forma do livro dele): a conta de `forma_do_livro`.
         self._forma: tuple = (None, None)
 
@@ -98,19 +101,36 @@ class ResumoDoLivro:
         return rn.juntar(r.get("regua_do_negrito") for pid, r in por_pid.items()
                          if pid != sem_o_pid and sequencia.posicao_de(pid) is not None)
 
-    def forma_do_livro(self) -> Optional[tuple]:
-        """A forma do l e do 1 do livro (`forma_do_livro`), das amostras das páginas
-        gravadas que estão na sequência; refeita só quando o `livro.json` lido muda."""
-        livro = self._livro                     # trocado inteiro a cada gravação
+    def _lido(self) -> dict:
+        """O `livro.json` da memória (trocado inteiro a cada gravação), ou o lido sob a trava."""
+        livro = self._livro
         if livro is None:
             with self._p._trava_do_livro:
                 livro = self.carregar()
+        return livro
+
+    def forma_do_livro(self) -> Optional[tuple]:
+        """A forma do l e do 1 do livro (`forma_do_livro`), das amostras das páginas
+        gravadas que estão na sequência; refeita só quando o `livro.json` lido muda."""
+        livro = self._lido()
         if self._forma[0] is not livro:
             sequencia = self._p.sequencia
             amostras = (r.get("forma_do_l_e_1") for pid, r in livro["paginas"].items()
                         if sequencia.posicao_de(int(pid)) is not None)
             self._forma = (livro, forma_do_livro(amostras))
         return self._forma[1]
+
+    def gancho_do_livro(self) -> float:
+        """O gancho do "f" do livro, em larguras: a mediana do das páginas gravadas que o medem
+        (`gancho_do_f`), com ao menos `PAGINAS_DO_GANCHO`; 0 sem elas. Refeito só quando o
+        `livro.json` lido muda."""
+        livro = self._lido()
+        if self._gancho[0] is not livro:
+            sequencia = self._p.sequencia
+            self._gancho = (livro, gancho_do_livro(
+                r.get("gancho_do_f") for pid, r in livro["paginas"].items()
+                if sequencia.posicao_de(int(pid)) is not None))
+        return self._gancho[1]
 
     def reaplicar_limiar(self) -> None:
         """Os `pendentes` de `livro.json` com o limiar de revisão de agora, pelo histograma
@@ -224,8 +244,6 @@ class ResumoDoLivro:
         conferidos = sum(1 for d in pagina.diagramas if d.conferido or d.erro)
         # A régua do negrito dela, para a do livro (`regua_do_negrito`), quando foi medida.
         regua = {"regua_do_negrito": pagina.regua_do_negrito} if pagina.regua_do_negrito else {}
-        # Os rótulos do contexto para a forma do l e do 1 do livro (`forma_do_livro`).
-        forma = self._da_forma_guardada(pagina) if leve else self._da_forma(pagina)
         return {"pid": pagina.pid, "pagina_da_fonte": self._p.ordem.pagina_da_fonte(pagina),
                 "estado": pagina.estado,
                 **resumo_das_confiancas(pagina.entries(), self._p.dados.limiares,
@@ -235,7 +253,15 @@ class ResumoDoLivro:
                 # Alguma figurina lida (o modo "livro" das peças, §6.4, sem abrir as páginas).
                 "figurinas": any(b.entry.char in FIGURINAS for b in pagina.boxes),
                 **(self._dos_lances_guardados(pagina) if leve else self._dos_lances(pagina)),
-                **_da_imagem(pagina), **regua, **forma}
+                **_da_imagem(pagina), **regua, **self._das_amostras(pagina, leve)}
+
+    def _das_amostras(self, pagina: Pagina, leve: bool) -> dict:
+        """Os rótulos do contexto para a forma do l e do 1 do livro (`forma_do_livro`) e o
+        gancho do "f" dela para o do livro (`gancho_do_livro`), quando ela os mede; `leve`, os
+        da última gravação."""
+        if leve:
+            return {**self._da_forma_guardada(pagina), **self._do_gancho_guardado(pagina)}
+        return {**self._da_forma(pagina), **_do_gancho(pagina)}
 
     @staticmethod
     def _da_forma(pagina: Pagina) -> dict:
@@ -248,6 +274,11 @@ class ResumoDoLivro:
         guardado = ((self._livro or {}).get("paginas") or {}).get(str(pagina.pid)) or {}
         return {"forma_do_l_e_1": guardado["forma_do_l_e_1"]} if "forma_do_l_e_1" in guardado \
             else {}
+
+    def _do_gancho_guardado(self, pagina: Pagina) -> dict:
+        """O gancho da última gravação, como `_da_forma_guardada`."""
+        guardado = ((self._livro or {}).get("paginas") or {}).get(str(pagina.pid)) or {}
+        return {"gancho_do_f": guardado["gancho_do_f"]} if "gancho_do_f" in guardado else {}
 
     def _dos_lances_guardados(self, pagina: Pagina) -> dict:
         """As contagens da última gravação; sem nenhuma, a chave falta, e a página conta como
@@ -392,3 +423,37 @@ def _medidas_do_histograma(contagem: Dict[str, int]) -> List[Tuple[int, int]]:
         h, w = (int(x) for x in chave.split("x"))
         saida += [(h, w)] * int(n)
     return saida
+
+
+# ----------------------------------------------------------------------
+# O gancho do "f" do livro
+# ----------------------------------------------------------------------
+#
+# O gancho do "f" (`layout.partir_depois_do_f`) precisa de três "f" dentro de palavra no
+# trecho, ou na página; no vol. 7 do Yusupov, 117 de 263 páginas não os têm, e "ofpoints",
+# "ofgames" e "ofthe" ficavam colados nelas. Cada página guarda o dela no resumo, em larguras
+# (`gancho_do_f`), e o do livro é a mediana (no vol. 7, p10 0,28, mediana 0,32, p90 0,39).
+
+#: As páginas que precisam medir o gancho para o do livro valer.
+PAGINAS_DO_GANCHO = 5
+
+
+def _do_gancho(pagina: Pagina) -> dict:
+    """O gancho do "f" da página, em larguras, nas palavras do Documento (vazio se ela não o
+    mede)."""
+    if not pagina.boxes:
+        return {}
+    entry = {b.gid: b.entry for b in pagina.boxes}
+    palavras = [[entry[g] for g in p if g in entry]
+                for linha in tx.linhas_dos_gids(pagina) for p in linha]
+    gancho = layout.gancho_das_palavras(palavras, pagina.entries())
+    return {"gancho_do_f": round(gancho, 4)} if gancho > 0 else {}
+
+
+def gancho_do_livro(ganchos: Iterable[Optional[float]]) -> float:
+    """A mediana dos ganchos das páginas que o medem; 0 com menos de `PAGINAS_DO_GANCHO`."""
+    medidos = sorted(g for g in ganchos if g)
+    if len(medidos) < PAGINAS_DO_GANCHO:
+        return 0.0
+    meio = len(medidos) // 2
+    return medidos[meio] if len(medidos) % 2 else (medidos[meio - 1] + medidos[meio]) / 2

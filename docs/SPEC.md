@@ -615,6 +615,14 @@ de texto de 18) sai inteiro: a linha cujas letras têm 3 ou mais larguras da min
 com 3/4 de letras, refaz as palavras pelo limiar dela (`layout.refazer_os_titulos`). No vol. 7,
 30 palavras mudam, todas para melhor ("C HAPTE R" → "CHAPTER" 22, "Exe rci ses" → "Exercises"
 7); nas 300 primeiras páginas do Aagaard, nenhuma.
+**CA-6.13** Na página que não mede o gancho do "f" (nem no trecho nem na página inteira, 117 de
+263 no vol. 7 do Yusupov), vale o do livro: cada página guarda o dela no resumo do `livro.json`
+(`gancho_do_f`, em larguras), e o do livro é a mediana, com ao menos 5 páginas
+(`resumo_do_livro.gancho_do_livro`, posto na página como `Pagina.gancho_do_livro`). A chave a
+mais não muda a versão do `livro.json`: a página conta quando é gravada de novo, ou com o
+`livro.json` refeito. Com o gancho emprestado (da página ou do livro), o "f" sozinho no começo
+da palavra fica ("f-pawn", com o hífen no box do "f"). No vol. 7, 57 palavras mudam, todas
+para melhor ("of a" 12, "of points" 10, "of games" 7); nas 300 primeiras do Aagaard, nenhuma.
 
 ## 7. Localizar e substituir
 

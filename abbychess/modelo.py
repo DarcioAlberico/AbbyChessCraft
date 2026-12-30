@@ -412,6 +412,10 @@ class Pagina:
     #: página que entrega (`ProjetoDeLivro.carregar_modelo`): o juízo a usa onde a página não
     #: mede sozinha. Não vai ao arquivo da página: vem do resumo do livro.
     forma_do_livro: Optional[tuple] = field(default=None, compare=False)
+    #: O gancho do "f" do livro, em larguras (`resumo_do_livro.gancho_do_livro`), que o projeto
+    #: põe na página como a forma: o Documento o usa onde nem a página o mede. Não vai ao
+    #: arquivo da página.
+    gancho_do_livro: float = field(default=0.0, compare=False)
 
     def alocar(self) -> int:
         """Um gid novo desta página (nunca um já usado)."""
@@ -448,7 +452,8 @@ class Pagina:
                       proximo_n=self.proximo_n, geometria=self.geometria,
                       tamanho=self.tamanho, fora=tuple(self.fora),
                       areas_fora=tuple(self.areas_fora), regua_do_negrito=self.regua_do_negrito,
-                      espacos=self.espacos, forma_do_livro=self.forma_do_livro)
+                      espacos=self.espacos, forma_do_livro=self.forma_do_livro,
+                      gancho_do_livro=self.gancho_do_livro)
 
     def aplicar(self, diferenca: Diferenca, nova_ordem: Sequence[Box]) -> Diferenca:
         """Põe na página a lista de boxes depois da edição e leva as decisões aos sucessores.

@@ -140,7 +140,8 @@ class OrdemDeLeitura:
             return self.deteccao
         return _deteccao_do_trecho([boxes[i] for i in indices], boxes)
 
-    def linhas_do_trecho(self, indices: Sequence[int], boxes: Sequence[BoxEntry]) -> list:
+    def linhas_do_trecho(self, indices: Sequence[int], boxes: Sequence[BoxEntry],
+                         gancho_do_livro: float = 0.0) -> list:
         """As linhas de palavras do trecho (`palavras_da_pagina` do core, com os índices dos
         símbolos relativos ao trecho), com a capitular na primeira linha dela, partidas depois do gancho do "f" (`partir_depois_do_f`)
         e nos vãos largos demais (`partir_nos_vaos`)."""
@@ -160,7 +161,9 @@ class OrdemDeLeitura:
         linhas = refazer_os_titulos(linhas, trecho, boxes, Palavra, LIMIAR_ESPACO)
 
         def gancho_da_pagina() -> float:
-            return gancho_relativo(palavras_da_pagina(list(boxes), self.deteccao), boxes)
+            """O da página; sem amostras nela, o do livro (`Pagina.gancho_do_livro`)."""
+            return (gancho_relativo(palavras_da_pagina(list(boxes), self.deteccao), boxes)
+                    or gancho_do_livro)
 
         return partir_nos_vaos(partir_depois_do_f(linhas, trecho, gancho_da_pagina), trecho)
 
@@ -563,16 +566,30 @@ def partir_depois_do_f(linhas: list, trecho: Sequence[BoxEntry],
 
     largura = largura_mediana(trecho)
     gancho = _gancho_do_f(linhas, trecho)
-    if gancho <= 0 and _ha_lacuna_depois_do_f(linhas, trecho):
+    emprestado = gancho <= 0
+    if emprestado and _ha_lacuna_depois_do_f(linhas, trecho):
         gancho = gancho_da_pagina() * largura
     if gancho <= 0:
         return linhas
-    return _partidas_depois_do_f(linhas, trecho, LIMIAR_ESPACO * largura - gancho)
+    return _partidas_depois_do_f(linhas, trecho, LIMIAR_ESPACO * largura - gancho, emprestado)
 
 
 def gancho_relativo(linhas: list, boxes: Sequence[BoxEntry]) -> float:
     """O gancho do "f" (`_gancho_do_f`) nas linhas, em larguras medianas dos `boxes`."""
     return _gancho_do_f(linhas, boxes) / largura_mediana(boxes)
+
+
+def gancho_das_palavras(palavras: Sequence[Sequence[BoxEntry]], boxes: Sequence[BoxEntry]
+                        ) -> float:
+    """O gancho do "f" relativo (`gancho_relativo`) medido em palavras já montadas, listas de
+    boxes (as do Documento): o que cada página guarda no resumo do livro, de onde sai o
+    gancho do livro (`ResumoDoLivro.gancho_do_livro`)."""
+    comuns: List[int] = []
+    do_f: List[int] = []
+    for palavra in palavras:
+        for a, b in zip(palavra, palavra[1:]):
+            (do_f if _depois_do_f(a, b) else comuns).append(b.x1 - a.x2)
+    return _gancho_das_lacunas(comuns, do_f) / largura_mediana(boxes)
 
 
 def _ha_lacuna_depois_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> bool:
@@ -601,7 +618,12 @@ def _gancho_do_f(linhas: list, trecho: Sequence[BoxEntry]) -> float:
     """O gancho do "f" no trecho: a lacuna comum dentro da palavra menos a mediana das
     lacunas depois do "f" que não passam dela; 0 sem lacuna comum ou com menos de
     `AMOSTRAS_DO_GANCHO` amostras."""
-    comuns, do_f = _lacunas_dentro_da_palavra(linhas, trecho)
+    return _gancho_das_lacunas(*_lacunas_dentro_da_palavra(linhas, trecho))
+
+
+def _gancho_das_lacunas(comuns: List[int], do_f: List[int]) -> float:
+    """A lacuna comum dentro da palavra menos a mediana das depois do "f" que não passam dela;
+    0 sem lacuna comum ou com menos de `AMOSTRAS_DO_GANCHO` amostras."""
     if not comuns:
         return 0
     comum = statistics.median(comuns)
@@ -636,9 +658,12 @@ def _parte_depois_do_f(trecho: Sequence[BoxEntry], a, b, limiar: float) -> bool:
             and _nada_no_meio(trecho, a, b))
 
 
-def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: float) -> list:
+def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: float,
+                          emprestado: bool = False) -> list:
     """Cada palavra partida entre o "f" e a letra seguinte com a lacuna acima do `limiar` e
-    nenhum box entre os dois."""
+    nenhum box entre os dois. Com o gancho `emprestado` (da página ou do livro), o "f"
+    sozinho no começo da palavra fica: é a coluna, e o hífen pode estar no box dele ("f-pawn"
+    do Aagaard, p. 102, lacuna 3 como a do "f file" do Yusupov, que o gancho do trecho parte)."""
     from core.notacao import Palavra
 
     saida = []
@@ -647,7 +672,8 @@ def _partidas_depois_do_f(linhas: list, trecho: Sequence[BoxEntry], limiar: floa
         for palavra in linha:
             atual = []
             for k, s in enumerate(palavra.simbolos):
-                if (atual and not _e_lance(atual, palavra.simbolos[k:k + 2])
+                if (atual and not (emprestado and k == 1)
+                        and not _e_lance(atual, palavra.simbolos[k:k + 2])
                         and _parte_depois_do_f(trecho, atual[-1], s, limiar)):
                     palavras.append(Palavra(atual))
                     atual = []

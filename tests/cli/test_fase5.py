@@ -151,7 +151,7 @@ def test_ocr_lote_falso_e_falha_parcial(projeto_sintetico, monkeypatch):
 
     pasta, _ = projeto_sintetico
     chamadas = []
-    def trabalho(caminho, pid, timeout):
+    def trabalho(caminho, pid, timeout, servidor=None):
         chamadas.append(pid)
         if len(chamadas) == 2:
             raise RuntimeError("servidor sintético indisponível")

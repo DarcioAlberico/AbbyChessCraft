@@ -95,7 +95,7 @@ def test_ocr_sem_pesos_interrompe_o_lote_com_resultado_parcial(projeto_sintetico
     from abbychess.cli import comandos
     from abbychess.operacoes import ocr
 
-    def sem_pesos(caminho, pid, timeout):
+    def sem_pesos(caminho, pid, timeout, servidor=None):
         raise RuntimeError("RuntimeError: Nenhum modelo ou padrão OCR está disponível")
 
     pasta, _ = projeto_sintetico

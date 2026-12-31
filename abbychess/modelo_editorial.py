@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import pickle
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -242,21 +243,42 @@ class DocumentoEditorial:
     def ids_sem_origem(self) -> tuple[str, ...]:
         return tuple(e.id for e in self.elements if e.tipo != "page_break" and not tem_origem(e))
 
-class HistoricoEditorial:
-    """Desfazer/refazer por snapshots do documento, sem depender do Qt ou do OCR.
+@dataclass(frozen=True)
+class _Foto:
+    """O documento num passo do histórico. O que não mudou de um passo para o outro é o mesmo
+    objeto nos dois, e por isso nada aqui dentro pode ser alterado."""
+    elementos: tuple[dict[str, Any], ...]
+    #: `source_revision`, `styles` e `paginas_de_origem`, nesta ordem.
+    tabelas: tuple[dict, dict, dict]
+    linhas: str
+    folha: LayoutEditorial
 
-    Cada snapshot pode levar um ``contexto`` (o editor guarda a página e o cursor), que
-    ``desfazer`` e ``refazer`` deixam em ``self.contexto``."""
+
+def _copiar(valor: Any) -> Any:
+    """Cópia funda pelo pickle, umas dez vezes mais rápida que o `deepcopy` nestes dados."""
+    return pickle.loads(pickle.dumps(valor, pickle.HIGHEST_PROTOCOL))
+
+
+class HistoricoEditorial:
+    """Desfazer/refazer por fotos do documento, sem depender do Qt ou do OCR.
+
+    Cada foto copia só os elementos que mudaram desde a anterior e reaproveita os outros: num
+    livro de 900 páginas, copiar tudo parava a tela 1 s a cada rajada de digitação e guardava
+    18 MB por passo. Cada uma pode levar um ``contexto`` (o editor guarda a página e o cursor),
+    que ``desfazer`` e ``refazer`` deixam em ``self.contexto``."""
     def __init__(self, documento: DocumentoEditorial):
         self.documento = documento
-        self._antes: list[dict[str, Any]] = []
-        self._depois: list[dict[str, Any]] = []
+        self._antes: list[_Foto] = []
+        self._depois: list[_Foto] = []
         self._contextos_antes: list[Any] = []
         self._contextos_depois: list[Any] = []
+        #: A última foto, de onde a seguinte reaproveita, e os elementos dela pelo id.
+        self._ultima: _Foto | None = None
+        self._ultimos: dict[str, dict[str, Any]] = {}
         self.contexto: Any = None
 
     def executar(self, operacao, *args, **kwargs):
-        antes = deepcopy(self.documento.to_dict())
+        antes = self._fotografar()
         resultado = operacao(self.documento, *args, **kwargs)
         self._empilhar(antes, None)
         return resultado
@@ -264,9 +286,55 @@ class HistoricoEditorial:
     def marcar(self, contexto: Any = None) -> None:
         """Guarda o estado de agora como um passo a desfazer: o editor chama antes de mudar o
         documento por fora de ``executar`` (uma rajada de digitação, uma formatação)."""
-        self._empilhar(deepcopy(self.documento.to_dict()), contexto)
+        self._empilhar(self._fotografar(), contexto)
 
-    def _empilhar(self, antes: dict[str, Any], contexto: Any) -> None:
+    def _fotografar(self) -> _Foto:
+        doc, ultimos = self.documento, self._ultimos
+        elementos = [e.to_dict() for e in doc.elements]
+        mudaram = []
+        for i, elemento in enumerate(elementos):
+            anterior = ultimos.get(elemento["id"])
+            if anterior == elemento:
+                elementos[i] = anterior
+            else:
+                mudaram.append(i)
+        for i, copia in zip(mudaram, _copiar([elementos[i] for i in mudaram])):
+            elementos[i] = copia
+        tabelas = (doc.source_revision, doc.styles, doc.paginas_de_origem)
+        velhas = self._ultima.tabelas if self._ultima else (None, None, None)
+        foto = _Foto(tuple(elementos),
+                     tuple(v if v == t else _copiar(t) for v, t in zip(velhas, tabelas)),
+                     doc.linhas, doc.folha)
+        self._lembrar(foto)
+        return foto
+
+    def dados(self) -> dict[str, Any]:
+        """O ``to_dict`` do documento de agora, que não muda com o que se editar depois: outra
+        thread pode lê-lo. É a foto dos passos: não o altere por dentro."""
+        foto = self._fotografar()
+        revisoes, estilos, paginas = foto.tabelas
+        capa = DocumentoEditorial(self.documento.project_id, revisoes, estilos, linhas=foto.linhas,
+                                  folha=foto.folha, paginas_de_origem=paginas)
+        return {**capa.to_dict(), "elements": list(foto.elementos)}
+
+    def _lembrar(self, foto: _Foto) -> None:
+        self._ultima = foto
+        self._ultimos = {e["id"]: e for e in foto.elementos}
+
+    def _voltar_a(self, foto: _Foto) -> None:
+        """O documento como na `foto`. Vem logo depois de ``_fotografar``: o elemento cuja foto
+        de agora é a mesma já está como deve, e fica."""
+        doc, agora = self.documento, self._ultimos
+        vivos = {e.id: e for e in doc.elements}
+        outros = [e for e in foto.elementos if agora.get(e["id"]) is not e]
+        refeitos = {e["id"]: ElementoEditorial.from_dict(e) for e in _copiar(outros)}
+        doc.elements = [refeitos.get(e["id"]) or vivos[e["id"]] for e in foto.elementos]
+        doc.source_revision, doc.styles, doc.paginas_de_origem = _copiar(foto.tabelas)
+        doc.linhas, doc.folha = foto.linhas, foto.folha
+        doc.modified_at = _agora()
+        self._lembrar(foto)
+
+    def _empilhar(self, antes: _Foto, contexto: Any) -> None:
         self._antes.append(antes)
         self._contextos_antes.append(contexto)
         self._depois.clear()
@@ -276,21 +344,19 @@ class HistoricoEditorial:
     def desfazer(self, contexto_atual: Any = None) -> bool:
         if not self._antes:
             return False
-        self._depois.append(deepcopy(self.documento.to_dict()))
+        self._depois.append(self._fotografar())
         self.contexto = self._contextos_antes.pop()
         self._contextos_depois.append(contexto_atual if contexto_atual is not None else self.contexto)
-        _restaurar(self.documento, self._antes.pop())
-        self.documento.modified_at = _agora()
+        self._voltar_a(self._antes.pop())
         return True
 
     def refazer(self, contexto_atual: Any = None) -> bool:
         if not self._depois:
             return False
-        self._antes.append(deepcopy(self.documento.to_dict()))
+        self._antes.append(self._fotografar())
         self.contexto = self._contextos_depois.pop()
         self._contextos_antes.append(contexto_atual if contexto_atual is not None else self.contexto)
-        _restaurar(self.documento, self._depois.pop())
-        self.documento.modified_at = _agora()
+        self._voltar_a(self._depois.pop())
         return True
 
     def descartar_ultimo(self) -> None:
@@ -415,17 +481,6 @@ def inserir_quebra_de_pagina(documento: DocumentoEditorial, indice: int | None =
     documento.inserir(elemento, indice)
     return elemento.id
 
-def _restaurar(documento: DocumentoEditorial, estado: Mapping[str, Any]) -> None:
-    restaurado = DocumentoEditorial.from_dict(estado)
-    documento.project_id = restaurado.project_id
-    documento.source_revision = restaurado.source_revision
-    documento.styles = restaurado.styles
-    documento.linhas = restaurado.linhas
-    documento.folha = restaurado.folha
-    documento.elements = restaurado.elements
-    documento.schema_version = restaurado.schema_version
-    documento.modified_at = restaurado.modified_at
-
 def novo_documento(project_id: str, source_revision: Mapping[int, str] | None = None,
                    linhas: str = LINHAS_IMPRESSAS) -> DocumentoEditorial:
     estilos = estilos_iniciais()
@@ -486,18 +541,23 @@ def normalizar_estilos(documento: DocumentoEditorial) -> bool:
 def salvar(documento: DocumentoEditorial, caminho: str | Path, *, backup: bool = True) -> Path:
     """Valida e grava atomicamente pelo `gravacao` (recusa em projeto só para leitura e tenta de
     novo com o arquivo preso); o backup ``.bak`` é a versão anterior."""
+    texto = texto_a_gravar(documento)
+    destino = Path(caminho)
+    if backup and destino.exists():
+        gv.gravar_bytes(destino.with_suffix(destino.suffix + ".bak"), destino.read_bytes())
+    gv.gravar_texto(destino, texto)
+    (destino.parent / "recursos").mkdir(exist_ok=True)
+    return destino
+
+def texto_a_gravar(documento: DocumentoEditorial) -> str:
+    """O JSON do documento, com a data de agora; `ValueError` se ele não é válido."""
     documento.modified_at = _agora()
     problemas = validar_documento(documento)
     if problemas:
         raise ValueError("documento editorial inválido: " + "; ".join(problemas))
     dados = documento.to_dict()
     DocumentoEditorial.from_dict(dados)
-    destino = Path(caminho)
-    if backup and destino.exists():
-        gv.gravar_bytes(destino.with_suffix(destino.suffix + ".bak"), destino.read_bytes())
-    gv.gravar_texto(destino, json.dumps(dados, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
-    (destino.parent / "recursos").mkdir(exist_ok=True)
-    return destino
+    return json.dumps(dados, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 def abrir(caminho: str | Path) -> DocumentoEditorial:
     try:

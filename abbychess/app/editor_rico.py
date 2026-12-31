@@ -368,4 +368,4 @@ def props_do_bloco(bloco, asp: Aspecto, escala: float) -> Dict[str, Any]:
 
 
 def contar_palavras(texto: str) -> int:
-    return len(re.findall(r"\S+", texto))
+    return len(texto.split())

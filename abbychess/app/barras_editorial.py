@@ -163,6 +163,7 @@ class Acoes:
           dica="O mesmo em todas as páginas, num passo só do desfazer, com o corpo justificado")
         a("titulo1", "Título 1", lambda: w.aplicar_estilo("Título 1"), "Ctrl+Alt+1")
         a("titulo2", "Título 2", lambda: w.aplicar_estilo("Título 2"), "Ctrl+Alt+2")
+        a("titulo3", "Título 3", lambda: w.aplicar_estilo("Título 3"), "Ctrl+Alt+3")
         a("corpo", "Corpo", lambda: w.aplicar_estilo("Corpo"), "Ctrl+Alt+0")
 
     def _inserir_e_exibir(self):
@@ -547,7 +548,7 @@ def _menu_formatar(janela, area) -> QMenu:
     for nome in area.documento.styles:
         estilos.addAction(nome, lambda n=nome: area.aplicar_estilo(n))
     estilos.addSeparator()
-    for nome in ("titulo1", "titulo2", "corpo"):
+    for nome in ("titulo1", "titulo2", "titulo3", "corpo"):
         estilos.addAction(acoes[nome])
     caixa = menu_de_acoes(janela, acoes, ["maiusculas", "minusculas", "iniciais", "frase"], "Maiúsculas e minúsculas")
     return menu_de_acoes(janela, acoes, [

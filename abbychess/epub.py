@@ -6,7 +6,7 @@ exportação) e escreve um EPUB 3 que a auditoria do EPUB do Aagaard pediu (road
 - **Capítulos, não páginas.** Um XHTML por título de capítulo (`<h1>`), partido também
   quando passa de `LIMITE_DO_CAPITULO` caracteres; a página impressa fica como âncora
   (`epub:type="pagebreak"`), não como arquivo.
-- **Navegação.** O sumário (`toc`) pelos títulos reais, em níveis (`<h1>` e `<h2>`); a
+- **Navegação.** O sumário (`toc`) pelos títulos reais, em níveis (`<h1>` a `<h3>`); a
   lista das páginas (`page-list`); os marcos (`landmarks`: capa, sumário, começo do texto).
   Sem título nenhum, o sumário lista os capítulos pelas páginas que cobrem.
 - **Mensagens no idioma do livro** (`MENSAGENS`): "Contents" num livro inglês, não
@@ -123,6 +123,7 @@ CSS = """\
 body { margin: 0 1em; line-height: 1.45; }
 h1 { font-size: 1.5em; margin: 1.6em 0 0.8em; break-after: avoid; }
 h2 { font-size: 1.2em; margin: 1.2em 0 0.6em; break-after: avoid; }
+h3 { font-size: 1.05em; margin: 1em 0 0.5em; break-after: avoid; }
 p { margin: 0 0 0.6em; text-align: justify; hyphens: auto; }
 figure.diagrama { margin: 1em auto; text-align: center; break-inside: avoid; }
 figure.diagrama img { width: 16em; max-width: 100%; height: auto; }
@@ -478,7 +479,7 @@ class _EscritaDosCapitulos:
 
     def titulo(self, bloco: Paragrafo, corpo: str) -> None:
         self.numero_do_titulo += 1
-        nivel = 1 if bloco.nivel == 1 else 2
+        nivel = fe.nivel_do_titulo(bloco.nivel)
         alvo = f"t{self.numero_do_titulo}"
         self.atual.partes.append(f'<h{nivel} id="{alvo}">{corpo}</h{nivel}>')
         self.atual.titulos.append((nivel, alvo, aspas_curvas(bloco.texto.strip())))
@@ -542,28 +543,22 @@ def _marcos(capitulos: Sequence[_Capitulo], msg: Dict[str, str], tem_capa: bool)
 
 
 def lista_do_sumario(titulos: Sequence[Tuple[str, int, str, str]]) -> str:
-    """Os itens do `<ol>` do sumário: cada `<h1>` com um `<ol>` dos `<h2>` que o seguem; um
-    `<h2>` antes de qualquer `<h1>` fica no primeiro nível. `titulos` é (arquivo, nível,
-    âncora, texto)."""
+    """Os itens do `<ol>` do sumário: cada título com um `<ol>` dos de nível mais fundo que o
+    seguem (o `<h2>` dentro do `<h1>`, o `<h3>` dentro do `<h2>`); o que não tem título acima
+    dele fica no primeiro nível. `titulos` é (arquivo, nível, âncora, texto)."""
     partes: List[str] = []
-    filhos: List[str] = []
-    aberto = False
-
-    def fechar() -> None:
-        if aberto:
-            partes.append((f"<ol>{''.join(filhos)}</ol>" if filhos else "") + "</li>")
-
+    abertos: List[int] = []         # os níveis dos `<li>` ainda abertos, do mais raso ao mais fundo
     for nome, nivel, alvo, texto in titulos:
-        link = f'<a href="texto/{nome}#{alvo}">{_e(texto)}</a>'
-        if nivel == 1:
-            fechar()
-            partes.append(f"<li>{link}")
-            aberto, filhos = True, []
-        elif aberto:
-            filhos.append(f"<li>{link}</li>")
-        else:
-            partes.append(f"<li>{link}</li>")
-    fechar()
+        if abertos and nivel > abertos[-1]:
+            partes.append("<ol>")
+        while abertos and nivel <= abertos[-1]:
+            abertos.pop()
+            partes.append("</li>")
+            if abertos and nivel <= abertos[-1]:
+                partes.append("</ol>")
+        partes.append(f'<li><a href="texto/{nome}#{alvo}">{_e(texto)}</a>')
+        abertos.append(nivel)
+    partes.append("</ol>".join("</li>" for _ in abertos))
     return "".join(partes)
 
 

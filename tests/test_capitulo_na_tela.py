@@ -122,6 +122,24 @@ def test_o_menu_do_botao_escolhe_a_funcao_e_liga_o_snip(janela):  # noqa: F811
     assert j.snip.funcoes == ["capitulo"]
 
 
+def test_a_letra_s_marca_o_pedaco_e_o_enter_grava_o_subtitulo(janela):  # noqa: F811
+    j = janela
+    _ligar(j)
+    QTest.keyClick(j.visor, Qt.Key.Key_S)
+    assert j.acoes_do_menu_do_snip["subtitulo"].isChecked()
+    _arrastar(j, ALTO)
+    assert _rotulos(j) == ["1 · Subtít."]
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    assert [z.funcao for z in j.areas.zonas if not z.automatica] == ["subtitulo"]
+
+
+def test_o_menu_tem_o_subtitulo_depois_do_titulo(janela):  # noqa: F811
+    nomes = [a.text() for a in janela.acao_snip.menu().actions()]
+    assert nomes[nomes.index("Título\tH") + 1] == "Subtítulo\tS"
+    assert vs.TECLAS_DA_FUNCAO[Qt.Key.Key_S] == "subtitulo"
+
+
 def test_a_letra_sem_o_snip_ligado_nao_e_dele(janela):  # noqa: F811
     j = janela
     QTest.keyClick(j.visor, Qt.Key.Key_K)

@@ -161,13 +161,91 @@ def test_a_tecla_i_marca_imagem_e_os_glifos_dela_saem_num_passo(janela):  # noqa
     assert not any(z.snip for z in j.areas.zonas)
 
 
-def test_trocar_de_pagina_esquece_o_que_nao_foi_aplicado(janela):  # noqa: F811
+def test_trocar_de_pagina_aplica_o_que_foi_marcado_e_segue_ligado(janela):  # noqa: F811
     j = janela
+    antes = list(j.areas.zonas)
     _ligar(j)
+    QTest.keyClick(j.visor, Qt.Key.Key_S)
+    _arrastar(j, BAIXO)
     _arrastar(j, ALTO)
+    baixo, alto = j.snip.caixas
     j.acao_seguinte.trigger()
     QApplication.processEvents()
+    assert j.pagina.indice == 1
     assert j.snip.caixas == [] and j.visor._itens_do_snip == []
+    assert not any(z.snip for z in j.areas.zonas)            # nada passa para a outra página
+    assert j.acao_snip.isChecked() and j.snip.ligado
+    assert j.snip.funcao_seguinte == "subtitulo"
+    j.pagina.ir_para(0)
+    QApplication.processEvents()
+    snips = sorted((z for z in j.areas.zonas if z.snip), key=lambda z: z.ordem)
+    assert [(z.caixa, z.funcao) for z in snips] == [(baixo, "subtitulo"), (alto, "subtitulo")]
+    j.acao_desfazer.trigger()
+    assert list(j.areas.zonas) == antes
+
+
+def test_trocar_de_pagina_sem_pedacos_nao_mexe_nas_areas(janela):  # noqa: F811
+    j = janela
+    antes = list(j.areas.zonas)
+    _ligar(j)
+    j.acao_seguinte.trigger()
+    j.pagina.ir_para(0)
+    assert list(j.areas.zonas) == antes
+
+
+def test_fechar_o_projeto_grava_os_pedacos_marcados(janela):  # noqa: F811
+    j = janela
+    projeto = j.projeto
+    _ligar(j)
+    _arrastar(j, ALTO)
+    assert j._fechar_projeto()
+    assert [z.snip for z in projeto.carregar_zonas(0) if z.snip] == [True]
+
+
+# ----------------------------------------------------------------------
+# Trocar a função de um pedaço marcado
+# ----------------------------------------------------------------------
+
+def _rotulos(j):
+    return [i.text() for i in j.visor._itens_do_snip if hasattr(i, "text")]
+
+
+def test_a_letra_troca_a_funcao_do_pedaco_escolhido(janela):  # noqa: F811
+    j = janela
+    caixas = _tres(j)
+    _clicar(j, 270, 300)                                 # o do meio
+    QTest.keyClick(j.visor, Qt.Key.Key_H)
+    QTest.keyClick(j.visor, Qt.Key.Key_S)                # segue escolhido: corrige de novo
+    assert j.snip.caixas == caixas and j.snip.escolhido == 1
+    assert _rotulos(j) == ["1", "2 · Subtít.", "3"]
+    assert j.acoes_do_menu_do_snip["subtitulo"].isChecked()
+    assert j.snip.funcao_seguinte is None                # a dos próximos não mudou
+    j.acao_desfazer.trigger()
+    assert j.snip.funcoes == [None, "titulo", None]
+    j.acao_desfazer.trigger()
+    assert j.snip.funcoes == [None, None, None] and j.snip.caixas == caixas
+    j.acao_refazer.trigger()
+    assert j.snip.funcoes == [None, "titulo", None]
+    _clicar(j, 700, 700)                                 # solta: a letra volta aos próximos
+    assert j.acoes_do_menu_do_snip[""].isChecked()
+    QTest.keyClick(j.visor, Qt.Key.Key_K)
+    assert j.snip.funcoes == [None, "titulo", None] and j.snip.funcao_seguinte == "capitulo"
+
+
+def test_o_menu_troca_a_funcao_do_escolhido_e_o_enter_a_grava(janela):  # noqa: F811
+    j = janela
+    _tres(j)
+    _clicar(j, 270, 300)
+    j.acoes_do_menu_do_snip["legenda"].trigger()
+    j.acoes_do_menu_do_snip["legenda"].trigger()         # a mesma: sem passo no histórico
+    assert j.acao_snip.isChecked() and j.snip.funcoes == [None, "legenda", None]
+    j.acao_desfazer.trigger()
+    assert j.snip.funcoes == [None, None, None]
+    j.acao_refazer.trigger()
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    snips = sorted((z for z in j.areas.zonas if z.snip), key=lambda z: z.ordem)
+    assert [z.funcao for z in snips][1] == "legenda"
 
 
 # ----------------------------------------------------------------------

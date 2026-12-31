@@ -11,11 +11,13 @@ from __future__ import annotations
 from typing import MutableMapping, Sequence
 from uuid import NAMESPACE_URL, uuid5
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
+from abbychess import formatacao_editorial as fe
 from abbychess.campos_editoriais import campos_de, classe_de
 from abbychess.edicao_fase_zero import revisoes_das_paginas, texto_da_pagina  # noqa: F401
 from abbychess.modelo_editorial import (LINHAS_IMPRESSAS, DocumentoEditorial,
                                         ElementoEditorial, novo_documento)
 from abbychess.modelo_editorial import salvar
+from abbychess.montagem import FUNCOES_DE_TITULO
 
 #: A versão do importador gravada em cada elemento importado. A 1 não trazia formatação
 #: nem quebras de linha: um documento dela, nunca editado, é reimportado ao abrir.
@@ -107,8 +109,8 @@ def _trechos(valor) -> list[list[int]]:
 def _funcao_do_paragrafo(bloco: Paragrafo):
     """(tipo, estilo, papel, nivel) do parágrafo, pela função da área ou pelo papel."""
     funcao = getattr(bloco, "funcao", "") or ""
-    if bloco.titulo or funcao in ("capitulo", "titulo"):
-        nivel = 1 if (bloco.nivel == 1 or funcao == "capitulo") else 2
+    if bloco.titulo or funcao in FUNCOES_DE_TITULO:
+        nivel = 1 if funcao == "capitulo" else fe.nivel_do_titulo(bloco.nivel)
         return "heading", f"Título {nivel}", "titulo", nivel
     if funcao in _DA_FUNCAO:
         tipo, estilo, papel = _DA_FUNCAO[funcao]

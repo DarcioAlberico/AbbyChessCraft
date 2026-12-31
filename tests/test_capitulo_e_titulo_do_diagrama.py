@@ -6,14 +6,18 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
 from core.box_model import BoxEntry
 from core.pagina import PaginaExtraida
 
+from abbychess import exportador_editorial as ee
 from abbychess import lances as lc
 from abbychess import montagem as mo
 from abbychess import snip
 from abbychess import texto as tx
 from abbychess import zonas as zn
+from abbychess.app import editor_rico as er
+from abbychess.importador_editorial import importar_paginas
 from abbychess.leitor import FONTE_MANUAL
 
 
@@ -130,6 +134,24 @@ def test_sem_capitulo_no_livro_o_titulo_continua_no_nivel_1():
     assert (titulo.titulo, titulo.nivel) == (True, 1)
 
 
+COM_SUBTITULO = [zn.Zona(zn.TEXTO, 0, 10, 1000, 50, funcao="capitulo"),
+                 zn.Zona(zn.TEXTO, 0, 90, 1000, 130, funcao="titulo"),
+                 zn.Zona(zn.TEXTO, 0, 190, 1000, 230, funcao="subtitulo")]
+
+
+@pytest.mark.parametrize("de, niveis", [(0, [1, 2, 3]), (1, [1, 2])])
+def test_o_subtitulo_fica_um_nivel_abaixo_do_titulo(de, niveis):
+    """Com capítulo no livro (1, 2, 3) e sem (1, 2)."""
+    extraida, paragrafos = _paragrafos(LINHAS[de:3], COM_SUBTITULO[de:])
+    mo.niveis_dos_titulos([extraida])
+    assert [(p.titulo, p.nivel) for p in paragrafos] == [(True, n) for n in niveis]
+    documento = importar_paginas("p", [extraida])
+    titulos = [e for e in documento.elements if e.tipo == "heading"]
+    assert [er.estilo_do_elemento(e) for e in titulos] == [f"Título {n}" for n in niveis]
+    assert {e.estilo for e in titulos} <= set(documento.styles)
+    assert f"<h{niveis[-1]}" in "".join(ee._html_estrutura(e, "", e.texto, "") for e in titulos)
+
+
 # ----------------------------------------------------------------------
 # A classificação automática (Fase 2)
 # ----------------------------------------------------------------------
@@ -188,5 +210,6 @@ def test_a_medida_le_as_funcoes_novas_como_o_gabarito_as_rotula():
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
     import medir
 
-    assert medir.FUNCAO_NO_GABARITO == {"capitulo": "titulo", "titulo_do_diagrama": "legenda"}
+    assert medir.FUNCAO_NO_GABARITO == {"capitulo": "titulo", "subtitulo": "titulo",
+                                          "titulo_do_diagrama": "legenda"}
     assert set(medir.FUNCAO_NO_GABARITO.values()) <= set(medir.FUNCOES_MEDIDAS)

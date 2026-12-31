@@ -4,13 +4,14 @@ sessão não terminou; e antes de recriar a partir do OCR fica uma cópia do que
 
 from __future__ import annotations
 
+import threading
 from types import SimpleNamespace
 
 import pytest
 from PySide6.QtWidgets import QMainWindow, QMessageBox
 
 from abbychess import gravacao as gv
-from abbychess.app import edicao_texto_na_janela
+from abbychess.app import edicao_texto_na_janela, rascunho_da_edicao
 from abbychess.app.edicao_texto_na_janela import EdicaoTextoNaJanela
 from abbychess.app.rascunho_da_edicao import caminho_antes_de_recriar, caminho_do_rascunho
 from abbychess.modelo_editorial import ElementoEditorial, abrir, novo_documento, salvar
@@ -56,11 +57,17 @@ def _texto(caminho):
     return abrir(caminho).elements[0].texto
 
 
+def _gravar(edicao):
+    edicao.rascunho.gravar()
+    if edicao.rascunho.escrita is not None:
+        edicao.rascunho.escrita.join(30)
+
+
 def _digitar_e_cair(principal, texto):
     """Digita, deixa o rascunho ser gravado e some sem fechar a janela (a queda)."""
     edicao = _abrir(principal)
     edicao.workspace.editor.insertPlainText(texto)
-    edicao.rascunho.gravar()
+    _gravar(edicao)
     edicao.workspace.sujo = False
     edicao.fechada.disconnect()
     edicao.close()
@@ -70,7 +77,7 @@ def _digitar_e_cair(principal, texto):
 def test_o_rascunho_nao_salva_o_documento(principal):
     edicao = _abrir(principal)
     edicao.workspace.editor.insertPlainText("NOVO ")
-    edicao.rascunho.gravar()
+    _gravar(edicao)
     assert _texto(caminho_do_rascunho(principal.destino)) == "NOVO salvo"
     assert _texto(principal.destino) == "salvo"
     assert edicao.workspace.sujo
@@ -78,7 +85,7 @@ def test_o_rascunho_nao_salva_o_documento(principal):
 
 def test_sem_alteracao_nao_ha_rascunho(principal):
     edicao = _abrir(principal)
-    edicao.rascunho.gravar()
+    _gravar(edicao)
     assert not caminho_do_rascunho(principal.destino).exists()
 
 
@@ -92,15 +99,69 @@ def test_o_relogio_grava_o_rascunho_sozinho(principal, qtbot):
 def test_salvar_apaga_o_rascunho(principal):
     edicao = _abrir(principal)
     edicao.workspace.editor.insertPlainText("NOVO ")
-    edicao.rascunho.gravar()
+    _gravar(edicao)
     edicao.workspace.solicitar_salvamento()
     assert not caminho_do_rascunho(principal.destino).exists()
+
+
+@pytest.fixture
+def escrita_presa(monkeypatch):
+    """A escrita do rascunho espera por `soltar` antes de montar o arquivo."""
+    original, soltar, threads = rascunho_da_edicao.texto_a_gravar, threading.Event(), []
+
+    def presa(documento):
+        threads.append(threading.current_thread())
+        assert soltar.wait(30)
+        return original(documento)
+    monkeypatch.setattr(rascunho_da_edicao, "texto_a_gravar", presa)
+    yield SimpleNamespace(soltar=soltar, threads=threads)
+    soltar.set()
+
+
+def test_o_rascunho_e_escrito_fora_da_tela_e_leva_o_que_havia(principal, escrita_presa):
+    edicao = _abrir(principal)
+    edicao.workspace.editor.insertPlainText("NOVO ")
+    edicao.rascunho.gravar()                    # volta com o arquivo ainda por montar
+    edicao.workspace.editor.insertPlainText("DEPOIS ")
+    edicao.rascunho.gravar()                    # um por vez: este fica para o intervalo seguinte
+    escrita_presa.soltar.set()
+    edicao.rascunho.escrita.join(30)
+    assert [t is threading.main_thread() for t in escrita_presa.threads] == [False]
+    assert _texto(caminho_do_rascunho(principal.destino)) == "NOVO salvo"
+    _gravar(edicao)
+    assert _texto(caminho_do_rascunho(principal.destino)) == "NOVO DEPOIS salvo"
+
+
+def test_salvar_durante_a_escrita_nao_deixa_o_rascunho_voltar(principal, escrita_presa):
+    edicao = _abrir(principal)
+    edicao.workspace.editor.insertPlainText("NOVO ")
+    edicao.rascunho.gravar()
+    edicao.workspace.solicitar_salvamento()
+    escrita_presa.soltar.set()
+    edicao.rascunho.escrita.join(30)
+    assert _texto(principal.destino) == "NOVO salvo"
+    assert not caminho_do_rascunho(principal.destino).exists()
+
+
+@pytest.mark.erro_esperado
+def test_o_rascunho_que_falha_e_tentado_de_novo(principal, monkeypatch):
+    edicao = _abrir(principal)
+    edicao.workspace.editor.insertPlainText("NOVO ")
+
+    def disco_cheio(*_a):
+        raise OSError("disco cheio")
+    with monkeypatch.context() as m:
+        m.setattr(gv, "_fsync", disco_cheio)
+        _gravar(edicao)
+    assert not caminho_do_rascunho(principal.destino).exists()
+    _gravar(edicao)
+    assert _texto(caminho_do_rascunho(principal.destino)) == "NOVO salvo"
 
 
 def test_fechar_descartando_apaga_o_rascunho(principal, monkeypatch):
     edicao = _abrir(principal)
     edicao.workspace.editor.insertPlainText("NOVO ")
-    edicao.rascunho.gravar()
+    _gravar(edicao)
     _responder(monkeypatch, QMessageBox.StandardButton.Discard)
     assert edicao.close()
     assert not caminho_do_rascunho(principal.destino).exists()
@@ -129,7 +190,7 @@ def test_projeto_so_leitura_nao_tem_rascunho(principal):
     try:
         edicao = _abrir(principal)
         edicao.workspace.editor.insertPlainText("NOVO ")
-        edicao.rascunho.gravar()
+        _gravar(edicao)
         assert not caminho_do_rascunho(principal.destino).exists()
     finally:
         gv.liberar(pasta)

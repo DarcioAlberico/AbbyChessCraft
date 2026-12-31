@@ -24,11 +24,12 @@ from core.box_model import BoxEntry
 from abbychess import pagina as pg
 from abbychess import editar_boxes as eb
 from abbychess import procedencia
-from abbychess.modelo import Box, Decisoes, Diferenca, Estilo, GlifoVirtual, Pagina
+from abbychess.modelo import SEM_ESTILO, Box, Decisoes, Diferenca, Estilo, GlifoVirtual, Pagina
 
 
-def _novos(pagina: Pagina, entries, de: int, ate: int) -> List[Box]:
-    return [Box(pagina.alocar(), e, procedencia.amostra_de(e) or None) for e in entries[de:ate]]
+def _novos(pagina: Pagina, entries, de: int, ate: int, estilo: Estilo) -> List[Box]:
+    return [Box(pagina.alocar(), e, procedencia.amostra_de(e) or None, estilo)
+            for e in entries[de:ate]]
 
 
 def dividir(pagina: Pagina, imagem, gid: int, leitor=None, *, x: Optional[int] = None) -> Diferenca:
@@ -36,7 +37,7 @@ def dividir(pagina: Pagina, imagem, gid: int, leitor=None, *, x: Optional[int] =
     i = pagina.indice_de(gid)
     entries = pagina.entries()
     eb.dividir(imagem, entries, i, leitor, x=x)
-    partes = _novos(pagina, entries, i, i + 2)
+    partes = _novos(pagina, entries, i, i + 2, pagina.boxes[i].estilo)
     dif = Diferenca(removidos={gid}, novos=partes, sucessores={gid: [b.gid for b in partes]})
     return pagina.aplicar(dif, pagina.boxes[:i] + partes + pagina.boxes[i + 1:])
 
@@ -45,9 +46,10 @@ def juntar(pagina: Pagina, imagem, gid_a: int, gid_b: int, leitor=None) -> Difer
     """Os dois glifos num só (ver `pagina.juntar`), sucessor dos dois."""
     i, j = sorted((pagina.indice_de(gid_a), pagina.indice_de(gid_b)))
     velhos = (pagina.boxes[i].gid, pagina.boxes[j].gid)
+    estilo = _estilo_comum([pagina.boxes[i], pagina.boxes[j]])
     entries = pagina.entries()
     eb.juntar(imagem, entries, i, j, leitor)
-    [novo] = _novos(pagina, entries, i, i + 1)
+    [novo] = _novos(pagina, entries, i, i + 1, estilo)
     boxes = list(pagina.boxes)
     boxes[i] = novo
     del boxes[j]
@@ -89,9 +91,41 @@ def _juntados(antigos: Sequence[Box], char: str) -> BoxEntry:
 
 
 def _estilo_comum(antigos: Sequence[Box]) -> Estilo:
-    """O estilo dos glifos, se todos têm o mesmo; senão, o sem estilo."""
+    """O estilo do glifo que fica no lugar destes: em cada eixo, o que o usuário decidiu
+    (Ctrl+B, Ctrl+I) ou, sem decisão, o da maioria dos medidos (no empate, com o efeito)."""
     estilos = [b.estilo for b in antigos]
-    return estilos[0] if all(e == estilos[0] for e in estilos) else Estilo()
+    decidido = 0
+    for estilo in estilos:
+        decidido |= estilo.decidido
+    return Estilo(_eixo_comum(estilos, "negrito", 1), _eixo_comum(estilos, "italico", 2),
+                  any(e.sublinhado for e in estilos), decidido)
+
+
+def _eixo_comum(estilos: Sequence[Estilo], campo: str, decisao: int) -> Optional[bool]:
+    decididos = [e for e in estilos if e.decidido & decisao]
+    medidas = [getattr(e, campo) for e in decididos or estilos]
+    valores = [v for v in medidas if v is not None]
+    return 2 * sum(valores) >= len(valores) if valores else None
+
+
+def _estilo_do_marcado(boxes: Sequence[Box], sairam: Sequence[Box], entry: BoxEntry) -> Estilo:
+    """O estilo do glifo marcado: o dos que ele substitui; sem eles, o do vizinho mais perto
+    na mesma palavra (um vão de até meia altura). Sem vizinho, não medido."""
+    if sairam:
+        return _estilo_comum(sairam)
+    perto = [b for b in boxes if _na_mesma_palavra(b.entry, entry)]
+    if not perto:
+        return SEM_ESTILO
+    vizinho = min(perto, key=lambda b: _vao(b.entry, entry))
+    return replace(vizinho.estilo, decidido=0)                  # copiado, não decidido
+
+
+def _vao(a: BoxEntry, b: BoxEntry) -> int:
+    return max(a.x1 - b.x2, b.x1 - a.x2, 0)
+
+
+def _na_mesma_palavra(a: BoxEntry, b: BoxEntry) -> bool:
+    return min(a.y2, b.y2) > max(a.y1, b.y1) and _vao(a, b) <= max(1, b.y2 - b.y1) / 2
 
 
 def dividir_em(pagina: Pagina, imagem, gid: int, chars: str, leitor=None) -> Diferenca:
@@ -155,8 +189,10 @@ def marcar(pagina: Pagina, imagem, area, leitor=None) -> Diferenca:
     por_objeto = {id(b.entry): b for b in pagina.boxes}
     k = eb.criar_box(imagem, entries, area, leitor)
     ficaram = {id(e) for e in entries}
-    [novo] = _novos(pagina, entries, k, k + 1)
-    sairam = [b.gid for b in pagina.boxes if id(b.entry) not in ficaram]
+    trocados = [b for b in pagina.boxes if id(b.entry) not in ficaram]
+    estilo = _estilo_do_marcado(pagina.boxes, trocados, entries[k])
+    [novo] = _novos(pagina, entries, k, k + 1, estilo)
+    sairam = [b.gid for b in trocados]
     boxes = [novo if i == k else por_objeto[id(e)] for i, e in enumerate(entries)]
     dif = Diferenca(removidos=set(sairam), novos=[novo],
                     sucessores={g: [novo.gid] for g in sairam})

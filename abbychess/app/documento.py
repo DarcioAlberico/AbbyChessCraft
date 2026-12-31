@@ -50,6 +50,7 @@ from abbychess import sessao as ss
 from abbychess import texto as tx
 from abbychess import tokens as tk
 from abbychess.app import estilo, teclado
+from abbychess.app.formato_ao_corrigir import formato_mantido
 from abbychess.app.formatos_do_documento import (duvidosos, escrever_a_figura, escrever_as_linhas,
                                                  formato_novo)
 from abbychess.app.imagens import FONTE, imagem_do_diagrama
@@ -942,7 +943,8 @@ class VistaDoDocumento(QTextEdit):
             return
         if evento.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             return                              # nunca um parágrafo novo no Documento
-        super().keyPressEvent(evento)
+        with formato_mantido(self, evento):
+            super().keyPressEvent(evento)
 
     def focusOutEvent(self, evento):
         super().focusOutEvent(evento)

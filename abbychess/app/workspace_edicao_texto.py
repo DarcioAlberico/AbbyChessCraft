@@ -838,6 +838,7 @@ class WorkspaceEdicaoTexto(QWidget):
         def mudar():
             self.documento.source_revision = documento.source_revision
             self.documento.styles = documento.styles
+            self.documento.paginas_de_origem = documento.paginas_de_origem
             self.documento.linhas = documento.linhas
             self.documento.elements = documento.elements
         self.mudar_modelo("Livro recriado a partir do OCR", mudar, recarregar=False)

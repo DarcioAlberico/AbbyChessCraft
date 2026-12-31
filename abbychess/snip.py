@@ -17,6 +17,11 @@ As regras (`aplicar`):
   Documento e da exportação, no lugar da área de imagem que já cobria o centro dele, e os
   glifos lidos dentro dele saem da página no mesmo passo do desfazer (a releitura também não
   os daria, `zonas.filtrar`);
+- **ou diagrama** (D): o tabuleiro que a detecção não achou, ou tomou por figura. A área toma o
+  lugar da de diagrama e da de imagem que ela cobre, os glifos dentro dela saem, e o tabuleiro é
+  lido ao aplicar (`_ler_os_diagramas`), se a página já foi lida;
+- **ou ignorar** (X): a sujeira, o carimbo, a anotação. Os glifos, as figuras e os diagramas
+  dentro dele saem da página, e a releitura não os traz de volta;
 - **o diagrama, a figura e a tabela não viram texto**: a área deles fica, e entra logo depois
   do snip que contém o centro dela;
 - **a área de texto que perdeu todos os glifos para os snips sai**; a que guardou algum fica,
@@ -47,23 +52,23 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 from core.box_model import BoxEntry
 
 from abbychess import zonas as zn
+from abbychess.modelo import LIDAS
 
 Caixa = Tuple[int, int, int, int]
 
 #: A função que faz do snip uma área de imagem: o pedaço fica como figura, e os glifos lidos
 #: dentro dele saem da página (`SnipDaPagina.concluir`), como sairiam na releitura.
 FIGURA = zn.FUNCAO_DO_TIPO[zn.IMAGEM]
-#: As funções que o usuário pode dar a um snip: as de texto e a imagem.
-FUNCOES_DO_SNIP = tuple(f for f in zn.FUNCOES
-                        if zn.TIPO_DA_FUNCAO[f] == zn.TEXTO or f == FIGURA)
+#: As funções que o usuário pode dar a um snip: todas as das áreas.
+FUNCOES_DO_SNIP = tuple(zn.FUNCOES)
 
 # Áreas manuais que pertencem à moldura da página, e não ao conteúdo reordenado pelo Snip.
 FUNCOES_DA_MARGEM = frozenset({"cabecalho", "rodape", "numero_de_pagina"})
 
 
 def sem_snips(zonas: Sequence[zn.Zona]) -> List[zn.Zona]:
-    """Tira as áreas manuais do corpo criadas pelo Snip (as de imagem também; os glifos que
-    elas levaram voltam só com o desfazer ou relendo).
+    """Tira as áreas manuais do corpo criadas pelo Snip (as de imagem, diagrama e ignorar
+    também; o que elas tiraram da página volta só com o desfazer ou relendo).
 
     As áreas automáticas e as áreas que não são de texto ficam; cabeçalho, rodapé e número
     de página também ficam, pois são moldura da página e não trechos reordenados pelo Snip.
@@ -78,16 +83,16 @@ def aplicar(zonas: Sequence[zn.Zona], caixas: Sequence[Caixa], boxes: Sequence[B
     """As áreas da página com os snips `caixas` (na ordem de leitura) e a ordem de todas
     gravada. `numeros` é a ordem de agora ({id: número}, `texto.numeros_das_areas`);
     `funcoes`, a função escolhida para cada snip (`None` ou faltando: a da área que ele cobre).
-    O snip de imagem (`FIGURA`) toma o lugar das áreas de imagem com o centro dentro dele.
+    O snip que não é de texto toma o lugar das áreas que ele troca (`_toma_o_lugar`).
     Levanta `ValueError` se um snip é pequeno demais ou cai fora da página, ou se a função não
-    é de snip (`FUNCOES_DO_SNIP`)."""
+    existe (`FUNCOES_DO_SNIP`)."""
     antigas = list(zonas)
     escolhidas = list(funcoes) + [None] * (len(caixas) - len(funcoes))
     snips = [replace(_com_a_escolhida(zn.nova(_tipo_do_snip(f), c, largura, altura), f,
                                       antigas, boxes), snip=True)
              for c, f in zip(caixas, escolhidas)]
     ficam, cobertas = _as_que_ficam(antigas, snips, boxes)
-    ficam = [z for z in ficam if not _imagem_trocada(z, snips)]
+    ficam = [z for z in ficam if not _trocada(z, snips)]
     grupo = _o_grupo(snips, ficam)
     resto = sorted((z for z in ficam if z not in grupo), key=lambda z: _posicao(z, numeros))
     corte = _antes_do_grupo(resto, cobertas, numeros)
@@ -101,21 +106,47 @@ def _centro(caixa) -> Tuple[float, float]:
 
 
 def _tipo_do_snip(funcao: Optional[str]) -> str:
-    """O tipo da área do snip: imagem com a função `FIGURA`; texto com as outras, ou sem
-    escolha (a função inválida é recusada depois, em `_com_a_escolhida`)."""
-    return zn.IMAGEM if funcao == FIGURA else zn.TEXTO
+    """O tipo da área do snip: o da função; texto sem escolha (a função inválida é recusada
+    depois, em `_com_a_escolhida`)."""
+    return zn.TIPO_DA_FUNCAO.get(funcao or "", zn.TEXTO)
 
 
-def _imagem_trocada(zona: zn.Zona, snips: Sequence[zn.Zona]) -> bool:
-    """A área de imagem antiga com o centro num snip de imagem: o snip toma o lugar dela (duas
-    figuras iguais no Documento e na exportação, senão)."""
-    return (zona.tipo == zn.IMAGEM and not any(zona is s for s in snips)
-            and any(s.tipo == zn.IMAGEM and s.contem(*_centro(zona)) for s in snips))
+def _trocada(zona: zn.Zona, snips: Sequence[zn.Zona]) -> bool:
+    """A área antiga de imagem, diagrama ou ignorar de que um snip toma o lugar."""
+    return zona.tipo != zn.TEXTO and any(_toma_o_lugar(s, zona) for s in snips)
 
 
-def caixas_de_imagem(caixas: Sequence[Caixa], funcoes: Sequence[Optional[str]]) -> List[Caixa]:
-    """Os retângulos marcados como imagem: os glifos lidos dentro deles saem da página."""
-    return [c for c, f in zip(caixas, funcoes) if f == FIGURA]
+def _toma_o_lugar(snip: zn.Zona, zona: zn.Zona) -> bool:
+    """O snip de imagem troca a imagem com o centro dentro dele (duas figuras iguais no
+    Documento e na exportação, senão); o de ignorar, tudo o que tem o centro nele. O de
+    diagrama troca o diagrama e a imagem com o centro nele e a automática de imagem ou de
+    ignorar que cobre o centro dele: ela venceria o diagrama na releitura (`zonas.PRIORIDADE`),
+    e o tabuleiro que a segmentação tomou por figura continuaria perdido."""
+    dentro = snip.contem(*_centro(zona))
+    if snip.tipo == zn.DIAGRAMA:
+        cobre = zona.automatica and zona.contem(*_centro(snip))
+        if zona.tipo == zn.IGNORAR:
+            return cobre
+        return dentro or (cobre and zona.tipo == zn.IMAGEM)
+    return dentro and (snip.tipo == zn.IGNORAR or snip.tipo == zona.tipo)
+
+
+def caixas_sem_glifos(caixas: Sequence[Caixa], funcoes: Sequence[Optional[str]]) -> List[Caixa]:
+    """Os retângulos marcados como imagem, diagrama ou ignorar: os glifos lidos dentro deles
+    saem da página."""
+    return [c for c, f in zip(caixas, funcoes) if _tipo_do_snip(f) != zn.TEXTO]
+
+
+def caixas_ignoradas(caixas: Sequence[Caixa], funcoes: Sequence[Optional[str]]) -> List[Caixa]:
+    """Os retângulos marcados para ignorar: os diagramas lidos dentro deles também saem."""
+    return [c for c, f in zip(caixas, funcoes) if _tipo_do_snip(f) == zn.IGNORAR]
+
+
+def diagramas_a_ler(zonas: Sequence[zn.Zona], tabuleiros: Sequence[Caixa]) -> List[zn.Zona]:
+    """Os snips de diagrama sem tabuleiro lido dentro deles."""
+    centros = [((t[0] + t[2]) / 2, (t[1] + t[3]) / 2) for t in tabuleiros]
+    return [z for z in zonas if z.snip and z.tipo == zn.DIAGRAMA
+            and not any(z.contem(*c) for c in centros)]
 
 
 def _com_a_escolhida(snip: zn.Zona, funcao: Optional[str], antigas: Sequence[zn.Zona],
@@ -124,7 +155,7 @@ def _com_a_escolhida(snip: zn.Zona, funcao: Optional[str], antigas: Sequence[zn.
     if funcao is None:
         return _com_a_funcao(snip, antigas, boxes)
     if funcao not in FUNCOES_DO_SNIP:
-        raise ValueError(f"O snip é de texto ou imagem; a função {funcao!r} não é.")
+        raise ValueError(f"A função {funcao!r} não existe.")
     return replace(snip, funcao=funcao)
 
 
@@ -254,7 +285,7 @@ def _nome_da_funcao(funcao: Optional[str]) -> str:
 
 #: As letras do Snip ligado (`app/snip_na_imagem.TECLAS_DA_FUNCAO`), no aviso de ligar.
 AS_LETRAS = ("Antes do arraste: K capítulo, H título, S subtítulo, G título do diagrama, "
-             "L legenda, T texto, I imagem, A automática.")
+             "L legenda, T texto, D diagrama, I imagem, X ignorar, A automática.")
 
 
 class SnipDaPagina:
@@ -307,7 +338,7 @@ class SnipDaPagina:
         retângulos; `None` (ou vazia): a da área que cada um cobre."""
         funcao = funcao or None
         if funcao is not None and funcao not in FUNCOES_DO_SNIP:
-            raise ValueError(f"O snip é de texto ou imagem; a função {funcao!r} não é.")
+            raise ValueError(f"A função {funcao!r} não existe.")
         if self.escolhido is not None:
             aviso = self._trocar_a_do_escolhido(self.escolhido, funcao)
         else:
@@ -438,7 +469,20 @@ class SnipDaPagina:
         self._esquecer()
         self.funcao_seguinte, self.ligado = None, False
         self.pagina.eventos.emitir("snip_mudou")
-        return self._gravar(caixas, funcoes)
+        modelo = self.pagina.modelo              # antes: sem glifo, ela volta a não lida
+        lida = modelo is not None and modelo.estado in LIDAS
+        gravou = self._gravar(caixas, funcoes)
+        if gravou and lida:
+            self._ler_os_diagramas()
+        return gravou
+
+    def _ler_os_diagramas(self) -> None:
+        """Lê o tabuleiro de cada snip de diagrama que ainda não tem um, como o
+        {reconhecer_area} faria (cada leitura é um passo do desfazer). A página ainda não lida
+        fica para o reconhecer dela, que segue as áreas."""
+        p = self.pagina
+        for zona in diagramas_a_ler(self.layout.zonas, p.tabuleiros):
+            p.leitura.reconhecer_zona(zona)
 
     def gravar_ao_sair(self) -> bool:
         """Antes de sair da página: o que foi marcado nela vira as áreas dela, em vez de se
@@ -468,8 +512,12 @@ class SnipDaPagina:
         diagramas = list(p.modelo.diagramas) if p.modelo is not None else []
         self.layout.substituir(zn.vincular_legendas(zn.com_ids(zonas), diagramas),
                                "Snip: ordem de leitura",
-                               sem_os_glifos_em=caixas_de_imagem(caixas, funcoes))
-        p._avisar(f"Snip: {len(caixas)} área(s) na ordem marcada · {{desfazer}} desfaz.", 8000)
+                               sem_os_glifos_em=caixas_sem_glifos(caixas, funcoes),
+                               sem_os_diagramas_em=caixas_ignoradas(caixas, funcoes))
+        falta = (" · {reconhecer_pagina} lê o diagrama marcado"
+                 if diagramas_a_ler(self.layout.zonas, p.tabuleiros) else "")
+        p._avisar(f"Snip: {len(caixas)} área(s) na ordem marcada · {{desfazer}} desfaz{falta}.",
+                  8000)
         return True
 
     def limpar(self) -> bool:

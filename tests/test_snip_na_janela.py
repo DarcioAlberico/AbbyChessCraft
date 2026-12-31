@@ -12,6 +12,7 @@ from PySide6.QtCore import QPointF, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from tests.ajudantes import _esperar, sem_modelo  # noqa: E402
 from tests.fixturas_paginas_na_janela import janela  # noqa: E402,F401,F811
 
 ALTO, BAIXO = (40, 60, 500, 200), (40, 400, 500, 560)
@@ -159,6 +160,112 @@ def test_a_tecla_i_marca_imagem_e_os_glifos_dela_saem_num_passo(janela):  # noqa
     j.acao_desfazer.trigger()
     assert [(b.gid, b.entry.char) for b in j.pagina.modelo.boxes] == antes
     assert not any(z.snip for z in j.areas.zonas)
+
+
+def _marcar(j, tecla, caixa):
+    _ligar(j)
+    QTest.keyClick(j.visor, tecla)
+    _arrastar(j, caixa)
+
+
+def _texto(j) -> str:
+    return "".join(b.entry.char for b in j.pagina.modelo.boxes)
+
+
+def test_a_tecla_x_ignora_o_pedaco_com_os_glifos_e_o_diagrama_num_passo(janela):  # noqa: F811
+    from abbychess import diagramas as dg, zonas as zn
+    from tests.ajudantes import _escrever
+
+    j = janela
+    pagina = _escrever(j, "alfa", "beta", "gama", "delta")
+    falso, bom = (100, 80, 180, 160), (100, 300, 300, 500)
+    pagina.tabuleiros = [falso, bom]
+    pagina.diagramas = dg.com_ids(dg.para_caixas([falso, bom], []))
+    _marcar(j, Qt.Key.Key_X, (10, 70, 500, 180))              # beta, gama e o falso diagrama
+    assert [i.text() for i in j.visor._itens_do_snip if hasattr(i, "text")] == ["1 · Ignorar"]
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    assert [(z.tipo, z.funcao) for z in j.areas.zonas if z.snip] == [(zn.IGNORAR, "ignorar")]
+    assert _texto(j) == "alfadelta"
+    assert list(j.pagina.modelo.tabuleiros) == [bom]
+    assert [tuple(d.caixa) for d in j.pagina.modelo.diagramas] == [bom]
+    j.acao_desfazer.trigger()
+    assert _texto(j) == "alfabetagamadelta"
+    assert list(j.pagina.modelo.tabuleiros) == [falso, bom]
+    assert len(j.pagina.modelo.diagramas) == 2
+
+
+def _diagrama_marcado(j, monkeypatch, estado):
+    """A página no `estado` com beta e gama sob um snip de diagrama; as áreas mandadas ler."""
+    from tests.ajudantes import _escrever
+
+    _escrever(j, "alfa", "beta", "gama", "delta").estado = estado
+    lidas = []
+    monkeypatch.setattr(j.pagina.leitura, "reconhecer_zona", lidas.append)
+    _marcar(j, Qt.Key.Key_D, (10, 70, 500, 180))
+    assert [i.text() for i in j.visor._itens_do_snip if hasattr(i, "text")] == ["1 · Diag."]
+    return lidas
+
+
+def test_a_tecla_d_marca_o_diagrama_e_o_enter_o_le(janela, monkeypatch):  # noqa: F811
+    from abbychess import modelo, zonas as zn
+
+    j = janela
+    lidas = _diagrama_marcado(j, monkeypatch, modelo.RECONHECIDA)
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    marcadas = [z for z in j.areas.zonas if z.snip]
+    assert [(z.tipo, z.funcao) for z in marcadas] == [(zn.DIAGRAMA, "diagrama")]
+    assert _texto(j) == "alfadelta"
+    assert lidas == marcadas
+
+
+@sem_modelo
+def test_o_diagrama_marcado_e_lido_de_verdade_onde_a_deteccao_nao_acha_nada(app, janela):  # noqa: F811
+    """O tabuleiro nasce da área desenhada, o texto de fora fica, e o desfazer volta tudo."""
+    from abbychess import modelo
+    from tests.ajudantes import _escrever
+
+    j = janela
+    _escrever(j, "alfa", "beta", "gama", "delta").estado = modelo.RECONHECIDA
+    _marcar(j, Qt.Key.Key_D, (100, 300, 400, 600))
+    marcada = j.snip.caixas[0]
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    _esperar(app, j, 60)
+    pagina = j.pagina.modelo
+    assert [tuple(t) for t in pagina.tabuleiros] == [marcada]
+    assert [tuple(d.caixa) for d in pagina.diagramas] == [marcada]
+    assert _texto(j) == "alfabetagamadelta"
+    j.acao_desfazer.trigger()                                # a leitura
+    assert list(j.pagina.modelo.tabuleiros) == []
+    assert any(z.snip for z in j.areas.zonas)
+    j.acao_desfazer.trigger()                                # o Snip
+    assert not any(z.snip for z in j.areas.zonas)
+
+
+def test_o_diagrama_da_pagina_nao_lida_espera_o_reconhecer_dela(janela, monkeypatch):  # noqa: F811
+    from abbychess import modelo
+
+    j = janela
+    lidas = _diagrama_marcado(j, monkeypatch, modelo.NAO_RECONHECIDA)
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    assert lidas == []                                       # ler só a área a daria por lida
+    aviso = j.statusBar().currentMessage()
+    assert "lê o diagrama marcado" in aviso and "{" not in aviso
+
+
+def test_sair_da_pagina_grava_o_diagrama_sem_o_ler(janela, monkeypatch):  # noqa: F811
+    from abbychess import modelo, zonas as zn
+
+    j = janela
+    lidas = _diagrama_marcado(j, monkeypatch, modelo.RECONHECIDA)
+    j.acao_seguinte.trigger()
+    QApplication.processEvents()
+    assert lidas == []
+    j.acao_anterior.trigger()
+    QApplication.processEvents()
+    assert [z.tipo for z in j.areas.zonas if z.snip] == [zn.DIAGRAMA]
 
 
 def test_trocar_de_pagina_aplica_o_que_foi_marcado_e_segue_ligado(janela):  # noqa: F811

@@ -490,7 +490,12 @@ e o Ctrl+Y o devolve; o clique escolhe um pedaço (borda grossa tracejada) e o D
 devolve no lugar. Com um pedaço escolhido, a letra ou o menu troca a função dele, no mesmo
 lugar da ordem (o Ctrl+Z a devolve). Sair da página com pedaços marcados (outra página, o
 Ctrl+T, girar, fechar o projeto) os aplica nela, e o Snip segue ligado na seguinte
-(`SnipDaPagina.gravar_ao_sair`). O pedaço herda a função das áreas de mais da metade dos glifos dele, não só a
+(`SnipDaPagina.gravar_ao_sair`). O pedaço também pode ser diagrama (D) ou ignorar (X), com os
+glifos dele fora da página no mesmo passo, como o de imagem (I). O de diagrama toma o lugar da
+área de diagrama ou de figura que cobria o tabuleiro, e, na página já lida, o Enter (ou desligar
+o Snip) lê o tabuleiro dele, num passo próprio do desfazer; na não lida, ou ao sair da página, ele
+espera o reconhecer. O de ignorar tira também a figura e o diagrama com o centro nele, e a
+releitura não os traz. O pedaço herda a função das áreas de mais da metade dos glifos dele, não só a
 da maior área (`tests/test_precisao_das_areas.py`).
 **CA-5.7** (capítulo e título do diagrama, 2026-12-13) No modo Áreas, K dá capítulo e G título
 do diagrama, e o menu do botão direito lista todas as funções com a letra. Com o Snip ligado,

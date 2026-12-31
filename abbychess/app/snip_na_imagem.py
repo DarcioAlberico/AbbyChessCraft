@@ -27,13 +27,14 @@ TECLAS_DA_FUNCAO = {Qt.Key.Key_A: "", Qt.Key.Key_T: "texto", Qt.Key.Key_K: "capi
                     Qt.Key.Key_C: "cabecalho", Qt.Key.Key_R: "rodape",
                     Qt.Key.Key_P: "numero_de_pagina", Qt.Key.Key_N: "nota",
                     Qt.Key.Key_G: "titulo_do_diagrama", Qt.Key.Key_L: "legenda",
-                    Qt.Key.Key_I: "figura", Qt.Key.Key_B: "tabela"}
+                    Qt.Key.Key_I: "figura", Qt.Key.Key_B: "tabela",
+                    Qt.Key.Key_D: "diagrama", Qt.Key.Key_X: "ignorar"}
 #: O nome curto da função no rótulo do pedaço ("3 · Cap.").
 CURTOS = {"texto": "Texto", "capitulo": "Cap.", "titulo": "Tít.", "subtitulo": "Subtít.",
           "cabecalho": "Cab.",
           "rodape": "Rod.", "numero_de_pagina": "Nº pág.", "nota": "Nota",
           "titulo_do_diagrama": "Tít. diag.", "legenda": "Leg.", "figura": "Imagem",
-          "tabela": "Tab."}
+          "tabela": "Tab.", "diagrama": "Diag.", "ignorar": "Ignorar"}
 
 
 def tecla(visor, evento) -> bool:

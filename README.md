@@ -603,9 +603,11 @@ sempre com as pastas do projeto.
   página que a ordem automática lê errado. Cada arraste marca um pedaço numerado, na ordem em
   que a página se lê; **Backspace** tira o último, **Enter** aplica num passo do Ctrl+Z e
   **Esc** cancela. Cada pedaço vira uma área de texto com a função da área que cobria, a menos
-  que você escolha outra antes do arraste: **K** capítulo, **H** título, **G** título do
-  diagrama, **L** legenda, **T** texto (**A** volta à automática), ou pela seta ao lado do
-  botão. O pedaço mostra o número e a função ("1 · Cap.").
+  que você escolha outra antes do arraste: **K** capítulo, **H** título, **S** subtítulo,
+  **G** título do diagrama, **L** legenda, **T** texto (**A** volta à automática), ou pela seta
+  ao lado do botão. O pedaço mostra o número e a função ("1 · Cap."). **I** o faz figura; **D**,
+  o diagrama que a detecção não achou, lido ao aplicar (na página ainda não lida, no F5); **X**
+  ignora a sujeira ou o carimbo. Nos três, o texto lido dentro do pedaço sai da página.
 - **Verificação de texto** (a fila "palavras desconhecidas", F7): anda pelas palavras da página que o léxico do core não
   conhece (`core.lexico`), no editor **Palavra** do Inspetor, com o recorte da palavra e os glifos dela
   contornados. O léxico só aponta, nunca troca nada, e não vê notação: `Bxf6` e `exd5` não

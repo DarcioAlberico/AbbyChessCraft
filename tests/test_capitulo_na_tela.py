@@ -46,11 +46,10 @@ def test_a_funcao_escolhida_vale_sobre_a_da_area_coberta():
     assert [z.funcao for z in novas] == ["capitulo", "texto"]
 
 
-def test_o_snip_nao_aceita_funcao_que_nao_e_de_texto():
+def test_o_snip_nao_aceita_funcao_que_nao_existe():
     with pytest.raises(ValueError):
-        snip.aplicar([], [(60, 90, 400, 180)], [], 1000, 1200, {}, ["diagrama"])
-    assert "diagrama" not in snip.FUNCOES_DO_SNIP
-    assert {"capitulo", "titulo_do_diagrama", "legenda"} <= set(snip.FUNCOES_DO_SNIP)
+        snip.aplicar([], [(60, 90, 400, 180)], [], 1000, 1200, {}, ["xadrez"])
+    assert {"capitulo", "titulo_do_diagrama", "legenda", "diagrama", "ignorar"} <= set(snip.FUNCOES_DO_SNIP)
 
 
 # ----------------------------------------------------------------------
@@ -113,7 +112,7 @@ def test_o_menu_do_botao_escolhe_a_funcao_e_liga_o_snip(janela):  # noqa: F811
     assert botao.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup
     nomes = [a.text().split("\t")[0] for a in j.acao_snip.menu().actions()]
     assert nomes[:3] == ["Automática (a da área)", "Texto", "Capítulo"]
-    assert "Título do diagrama" in nomes and "Diagrama" not in nomes
+    assert {"Título do diagrama", "Diagrama", "Ignorar"} <= set(nomes)
     assert not j.acao_snip.isChecked()
     j.acoes_do_menu_do_snip["capitulo"].trigger()
     QApplication.processEvents()

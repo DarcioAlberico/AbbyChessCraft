@@ -17,6 +17,7 @@ from core.box_model import BoxEntry
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import captura
+from abbychess import estilo_dos_vizinhos as ev
 from abbychess import marcas_do_diagrama
 from abbychess import paragrafos as pf
 from abbychess import tabelas as tb
@@ -495,36 +496,20 @@ def _com_a_estrutura(linha: _Linha, palavras_da_linha, boxes: Sequence[BoxEntry]
     linha.hifen = id(entradas[-1]) in estrutura.hifen_de_quebra and linha.texto.endswith("-")
     linha.primeiro, linha.ultimo = id(entradas[0]), id(entradas[-1])
     linha.juncoes = estrutura.juncoes
+    ids, normal = {i: id(boxes[i]) for i in linha.indices}, tx.normalizador(tx.IMPRESSO)
+
+    def letra(item) -> str:
+        return normal(item if isinstance(item, str) else boxes[item].char)
+
     for nome, marcados in (("negrito", estrutura.negrito), ("italico", estrutura.italico),
                            ("duvidosos", estrutura.duvidosos),
                            ("sublinhado", estrutura.sublinhado)):
-        # O estilo cobre o glifo de vários caracteres só se todos o têm; a dúvida, se um
-        # só a tem (a palavra inteira é onde olhar).
-        trechos = _trechos_da_linha(palavras_da_linha, boxes, marcados, nome == "duvidosos")
+        # A dúvida cobre a palavra inteira se um glifo só a tem (é onde olhar).
+        if nome == "duvidosos":
+            trechos = ev.trechos_da_duvida(palavras_da_linha, ids, marcados)
+        else:
+            trechos = ev.trechos_do_estilo(palavras_da_linha, ids, marcados, estrutura, letra)
         setattr(linha, nome, _unir_trechos(trechos, linha.texto))
-
-
-def _trechos_da_linha(palavras_da_linha, boxes: Sequence[BoxEntry], marcados: set,
-                      basta_um: bool) -> List[Tuple[int, int]]:
-    """Os trechos `(início, fim)` da linha com os glifos `marcados`: letra a letra quando a
-    palavra tem um caractere por glifo; senão, a palavra inteira."""
-    trechos: List[Tuple[int, int]] = []
-    posicao = 0
-    for texto, grupo in palavras_da_linha:
-        if not texto:
-            continue
-        if len(texto) == len(grupo):            # um caractere por glifo: letra a letra
-            trechos += _letra_a_letra(grupo, posicao, boxes, marcados)
-        elif (any if basta_um else all)(id(boxes[i]) in marcados for i in grupo):
-            trechos.append((posicao, posicao + len(texto)))
-        posicao += len(texto) + 1
-    return trechos
-
-
-def _letra_a_letra(grupo: List[int], posicao: int, boxes: Sequence[BoxEntry],
-                   marcados: set) -> List[Tuple[int, int]]:
-    return [(posicao + k, posicao + k + 1) for k, i in enumerate(grupo)
-            if id(boxes[i]) in marcados]
 
 
 def _unir_trechos(trechos: Sequence[Tuple[int, int]], texto: str = "") -> List[Tuple[int, int]]:

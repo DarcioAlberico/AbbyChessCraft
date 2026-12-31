@@ -44,6 +44,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from abbychess import estilo_dos_vizinhos as ev
 from abbychess import marcas_do_diagrama
 from abbychess import tabelas as tb
 from abbychess import zonas as zn
@@ -219,8 +220,11 @@ def montar(pagina: Pagina, *, com_os_nao_lidos: bool = False) -> Documento:
                     linhas, topos, trechos, chars, por_gid, entries)
     blocos = _blocos(linhas, _zonas_das_linhas(linhas, pagina.zonas, por_gid),
                      _paragrafos_novos(linhas, pagina.decisoes), antes_da_linha)
-    return Documento(tuple(_na_ordem_das_zonas(blocos, pagina)), chars,
-                     {b.gid: b.estilo for b in lidos})
+    estilos = {b.gid: b.estilo for b in lidos}
+    if pagina.decisoes.virtuais:
+        estilos.update(ev.dos_virtuais(([p.gids for p in ln.palavras] for bloco in blocos
+                                        for ln in bloco.linhas), estilos, chars))
+    return Documento(tuple(_na_ordem_das_zonas(blocos, pagina)), chars, estilos)
 
 
 def _lugar_no_snip(diagrama, snips, zonas_linhas, linhas, por_gid) -> Optional[int]:

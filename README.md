@@ -36,7 +36,10 @@ Depois de instalar as dependências, copie os modelos para o PyBoxEditor do ambi
 ```
 
 O instalador confere os hashes e preserva arquivos já instalados. Se encontrar um arquivo
-diferente, informa o caminho para fazer backup antes de instalar. A base global de exemplos
+diferente, informa o caminho para fazer backup antes de instalar. Ele também baixa, do Hugging
+Face, o leitor de linha que lê as palavras em itálico (PP-OCRv6 small, Apache 2.0, 21 MB), para
+`%LOCALAPPDATA%\AbbyChessCraft\modelos`; `--sem-o-leitor-de-linha` pula esse passo, e o programa
+funciona sem ele, com o itálico pior. A base global de exemplos
 `training_data/` do PyBoxEditor e os projetos de livro são dados separados. Para usar uma base
 existente, restaure-a a partir do seu backup ou aponte para seu checkout editável do core:
 
@@ -1685,8 +1688,11 @@ Grava `docs\medidas\qualidade\crap-<commit>.txt`, `duplicacao-<commit>.txt` e
   parecida; a Galeria do livro tira os recortes de cada página da fonte (a primeira vez,
   em segundo plano, sem medida no protocolo); desde o passo I, o negrito medido por palavra fica
   no glifo, é guardado na amostra ensinada e separa os vizinhos do k-NN, e o itálico também
-  (pela inclinação das letras: palavra com 3 letras ou mais; no Odds & Ends, 0 falsos e ~96%
-  das itálicas; no escaneado, a revocação não foi medida); o glifo devolvido à fila por um esquecer fica com a leitura e sem a fonte (a
+  (pela inclinação da tinta da palavra, mesmo com as letras mal lidas; com a leitura de verdade
+  em páginas degradadas como escaneadas, 99% das itálicas de quatro livros fora do ajuste,
+  contra 64% antes, sem nenhuma reta marcada); a prosa em itálico é lida por um leitor de linha
+  (o PP-OCRv6 small, instalado à parte), que baixa o erro dela, nessas páginas, de 26% para menos
+  de 1% das letras, sem tocar nos lances nem no texto redondo; o glifo devolvido à fila por um esquecer fica com a leitura e sem a fonte (a
   busca por glifo o mostra em "sem leitura").
 - **Localizar, desde o passo B**: figurina = letra vale no texto literal (com a regex ligada,
   use `\P`); o cabeçalho e o rodapé do índice saem de uma regra simples das linhas da página

@@ -801,7 +801,24 @@ menor que a margem configurada (matriz montada à mão).
   `livro.json`), e o lote e o F5 mandam a régua das outras páginas com o pedido de leitura;
   na página de partida, a página sozinha não tem o redondo dos algarismos e das casas. O
   itálico mede a inclinação pela projeção cisalhada da tinta, que vale também na página em
-  preto e branco.
+  preto e branco. **Sem depender da leitura** (2026-12-31, `ferramentas/medir_leitura_do_italico.py`):
+  a palavra de prosa conta a tinta de todos os boxes com altura de letra, lidos ou não, e
+  compara a projeção no ângulo do itálico com a de pé; a que não se decide sozinha (de uma
+  letra, ou curta e de letras diagonais, como "way") leva o das vizinhas, se as duas concordam.
+  O lance, o número e a figurina seguem contando só as letras lidas.
+- **A prosa em itálico, lida pela linha** (2026-12-31, `leitor_de_linha.py` e
+  `italico_pela_linha.py`): a rede de glifos não conhece a letra inclinada. Na leitura da página
+  (F5, lote e CLI), a tira de cada linha com prosa itálica passa pelo PP-OCRv6 small (ONNX, na
+  CPU), e o texto se encaixa nos boxes pelo lugar de cada letra: um para um, o box colado
+  cortado, a letra partida junta, a ligadura inteira, a letra sem box buscada no vão ao lado.
+  Muda só a palavra de prosa itálica: o lance, o número, a figurina, o texto redondo e o box
+  manual, nativo ou marcado ficam. A palavra que não encaixa fica como estava. A fonte do glifo
+  é `linha`; a releitura do glifo e a propagação dos padrões não a trocam por outra letra. Vão
+  para a revisão a palavra que o dicionário do idioma não tem, a letra lida com pouca confiança
+  (0,6; 0,9 na página sem dicionário, como a espanhola) e a que um padrão ensinado lia de outro
+  jeito: a linha vale, porque nas 91 discordâncias medidas ela acertou 90 e o padrão nenhuma.
+  O modelo (Apache 2.0, 21 MB) é baixado por `ferramentas/instalar_modelos.py` para
+  `%LOCALAPPDATA%\AbbyChessCraft\modelos`; sem ele, a leitura é a de antes e Avisos diz.
 - **Ligaduras**: padrão de vários caracteres (`ﬁ` como "fi"); no Documento, cada letra
   sincroniza com o mesmo gid.
 - A faixa Linha no lugar do rótulo "Na linha".
@@ -819,6 +836,9 @@ as legendas em negrito é ≤ o de antes, e nenhum glifo de corpo certo passa a 
 letra no Documento sincroniza com o mesmo gid.
 **CA-9.3** Amostras com efeito diferente nunca são vizinhas no k-NN quando o efeito do glifo
 é conhecido (matriz montada à mão).
+**CA-9.6** Na prosa itálica dos livros de validação, degradada como escaneada, o erro por
+caractere com a leitura da linha é ≤ 1 %, e nenhuma palavra redonda, lance ou número muda
+(`medir_leitura_do_italico.py medir --linha`).
 **CA-9.4** Com o servidor de leitura falso, do Ctrl+N ao primeiro Enter na fila: ≤ 3 gestos
 além do diálogo de arquivo (contados por filtro de eventos). [desempenho] Com o real, o
 atraso de evento fica p99 ≤ 50 ms durante o carregamento dos modelos.

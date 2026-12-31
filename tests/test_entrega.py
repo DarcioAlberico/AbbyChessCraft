@@ -26,7 +26,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 DISTRIBUICAO = {"PIL": "Pillow", "PySide6": "PySide6", "shiboken6": "PySide6", "chess": "chess",
                 "cv2": "opencv-python-headless", "docx": "python-docx", "fitz": "PyMuPDF",
                 "numpy": "numpy", "psutil": "psutil", "regex": "regex", "yaml": "PyYAML",
-                "mcp": "mcp", "core": None, "config": None}
+                "mcp": "mcp", "onnxruntime": "onnxruntime", "core": None, "config": None}
 
 
 def _dependencias() -> dict:

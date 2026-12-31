@@ -209,6 +209,7 @@ NOMES_DAS_FONTES = {
     "neural": "rede global",
     "learner": "base global",
     "lances": "corrigido pelos lances",
+    "linha": "leitura da linha",
     "easyocr": "EasyOCR",
     "none": "ninguém leu",
 }

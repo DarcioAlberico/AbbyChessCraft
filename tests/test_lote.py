@@ -26,7 +26,7 @@ from abbychess.leitor import FONTE_MANUAL, LeitorDoLivro
 from abbychess.modelo import VERIFICADA
 from abbychess.projeto import ProjetoDeLivro
 
-from tests.ajudantes import ExecutorManual  # noqa: E402,F401,F811
+from tests.ajudantes import ExecutorManual, esperar  # noqa: E402,F401,F811
 from tests.ajudantes import pdf_sintetico  # noqa: E402,F401,F811
 
 
@@ -648,8 +648,8 @@ def test_g1_fechar_com_o_lote_ativo_guarda_o_ponto_e_nao_rele_nada(ctl, projeto,
     lidas = []
     ctl.eventos.ligar("pagina_do_lote", lidas.append)
     ctl.reconhecer([0, 1, 2], refazer=True)
-    servidor_falso.entregar(fila, esperar_por=1)          # a página 1 entrou
-    servidor.segurar.clear()                              # a 2 fica no servidor
+    assert esperar(lambda: fila)                          # a página 1 foi lida
+    servidor.segurar.clear()                              # a 2, pedida ao entregar, fica lá
     servidor_falso.entregar(fila)
     p = ctl.pagina
     ctl.usar(projeto, p.fonte, p.leitor)                  # fecha e reabre no meio
@@ -658,8 +658,9 @@ def test_g1_fechar_com_o_lote_ativo_guarda_o_ponto_e_nao_rele_nada(ctl, projeto,
     fila = servidor_falso.ligar(p, servidor_falso.ServidorFalso(projeto.pasta_de_padroes,
                                                                 projeto.dados.limiares))
     ctl.retomar()
-    servidor_falso.entregar(fila, esperar_por=1)
-    servidor_falso.entregar(fila, esperar_por=1)
+    # Até o fim do lote, e não por itens da fila: a resposta atrasada do lote largado também
+    # cai na fila nova (o condutor a descarta) e contava como uma das páginas.
+    assert esperar(lambda: not ctl.lote_rodando, a_cada=lambda: servidor_falso.entregar(fila))
     assert lidas == [0, 1, 2] and not arquivo.exists()   # cada página uma vez
 
 

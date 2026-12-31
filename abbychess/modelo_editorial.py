@@ -17,8 +17,8 @@ from abbychess.layout_editorial import LayoutEditorial, folha_gravada
 TIPOS = {"section", "paragraph", "heading", "note", "caption", "text_run",
          "diagram", "image", "table", "page_break"}
 SCHEMA_VERSION = 1
-ESTILOS_INICIAIS = ("Corpo", "Título 1", "Título 2", "Nota", "Legenda",
-                    "Cabeçalho", "Rodapé", "Tabela")
+ESTILOS_INICIAIS = ("Corpo", "Título 1", "Título 2", "Título 3", "Nota",
+                    "Legenda", "Cabeçalho", "Rodapé", "Tabela")
 
 LINHAS_IMPRESSAS, LINHAS_CORRIDAS = "impressas", "corridas"
 
@@ -444,6 +444,7 @@ _ASPECTO_DOS_ESTILOS = {
     "Corpo": (11, False, False, "left", 0, 6, ""),
     "Título 1": (20, True, False, "left", 18, 8, ""),
     "Título 2": (15, True, False, "left", 12, 6, ""),
+    "Título 3": (12.5, True, False, "left", 10, 4, ""),
     "Nota": (9.5, False, False, "left", 0, 6, ""),
     "Legenda": (9.5, False, True, "center", 2, 8, ""),
     "Cabeçalho": (9, False, False, "left", 0, 4, "#777777"),

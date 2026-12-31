@@ -62,8 +62,9 @@ CORPO_MINIMO, CORPO_MAXIMO = 7, 28
 CORPO_DO_ENCAIXE = 9
 #: As funções em cinza pequeno, que Ctrl+Shift+H oculta.
 MARGENS = {"cabecalho", "rodape", "numero_de_pagina"}
-#: (corpo, espaço antes do bloco) do capítulo e do título, em corpos do texto montado.
-TITULOS = {"capitulo": (1.6, 1.4), "titulo": (1.3, 0.9)}
+#: (corpo, espaço antes do bloco) do capítulo, do título e do subtítulo, em corpos do texto montado.
+TITULOS = {"capitulo": (1.6, 1.4), "titulo": (1.3, 0.9),
+           "subtitulo": (1.15, 0.7)}
 FUNDO_DE_BAIXA_CONFIANCA = estilo.FUNDO_DE_BAIXA_CONFIANCA
 FUNDO_DO_ATUAL = estilo.FUNDO_DO_ATUAL
 #: O fundo das palavras da sessão aberta: o texto ainda não confirmado (§6.3).

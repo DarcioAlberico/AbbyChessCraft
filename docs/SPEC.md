@@ -277,9 +277,9 @@ FineReader) só passam declaradas no YAML com o motivo.
 ### 4.2 Zona, decisões e documento
 
 - **Zona** (a área da página, gravada): `Zona(id, tipo, caixa, funcao, ordem, automatica,
-  diagrama_id)`, `funcao ∈ {texto, capitulo, titulo, cabecalho, rodape, numero_de_pagina, nota,
+  diagrama_id)`, `funcao ∈ {texto, capitulo, titulo, subtitulo, cabecalho, rodape, numero_de_pagina, nota,
   titulo_do_diagrama, legenda, diagrama, figura, tabela, ignorar}`. O tipo deriva da função
-  (texto ← texto, capítulo, título, cabeçalho, rodapé, nº de página, nota, título do diagrama,
+  (texto ← texto, capítulo, título, subtítulo, cabeçalho, rodapé, nº de página, nota, título do diagrama,
   legenda, tabela; diagrama ← diagrama; imagem ← figura; ignorar ← ignorar), e escolher um tipo (Ctrl+1…5 no perfil FineReader) dá a função padrão
   dele (texto, diagrama, figura, tabela, ignorar). O layout divide zonas automáticas por
   função; zona do usuário não é dividida. A **tabela** é lida sem as réguas
@@ -292,6 +292,10 @@ FineReader) só passam declaradas no YAML com o motivo.
   livro sem capítulo marcado (como antes de haver a função); com algum capítulo marcado em
   qualquer página, ele desce a título de seção, nível 2 (`montagem.niveis_dos_titulos`). O
   capítulo encerra o texto que segue o diagrama, como o título (`lances.FIM_DO_TEXTO`).
+- **Subtítulo** (2026-12-30): sempre um nível abaixo do título: 2 no livro sem capítulo
+  marcado, 3 no com capítulo (`<h2>`/`<h3>`, Heading 2/3, "Título 2"/"Título 3" na edição).
+  Só o usuário o dá (S no modo Áreas e no Snip); a classificação automática não o separa do
+  título. Encerra o texto que segue o diagrama, como ele.
 - **Título do diagrama e legenda** (2026-12-13): o **título do diagrama** é o rótulo que o
   numera ("Diagrama 36", "Exercício 1", "Teste 2", só o número); a **legenda**, o resto do que
   o acompanha ("Jogam as brancas", os jogadores, o lugar e o ano). As duas ficam ligadas a um
@@ -483,11 +487,19 @@ do grupo. A regra é `abbychess/snip.py` (`tests/test_snip.py`, `tests/test_snip
 Com o Snip ligado, o engano num pedaço sai sem perder os outros: o Ctrl+Z tira o último marcado
 e o Ctrl+Y o devolve; o clique escolhe um pedaço (borda grossa tracejada) e o Delete
 (`snip_tirar_pedaco`) ou o Backspace tira o escolhido, renumerando os outros, e o Ctrl+Z o
-devolve no lugar. O pedaço herda a função das áreas de mais da metade dos glifos dele, não só a
+devolve no lugar. Com um pedaço escolhido, a letra ou o menu troca a função dele, no mesmo
+lugar da ordem (o Ctrl+Z a devolve). Sair da página com pedaços marcados (outra página, o
+Ctrl+T, girar, fechar o projeto) os aplica nela, e o Snip segue ligado na seguinte
+(`SnipDaPagina.gravar_ao_sair`). O pedaço também pode ser diagrama (D) ou ignorar (X), com os
+glifos dele fora da página no mesmo passo, como o de imagem (I). O de diagrama toma o lugar da
+área de diagrama ou de figura que cobria o tabuleiro, e, na página já lida, o Enter (ou desligar
+o Snip) lê o tabuleiro dele, num passo próprio do desfazer; na não lida, ou ao sair da página, ele
+espera o reconhecer. O de ignorar tira também a figura e o diagrama com o centro nele, e a
+releitura não os traz. O pedaço herda a função das áreas de mais da metade dos glifos dele, não só a
 da maior área (`tests/test_precisao_das_areas.py`).
 **CA-5.7** (capítulo e título do diagrama, 2026-12-13) No modo Áreas, K dá capítulo e G título
 do diagrama, e o menu do botão direito lista todas as funções com a letra. Com o Snip ligado,
-a letra antes do arraste (K capítulo, H título, G título do diagrama, L legenda, T texto…; A
+a letra antes do arraste (K capítulo, H título, S subtítulo, G título do diagrama, L legenda, T texto…; A
 volta à automática), ou a seta do botão da tesoura, escolhe a função dos próximos pedaços: o
 pedaço mostra o número e a função ("1 · Cap.") na cor dela, a escolhida vale sobre a da área
 coberta ao aplicar, e o Snip seguinte começa na automática. Na exportação, o capítulo é nível

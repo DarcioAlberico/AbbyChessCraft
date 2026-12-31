@@ -263,7 +263,8 @@ def montar(janela) -> None:
     j.acao_aplicar_modelo_areas = acao(j, "aplicar_modelo_areas", j.aplicar_modelo_de_areas,
                                        widgets=[j.visor])
     funcoes = (("funcao_texto", "texto"), ("funcao_capitulo", "capitulo"),
-               ("funcao_titulo", "titulo"), ("funcao_cabecalho", "cabecalho"),
+               ("funcao_titulo", "titulo"), ("funcao_subtitulo", "subtitulo"),
+               ("funcao_cabecalho", "cabecalho"),
                ("funcao_rodape", "rodape"), ("funcao_numero", "numero_de_pagina"),
                ("funcao_nota", "nota"), ("funcao_titulo_do_diagrama", "titulo_do_diagrama"),
                ("funcao_legenda", "legenda"), ("funcao_diagrama", "diagrama"),

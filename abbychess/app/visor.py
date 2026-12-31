@@ -904,6 +904,7 @@ def _desenhar_zona(cena: QGraphicsScene, z, escolhida: bool, numero) -> tuple:
 #: da função dela.
 TECLAS_DO_TIPO = (Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4)
 TECLAS_DA_FUNCAO = {Qt.Key.Key_T: "texto", Qt.Key.Key_K: "capitulo", Qt.Key.Key_H: "titulo",
+                    Qt.Key.Key_S: "subtitulo",
                     Qt.Key.Key_C: "cabecalho", Qt.Key.Key_R: "rodape",
                     Qt.Key.Key_P: "numero_de_pagina", Qt.Key.Key_N: "nota",
                     Qt.Key.Key_G: "titulo_do_diagrama",

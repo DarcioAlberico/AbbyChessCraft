@@ -23,15 +23,18 @@ Z = 11
 #: Com o Snip ligado, a letra escolhe a função dos próximos pedaços (as mesmas do modo Áreas);
 #: A volta à automática (a da área que o pedaço cobre). O aviso as cita (`snip.AS_LETRAS`).
 TECLAS_DA_FUNCAO = {Qt.Key.Key_A: "", Qt.Key.Key_T: "texto", Qt.Key.Key_K: "capitulo",
-                    Qt.Key.Key_H: "titulo", Qt.Key.Key_C: "cabecalho", Qt.Key.Key_R: "rodape",
+                    Qt.Key.Key_H: "titulo", Qt.Key.Key_S: "subtitulo",
+                    Qt.Key.Key_C: "cabecalho", Qt.Key.Key_R: "rodape",
                     Qt.Key.Key_P: "numero_de_pagina", Qt.Key.Key_N: "nota",
                     Qt.Key.Key_G: "titulo_do_diagrama", Qt.Key.Key_L: "legenda",
-                    Qt.Key.Key_I: "figura", Qt.Key.Key_B: "tabela"}
+                    Qt.Key.Key_I: "figura", Qt.Key.Key_B: "tabela",
+                    Qt.Key.Key_D: "diagrama", Qt.Key.Key_X: "ignorar"}
 #: O nome curto da função no rótulo do pedaço ("3 · Cap.").
-CURTOS = {"texto": "Texto", "capitulo": "Cap.", "titulo": "Tít.", "cabecalho": "Cab.",
+CURTOS = {"texto": "Texto", "capitulo": "Cap.", "titulo": "Tít.", "subtitulo": "Subtít.",
+          "cabecalho": "Cab.",
           "rodape": "Rod.", "numero_de_pagina": "Nº pág.", "nota": "Nota",
           "titulo_do_diagrama": "Tít. diag.", "legenda": "Leg.", "figura": "Imagem",
-          "tabela": "Tab."}
+          "tabela": "Tab.", "diagrama": "Diag.", "ignorar": "Ignorar"}
 
 
 def tecla(visor, evento) -> bool:
@@ -131,9 +134,16 @@ def _escolher(janela, funcao: str) -> None:
         janela.acao_snip.trigger()
 
 
+def gravar_antes_de_sair(janela, agora: bool = False) -> None:
+    """O que está em curso na página e ficaria para trás ao sair dela: a sessão aberta do
+    Documento e os pedaços marcados do Snip."""
+    janela.confirmar_a_sessao_aberta(agora=agora)
+    janela.snip.gravar_ao_sair()
+
+
 def marcar_no_menu(janela) -> None:
-    """A função dos próximos pedaços marcada no menu do botão (a cada `snip_mudou`)."""
+    """A função do pedaço escolhido, ou a dos próximos, marcada no menu do botão (a cada `snip_mudou`)."""
     acoes = getattr(janela, "acoes_do_menu_do_snip", {})
-    acao = acoes.get(janela.snip.funcao_seguinte or "")
+    acao = acoes.get(janela.snip.funcao_no_menu or "")
     if acao is not None:
         acao.setChecked(True)

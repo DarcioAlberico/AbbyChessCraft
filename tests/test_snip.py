@@ -158,12 +158,39 @@ def test_o_snip_de_imagem_vira_area_de_imagem_no_lugar_da_antiga():
         ("texto", "alfa"), ("texto", "gama"), ("figura", "")]
 
 
-def test_o_snip_nao_aceita_funcao_de_diagrama():
-    import pytest
+def test_o_snip_de_diagrama_vence_a_figura_automatica_e_vira_tabuleiro_na_releitura():
+    """O tabuleiro que a segmentação tomou por figura: a imagem tem prioridade sobre o diagrama
+    (`zonas.PRIORIDADE`), e a automática, ficando, o deixaria perdido na releitura."""
+    marcado = (60, 370, 950, 470)
+    zonas = TRES + [zn.Zona(zn.IMAGEM, 0, 300, 1000, 640, id="fig", automatica=True)]
+    novas = zn.com_ids(snip.aplicar(zonas, [marcado], BLOCOS, LARGURA, ALTURA,
+                                    _numeros(BLOCOS, zonas), ["diagrama"]))
+    assert not {"b", "fig"} & {z.id for z in novas}
+    assert [(z.tipo, z.funcao) for z in novas if z.snip] == [(zn.DIAGRAMA, "diagrama")]
+    texto, tabuleiros = zn.filtrar(BLOCOS, [], novas)
+    assert tabuleiros == [marcado]
+    assert "".join(b.char for b in texto) == "alfagama"
+    assert [z.caixa for z in snip.diagramas_a_ler(novas, [])] == [marcado]
+    assert snip.diagramas_a_ler(novas, [(400, 380, 600, 460)]) == []       # já tem o dele
 
-    assert snip.FIGURA in snip.FUNCOES_DO_SNIP
-    with pytest.raises(ValueError):
-        snip.aplicar(TRES, [GAMA], BLOCOS, LARGURA, ALTURA, {}, ["diagrama"])
+
+def test_o_snip_de_diagrama_dentro_do_de_texto_fica_entre_as_linhas_dele():
+    caixa = (100, 300, 500, 700)
+    entries = _linha("antes", 100, 200) + _linha("depois", 100, 750)
+    zonas = zn.com_ids(snip.aplicar([], [(60, 150, 900, 820), caixa], entries, LARGURA, ALTURA,
+                                    {}, [None, "diagrama"]))
+    assert _documento(entries, zonas, [_lido(caixa=caixa)]) == ["antes", "d0", "depois"]
+
+
+def test_o_snip_de_ignorar_tira_a_figura_e_o_diagrama_e_a_releitura_nao_os_traz():
+    marcado = (60, 370, 950, 470)
+    zonas = TRES + [zn.Zona(zn.IMAGEM, 500, 380, 900, 460, id="fig", automatica=True),
+                    zn.Zona(zn.DIAGRAMA, 400, 380, 480, 460, id="tab", automatica=True)]
+    novas = zn.com_ids(snip.aplicar(zonas, [marcado], BLOCOS, LARGURA, ALTURA,
+                                    _numeros(BLOCOS, zonas), ["ignorar"]))
+    assert not {"b", "fig", "tab"} & {z.id for z in novas}
+    texto, tabuleiros = zn.filtrar(BLOCOS, [(400, 380, 480, 460)], novas)
+    assert "".join(b.char for b in texto) == "alfagama" and tabuleiros == []
 
 
 def test_limpar_snips_preserva_automaticas_diagramas_e_margens():

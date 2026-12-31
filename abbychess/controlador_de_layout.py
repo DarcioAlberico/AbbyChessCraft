@@ -62,10 +62,11 @@ class ControladorDeLayout:
         self.eventos.emitir("layout_mudou")
 
     def _trocar(self, zonas: Sequence[zn.Zona], atual: Optional[int], descricao: str,
-                juntar=None, sem_os_glifos_em: Sequence = ()) -> None:
+                juntar=None, sem_os_glifos_em: Sequence = (),
+                sem_os_diagramas_em: Sequence = ()) -> None:
         """As áreas novas da página, numa transação do desfazer (§14.2); mudar áreas não
         muda o estado da página. Com `sem_os_glifos_em`, os glifos com o centro nessas caixas
-        saem no mesmo passo."""
+        saem no mesmo passo; com `sem_os_diagramas_em`, os tabuleiros e os diagramas."""
         p = self.pagina
         if not zonas and p.modelo is None:
             self.atual = None                    # nada a gravar numa página que não existe
@@ -75,16 +76,21 @@ class ControladorDeLayout:
             modelo.zonas = list(zonas)
             if sem_os_glifos_em:
                 _tirar_os_glifos(p, modelo, sem_os_glifos_em)
+            if sem_os_diagramas_em:
+                _tirar_os_diagramas(modelo, sem_os_diagramas_em)
             p._mudou(modelo, p.indice, descricao, antes, evento=None, juntar=juntar)
             self.atual = atual
         self.eventos.emitir("layout_mudou")
 
     def substituir(self, zonas: Sequence[zn.Zona], descricao: str,
-                   sem_os_glifos_em: Sequence = ()) -> None:
+                   sem_os_glifos_em: Sequence = (),
+                   sem_os_diagramas_em: Sequence = ()) -> None:
         """Todas as áreas da página trocadas de uma vez (o Snip), num passo do desfazer; os
-        glifos com o centro nas caixas `sem_os_glifos_em` (os snips de imagem) saem junto."""
+        glifos com o centro nas caixas `sem_os_glifos_em` (os snips que não são de texto) e os
+        diagramas com o centro nas `sem_os_diagramas_em` (os de ignorar) saem junto."""
         self._parar_a_ordenacao()
-        self._trocar(zonas, None, descricao, sem_os_glifos_em=sem_os_glifos_em)
+        self._trocar(zonas, None, descricao, sem_os_glifos_em=sem_os_glifos_em,
+                     sem_os_diagramas_em=sem_os_diagramas_em)
 
     def automaticas(self) -> None:
         """As áreas que a segmentação sugere: pelos boxes lidos, ou segmentando agora."""
@@ -323,6 +329,16 @@ def _tirar_os_glifos(p: ControladorDePagina, modelo, caixas) -> None:
     removidos = {b.gid for b in modelo.boxes if b.gid not in vivos}
     modelo.boxes, modelo.decisoes, modelo.estado = nova.boxes, nova.decisoes, nova.estado
     p._seguir(Diferenca(removidos=removidos))
+
+
+def _tirar_os_diagramas(modelo, caixas) -> None:
+    """A página sem os tabuleiros e os diagramas com o centro nas `caixas`."""
+    def fora(t) -> bool:
+        x, y = (t[0] + t[2]) / 2, (t[1] + t[3]) / 2
+        return not any(x1 <= x <= x2 and y1 <= y <= y2 for x1, y1, x2, y2 in caixas)
+
+    modelo.tabuleiros = [t for t in modelo.tabuleiros if fora(t)]
+    modelo.diagramas = [d for d in modelo.diagramas if fora(d.caixa)]
 
 
 def _lidos(modelo) -> list:

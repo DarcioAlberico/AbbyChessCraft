@@ -184,7 +184,7 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
     partes = [f"<!doctype html><html lang='{html.escape(idioma, quote=True)}'><head><meta charset='utf-8'>",
               "<meta name='viewport' content='width=device-width, initial-scale=1'>",
               f"<title>{html.escape(titulo)}</title><meta name='author' content='{html.escape(autor, quote=True)}'><style>body{{font-family:Georgia}}"
-              "h1,h2{font-family:sans-serif}table{border-collapse:collapse}td{border:1px solid #888;padding:4px}"
+              "h1,h2,h3{font-family:sans-serif}table{border-collapse:collapse}td{border:1px solid #888;padding:4px}"
               f".editorial-style{{display:block}}{estilos}"
               "</style></head><body>", f"<meta name='description' content='{html.escape(titulo, quote=True)}'>",
               f"<h1>{html.escape(titulo)}</h1>"]
@@ -244,7 +244,7 @@ def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: 
 
 _CSS_DO_PDF = ("body{margin:0;font-family:serif;font-size:11pt} p,aside,figcaption{display:block;margin:0 0 6pt 0}"
                "aside{font-size:9.5pt} figure{display:block;margin:6pt 0;text-align:center}"
-               "h1{font-size:20pt} h2{font-size:15pt} table{border-collapse:collapse}"
+               "h1{font-size:20pt} h2{font-size:15pt} h3{font-size:12.5pt} table{border-collapse:collapse}"
                "td,th{border:1px solid #888;padding:4px}")
 
 #: A largura máxima, em pontos, do diagrama e da imagem no PDF: as do editor.
@@ -383,7 +383,7 @@ def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -
 def _html_estrutura(elemento: ElementoEditorial, classe: str, texto: str, marcador: str) -> str:
     if elemento.tipo == "section":
         return _html_secao(elemento)
-    nivel = 1 if int(elemento.propriedades.get("nivel", 1)) == 1 else 2
+    nivel = fe.nivel_do_titulo(elemento.propriedades.get("nivel", 1))
     return f"<h{nivel}{classe} data-element-id='{html.escape(elemento.id)}'>{texto}{marcador}</h{nivel}>"
 
 def _html_tabela(linhas) -> str:

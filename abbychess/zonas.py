@@ -48,20 +48,22 @@ TIPOS = (TEXTO, DIAGRAMA, IMAGEM, IGNORAR)
 NOMES = {TEXTO: "Texto", DIAGRAMA: "Diagrama", IMAGEM: "Imagem", IGNORAR: "Ignorar"}
 
 #: A função da área no documento (SPEC §4.2). O tipo diz como a área é lida; a função,
-#: o que o texto dela é. Uma área de texto pode ser corpo, capítulo, título, cabeçalho
+#: o que o texto dela é. Uma área de texto pode ser corpo, capítulo, título, subtítulo, cabeçalho
 #: corrido, rodapé, número de página, nota, título do diagrama ou legenda.
 #:
 #: - o **capítulo** abre um capítulo (o `<h1>` do EPUB, o Heading 1 do DOCX); com capítulo
 #:   marcado no livro, o **título** desce a seção (nível 2), senão continua abrindo capítulo
 #:   (`montagem.niveis_dos_titulos`);
+#: - o **subtítulo** fica sempre um nível abaixo do título (2, ou 3 no livro com capítulo
+#:   marcado); só o usuário o dá, a classificação automática não o distingue do título;
 #: - o **título do diagrama** é o rótulo que o numera ("Diagrama 36", "Exercício 1",
 #:   "Teste 2"); a **legenda**, o resto do que o acompanha ("Jogam as brancas", os jogadores).
 #:   As duas ficam ligadas ao diagrama `dN` (`FUNCOES_DO_DIAGRAMA`).
-FUNCOES = ("texto", "capitulo", "titulo", "cabecalho", "rodape", "numero_de_pagina", "nota",
-           "titulo_do_diagrama", "legenda", "diagrama", "figura", "tabela", "ignorar")
+FUNCOES = ("texto", "capitulo", "titulo", "subtitulo", "cabecalho", "rodape", "numero_de_pagina",
+           "nota", "titulo_do_diagrama", "legenda", "diagrama", "figura", "tabela", "ignorar")
 NOMES_DAS_FUNCOES = {
-    "texto": "Texto", "capitulo": "Capítulo", "titulo": "Título", "cabecalho": "Cabeçalho",
-    "rodape": "Rodapé", "numero_de_pagina": "Nº de página", "nota": "Nota",
+    "texto": "Texto", "capitulo": "Capítulo", "titulo": "Título", "subtitulo": "Subtítulo",
+    "cabecalho": "Cabeçalho", "rodape": "Rodapé", "numero_de_pagina": "Nº de página", "nota": "Nota",
     "titulo_do_diagrama": "Título do diagrama", "legenda": "Legenda",
     "diagrama": "Diagrama", "figura": "Imagem", "tabela": "Tabela", "ignorar": "Ignorar",
 }
@@ -69,10 +71,8 @@ NOMES_DAS_FUNCOES = {
 FUNCOES_DO_DIAGRAMA = frozenset({"titulo_do_diagrama", "legenda"})
 #: O tipo que cada função dá à área. A tabela é lida como texto, sem as réguas
 #: (`pagina.apagar_reguas`), e montada em linhas e colunas à parte (`tabelas`).
-TIPO_DA_FUNCAO = {"texto": TEXTO, "capitulo": TEXTO, "titulo": TEXTO, "cabecalho": TEXTO,
-                  "rodape": TEXTO, "numero_de_pagina": TEXTO, "nota": TEXTO,
-                  "titulo_do_diagrama": TEXTO, "legenda": TEXTO,
-                  "diagrama": DIAGRAMA, "figura": IMAGEM, "tabela": TEXTO, "ignorar": IGNORAR}
+TIPO_DA_FUNCAO = {**dict.fromkeys(FUNCOES, TEXTO),
+                  "diagrama": DIAGRAMA, "figura": IMAGEM, "ignorar": IGNORAR}
 #: A função que escolher um tipo dá (até o passo F trazer a tabela como tipo próprio).
 FUNCAO_DO_TIPO = {TEXTO: "texto", DIAGRAMA: "diagrama", IMAGEM: "figura", IGNORAR: "ignorar"}
 

@@ -168,22 +168,44 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                              classificar=leitor.arbitro, boxes=segmentada.boxes)
     efeitos = ef.medir_efeitos(imagem, segmentada.boxes, regua_do_livro)
     ef.reler_pelo_efeito(imagem, segmentada.boxes, leitor, efeitos.negritos, efeitos.italicos)
+    da_linha = _ler_o_italico(imagem, segmentada.boxes, efeitos, leitor, marcados)
     # O glifo sem leitura completado pela palavra ("wr□ng"); o par colado vira dois boxes.
     lp.completar_os_nao_lidos(segmentada.boxes, (efeitos.negritos, efeitos.italicos),
                               _ver(imagem, leitor, pg, lp.PALPITES),
                               lambda entry: ed.partes_pela_tinta(imagem, entry, 2),
-                              _ids(marcados), vocabulario)
+                              _ids(marcados) | da_linha.lidos(segmentada.boxes), vocabulario)
     return PaginaLida(segmentada.boxes, [procedencia.amostra_de(b) for b in segmentada.boxes],
                       list(segmentada.tabuleiros), segmentada.escala, lidos, efeitos.negritos,
                       efeitos.italicos, efeitos.regua,
-                      espacos=_espacos(ef, lp, imagem, segmentada.boxes, efeitos.italicos))
+                      espacos=_espacos(ef, lp, imagem, segmentada.boxes, efeitos.italicos,
+                                       da_linha.espacos))
 
 
-def _espacos(ef, lp, imagem, boxes, italicos) -> list:
-    """A marca automática do espaço: o escondido pela cauda do itálico
-    (`efeitos.espacos_do_italico`) e o perdido entre duas palavras
-    (`letra_pela_palavra.espacos_pela_palavra`). `ef` e `lp`, importados por quem chama."""
-    return sorted(set(ef.espacos_do_italico(imagem, boxes, italicos))
+def _ler_o_italico(imagem, boxes, efeitos, leitor, marcados):
+    """A prosa itálica lida pela linha e encaixada nos boxes (`italico_pela_linha.encaixar`); sem
+    o leitor de linha, ou se ele falha (a memória que acabou), a página fica com a leitura da
+    rede: o encaixe só muda os boxes no fim."""
+    from abbychess import italico_pela_linha as il
+    from abbychess.letra_pela_palavra import dicionario_do_texto
+
+    linha = getattr(leitor, "linha", None)
+    if linha is None:
+        return il.Encaixe()
+    try:
+        return il.encaixar(imagem, boxes, efeitos.italicos, [efeitos.negritos], linha.ler,
+                           lambda linhas: dicionario_do_texto(linhas, boxes), _ids(marcados))
+    except Exception:
+        log.warning("a leitura do itálico pela linha falhou nesta página", exc_info=True)
+        return il.Encaixe()
+
+
+def _espacos(ef, lp, imagem, boxes, italicos, da_linha) -> list:
+    """A marca automática do espaço: o que a linha leu entre as palavras itálicas (os boxes
+    `da_linha`), o escondido pela cauda do itálico (`efeitos.espacos_do_italico`) e o perdido
+    entre duas palavras (`letra_pela_palavra.espacos_pela_palavra`). `ef` e `lp`, importados por quem chama."""
+    depois_do_espaco = _ids(da_linha)
+    return sorted({i for i, b in enumerate(boxes) if id(b) in depois_do_espaco}
+                  | set(ef.espacos_do_italico(imagem, boxes, italicos))
                   | set(lp.espacos_pela_palavra(boxes)))
 
 
@@ -268,7 +290,8 @@ def estado_do_leitor(leitor) -> dict:
     """O que a abertura diz dos modelos (a rede carregou? quantas referências globais?)."""
     base = getattr(leitor, "base", None)
     return {"rede": getattr(leitor, "rede", None) is not None,
-            "base": getattr(base, "total", 0) if base is not None else 0}
+            "base": getattr(base, "total", 0) if base is not None else 0,
+            "falta_da_linha": getattr(leitor, "falta_da_linha", "")}
 
 
 def leitor_global(pasta_de_padroes, limiares):

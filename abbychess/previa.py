@@ -101,7 +101,7 @@ def _html_da_figura(bloco: Figura, msg, idioma: str, analise: str) -> str:
 def _html_do_paragrafo(bloco: Paragrafo, quebras: bool, realce: bool) -> str:
     corpo = epub.xhtml_do_texto(bloco, "", quebras=quebras, realce=realce)
     if bloco.titulo:
-        nivel = 1 if bloco.nivel == 1 else 2
+        nivel = fe.nivel_do_titulo(bloco.nivel)
         return f"<h{nivel + 1}>{corpo}</h{nivel + 1}>"
     return f"<p>{corpo}</p>"
 

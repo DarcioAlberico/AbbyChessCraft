@@ -2,7 +2,7 @@
 
 Lê as mesmas `core.pagina.PaginaExtraida` que o EPUB e escreve pelo python-docx:
 
-- **Títulos** nos estilos "Heading 1" e "Heading 2" (o painel de navegação do Word e o
+- **Títulos** nos estilos "Heading 1" a "Heading 3" (o painel de navegação do Word e o
   sumário que ele monta saem deles); **negrito e itálico** pelos trechos do parágrafo; os
   **símbolos de xadrez** na fonte dos símbolos (`core.exportar.fonte_dos_simbolos`).
 - **Diagramas** como imagem, com o texto alternativo do EPUB (o FEN e o lado com a
@@ -426,7 +426,7 @@ class _EscritaDoDocx:
 
     def paragrafo(self, bloco: Paragrafo) -> None:
         if bloco.titulo:
-            estilo = "Heading 1" if bloco.nivel == 1 else "Heading 2"
+            estilo = f"Heading {fe.nivel_do_titulo(bloco.nivel)}"
             self.escrito.titulos += 1
             links: list = []
         else:

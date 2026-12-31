@@ -46,11 +46,10 @@ def test_a_funcao_escolhida_vale_sobre_a_da_area_coberta():
     assert [z.funcao for z in novas] == ["capitulo", "texto"]
 
 
-def test_o_snip_nao_aceita_funcao_que_nao_e_de_texto():
+def test_o_snip_nao_aceita_funcao_que_nao_existe():
     with pytest.raises(ValueError):
-        snip.aplicar([], [(60, 90, 400, 180)], [], 1000, 1200, {}, ["diagrama"])
-    assert "diagrama" not in snip.FUNCOES_DO_SNIP
-    assert {"capitulo", "titulo_do_diagrama", "legenda"} <= set(snip.FUNCOES_DO_SNIP)
+        snip.aplicar([], [(60, 90, 400, 180)], [], 1000, 1200, {}, ["xadrez"])
+    assert {"capitulo", "titulo_do_diagrama", "legenda", "diagrama", "ignorar"} <= set(snip.FUNCOES_DO_SNIP)
 
 
 # ----------------------------------------------------------------------
@@ -113,13 +112,31 @@ def test_o_menu_do_botao_escolhe_a_funcao_e_liga_o_snip(janela):  # noqa: F811
     assert botao.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup
     nomes = [a.text().split("\t")[0] for a in j.acao_snip.menu().actions()]
     assert nomes[:3] == ["Automática (a da área)", "Texto", "Capítulo"]
-    assert "Título do diagrama" in nomes and "Diagrama" not in nomes
+    assert {"Título do diagrama", "Diagrama", "Ignorar"} <= set(nomes)
     assert not j.acao_snip.isChecked()
     j.acoes_do_menu_do_snip["capitulo"].trigger()
     QApplication.processEvents()
     assert j.acao_snip.isChecked() and j.snip.funcao_seguinte == "capitulo"
     _arrastar(j, ALTO)
     assert j.snip.funcoes == ["capitulo"]
+
+
+def test_a_letra_s_marca_o_pedaco_e_o_enter_grava_o_subtitulo(janela):  # noqa: F811
+    j = janela
+    _ligar(j)
+    QTest.keyClick(j.visor, Qt.Key.Key_S)
+    assert j.acoes_do_menu_do_snip["subtitulo"].isChecked()
+    _arrastar(j, ALTO)
+    assert _rotulos(j) == ["1 · Subtít."]
+    QTest.keyClick(j.visor, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    assert [z.funcao for z in j.areas.zonas if not z.automatica] == ["subtitulo"]
+
+
+def test_o_menu_tem_o_subtitulo_depois_do_titulo(janela):  # noqa: F811
+    nomes = [a.text() for a in janela.acao_snip.menu().actions()]
+    assert nomes[nomes.index("Título\tH") + 1] == "Subtítulo\tS"
+    assert vs.TECLAS_DA_FUNCAO[Qt.Key.Key_S] == "subtitulo"
 
 
 def test_a_letra_sem_o_snip_ligado_nao_e_dele(janela):  # noqa: F811

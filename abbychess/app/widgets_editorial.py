@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QGridLayout, QLabel, QLineEdit, QPushB
 from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app.colagem_editorial import FORMATO
+from abbychess.app.formato_ao_corrigir import formato_mantido
 from abbychess.app.icones import icone
 
 FUNDO_DA_MESA = tema.MESA_DO_EDITORIAL.name()
@@ -83,7 +84,8 @@ class EditorRico(QTextEdit):
             if depois_de_titulo:
                 self.paragrafo_depois_de_titulo.emit()
         else:
-            super().keyPressEvent(evento)
+            with formato_mantido(self, evento):
+                super().keyPressEvent(evento)
 
     def wheelEvent(self, evento):
         if evento.modifiers() & Qt.KeyboardModifier.ControlModifier:

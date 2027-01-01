@@ -209,7 +209,8 @@ def xhtml_do_texto(paragrafo: Paragrafo, simbolos: str,
     """O texto com `<strong>`, `<em>`, o `<span class="s">` dos símbolos e os `<a>` de
     `links` (`(início, fim, href)`), sem aninhar errado: a marcação abre e fecha por trecho
     de mesmo estilo, e o link fica por fora. Com `quebras`, a quebra de linha do texto (as
-    linhas impressas mantidas, `Opcoes.manter_quebras`) vira `<br/>`; sem, é espaço. `realce`
+    linhas impressas mantidas, `Opcoes.manter_quebras`) vira `<br/>`; sem, é espaço, salvo a
+    que o editor pôs no texto corrido (`fe.quebras_da_edicao`). `realce`
     põe os trechos duvidosos do parágrafo (`exportar.ParagrafoExportado`) em `<mark>`: é a
     prévia do realce do DOCX."""
     texto = paragrafo.texto
@@ -224,7 +225,7 @@ def xhtml_do_texto(paragrafo: Paragrafo, simbolos: str,
             trechos_marcados(texto, simbolos, paragrafo.negrito, paragrafo.italico, duvidosos, links,
                              getattr(paragrafo, "sublinhado", ())), getattr(paragrafo, "formatos", ())):
         pedaco = html.escape(cru, quote=False)
-        if quebras:
+        if quebras or fe.quebras_da_edicao(paragrafo):
             pedaco = pedaco.replace("\n", "<br/>")
         pedaco = fe.com_css(_com_estilo(pedaco, negrito, italico, simbolo, duvidoso, sublinhado),
                             atributos)

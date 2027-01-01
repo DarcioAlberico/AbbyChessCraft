@@ -6,7 +6,7 @@ import logging
 import sys
 import threading
 
-from abbychess import log_em_arquivo
+from abbychess import codigo_em_disco, log_em_arquivo
 
 log = logging.getLogger(__name__)
 
@@ -45,11 +45,12 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     log_em_arquivo.ligar("app")
     registrar_os_erros_soltos()
+    codigo_em_disco.guardar()       # antes dos outros imports: é o código desta execução
 
     # Importados aqui para `--help` e os testes não pagarem a carga do Qt.
     from PySide6.QtWidgets import QApplication
 
-    from abbychess.app import estilo, opcoes, registro_de_eventos
+    from abbychess.app import estilo, faixa_de_atualizacao, opcoes, registro_de_eventos
     from abbychess.app.janela import JanelaPrincipal, configuracao
 
     app = QApplication(argv)
@@ -66,6 +67,7 @@ def main(argv=None) -> int:
     janela = JanelaPrincipal()
     janela.restaurar_a_geometria()
     janela.show()
+    faixa_de_atualizacao.vigiar(janela)
     if len(argv) > 1:
         janela.abrir_caminho(argv[1])
     else:

@@ -788,6 +788,9 @@ menor que a margem configurada (matriz montada à mão).
 5. O cartão **Saúde do livro** (estado vazio do Documento; e a gaveta, quando aberta) mostra pendentes
    por página da amostra, antes e agora, e os padrões ensinados; "Reconhecer o livro" fica
    em destaque quando a amostra cai abaixo do limiar escolhido.
+6. **Mais páginas…**, no cartão, lê mais páginas (o usuário diz quantas) e as junta à amostra: as
+   ainda não lidas, nos maiores vãos entre as lidas. Os pendentes com que elas chegam medem o
+   que o já ensinado não resolve; a cancelada ou que falhou não entra.
 
 ### 9.2 O que muda no treino
 

@@ -736,10 +736,9 @@ class WorkspaceEdicaoTexto(QWidget):
         self._atualizar_contagem()
 
     def _atualizar_contagem(self):
-        textos = [e for e in self.documento.elements if e.tipo in er.TIPOS_TEXTO]
-        pagina = sum(er.contar_palavras(e.texto) for e in pe.elementos_da_pagina(self.documento, self._indice)
-                     if e.tipo in er.TIPOS_TEXTO)
-        livro = sum(er.contar_palavras(e.texto) for e in textos)
+        pagina = er.contar_palavras(pe.texto_da_pagina(self.documento, self._indice))
+        livro = sum(er.contar_palavras(pe.texto_do_elemento(e)) for e in self.documento.elements
+                    if e.tipo in er.TIPOS_TEXTO or e.tipo == "table")
         caracteres = len(self.editor.toPlainText())
         self.rotulo_palavras.setText(f"Palavras: {pagina} na página · {livro} no livro · "
                                      f"{caracteres} caracteres")

@@ -132,6 +132,14 @@ def _marcador(paragrafo, nome: str, ident: int) -> None:
     p.append(fim)
 
 
+def _texto_a_escrever(bloco: Paragrafo, quebras: bool) -> str:
+    """O texto do parágrafo, no mesmo comprimento, como no EPUB: a quebra de linha é espaço,
+    salvo com `quebras` (as linhas impressas mantidas) ou posta no editor (o python-docx a
+    escreve `w:br`); as aspas retas do OCR viram as curvas do impresso (PD-07)."""
+    texto = epub.aspas_curvas(epub.sem_proibidos(bloco.texto).replace("\r", " "))
+    return texto if quebras or fe.quebras_da_edicao(bloco) else texto.replace("\n", " ")
+
+
 def _texto_com_estilo(paragrafo, bloco: Paragrafo, simbolos: str, familia: str,
                       links: Sequence[Tuple[int, int, str]], quebras: bool = False,
                       realce: bool = False, cabecalho: bool = False) -> None:
@@ -140,12 +148,9 @@ def _texto_com_estilo(paragrafo, bloco: Paragrafo, simbolos: str, familia: str,
     de uma célula da linha de cabeçalho da tabela."""
     from abbychess import docx_editorial as dx
 
-    # Como no EPUB: o comprimento fica; a quebra de linha é espaço, como no XHTML, salvo com
-    # `quebras` (as linhas impressas mantidas): aí ela fica, e o python-docx a escreve `w:br`.
-    # As aspas retas do OCR viram as curvas do impresso (PD-07), uma por uma.
-    texto = epub.aspas_curvas(epub.sem_proibidos(bloco.texto).replace("\r", " "))
-    if not quebras:
-        texto = texto.replace("\n", " ")
+    texto = _texto_a_escrever(bloco, quebras)
+    if fe.quebras_da_edicao(bloco):
+        dx.nao_esticar_a_linha_quebrada(paragrafo)
     duvidosos = getattr(bloco, "duvidosos", ()) if realce else ()
     hiperlink, do_hiperlink = None, -1
     for pedaco, marca, atributos in dx.com_formatos(marcacao.trechos_marcados(

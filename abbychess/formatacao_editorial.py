@@ -99,6 +99,12 @@ def estilo_da_imagem(apresentacao: Formato) -> str:
     return f' style="width:{largura:g}pt;max-width:100%;height:auto"' if largura else ""
 
 
+def quebras_da_edicao(bloco) -> bool:
+    """As quebras de linha do parágrafo foram postas no editor (o texto corrido não tem
+    outras): as saídas as escrevem, mesmo sem as linhas do impresso."""
+    return getattr(bloco, "quebras_da_edicao", False)
+
+
 def atributos_em(formatos: Sequence[Trecho], posicao: int) -> Formato:
     saida: Formato = {}
     for inicio, fim, atributos in formatos:
@@ -124,11 +130,19 @@ def com_formatos(trechos: Iterable[Tuple[str, Any]], formatos: Sequence[Trecho]
 
 # ---------------------------------------------------------------- CSS (HTML e EPUB)
 
+#: O corpo do sobrescrito e do subscrito em relação ao do texto (o ``smaller`` do CSS).
+_MENOR = 1 / 1.2
+
+
+def _elevado(atributos: Formato) -> bool:
+    return atributos.get("va") in ("super", "sub")
+
+
 def _css_da_letra(atributos: Formato) -> List[str]:
     regras = []
     if fonte_valida(atributos.get("fonte")):
         regras.append(f"font-family:'{atributos['fonte']}'")
-    if _numero(atributos.get("tamanho")) > 0:
+    if _numero(atributos.get("tamanho")) > 0 and not _elevado(atributos):
         regras.append(f"font-size:{_numero(atributos['tamanho']):g}pt")
     if atributos.get("negrito") is not None:
         regras.append("font-weight:" + ("bold" if atributos["negrito"] else "normal"))
@@ -145,8 +159,9 @@ def _css_da_cor(atributos: Formato) -> List[str]:
         regras.append(f"background-color:{atributos['fundo']}")
     if atributos.get("tachado"):
         regras.append("text-decoration:line-through")
-    if atributos.get("va") in ("super", "sub"):
-        regras.append(f"vertical-align:{atributos['va']};font-size:smaller")
+    if _elevado(atributos):
+        tamanho = _numero(atributos.get("tamanho")) * _MENOR
+        regras.append(f"vertical-align:{atributos['va']};font-size:" + (f"{tamanho:.4g}pt" if tamanho > 0 else "smaller"))
     return regras
 
 

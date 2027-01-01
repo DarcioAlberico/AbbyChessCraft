@@ -65,6 +65,14 @@ def formato_do_run(run, atributos: dict) -> None:
         _fundo(run, atributos["fundo"])
 
 
+def nao_esticar_a_linha_quebrada(paragrafo) -> None:
+    """No texto justificado, o Word estica a linha que acaba numa quebra (Shift+Enter); esta
+    opção do documento a deixa como o editor a mostra."""
+    compat = paragrafo.part.document.settings.element.find(qn("w:compat"))
+    if compat is not None and compat.find(qn("w:doNotExpandShiftReturn")) is None:
+        compat.insert(0, OxmlElement("w:doNotExpandShiftReturn"))
+
+
 def celula_de_cabecalho(paragrafo) -> None:
     """O parágrafo em negrito (salvo onde o editor o tirou), e a linha da tabela dele marcada
     como cabeçalho: o Word a repete em cada página."""

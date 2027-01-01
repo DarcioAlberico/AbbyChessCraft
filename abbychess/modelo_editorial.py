@@ -7,7 +7,7 @@ import pickle
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 from uuid import uuid4
 from copy import deepcopy
 
@@ -164,6 +164,17 @@ class DocumentoEditorial:
             self.elements.append(elemento)
         else:
             self.elements.insert(indice, elemento)
+
+    def acrescentar(self, novos: Iterable[ElementoEditorial]) -> None:
+        """Põe os `novos` no fim, todos ou nenhum. Num livro inteiro, `inserir` um a um
+        compararia cada id com todos os anteriores."""
+        novos = list(novos)
+        vistos = {e.id for e in self.elements}
+        for elemento in novos:
+            if elemento.id in vistos:
+                raise ValueError(f"id editorial repetido: {elemento.id}")
+            vistos.add(elemento.id)
+        self.elements.extend(novos)
 
     def apagar(self, elemento_id: str) -> ElementoEditorial:
         for i, elemento in enumerate(self.elements):

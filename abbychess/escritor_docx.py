@@ -187,7 +187,8 @@ def _estilo_do_run(run, negrito: bool, italico: bool, duvidoso: bool, simbolo: b
         fontes.set(qn("w:eastAsia"), familia)
 
 
-def _figura(doc, figura: Figura, alt: str, numero: int) -> None:
+def _figura(doc, figura: Figura, alt: str, numero: int, imagens):
+    """Escreve a figura num parágrafo só dela, e o devolve."""
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Cm, Pt
 
@@ -205,13 +206,14 @@ def _figura(doc, figura: Figura, alt: str, numero: int) -> None:
         proporcao = (figura.largura / figura.altura) if figura.altura else 1.0
         largura = Cm(min(LARGURA_MAXIMA_DO_RECORTE_CM,
                          LARGURA_DO_DIAGRAMA_CM * max(proporcao, 0.5)))
-    doc.add_picture(io.BytesIO(epub.png_otimizado(figura.png)), width=largura)
-    paragrafo = doc.paragraphs[-1]
+    paragrafo = doc.add_paragraph()
+    imagens.por(paragrafo.add_run(), figura.png, largura, numero)
     lado = fe.apresentacao_de(figura).get("alinhamento", "center")
     paragrafo.alignment = WD_ALIGN_PARAGRAPH[lado.upper()]
     for propriedades in paragrafo._p.xpath(".//wp:docPr"):
         propriedades.set("descr", epub.limpo(alt))
         propriedades.set("name", f"Diagrama {numero}")
+    return paragrafo
 
 
 def _legenda(doc, figura: Figura, alinhamento) -> None:
@@ -282,7 +284,7 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
     diagrama lido o link que abre a posição no Lichess ou no Chess.com
     (`Opcoes.links_de_analise`); `nenhum`, nenhum link."""
     links_de_analise.validar(analise)
-    from docx import Document
+    from abbychess import imagens_do_docx
 
     from core.exportar import data_no_zip, instante
 
@@ -294,7 +296,7 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
     msg = epub.mensagens(idioma)
     escrito = EscritoDocx(paginas=len(paginas))
     idioma = epub.limpo(idioma)
-    doc = Document()
+    doc = imagens_do_docx.documento_novo()
     _desenho_da_pagina(doc)
     _idioma_no_estilo(doc, idioma)
 
@@ -304,7 +306,8 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
     # "ver o Diagrama 6" e "no capítulo 3", como no EPUB.
     escrita = _EscritaDoDocx(doc, escrito, idioma, msg, simbolos, familia,
                              _alvos_das_paginas(com_conteudo, numeros),
-                             links_internos.numerados(com_conteudo), quebras, realce, analise)
+                             links_internos.numerados(com_conteudo), quebras, realce, analise,
+                             imagens_do_docx.Imagens(doc, com_conteudo))
     for numero_da_pagina, pagina in enumerate(com_conteudo):
         escrita.pagina(numero_da_pagina, pagina)
 
@@ -359,6 +362,7 @@ class _EscritaDoDocx:
     quebras: bool
     realce: bool
     analise: str
+    imagens: object
     ident: int = 0
     pendente: str = ""
     quebrar: bool = False
@@ -413,9 +417,8 @@ class _EscritaDoDocx:
 
     def figura(self, bloco: Figura) -> None:
         self.escrito.figuras += 1
-        _figura(self.doc, bloco, epub.alternativo(bloco, self.msg, self.idioma),
-                self.escrito.figuras)
-        paragrafo = self.doc.paragraphs[-1]
+        paragrafo = _figura(self.doc, bloco, epub.alternativo(bloco, self.msg, self.idioma),
+                            self.escrito.figuras, self.imagens)
         self.comecar_a_pagina(paragrafo)
         if id(bloco) in self.contados.figuras:
             self.marcar(paragrafo, f"dg{self.contados.figuras[id(bloco)]}")

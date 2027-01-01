@@ -33,11 +33,12 @@ from abbychess.app import pagina_editorial as pe
 from abbychess.app.aviso_pagina_mudada import AvisoDePaginaMudada
 from abbychess.app.colagem_editorial import Colagem
 from abbychess.app.comandos_editorial import Busca, Caracteres, Insercao, Paragrafos
+from abbychess.app.estrutura_editorial import PainelDaEstrutura, mudar_titulos
 from abbychess.app.extras_editorial import Impressao, Pincel, Tabelas, imagem_do_recurso
 from abbychess.app.folhas_editorial import CM_POR_POLEGADA, VistaEmFolhas
 from abbychess.app.objetos_editorial import Objetos
 from abbychess.app.widgets_editorial import (FUNDO_DA_MESA, BarraDeBusca, EditorRico,
-                                             PainelDaEstrutura, PainelDaPagina)
+                                             PainelDaPagina)
 from abbychess.layout_editorial import LayoutEditorial
 from abbychess.modelo_editorial import (DocumentoEditorial, ElementoEditorial, HistoricoEditorial,
                                         formatar, mudou_desde_origem, normalizar_estilos)
@@ -236,6 +237,7 @@ class WorkspaceEdicaoTexto(QWidget):
         self.busca.fechada.connect(self.editor.setFocus)
         self.painel.zoom_mudou.connect(self.zoom_mudou)
         self.estrutura.elemento_escolhido.connect(self._ir_ao_elemento)
+        self.estrutura.estilo_pedido.connect(lambda ids, estilo: mudar_titulos(self, ids, estilo))
 
     # ================================================================ página <-> editor
 

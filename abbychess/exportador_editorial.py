@@ -11,6 +11,7 @@ from typing import Mapping
 from core.pagina import Figura, PaginaExtraida, Paragrafo
 from abbychess import exportar
 from abbychess import campos_editoriais as ce
+from abbychess import estilos_editoriais as es
 from abbychess import formatacao_editorial as fe
 from abbychess import listas_editorial as li
 from abbychess import sumario_editorial as se
@@ -41,7 +42,8 @@ def paginas_do_documento(documento: DocumentoEditorial,
     for indice, elementos in enumerate(grupos):
         numero = _numero_da_pagina(indice, elementos, quebras)
         listas = li.itens(elementos)
-        blocos = [bloco for bloco in (_bloco(e, recursos, listas.get(e.id)) for e in elementos)
+        blocos = [bloco for bloco in (_bloco(e, recursos, listas.get(e.id), documento.styles)
+                                      for e in elementos)
                   if bloco is not None]
         campos = documento.paginas_de_origem.get(numero, {})
         paginas.append(ce.construir(PaginaExtraida, campos, numero=numero, blocos=blocos))
@@ -88,11 +90,12 @@ def paginas_do_projeto_editorial(projeto, fonte, *, caminho=None):
         documento = importar_paginas(project_id, paginas_ocr)
     return paginas_do_documento(documento)
 
-def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item=None):
+def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item, estilos):
     props = elemento.propriedades
     if elemento.tipo in {"paragraph", "heading", "note", "caption", "text_run"}:
         paragrafo = _paragrafo(elemento)
         paragrafo.item_de_lista = item
+        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, estilos)
         return paragrafo
     if elemento.tipo == "table":
         return te.tabela_das_props(props)
@@ -189,9 +192,7 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
                   autor: str = "") -> str:
     if documento_vazio(documento):
         raise ValueError("documento editorial vazio")
-    estilos = "".join(f".estilo-{html.escape(nome)}{{font-size:{valor.get('size', 11)}pt;}}"
-                       for nome, valor in documento.styles.items() if nome != "Corpo")
-    estilos += _css_do_corpo(documento.styles.get("Corpo") or {})
+    estilos = es.css_do_documento(documento) + _css_do_corpo(documento.styles.get("Corpo") or {})
     partes = [f"<!doctype html><html lang='{html.escape(idioma, quote=True)}'><head><meta charset='utf-8'>",
               "<meta name='viewport' content='width=device-width, initial-scale=1'>",
               f"<title>{html.escape(titulo)}</title><meta name='author' content='{html.escape(autor, quote=True)}'><style>body{{font-family:Georgia}}"
@@ -249,11 +250,12 @@ def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: 
     corpo = io.BytesIO()
     escritor = fitz.DocumentWriter(corpo)
     numeros, lugares = [], {}
+    css = _CSS_DO_PDF + es.css_do_documento(documento)
     grupos, quebras = _grupos_por_pagina(documento)
     for indice, elementos in enumerate(grupos):
         numero = _numero_da_pagina(indice, elementos, quebras) + 1
         numeros += [numero] * _escrever_folhas(escritor, folha, area, elementos, recursos or {},
-                                                len(numeros), lugares)
+                                                len(numeros), lugares, css)
     escritor.close()
     with fitz.open("pdf", corpo.getvalue()) as pdf:
         pdf.set_metadata({"title": titulo, "author": autor})
@@ -290,14 +292,15 @@ def _html_do_item(elemento: ElementoEditorial, item) -> str:
     """O item da lista com o número ou o marcador escrito logo depois da etiqueta que o abre."""
     return _html_elemento(li.na_folha(elemento, item), {}).replace(">", f">{li.rotulo(item)} ", 1)
 
-def _escrever_folhas(escritor, folha, area, elementos, recursos, primeira: int, lugares: dict) -> int:
+def _escrever_folhas(escritor, folha, area, elementos, recursos, primeira: int, lugares: dict,
+                     css: str) -> int:
     """Uma página do livro em quantas folhas o texto dela pedir; devolve quantas foram. O que
     não cabe passa para a folha seguinte: nada se corta. ``lugares`` ganha a folha (contada de
     ``primeira``) e a altura de cada título."""
     listas = li.itens(elementos)
     corpo = "".join(_html_do_item(e, listas[e.id]) if e.id in listas else _html_na_folha(e, recursos, area)
                     for e in elementos).replace("\n", "<br>")
-    historia = fitz.Story(f"<html><body>{corpo}</body></html>", user_css=_CSS_DO_PDF)
+    historia = fitz.Story(f"<html><body>{corpo}</body></html>", user_css=css)
     folhas, falta = 0, True
 
     def anotar(posicao):
@@ -397,7 +400,9 @@ def exportar_todos(documento: DocumentoEditorial, pasta: str | Path, *, titulo: 
 
 def _atributos_do_html(elemento: ElementoEditorial) -> str:
     corpo = " data-corpo" if (elemento.tipo, elemento.estilo or "Corpo") == ("paragraph", "Corpo") else ""
-    return f" class='editorial-style'{corpo}" + fe.atributo_style(fe.paragrafo_das_props(elemento.propriedades))
+    nome = es.nome_do_estilo(elemento)
+    classe = "" if elemento.tipo == "heading" or nome == es.CORPO else f" {es.classe(nome)}"
+    return f" class='editorial-style{classe}'{corpo}" + fe.atributo_style(fe.paragrafo_das_props(elemento.propriedades))
 
 def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -> str:
     props = elemento.propriedades

@@ -307,18 +307,22 @@ def paginas_para_exportacao(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDeP
     faltam = [i for i in alvo if i not in da_edicao]
     if faltam:
         parte = replace(pedido, indices=tuple(faltam)) if da_edicao else pedido
-        da_edicao.update(_da_leitura_pela_arvore(projeto, fonte, parte, progresso, relatorio))
+        da_edicao.update(_da_leitura_pela_arvore(projeto, fonte, parte, progresso, relatorio,
+                                                 com_estilos=bool(da_edicao)))
     return [da_edicao[i] for i in alvo if i in da_edicao]
 
 
 def _da_leitura_pela_arvore(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDePaginas],
                             pedido: Pedido, progresso: Optional[Progresso],
-                            relatorio: Relatorio) -> Dict[int, PaginaExtraida]:
-    """As páginas do pedido lidas agora, importadas em memória e devolvidas pela árvore."""
+                            relatorio: Relatorio, com_estilos: bool) -> Dict[int, PaginaExtraida]:
+    """As páginas do pedido lidas agora, importadas em memória e devolvidas pela árvore. Os
+    estilos do editor, só `com_estilos`: junto das editadas; o livro sem edição não muda."""
     lidas = paginas_do_projeto(projeto, fonte, pedido.indices, progresso=progresso,
                                opcoes=pedido.opcoes, relatorio=relatorio, pedido=pedido)
     recursos: dict = {}
     documento = importar_paginas(Path(projeto.pasta).name, lidas, recursos)
+    if not com_estilos:
+        documento.styles.clear()
     return {p.numero: p for p in ee.paginas_do_documento(documento, recursos)}
 
 

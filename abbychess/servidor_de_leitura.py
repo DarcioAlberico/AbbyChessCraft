@@ -10,7 +10,7 @@ as releituras de glifo, a leitura e releitura dos diagramas, e o lote.
 thread de trabalho do filho, e um pedido interativo (um F5, uma releitura) é atendido assim
 que chega: a página do lote para antes do glifo seguinte até ele terminar (`_Laco`), mesmo
 no meio da segmentação dela; um cancelamento do lote para a página no glifo seguinte.
-Prioridade `BELOW_NORMAL` e `torch.set_num_threads(núcleos − 2)`.
+Prioridade `BELOW_NORMAL` e uma thread do torch (`uma_thread_na_rede`).
 
 **Os padrões.** O filho tem os padrões do livro lidos do disco ao começar. Depois, a
 interface manda os **deltas** (as amostras criadas e as apagadas), que valem a partir do
@@ -317,8 +317,15 @@ def _baixar_a_prioridade() -> None:
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 10)
     except Exception:  # sem psutil ou sem permissão: roda na prioridade normal
         log.debug("a prioridade do servidor não baixou", exc_info=True)
+    uma_thread_na_rede()
+
+
+def uma_thread_na_rede() -> None:
+    """A rede lê um glifo por vez, conta curta demais para dividir: com a máquina ocupada, 10
+    threads liam de 158 a 387 glifos por segundo, e uma lê de 704 a 842. O diagrama (64 casas
+    por vez) não perde nada. As threads do BLAS ficam: elas dobram a busca na base global."""
     if "torch" in sys.modules:
-        sys.modules["torch"].set_num_threads(max(1, (os.cpu_count() or 2) - 2))
+        sys.modules["torch"].set_num_threads(1)
 
 
 class _Laco:

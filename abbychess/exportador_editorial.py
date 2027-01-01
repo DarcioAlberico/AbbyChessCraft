@@ -12,6 +12,7 @@ from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 from abbychess import exportar
 from abbychess import campos_editoriais as ce
 from abbychess import formatacao_editorial as fe
+from abbychess import sumario_editorial as se
 from abbychess.marcacao import trechos_marcados
 from abbychess.escritor_docx import conferir as conferir_docx
 from abbychess.validacao_do_epub import conferir as conferir_epub
@@ -185,10 +186,10 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
     partes = [f"<!doctype html><html lang='{html.escape(idioma, quote=True)}'><head><meta charset='utf-8'>",
               "<meta name='viewport' content='width=device-width, initial-scale=1'>",
               f"<title>{html.escape(titulo)}</title><meta name='author' content='{html.escape(autor, quote=True)}'><style>body{{font-family:Georgia}}"
-              "h1,h2,h3{font-family:sans-serif}table{border-collapse:collapse}td{border:1px solid #888;padding:4px}"
+              "h1,h2,h3{font-family:sans-serif}.sumario ol{list-style:none}table{border-collapse:collapse}td{border:1px solid #888;padding:4px}"
               f".editorial-style{{display:block}}{estilos}"
               "</style></head><body>", f"<meta name='description' content='{html.escape(titulo, quote=True)}'>",
-              f"<h1>{html.escape(titulo)}</h1>"]
+              f"<h1>{html.escape(titulo)}</h1>", se.lista_html(documento, idioma)]
     pagina = 0
     for elemento in documento.elements:
         if elemento.tipo == "page_break":
@@ -230,16 +231,18 @@ def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: 
     area = folha + (esquerda, superior, -direita, -inferior)
     corpo = io.BytesIO()
     escritor = fitz.DocumentWriter(corpo)
-    numeros = []
+    numeros, lugares = [], {}
     grupos, quebras = _grupos_por_pagina(documento)
     for indice, elementos in enumerate(grupos):
         numero = _numero_da_pagina(indice, elementos, quebras) + 1
-        numeros += [numero] * _escrever_folhas(escritor, folha, area, elementos, recursos or {})
+        numeros += [numero] * _escrever_folhas(escritor, folha, area, elementos, recursos or {},
+                                                len(numeros), lugares)
     escritor.close()
     with fitz.open("pdf", corpo.getvalue()) as pdf:
         pdf.set_metadata({"title": titulo, "author": autor})
         for pagina, numero in zip(pdf, numeros):
             _margens_da_folha(pagina, numero, area, layout)
+        se.marcar_pdf(pdf, se.pelas_ancoras(se.titulos(documento)), lugares)
         gv.gravar_por(caminho, lambda temporario: pdf.save(str(temporario)))
     return Path(caminho)
 
@@ -266,15 +269,22 @@ def _html_na_folha(elemento: ElementoEditorial, recursos: Mapping[str, bytes], a
     medida = f"width:{imagem.width * escala:.1f}pt;height:{imagem.height * escala:.1f}pt"
     return re.sub(r'<img( style="[^"]*")? ', f"<img style='{medida}' ", saida, count=1)
 
-def _escrever_folhas(escritor, folha, area, elementos, recursos) -> int:
+def _escrever_folhas(escritor, folha, area, elementos, recursos, primeira: int, lugares: dict) -> int:
     """Uma página do livro em quantas folhas o texto dela pedir; devolve quantas foram. O que
-    não cabe passa para a folha seguinte: nada se corta."""
+    não cabe passa para a folha seguinte: nada se corta. ``lugares`` ganha a folha (contada de
+    ``primeira``) e a altura de cada título."""
     corpo = "".join(_html_na_folha(e, recursos, area) for e in elementos).replace("\n", "<br>")
     historia = fitz.Story(f"<html><body>{corpo}</body></html>", user_css=_CSS_DO_PDF)
     folhas, falta = 0, True
+
+    def anotar(posicao):
+        if posicao.heading and posicao.id:
+            lugares.setdefault(posicao.id, (primeira + folhas, posicao.rect[1]))
+
     while falta:
         saida = escritor.begin_page(folha)
         falta, usado = historia.place(area)
+        historia.element_positions(anotar)
         historia.draw(saida)
         escritor.end_page()
         folhas += 1
@@ -389,7 +399,7 @@ def _html_estrutura(elemento: ElementoEditorial, classe: str, texto: str, marcad
     if elemento.tipo == "section":
         return _html_secao(elemento)
     nivel = fe.nivel_do_titulo(elemento.propriedades.get("nivel", 1))
-    return f"<h{nivel}{classe} data-element-id='{html.escape(elemento.id)}'>{texto}{marcador}</h{nivel}>"
+    return f"<h{nivel} id='{se.ancora(elemento.id)}'{classe} data-element-id='{html.escape(elemento.id)}'>{texto}{marcador}</h{nivel}>"
 
 def _html_tabela(linhas) -> str:
     partes = []

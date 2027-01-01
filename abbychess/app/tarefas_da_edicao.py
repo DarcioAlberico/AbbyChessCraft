@@ -25,7 +25,7 @@ from abbychess.pagina_mudada import revisao_da_leitura
 def _gravar_pdf(documento, caminho: str, *, titulo: str, recursos: dict) -> None:
     """O PDF do motor da impressão, igual à vista em folhas (Dec-ED9). O `QTextDocument` pode
     ser composto fora da tela, desde que nasça e morra na mesma thread."""
-    Impressao(AreaForaDaTela(documento, recursos)).gravar_pdf(caminho)
+    Impressao(AreaForaDaTela(documento, recursos)).gravar_pdf(caminho, titulo=titulo)
 
 
 _EXPORTADORES = {"docx": ee.exportar_docx, "epub": ee.exportar_epub, "html": ee.gravar_html,

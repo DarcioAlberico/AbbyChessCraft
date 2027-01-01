@@ -169,7 +169,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [ ] A validação do DOCX e do EPUB (Dec-ED10), e a abertura em outros leitores disponíveis. (Reaberto em 2026-12-16: a marca de 13/12 adiou a abertura em outros leitores.)
 - [x] As renderizações das páginas sintéticas e reais comparadas.
 - [x] As migrações de versão do JSON; arquivo incompleto, recurso ausente e gravação interrompida.
-- [ ] Tempo de abertura, edição, gravação e exportação no maior livro, com meta escrita antes de medir. (Reaberto em 2026-12-16: não foi medido no maior livro.)
+- [ ] Tempo de abertura, edição, gravação e exportação no maior livro, com meta escrita antes de medir. (Reaberto em 2026-12-16: não foi medido no maior livro. Medido em 2027-01-01 num livro sintético do tamanho do maior, de 869 páginas, 11.256 elementos e 1.820 imagens: abrir 0,3 s, gravar 0,3 s, virar a página 39 ms, digitar uma letra 5 ms, HTML 0,8 s, PDF 21 s. O DOCX passou de 99,9 para 19,8 s e o EPUB de 19,9 para 11,0 s, com o arquivo igual byte a byte (`tests/test_livro_grande.py`). Continua aberto: a meta não foi escrita antes, e falta medir um livro real inteiro.)
 
 **CA:** CA-ED11, CA-ED12.
 

@@ -12,6 +12,7 @@ from core.pagina import Figura, PaginaExtraida, Paragrafo
 from abbychess import exportar
 from abbychess import campos_editoriais as ce
 from abbychess import formatacao_editorial as fe
+from abbychess import listas_editorial as li
 from abbychess import sumario_editorial as se
 from abbychess import tabela_editorial as te
 from abbychess.marcacao import trechos_marcados
@@ -39,7 +40,9 @@ def paginas_do_documento(documento: DocumentoEditorial,
     paginas = []
     for indice, elementos in enumerate(grupos):
         numero = _numero_da_pagina(indice, elementos, quebras)
-        blocos = [bloco for bloco in (_bloco(e, recursos) for e in elementos) if bloco is not None]
+        listas = li.itens(elementos)
+        blocos = [bloco for bloco in (_bloco(e, recursos, listas.get(e.id)) for e in elementos)
+                  if bloco is not None]
         campos = documento.paginas_de_origem.get(numero, {})
         paginas.append(ce.construir(PaginaExtraida, campos, numero=numero, blocos=blocos))
     return paginas
@@ -85,10 +88,12 @@ def paginas_do_projeto_editorial(projeto, fonte, *, caminho=None):
         documento = importar_paginas(project_id, paginas_ocr)
     return paginas_do_documento(documento)
 
-def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes]):
+def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item=None):
     props = elemento.propriedades
     if elemento.tipo in {"paragraph", "heading", "note", "caption", "text_run"}:
-        return _paragrafo(elemento)
+        paragrafo = _paragrafo(elemento)
+        paragrafo.item_de_lista = item
+        return paragrafo
     if elemento.tipo == "table":
         return te.tabela_das_props(props)
     if elemento.tipo in {"diagram", "image"}:
@@ -195,14 +200,21 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
               f".editorial-style{{display:block}}{estilos}"
               "</style></head><body>", f"<meta name='description' content='{html.escape(titulo, quote=True)}'>",
               f"<h1>{html.escape(titulo)}</h1>", se.lista_html(documento, idioma)]
-    pagina = 0
-    for elemento in documento.elements:
-        if elemento.tipo == "page_break":
-            pagina += 1
-        partes.append(f"<div data-page='{pagina}'></div>" if elemento.tipo != "page_break" else "")
-        partes.append(_html_elemento(elemento, recursos or {}))
+    partes += _html_dos_elementos(documento, recursos or {})
     partes.append("</body></html>")
     return "".join(partes)
+
+def _html_dos_elementos(documento: DocumentoEditorial, recursos: Mapping[str, bytes]) -> list[str]:
+    partes, pagina = [], 0
+    listas = li.itens(documento.elements)
+    molduras = li.molduras((e.id, listas.get(e.id)) for e in documento.elements)
+    for elemento in documento.elements:
+        antes, depois = molduras.get(elemento.id, ("", ""))
+        if elemento.tipo == "page_break":
+            pagina += 1
+        partes.append(f"{antes}<div data-page='{pagina}'></div>" if elemento.tipo != "page_break" else "")
+        partes.append(_html_elemento(li.no_li(elemento) if antes else elemento, recursos) + depois)
+    return partes
 
 def _css_do_corpo(estilo: Mapping) -> str:
     """O alinhamento e o recuo do "Corpo", quando não são os de sempre (à esquerda, sem recuo)."""
@@ -274,11 +286,17 @@ def _html_na_folha(elemento: ElementoEditorial, recursos: Mapping[str, bytes], a
     medida = f"width:{imagem.width * escala:.1f}pt;height:{imagem.height * escala:.1f}pt"
     return re.sub(r'<img( style="[^"]*")? ', f"<img style='{medida}' ", saida, count=1)
 
+def _html_do_item(elemento: ElementoEditorial, item) -> str:
+    """O item da lista com o número ou o marcador escrito logo depois da etiqueta que o abre."""
+    return _html_elemento(li.na_folha(elemento, item), {}).replace(">", f">{li.rotulo(item)} ", 1)
+
 def _escrever_folhas(escritor, folha, area, elementos, recursos, primeira: int, lugares: dict) -> int:
     """Uma página do livro em quantas folhas o texto dela pedir; devolve quantas foram. O que
     não cabe passa para a folha seguinte: nada se corta. ``lugares`` ganha a folha (contada de
     ``primeira``) e a altura de cada título."""
-    corpo = "".join(_html_na_folha(e, recursos, area) for e in elementos).replace("\n", "<br>")
+    listas = li.itens(elementos)
+    corpo = "".join(_html_do_item(e, listas[e.id]) if e.id in listas else _html_na_folha(e, recursos, area)
+                    for e in elementos).replace("\n", "<br>")
     historia = fitz.Story(f"<html><body>{corpo}</body></html>", user_css=_CSS_DO_PDF)
     folhas, falta = 0, True
 

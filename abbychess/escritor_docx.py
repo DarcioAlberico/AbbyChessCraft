@@ -44,6 +44,7 @@ from abbychess import tabelas as tb
 from abbychess import links_internos
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
+from abbychess import listas_editorial as li
 from abbychess import formatacao_editorial as fe
 from abbychess import marcacao
 
@@ -295,7 +296,7 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
     diagrama lido o link que abre a posição no Lichess ou no Chess.com
     (`Opcoes.links_de_analise`); `nenhum`, nenhum link."""
     links_de_analise.validar(analise)
-    from abbychess import imagens_do_docx
+    from abbychess import docx_editorial, imagens_do_docx
 
     from core.exportar import data_no_zip, instante
 
@@ -318,7 +319,8 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
     escrita = _EscritaDoDocx(doc, escrito, idioma, msg, simbolos, familia,
                              _alvos_das_paginas(com_conteudo, numeros),
                              links_internos.numerados(com_conteudo), quebras, realce, analise,
-                             imagens_do_docx.Imagens(doc, com_conteudo))
+                             imagens_do_docx.Imagens(doc, com_conteudo),
+                             docx_editorial.Numeracao(doc))
     for numero_da_pagina, pagina in enumerate(com_conteudo):
         escrita.pagina(numero_da_pagina, pagina)
 
@@ -375,6 +377,7 @@ class _EscritaDoDocx:
     realce: bool
     analise: str
     imagens: object
+    numeracao: object
     ident: int = 0
     pendente: str = ""
     quebrar: bool = False
@@ -456,12 +459,19 @@ class _EscritaDoDocx:
         paragrafo = self.doc.add_paragraph(style=estilo)
         _texto_com_estilo(paragrafo, bloco, self.simbolos, self.familia, links, self.quebras,
                           self.realce)
+        self.numerar(paragrafo, bloco)
         if self.realce and getattr(bloco, "duvidosos", None):
             self.escrito.realcados += 1
         self.escrito.paragrafos += 1
         if id(bloco) in self.contados.capitulos:
             self.marcar(paragrafo, f"cap{self.contados.capitulos[id(bloco)]}")
         self.comecar_a_pagina(paragrafo)
+
+    def numerar(self, paragrafo, bloco: Paragrafo) -> None:
+        """O item de lista com a numeração do Word; o livro sem listas não a usa."""
+        item = li.item_de(bloco)
+        if item is not None:
+            self.numeracao.aplicar(paragrafo, item, bloco.formato_do_paragrafo.get("recuo"))
 
 
 def _propriedades(doc, metadados: epub.Metadados, idioma: str, momento) -> None:

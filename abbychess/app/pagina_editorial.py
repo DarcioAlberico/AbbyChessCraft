@@ -208,8 +208,7 @@ class _Escritor:
         self.imagem_do_objeto = imagem_do_objeto
         self.cursor = QTextCursor(doc)
         self.livre = True                  # o bloco do cursor está vazio e ainda sem elemento
-        self.lista = None
-        self.chave_da_lista = None
+        self.listas: list = []             # (nível, estilo, lista) das abertas, do raso ao fundo
 
     def escrever(self, e: ElementoEditorial) -> None:
         if e.tipo == "table":
@@ -241,17 +240,20 @@ class _Escritor:
     def _lista(self, props: Dict[str, Any]) -> None:
         lista = props.get("lista")
         if lista not in er.ESTILOS_DE_LISTA:
-            self.lista, self.chave_da_lista = None, None
+            self.listas.clear()
             return
-        chave = (lista, int(props.get("nivel_lista") or 1))
-        if self.lista is not None and chave == self.chave_da_lista:
-            self.lista.add(self.cursor.block())
+        nivel = max(1, int(props.get("nivel_lista") or 1))
+        while self.listas and self.listas[-1][0] > nivel:
+            self.listas.pop()
+        if self.listas and self.listas[-1][:2] == (nivel, lista):       # continua, mesmo depois
+            self.listas[-1][2].add(self.cursor.block())                 # de um subitem
             return
+        if self.listas and self.listas[-1][0] == nivel:
+            self.listas.pop()
         fmt = QTextListFormat()
         fmt.setStyle(er.ESTILOS_DE_LISTA[lista])
-        fmt.setIndent(chave[1])
-        self.lista = self.cursor.createList(fmt)
-        self.chave_da_lista = chave
+        fmt.setIndent(nivel)
+        self.listas.append((nivel, lista, self.cursor.createList(fmt)))
 
     def _objeto(self, e: ElementoEditorial) -> None:
         asp = er.aspecto(self.estilos, "Corpo")
@@ -278,7 +280,7 @@ class _Escritor:
             base = er.formato_base(asp, self.escala)
             self._abrir_bloco(er.formato_do_bloco(asp, lado, self.escala, "", "Legenda"), base)
             self.cursor.insertText(legenda, base)
-        self.lista, self.chave_da_lista = None, None
+        self.listas.clear()
 
     def _medida(self, e: ElementoEditorial, imagem: QImage, largura_pt) -> Tuple[float, float]:
         """A largura e a altura no documento do Qt: a escolhida, ou a da imagem até o máximo."""
@@ -313,8 +315,8 @@ class _Escritor:
                 self._celula(tabela.cellAt(r, c).firstCursorPosition(), asp,
                              te.props_da_celula(e.propriedades, r, c, texto))
         self.cursor.setPosition(tabela.lastPosition() + 1)
-        self.livre, self.lista, self.chave_da_lista = True, None, None
-
+        self.livre = True
+        self.listas.clear()
 
     def _celula(self, cursor: QTextCursor, asp: er.Aspecto, props: Dict[str, Any]) -> None:
         base = er.formato_base(asp, self.escala)

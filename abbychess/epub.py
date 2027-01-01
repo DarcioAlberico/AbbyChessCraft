@@ -49,6 +49,7 @@ from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
+from abbychess import listas_editorial as li
 from abbychess import tabela_editorial as te
 from abbychess import tabelas as tb
 from abbychess import formatacao_editorial as fe
@@ -402,6 +403,7 @@ class _EscritaDosCapitulos:
         default_factory=lambda: [_Capitulo("capitulo-001.xhtml")])
     vistas: set = field(default_factory=set)
     numero_do_titulo: int = 0
+    molduras: Dict[int, Tuple[str, str]] = field(default_factory=dict)
 
     @property
     def atual(self) -> _Capitulo:
@@ -413,6 +415,7 @@ class _EscritaDosCapitulos:
     def pagina(self, pagina: PaginaExtraida) -> None:
         numero = pagina.numero + 1
         pendente = True
+        self.molduras = li.molduras((id(b), li.item_de(b)) for b in pagina.blocos if _tem_conteudo(b))
         for bloco in pagina.blocos:
             pendente = self.bloco(bloco, numero, pendente)
         if pendente:                            # página sem bloco: a âncora fica mesmo assim
@@ -491,8 +494,11 @@ class _EscritaDosCapitulos:
         if bloco.titulo:
             self.titulo(bloco, corpo)
         else:
-            estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
+            formato = getattr(bloco, "formato_do_paragrafo", {})
+            estilo = fe.atributo_style(li.formato_do_item(formato) if id(bloco) in self.molduras else formato)
             self.atual.partes.append(f"<p{estilo}>{corpo}</p>")
+        antes, depois = self.molduras.get(id(bloco), ("", ""))
+        self.atual.partes[-1] = antes + self.atual.partes[-1] + depois
         self.atual.tamanho += len(bloco.texto)
 
     def titulo(self, bloco: Paragrafo, corpo: str) -> None:

@@ -10,8 +10,9 @@ from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
 from abbychess.formatacao_editorial import com_formatos, cor_valida, fonte_valida
+from abbychess.listas_editorial import MARCADORES, RECUO_DO_MARCADOR, RECUO_DO_NIVEL, Item
 
-__all__ = ["OxmlElement", "RGBColor", "celula_de_cabecalho", "com_formatos", "formato_do_paragrafo",
+__all__ = ["Numeracao", "OxmlElement", "RGBColor", "celula_de_cabecalho", "com_formatos", "formato_do_paragrafo",
            "formato_do_run", "qn"]
 
 ALINHAMENTOS = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
@@ -86,3 +87,81 @@ def formato_do_paragrafo(paragrafo, formato: dict) -> None:
             setattr(pf, campo, Pt(float(formato[chave])))
     if float(formato.get("espacamento") or 0) > 0:
         pf.line_spacing = float(formato["espacamento"])
+
+
+#: Os níveis de uma lista no Word.
+_NIVEIS = 9
+_FORMATOS_DE_NUMERO = {"decimal": "decimal", "lower-alpha": "lowerLetter", "upper-alpha": "upperLetter",
+                       "lower-roman": "lowerRoman", "upper-roman": "upperRoman"}
+
+
+def _com_valor(pai, nome: str, valor) -> None:
+    filho = OxmlElement(nome)
+    filho.set(qn("w:val"), str(valor))
+    pai.append(filho)
+
+
+class Numeracao:
+    """As listas do editor como listas do Word: uma definição por estilo, e uma numeração por
+    lista, que começa no número do primeiro item dela."""
+
+    def __init__(self, doc):
+        self.doc = doc
+        self.definicoes: dict = {}                  # estilo -> id da definição
+        self.listas: dict = {}                      # grupo -> (id da numeração, último número)
+
+    @property
+    def raiz(self):
+        return self.doc.part.numbering_part.element
+
+    def _definicao(self, estilo: str) -> int:
+        if estilo in self.definicoes:
+            return self.definicoes[estilo]
+        existentes = self.raiz.findall(qn("w:abstractNum"))
+        ident = 1 + max((int(a.get(qn("w:abstractNumId"))) for a in existentes), default=-1)
+        definicao = OxmlElement("w:abstractNum")
+        definicao.set(qn("w:abstractNumId"), str(ident))
+        _com_valor(definicao, "w:multiLevelType", "hybridMultilevel")
+        for n in range(_NIVEIS):
+            definicao.append(self._nivel(estilo, n))
+        primeira = self.raiz.find(qn("w:num"))      # as definições vêm antes das numerações
+        if primeira is None:
+            self.raiz.append(definicao)
+        else:
+            primeira.addprevious(definicao)
+        self.definicoes[estilo] = ident
+        return ident
+
+    @staticmethod
+    def _nivel(estilo: str, n: int):
+        nivel = OxmlElement("w:lvl")
+        nivel.set(qn("w:ilvl"), str(n))
+        _com_valor(nivel, "w:start", 1)
+        _com_valor(nivel, "w:numFmt", _FORMATOS_DE_NUMERO.get(estilo, "bullet"))
+        _com_valor(nivel, "w:lvlText", MARCADORES.get(estilo, f"%{n + 1}."))
+        _com_valor(nivel, "w:lvlJc", "left")
+        props, recuo = OxmlElement("w:pPr"), OxmlElement("w:ind")
+        recuo.set(qn("w:left"), str(int(RECUO_DO_NIVEL * (n + 1) * 20)))
+        recuo.set(qn("w:hanging"), str(int(RECUO_DO_MARCADOR * 20)))
+        props.append(recuo)
+        nivel.append(props)
+        return nivel
+
+    def _lista(self, item: Item, ilvl: int) -> int:
+        """O id da numeração do item: a da lista dele, ou uma nova se ela não o continua."""
+        ident, ultimo = self.listas.get(item.grupo, (None, 0))
+        if ident is None or item.numero != ultimo + 1:
+            num = self.raiz.add_num(self._definicao(item.estilo))
+            num.add_lvlOverride(ilvl).add_startOverride(item.numero)
+            ident = num.numId
+        self.listas[item.grupo] = (ident, item.numero)
+        return ident
+
+    def aplicar(self, paragrafo, item: Item, recuo=None) -> None:
+        ilvl = min(item.nivel, _NIVEIS) - 1
+        props = paragrafo.paragraph_format.element.get_or_add_pPr().get_or_add_numPr()
+        props.get_or_add_ilvl().val = ilvl
+        props.get_or_add_numId().val = self._lista(item, ilvl)
+        formato = paragrafo.paragraph_format        # o recuo é o do nível, mais o do editor
+        formato.first_line_indent = None
+        formato.left_indent = Pt(RECUO_DO_NIVEL * (ilvl + 1) + float(recuo)) if recuo else None

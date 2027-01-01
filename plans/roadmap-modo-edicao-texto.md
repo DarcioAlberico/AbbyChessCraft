@@ -160,6 +160,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [x] O PDF paginado, pelo motor de M8. (Fechado em 2026-12-25, ED-12. Sem interface, a CLI continua no `fitz`, com a mesma folha do documento.)
 - [x] O HTML editorial, semântico, com CSS.
 - [x] O sumário pelos títulos também no PDF (os marcadores, na folha e na altura de cada um) e no HTML (a lista com links). (Feito em 2027-01-01: só o EPUB e o DOCX tinham navegação; `tests/test_sumario_editorial.py`.)
+- [x] As listas (marcadores e números) nas saídas. (Feito em 2027-01-01: só o PDF da janela as tinha; no HTML, no EPUB, no DOCX e no PDF da CLI o item saía como parágrafo comum. A lista continua depois de um subitem; `tests/test_listas_editorial.py`.)
 - [x] Os títulos corrigidos pelo painel da estrutura: mudar o nível ou tirar vários de uma vez, num passo do desfazer. (Feito em 2027-01-01: `tests/test_estrutura_editorial.py`.)
 - [x] O DOCX e o EPUB lendo a árvore direto, se o adaptador de M3 limitar algum estilo.
 - [x] O relatório: elementos sem origem, recursos ausentes, fontes trocadas, páginas geradas, diagramas desenhados ou recortados. (Fechado em 2027-01-01: o diagrama cuja imagem sumiu é redesenhado da posição, e a janela avisa das imagens que faltaram e das fontes que o computador não tem. O DOCX e o EPUB saíam sem a figura e sem aviso.)

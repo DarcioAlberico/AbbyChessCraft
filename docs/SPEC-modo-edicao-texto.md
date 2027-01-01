@@ -104,9 +104,9 @@ Existem os submodos **Fluxo**, para editar, e **Página**, para visualizar papel
 Os exportadores recebem um intermediário editorial comum. Parte dele já existe: `exportar.paginas_do_projeto` monta a lista de `core.pagina.PaginaExtraida`, que o DOCX, o EPUB e a prévia HTML já leem. A árvore editorial nasce dela, e os escritores de hoje a servem por um adaptador antes de lerem a árvore direto. Sem arquivo editorial, a exportação importa a árvore em memória: um caminho de texto só (Dec-ED6).
 
 - DOCX: estilos, títulos, runs, tabelas, imagens, diagramas e texto alternativo;
-- HTML: elementos semânticos e CSS;
+- HTML: elementos semânticos e CSS, com o sumário dos títulos em links no começo;
 - EPUB: XHTML, CSS, navegação e recursos;
-- PDF: composição paginada e recursos incorporados.
+- PDF: composição paginada e recursos incorporados, com os títulos nos marcadores.
 
 O relatório indica elementos sem origem, recursos ausentes, fontes substituídas, páginas geradas e diagramas desenhados ou recortados.
 

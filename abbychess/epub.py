@@ -543,10 +543,11 @@ def _marcos(capitulos: Sequence[_Capitulo], msg: Dict[str, str], tem_capa: bool)
     return marcos
 
 
-def lista_do_sumario(titulos: Sequence[Tuple[str, int, str, str]]) -> str:
+def lista_do_sumario(titulos: Sequence[Tuple[str, int, str, str]], pasta: str = "texto/") -> str:
     """Os itens do `<ol>` do sumário: cada título com um `<ol>` dos de nível mais fundo que o
     seguem (o `<h2>` dentro do `<h1>`, o `<h3>` dentro do `<h2>`); o que não tem título acima
-    dele fica no primeiro nível. `titulos` é (arquivo, nível, âncora, texto)."""
+    dele fica no primeiro nível. `titulos` é (arquivo, nível, âncora, texto); `pasta`, a dos
+    arquivos."""
     partes: List[str] = []
     abertos: List[int] = []         # os níveis dos `<li>` ainda abertos, do mais raso ao mais fundo
     for nome, nivel, alvo, texto in titulos:
@@ -557,7 +558,7 @@ def lista_do_sumario(titulos: Sequence[Tuple[str, int, str, str]]) -> str:
             partes.append("</li>")
             if abertos and nivel <= abertos[-1]:
                 partes.append("</ol>")
-        partes.append(f'<li><a href="texto/{nome}#{alvo}">{_e(texto)}</a>')
+        partes.append(f'<li><a href="{pasta}{nome}#{alvo}">{_e(texto)}</a>')
         abertos.append(nivel)
     partes.append("</ol>".join("</li>" for _ in abertos))
     return "".join(partes)

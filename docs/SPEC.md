@@ -895,8 +895,8 @@ na imagem, dá o mesmo FEN e a orientação confirmada. As áreas seguem o corte
   "__main__"` em `__main__.py`; importa só `abbychess.servidor_de_leitura`, sem PySide6),
   guarda os modelos (a base global sozinha ocupa ~700 MB) e atende **toda** leitura global:
   F5, releituras de glifo (dividir, juntar, ajustar, quadro), lote, e a leitura e releitura
-  de diagramas e de legendas pelo core. Prioridade `BELOW_NORMAL`,
-  `torch.set_num_threads(max(1, núcleos − 2))`.
+  de diagramas e de legendas pelo core. Prioridade `BELOW_NORMAL`
+  e uma thread do torch, aqui e no `ocr` da linha de comando: a rede lê um glifo por vez.
 - **Se o servidor morrer**, a interface detecta, reinicia uma vez, reenvia os pedidos
   pendentes e registra em Avisos; na segunda falha, oferece reabrir o projeto.
 - **A interface não importa torch**: tem só os padrões do livro, para a propagação e o aviso

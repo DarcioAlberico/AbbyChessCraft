@@ -39,6 +39,7 @@ def _leitor(projeto):
     base_total = getattr(leitor.base, "total", 0) if leitor.base is not None else 0
     if leitor.rede is None and not base_total and not leitor.total_de_padroes:
         raise RuntimeError("Nenhum modelo ou padrão OCR está disponível")
+    servidor_de_leitura.uma_thread_na_rede()
     return leitor, base_total
 
 

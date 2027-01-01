@@ -351,6 +351,21 @@ def _juntar_em(doc, pos: int) -> None:
         c.insertText(" ")
 
 
+def _procurado(texto: str) -> str:
+    """O texto com o espaço comum no lugar do que não quebra: para o `QTextDocument.find` o
+    comum acha os dois, e o que não quebra não acha nenhum."""
+    return texto.replace("\xa0", " ")
+
+
+def _regra_do_editor(texto: str, flags) -> re.Pattern:
+    """O `QTextDocument.find` numa regex: o espaço acha também o que não quebra, e a palavra
+    inteira não tem letra nem algarismo ao lado."""
+    regra = re.escape(_procurado(texto)).replace("\\ ", "[ \xa0]")
+    if flags & QTextDocument.FindFlag.FindWholeWords:
+        regra = rf"(?<![^\W_]){regra}(?![^\W_])"
+    return re.compile(regra, 0 if flags & QTextDocument.FindFlag.FindCaseSensitively else re.IGNORECASE)
+
+
 class Busca:
     """Localizar e substituir, na página e no livro."""
 
@@ -363,15 +378,16 @@ class Busca:
             flags |= QTextDocument.FindFlag.FindBackward
         return flags
 
-    def _contem(self, pagina: int, texto: str, sensivel: bool) -> bool:
-        conteudo = pe.texto_da_pagina(self.area.documento, pagina)
-        return (texto in conteudo) if sensivel else (texto.lower() in conteudo.lower())
+    def _contem(self, pagina: int, texto: str, flags) -> bool:
+        """Se o editor acharia o texto na página, sem ter de abri-la."""
+        return _regra_do_editor(texto, flags).search(
+            pe.texto_da_pagina(self.area.documento, pagina)) is not None
 
     def localizar(self, texto: str, para_frente: bool = True) -> bool:
         if not texto:
             self.limpar_realce()
             return False
-        flags = self._flags(para_frente)
+        texto, flags = _procurado(texto), self._flags(para_frente)
         editor = self.area.editor
         achado = editor.document().find(texto, editor.textCursor(), flags)
         if not achado.isNull():
@@ -410,12 +426,11 @@ class Busca:
 
     def _pagina_seguinte_com(self, texto, flags, para_frente: bool) -> Optional[int]:
         """A próxima página (na direção, dando a volta no livro) que tem o texto."""
-        sensivel = bool(flags & QTextDocument.FindFlag.FindCaseSensitively)
         total = self.area.documento.paginas
         atual = self.area.pagina_atual
         for passo in range(1, total + 1):
             pagina = (atual + (passo if para_frente else -passo)) % total
-            if self._contem(pagina, texto, sensivel):
+            if self._contem(pagina, texto, flags):
                 return pagina
         return None
 
@@ -433,9 +448,7 @@ class Busca:
 
     def _selecao_confere(self, texto: str) -> bool:
         selecionado = self.area.editor.textCursor().selectedText()
-        if self.area.busca.maiusculas.isChecked():
-            return selecionado == texto
-        return selecionado.lower() == texto.lower()
+        return _regra_do_editor(texto, self._flags()).fullmatch(selecionado) is not None
 
     def substituir(self, texto: str, troca: str) -> bool:
         if not texto:
@@ -451,14 +464,13 @@ class Busca:
         troca fica com o formato do trecho trocado."""
         if not texto:
             return 0
-        flags = self._flags()
-        sensivel = bool(flags & QTextDocument.FindFlag.FindCaseSensitively)
+        texto, flags = _procurado(texto), self._flags()
         volta = self.area.pagina_atual
         paginas = range(self.area.documento.paginas) if no_livro else [volta]
         total = 0
         with self.area.passo_unico():
             for pagina in paginas:
-                if self._contem(pagina, texto, sensivel):
+                if self._contem(pagina, texto, flags):
                     total += self._trocar_na_pagina(pagina, texto, troca, flags)
         if self.area.pagina_atual != volta:
             self.area.ir_para_pagina(volta)

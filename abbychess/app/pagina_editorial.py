@@ -84,7 +84,16 @@ def pid_da_pagina(documento: DocumentoEditorial, pagina: int) -> Optional[int]:
 
 
 def texto_da_pagina(documento: DocumentoEditorial, pagina: int) -> str:
-    return "\n".join(e.texto for e in elementos_da_pagina(documento, pagina) if e.tipo in er.TIPOS_TEXTO)
+    """O texto que o editor mostra na página: os parágrafos e as células das tabelas."""
+    return "\n".join(texto_do_elemento(e) for e in elementos_da_pagina(documento, pagina)
+                     if e.tipo in er.TIPOS_TEXTO or e.tipo == "table")
+
+
+def texto_do_elemento(e: ElementoEditorial) -> str:
+    """O texto do elemento; o da tabela, uma célula por linha."""
+    if e.tipo != "table":
+        return e.texto
+    return "\n".join(str(celula) for linha in e.propriedades.get("rows") or () for celula in linha)
 
 
 # ---------------------------------------------------------------- imagens dos objetos

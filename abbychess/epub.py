@@ -41,6 +41,7 @@ import re
 import uuid
 import zipfile
 from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -591,6 +592,16 @@ def png_otimizado(dados: bytes) -> bytes:
     return _o_menor_sem_perda(dados, _candidatos(original), info, referencia)
 
 
+def pngs_otimizados(paginas: Sequence[PaginaExtraida]) -> Dict[bytes, bytes]:
+    """A imagem de cada figura -> a otimizada, uma vez para cada imagem diferente. Quem aperta
+    é o zlib, que solta a trava do Python: dois fios levam metade do tempo (e quatro, o mesmo
+    que dois)."""
+    diferentes = list(dict.fromkeys(
+        b.png for p in paginas for b in p.blocos if isinstance(b, Figura)))
+    with ThreadPoolExecutor(2, thread_name_prefix="png") as fios:
+        return dict(zip(diferentes, fios.map(png_otimizado, diferentes)))
+
+
 def _png_aberto(dados: bytes):
     """(a imagem, o dpi para regravar), ou (None, {}) se o PNG não abre, traz gestão de cor
     ou tem um modo que o Pillow não regrava sem perda."""
@@ -725,13 +736,14 @@ def _imagens(paginas: Sequence[PaginaExtraida], escrito: Escrito, pacote: _Pacot
     otimizado; as iguais byte a byte são um recurso só."""
     por_hash: Dict[str, str] = {}
     imagens: Dict[int, str] = {}
+    otimizados = pngs_otimizados(paginas)
     for pagina in paginas:
         for bloco in pagina.blocos:
             if not isinstance(bloco, Figura):
                 continue
             if not bloco.fen:
                 escrito.sem_fen += 1
-            png = png_otimizado(bloco.png)
+            png = otimizados[bloco.png]
             soma = hashlib.sha256(png).hexdigest()
             if soma in por_hash:
                 escrito.reutilizadas += 1

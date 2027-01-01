@@ -244,24 +244,22 @@ def test_figurina_igual_a_letra_pela_figurina_e_pela_letra_do_ingles():
             "Cf3", "♘f3", "Nf3", "♞f3"], texto
 
 
-def test_o_tempo_limite_conta_cada_casamento(monkeypatch):
-    """Muitos casamentos rápidos numa página não estouram o tempo-limite (só o casamento
-    lento conta), nem com outra thread disputando o GIL (o laço em Python entre os
-    casamentos não entra na conta)."""
-    indexada = _indice(" ".join(["a"] * 100))
-    parar = threading.Event()
+def test_o_tempo_limite_conta_cada_casamento():
+    """Muitos casamentos rápidos numa página não estouram o tempo-limite: cada `search` recebe
+    o limite inteiro, e só o casamento lento o gasta. Conferido pelo limite passado, e não
+    pelo relógio: com o PC cheio um casamento rápido também demora."""
+    compilada, _dica = bs.compilar(bs.Opcoes("a"))
+    limites = []
 
-    def ocupar():
-        while not parar.is_set():
-            sum(range(2000))
-    vizinha = threading.Thread(target=ocupar, daemon=True)
-    vizinha.start()
-    try:
-        achadas = bs.buscar({0: indexada}, bs.Opcoes("a"), tempo_limite=0.05).ocorrencias
-    finally:
-        parar.set()
-        vizinha.join()
+    class Anotada:
+        def search(self, *args, timeout, **kwargs):
+            limites.append(timeout)
+            return compilada.search(*args, **kwargs)
+
+    achadas = bs.buscar({0: _indice(" ".join(["a"] * 100))}, bs.Opcoes("a"),
+                        tempo_limite=0.05, expressao=Anotada()).ocorrencias
     assert len(achadas) == 100
+    assert limites == [0.05] * 101          # um por casamento, e o que não acha mais nada
 
 
 def _buscar_e_esperar(busca, eventos, texto, **opcoes):

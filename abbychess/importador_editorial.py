@@ -49,14 +49,15 @@ def importar_paginas(project_id: str, paginas: Sequence[PaginaExtraida],
     como as ``paginas`` foram lidas (``DocumentoEditorial.linhas``)."""
     paginas = list(paginas)
     documento = novo_documento(project_id, revisoes_das_paginas(paginas), linhas)
+    elementos: list[ElementoEditorial] = []
     for pagina in paginas:
         documento.paginas_de_origem[pagina.numero] = dados_da_pagina(pagina)
-        for elemento in elementos_da_pagina(project_id, pagina, recursos):
-            documento.inserir(elemento)
+        elementos.extend(elementos_da_pagina(project_id, pagina, recursos))
         if pagina is not paginas[-1]:
-            documento.inserir(ElementoEditorial(
+            elementos.append(ElementoEditorial(
                 "page_break", id=_id(project_id, pagina.numero, "break"),
                 metadados={"source_pid": pagina.numero}))
+    documento.acrescentar(elementos)
     return documento
 
 

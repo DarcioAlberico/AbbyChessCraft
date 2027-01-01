@@ -137,8 +137,8 @@ class WorkspaceEdicaoTexto(QWidget):
         self.objetos = Objetos(self)
         self.folhas = VistaEmFolhas(self)
         self.recursos_novos: dict = {}
-        #: A revisão da leitura de agora de uma página do livro (pid), dada por quem abre o
-        #: modo; sem ela, a página mudada não ganha aviso.
+        #: `ler_revisao(pid, gravada, linhas, chegou)`, de quem abre o modo: pede a revisão da
+        #: leitura de agora (ver `AvisoDePaginaMudada`); sem ela, a página mudada não ganha aviso.
         self.ler_revisao = None
         self._construir()
         self._carregar()
@@ -814,24 +814,29 @@ class WorkspaceEdicaoTexto(QWidget):
     # ================================================================ trocar conteúdo de fora
 
     def substituir_pagina(self, pagina: int, elementos: List[ElementoEditorial],
-                          revisao: Optional[str] = None):
+                          revisao: Optional[str] = None, dados: Optional[dict] = None):
         """Os elementos da página trocados pelos de ``elementos`` (recriar do OCR); com a
-        ``revisao`` da leitura, ela passa a ser a da página."""
+        ``revisao`` da leitura e os ``dados`` dela (`paginas_de_origem`), eles passam a ser os
+        da página. Com outra página na tela, ela e o cursor ficam onde estão."""
         pid = self.pid_da_pagina(pagina)
 
         def mudar():
             if revisao is not None and pid is not None:
                 self.documento.source_revision[pid] = revisao
+            if dados is not None and pid is not None:
+                self.documento.paginas_de_origem[pid] = dados
             ini, fim = pe.faixa_da_pagina(self.documento, pagina)
             fora = {e.id for k, e in enumerate(self.documento.elements) if not ini <= k < fim}
             for e in elementos:
                 if e.id in fora:
                     e.id = str(uuid4())
             self.documento.elements[ini:fim] = list(elementos)
-        self._indice = pagina
-        self.mudar_modelo(f"Página {pagina + 1} recriada a partir do OCR", mudar, recarregar=False)
-        self._pid_do_pixmap = None
-        self._carregar()
+        na_tela = pagina == self._indice
+        self.mudar_modelo(f"Página {pagina + 1} recriada a partir do OCR", mudar,
+                          recarregar=not na_tela)
+        if na_tela:
+            self._pid_do_pixmap = None
+            self._carregar()
 
     def substituir_documento(self, documento: DocumentoEditorial):
         """O livro todo trocado (recriar do OCR); o desfazer volta ao de antes."""

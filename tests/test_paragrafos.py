@@ -306,6 +306,7 @@ def test_o_comando_guarda_a_edicao_num_passo_so(app, janela, edicao, acao, linha
     assert ws.documento.linhas == linhas and ws.sujo
     ws.aviso_de_origem.esquecer()
     ws.aviso_de_origem.conferir()
+    _esperar(app, janela)
     assert ws.aviso_de_origem.isHidden()        # a leitura não mudou, só o modo dela
     ws.desfazer()
     assert "ga-\nnham o final meu" in ws.editor.toPlainText()
@@ -334,6 +335,8 @@ def test_a_edicao_de_antes_da_forma_nao_ganha_aviso(app, janela, edicao, monkeyp
                 else lida(projeto, fonte, p, linhas, **outras))
     monkeypatch.setattr(etj, "_pagina_da_leitura", ler)
     ws.documento.source_revision[pid] = etj.revisao_da_leitura(de_antes)
-    assert ws.ler_revisao(pid) == ws.documento.source_revision[pid]
-    ws.documento.source_revision[pid] = "outra"
-    assert ws.ler_revisao(pid) not in ("outra", None)
+    def revisao(gravada):
+        return etj._revisao_da_leitura(janela.projeto, janela.fonte, pid, gravada,
+                                       ws.documento.linhas)
+    assert revisao(ws.documento.source_revision[pid]) == ws.documento.source_revision[pid]
+    assert revisao("outra") not in ("outra", None)

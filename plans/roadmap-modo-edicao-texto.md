@@ -133,7 +133,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [x] O clique no visor seleciona o trecho correspondente.
 - [x] "Ir para a origem" e "Corrigir na origem" (Dec-ED7).
 - [x] O que não tem origem diz "sem origem".
-- [x] A página cuja `source_revision` mudou ganha aviso, com "manter" ou "recriar esta página". (Fechado pelo PR #53 de 2026-12-16: aviso com Manter e Recriar.)
+- [x] A página cuja `source_revision` mudou ganha aviso, com "manter" ou "recriar esta página". (Fechado pelo PR #53 de 2026-12-16: aviso com Manter e Recriar. Desde 2027-01-01 a conferência da leitura e o recriar da página rodam fora da tela: no Aagaard, virar a página esperava 0,65 s na mediana e até 7,7 s.)
 - [ ] A origem por glifo, se ficou fora de M2. (Reaberto em 2026-12-16: a origem é por linha.)
 
 **CA:** CA-ED5, CA-ED6. **Pronto quando:** origem e edição seguem distinguíveis depois de apagar, inserir e mover.

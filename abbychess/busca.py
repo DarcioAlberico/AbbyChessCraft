@@ -712,13 +712,14 @@ class GlifoAchado:
 
 REDE, BASE, LIVRO_, MANUAL, SEM_LEITURA = "rede", "base", "livro", "manual", "sem leitura"
 LANCES = "lances"
+LINHA = "linha"
 
 
 def grupo_da_fonte(fonte: str) -> str:
     """A fonte da leitura no grupo da busca por glifo (§7.1): manual, livro (os padrões do
-    livro), base (a base global do PyBoxEditor), lances (o lance que se corrigiu sozinho), rede
-    (a rede e as cadeias do core) ou sem leitura."""
-    if fonte in (MANUAL, LANCES):
+    livro), base (a base global do PyBoxEditor), lances (o lance que se corrigiu sozinho), linha
+    (a prosa em itálico, `italico_pela_linha`), rede (a rede e as cadeias do core) ou sem leitura."""
+    if fonte in (MANUAL, LANCES, LINHA):
         return fonte
     if fonte.startswith("livro"):
         return LIVRO_

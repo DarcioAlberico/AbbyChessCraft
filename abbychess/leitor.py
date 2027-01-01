@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from abbychess import leitor_de_linha
 from abbychess.padroes import ESCALA_DA_CONFIANCA, PadroesDoLivro
 from abbychess.projeto import Limiares, nome_de_pasta
 
@@ -34,6 +35,8 @@ FONTE_MANUAL = "manual"
 FONTE_NATIVA = "nativa"
 #: O lance quebrado que se corrigiu sozinho (`correcao_de_lances`): ninguém o conferiu.
 FONTE_LANCES = "lances"
+#: A palavra itálica lida pela linha inteira (`italico_pela_linha`).
+FONTE_LINHA = "linha"
 FONTE_NENHUMA = "none"
 #: A rede global de glifos, no nome que a cadeia do core dá.
 FONTE_REDE = "neural"
@@ -111,6 +114,10 @@ class LeitorDoLivro:
         #: O leitor da interface com servidor (§11): o que os padrões do livro não leem fica
         #: "aguardando leitura" (`FONTE_AGUARDANDO`), e não "ninguém leu".
         self.aguardar = aguardar
+        #: O leitor de linha do itálico (`leitor_de_linha.LeitorDeLinha`), só no leitor com os
+        #: modelos globais; sem ele, o que falta para tê-lo.
+        self.linha = None
+        self.falta_da_linha = ""
 
     @classmethod
     def com_modelos_globais(cls, pasta_de_padroes: str | Path, *,
@@ -129,8 +136,11 @@ class LeitorDoLivro:
         # na pasta do AbbyChessCraft em vez de ler a do PyBoxEditor.
         servico = LearningService(data_dir=str(base_global()))
         rede = servico._predictor if servico.load_predictor() else None
-        return cls(pasta_de_padroes, limiares=limiares, ocr=OCRService(),
-                   rede=rede, base=servico._get_learner(), easyocr=easyocr)
+        leitor = cls(pasta_de_padroes, limiares=limiares, ocr=OCRService(),
+                     rede=rede, base=servico._get_learner(), easyocr=easyocr)
+        leitor.linha = leitor_de_linha.carregar()
+        leitor.falta_da_linha = "" if leitor.linha else leitor_de_linha.falta() or "abrir o modelo"
+        return leitor
 
     def para_propagar(self) -> "LeitorDoLivro":
         """Um leitor só com os padrões do livro de agora (`PadroesDoLivro.instantaneo`), para
@@ -139,7 +149,7 @@ class LeitorDoLivro:
         foto = object.__new__(LeitorDoLivro)
         foto.__dict__.update(self.__dict__)
         foto.padroes = self.padroes.instantaneo()
-        foto.ocr = foto.rede = foto.base = None
+        foto.ocr = foto.rede = foto.base = foto.linha = None
         return foto
 
     def trocar_limiares(self, limiares: Limiares) -> None:

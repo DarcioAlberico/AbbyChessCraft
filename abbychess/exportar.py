@@ -44,7 +44,7 @@ from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import gravacao as gv
 from abbychess import tabelas as tb
-from abbychess import links_de_analise
+from abbychess import links_de_analise, memoria_do_pdf
 from abbychess import pagina as pg
 from abbychess import sequencia as sq
 from abbychess import exportador_editorial as ee
@@ -580,8 +580,12 @@ def _extrair_o_trecho(projeto: ProjetoDeLivro, do_pdf: dict, idioma: str,
     """As páginas da camada num trecho; um trecho que falha não leva os outros (D-4)."""
     from core import pdf_nativo
 
+    if memoria_do_pdf.todas_recusadas(projeto.fonte, do_pdf):
+        return []
     try:
-        return pdf_nativo.extrair(str(projeto.fonte), sorted(do_pdf), idioma=idioma).paginas
+        extracao = pdf_nativo.extrair(str(projeto.fonte), sorted(do_pdf), idioma=idioma)
+        memoria_do_pdf.lembrar_as_recusadas(projeto.fonte, extracao.vereditos)
+        return extracao.paginas
     except Exception as erro:  # noqa: BLE001 — o trecho sai dos boxes, e o livro não falha
         log.warning("A camada de texto do PDF não foi lida (%s: %s); as páginas %s saem dos "
                     "boxes.", type(erro).__name__, erro, sorted(do_pdf.values()), exc_info=True)

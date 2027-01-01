@@ -13,7 +13,7 @@ requires-python = ">=3.11"
 # core pede o opencv-python, e por isso ele se instala com --no-deps (o lock já traz tudo).
 dependencies = ["PySide6>=6.6", "numpy", "opencv-python-headless>=4.8,<5", "Pillow>=10,<13",
                 "PyMuPDF>=1.23,<3", "python-docx", "PyYAML>=6.0", "chess>=1.10", "regex",
-                "psutil>=5.9", "torch>=2.0"]
+                "psutil>=5.9", "torch>=2.0", "onnxruntime>=1.20"]
 
 [project.optional-dependencies]
 # Só os testes: o regex e o psutil, que o programa importa, foram para as dependências (E-1).

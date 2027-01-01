@@ -366,6 +366,10 @@ def _faltas_dos_pesos(estado: dict) -> List[str]:
     if not estado.get("base"):
         faltas.append(f"A base global está vazia: nenhuma referência em {base} (training_data). "
                       f"O F5 só lê o que os padrões deste livro leem. {conferir}")
+    if estado.get("falta_da_linha"):
+        faltas.append("O leitor do itálico não abriu: falta " + estado["falta_da_linha"]
+                      + ". As palavras em itálico saem com mais erros. "
+                      "ferramentas/instalar_modelos.py o instala.")
     return faltas
 
 

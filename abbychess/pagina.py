@@ -36,8 +36,8 @@ from abbychess.borracha import com_borrachas
 from abbychess.capitular import devolver as devolver_capitulares
 from abbychess.fios import apagar_fios
 
-from abbychess.leitor import (FONTE_AGUARDANDO, FONTE_MANUAL, FONTE_NENHUMA, FONTE_REDE,
-                              LeitorDoLivro, nome_de_origem, precisa_revisao)
+from abbychess.leitor import (FONTE_AGUARDANDO, FONTE_LINHA, FONTE_MANUAL, FONTE_NENHUMA,
+                              FONTE_REDE, LeitorDoLivro, nome_de_origem, precisa_revisao)
 from abbychess.projeto import ARQUIVO_DE_INCLINACOES, EXTENSOES_DE_IMAGEM, ProjetoDeLivro
 
 log = logging.getLogger(__name__)
@@ -823,7 +823,10 @@ def _ler_os_alvos(pagina: np.ndarray, alvos: List[BoxEntry], leitor: LeitorDoLiv
 def _ler_um(pagina: np.ndarray, box: BoxEntry, leitor: LeitorDoLivro,
             referencia: Optional[float]) -> None:
     """A letra da tarja já veio lida com a linha toda (`tarja`), que sabe mais que o glifo
-    sozinho: só um padrão do livro a troca."""
+    sozinho: só um padrão do livro a troca. A da palavra itálica lida pela linha
+    (`italico_pela_linha`) fica como está."""
+    if box.source == FONTE_LINHA:
+        return
     if box.negativo and box.char and box.source == FONTE_REDE:
         pelo_livro = leitor.ler_pelo_livro(vertical.recorte_de_pe(pagina, box), referencia)
         if pelo_livro.char:
@@ -942,7 +945,7 @@ def propagar_padroes(imagem: Image.Image, boxes: List[BoxEntry], leitor: LeitorD
             continue
         efeito = None if efeitos is None else efeitos[i]
         leitura = leitor.ler_pelo_livro(vertical.recorte_de_pe(pagina, box), referencia, efeito)
-        if leitura.char:
+        if _vale_o_do_livro(box, leitura.char):
             # O improvável que o livro lê igual continua pendente (a palavra ainda o
             # desmente): resolvido é o que muda de caractere ou saía pela confiança.
             if leitura.char != box.char or precisa_revisao(box.char, box.source,
@@ -951,6 +954,11 @@ def propagar_padroes(imagem: Image.Image, boxes: List[BoxEntry], leitor: LeitorD
             box.char, box.source, box.confidence = leitura.char, leitura.fonte, leitura.confianca
             procedencia.registrar(box, leitura.amostra)
     return resolvidos
+
+
+def _vale_o_do_livro(box: BoxEntry, char: str) -> bool:
+    """O padrão do livro responde, e não contraria a letra itálica que a linha leu."""
+    return bool(char) and (box.source != FONTE_LINHA or char == box.char)
 
 
 def confirmar(boxes: List[BoxEntry], indice: int, char: str) -> None:

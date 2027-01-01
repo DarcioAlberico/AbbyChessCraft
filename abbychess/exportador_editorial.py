@@ -25,7 +25,8 @@ from abbychess import gravacao as gv
 from abbychess.modelo_editorial import abrir
 from abbychess.importador_editorial import importar_paginas
 from abbychess.layout_editorial import LayoutEditorial
-from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial, documento_vazio
+from abbychess.modelo_editorial import (LINHAS_CORRIDAS, DocumentoEditorial, ElementoEditorial,
+                                        documento_vazio)
 
 PT_POR_CM = 72 / 2.54
 
@@ -42,7 +43,7 @@ def paginas_do_documento(documento: DocumentoEditorial,
     for indice, elementos in enumerate(grupos):
         numero = _numero_da_pagina(indice, elementos, quebras)
         listas = li.itens(elementos)
-        blocos = [bloco for bloco in (_bloco(e, recursos, listas.get(e.id), documento.styles)
+        blocos = [bloco for bloco in (_bloco(e, recursos, listas.get(e.id), documento)
                                       for e in elementos)
                   if bloco is not None]
         campos = documento.paginas_de_origem.get(numero, {})
@@ -90,12 +91,14 @@ def paginas_do_projeto_editorial(projeto, fonte, *, caminho=None):
         documento = importar_paginas(project_id, paginas_ocr)
     return paginas_do_documento(documento)
 
-def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item, estilos):
+def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item,
+           documento: DocumentoEditorial):
     props = elemento.propriedades
     if elemento.tipo in {"paragraph", "heading", "note", "caption", "text_run"}:
         paragrafo = _paragrafo(elemento)
         paragrafo.item_de_lista = item
-        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, estilos)
+        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles)
+        paragrafo.quebras_da_edicao = documento.linhas == LINHAS_CORRIDAS and "\n" in paragrafo.texto
         return paragrafo
     if elemento.tipo == "table":
         return te.tabela_das_props(props)
@@ -214,7 +217,10 @@ def _html_dos_elementos(documento: DocumentoEditorial, recursos: Mapping[str, by
         if elemento.tipo == "page_break":
             pagina += 1
         partes.append(f"{antes}<div data-page='{pagina}'></div>" if elemento.tipo != "page_break" else "")
-        partes.append(_html_elemento(li.no_li(elemento) if antes else elemento, recursos) + depois)
+        corpo = _html_elemento(li.no_li(elemento) if antes else elemento, recursos)
+        if documento.linhas == LINHAS_CORRIDAS and elemento.tipo in fe.TIPOS_COM_TEXTO:
+            corpo = corpo.replace("\n", "<br>")     # só há as quebras postas no editor
+        partes.append(corpo + depois)
     return partes
 
 def _css_do_corpo(estilo: Mapping) -> str:

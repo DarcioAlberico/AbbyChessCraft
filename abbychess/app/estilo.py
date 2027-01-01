@@ -142,7 +142,8 @@ COR_DA_ZONA = {
 }
 COR_DA_FUNCAO = {
     "texto": QColor(0, 95, 170), "capitulo": QColor(80, 20, 120),
-    "titulo": QColor(120, 40, 150), "titulo_do_diagrama": QColor(0, 95, 60),
+    "titulo": QColor(120, 40, 150), "subtitulo": QColor(75, 65, 175),
+    "titulo_do_diagrama": QColor(0, 95, 60),
     "cabecalho": QColor(170, 70, 0), "rodape": QColor(110, 100, 0),
     "numero_de_pagina": QColor(160, 0, 90), "nota": QColor(0, 115, 105),
     "legenda": QColor(0, 125, 45), "diagrama": QColor(40, 40, 40),

@@ -1,5 +1,5 @@
-"""O itálico medido no OCR (pendência do passo I): a inclinação das bordas das letras de cada
-palavra contra a das palavras retas da página (`pagina._italicos`)."""
+"""O itálico medido no OCR (pendência do passo I): a inclinação da tinta de cada palavra contra
+a das palavras retas da página (`efeitos._italicos`), também onde a letra não foi lida."""
 
 from __future__ import annotations
 
@@ -30,11 +30,12 @@ def _pdf(caminho, linhas):
     return caminho
 
 
-def _efeitos_por_linha(caminho, n_linhas):
+def _efeitos_por_linha(caminho, n_linhas, lidos=("a",)):
+    """O itálico dos glifos de cada linha. `lidos`: o que a leitura deu aos glifos, em roda."""
     imagem = pg.FonteDePaginas(caminho).pagina(0)
     boxes = pg.segmentar(imagem)
-    for b in boxes:
-        b.char = "a"                     # as palavras e a medida só pedem que seja letra
+    for k, b in enumerate(boxes):
+        b.char = lidos[k % len(lidos)]
     _negritos, italicos = ef.efeitos_da_pagina(imagem, boxes)
     altura = imagem.height / (60 + 22 * n_linhas)
     linhas = [[] for _ in range(n_linhas)]
@@ -60,6 +61,47 @@ def test_a_linha_em_italico_sai_italica_e_as_retas_nao(tmp_path):
     for k, (_texto, fonte) in enumerate(linhas):
         fracao = _fracao_italica(medidas[k])
         assert fracao >= 0.8 if fonte == "tiit" else fracao == 0.0, (k, medidas[k])
+
+
+@pytest.mark.parametrize("lidos", [("",), ("", "7", "f"), ("/", "e", "0"), ("7", "7", "f", "")])
+def test_o_italico_mal_lido_continua_italico(tmp_path, lidos):
+    """A rede não conhece a letra inclinada: o glifo sem leitura e o lido como algarismo ou
+    barra contam pela tinta, e a linha reta com as mesmas leituras continua reta."""
+    linhas = [(FRASE, "tiro"), (FRASE, "tiit"), (FRASE, "tiro")]
+    medidas = _efeitos_por_linha(_pdf(tmp_path / "t.pdf", linhas), len(linhas), lidos)
+    assert _fracao_italica(medidas[1]) >= 0.95, medidas[1]
+    assert _fracao_italica(medidas[0]) == _fracao_italica(medidas[2]) == 0.0
+
+
+def test_as_palavras_curtas_e_as_de_diagonais_levam_o_das_vizinhas(tmp_path):
+    """"I", "a" e "very" não se decidem sozinhas; entre palavras itálicas, são itálicas,
+    e entre retas, retas."""
+    frase = "Then I saw a move so very strong that I did stop it"
+    linhas = [(frase, "tiro"), (frase, "tiit"), (frase, "tiro")]
+    medidas = _efeitos_por_linha(_pdf(tmp_path / "t.pdf", linhas), len(linhas))
+    assert all(m is True for m in medidas[1]), medidas[1]
+    assert not any(medidas[0]) and not any(medidas[2])
+
+
+def _de_prosa(*chars) -> bool:
+    boxes = [BoxEntry(c, 10 * k, 0, 10 * k + 8, 20) for k, c in enumerate(chars)]
+    return ef.e_de_prosa(boxes, list(range(len(boxes))))
+
+
+def test_o_lance_o_numero_e_a_figurina_nao_sao_prosa():
+    for texto in ("Nf6", "3.e5", "12...c5", "exd5", "O-O", "1995", "15.", "♘f3", "½"):
+        assert not _de_prosa(*texto), texto
+    for texto in ("level", "77fn", "n0t", "a//", "0", "a"):
+        assert _de_prosa(*texto), texto
+    # "em" lido "f", não lido, "7": não é a casa f7.
+    assert _de_prosa("f", "", "7") and _de_prosa("")
+
+
+def test_a_vizinha_so_decide_quando_as_duas_concordam():
+    assert ef._com_as_vizinhas([True, None, True]) == [True, True, True]
+    assert ef._com_as_vizinhas([True, None, None, False]) == [True, None, None, False]
+    assert ef._com_as_vizinhas([None, True, None]) == [None, True, None]
+    assert ef._com_as_vizinhas([False, None, False]) == [False, False, False]
 
 
 def test_a_pagina_quase_toda_em_italico_nao_puxa_a_referencia(tmp_path):

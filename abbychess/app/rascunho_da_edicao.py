@@ -4,11 +4,15 @@ De tempos em tempos vai a `documento-editorial.rascunho.json`, ao lado do docume
 usuário salva: assim "Descartar" continua valendo. O rascunho some ao salvar e ao fechar a
 janela; o que sobra é de uma sessão que não terminou, e a abertura seguinte o oferece de volta.
 Antes de recriar a partir do OCR, o documento da tela vai a outra cópia, que o salvar seguinte
-não sobrescreve."""
+não sobrescreve.
+
+O rascunho é escrito fora da tela: num livro de 900 páginas, montar o arquivo leva 2 s, e a
+janela parava esse tempo a cada intervalo, no meio da digitação."""
 
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -16,7 +20,7 @@ from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QMessageBox
 
 from abbychess import gravacao as gv
-from abbychess.modelo_editorial import DocumentoEditorial, abrir, salvar
+from abbychess.modelo_editorial import DocumentoEditorial, abrir, texto_a_gravar
 
 INTERVALO_MS = 30_000
 log = logging.getLogger(__name__)
@@ -38,6 +42,10 @@ class Rascunho(QObject):
         self._workspace = janela.workspace
         self.caminho = caminho_do_rascunho(edicao)
         self._pendente = False
+        #: A escrita em andamento (ou a última), e a trava entre pôr o arquivo e apagá-lo.
+        self.escrita: Optional[threading.Thread] = None
+        self._trava = threading.Lock()
+        self._vez = 0
         self._workspace.documento_mudou.connect(self._mudou)
         janela.fechada.connect(self.apagar)
         self.relogio = QTimer(self, interval=INTERVALO_MS)
@@ -48,20 +56,33 @@ class Rascunho(QObject):
         self._pendente = True
 
     def gravar(self) -> None:
-        """Grava se há alteração nova por salvar. Uma falha fica no log e se tenta de novo:
-        o aviso na tela, a cada intervalo, atrapalharia quem digita."""
+        """Grava se há alteração nova por salvar, o documento como está agora. Uma falha fica
+        no log e se tenta de novo: o aviso na tela, a cada intervalo, atrapalharia quem digita."""
         if not (self._pendente and self._workspace.sujo) or gv.protegida(self.caminho):
             return
+        if self.escrita is not None and self.escrita.is_alive():
+            return                                  # continua pendente: fica para o intervalo seguinte
+        self._pendente = False
+        dados = self._workspace.historico.dados()
+        self.escrita = threading.Thread(target=self._escrever, args=(dados, self._vez),
+                                        name="rascunho-da-edicao")
+        self.escrita.start()
+
+    def _escrever(self, dados: dict, vez: int) -> None:
         try:
-            salvar(self._workspace.documento.clonar(), self.caminho, backup=False)
+            texto = texto_a_gravar(DocumentoEditorial.from_dict(dados))
+            with self._trava:
+                if vez == self._vez:                # senão, salvou ou fechou: não há o que guardar
+                    gv.gravar_texto(self.caminho, texto)
         except (OSError, ValueError) as erro:
             log.warning("o rascunho da edição não foi gravado: %s", erro)
-            return
-        self._pendente = False
+            self._pendente = True
 
     def apagar(self) -> None:
-        self._pendente = False
-        _apagar(self.caminho)
+        with self._trava:
+            self._vez += 1
+            self._pendente = False
+            _apagar(self.caminho)
 
 
 def _apagar(caminho: Path) -> None:

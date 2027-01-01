@@ -8,15 +8,17 @@ em pé (`recorte`) e a leitura no box (`por_leitura`).
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isnan
-from typing import List, Optional, Sequence, Tuple
+from statistics import median
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image
 
 from core import preprocess, proporcao, vertical
 from core.box_model import BoxEntry
+from core.notacao import palavras_da_pagina, parece_lance
 
 from abbychess import procedencia
 from abbychess.layout import OrdemDeLeitura, largura_mediana
@@ -41,7 +43,7 @@ def espessura_do_traco(recorte: np.ndarray) -> Optional[float]:
     da tinta: o ruído do papel não engorda o traço."""
     import cv2
 
-    from core import negrito, preprocess
+    from core import negrito
 
     if recorte.size == 0:
         return None
@@ -98,7 +100,6 @@ def medir_efeitos(imagem: Image.Image, boxes: Sequence[BoxEntry],
     itálico, a inclinação das bordas das letras (`_italicos`), porque o core não tem régua do
     itálico."""
     from abbychess import regua_do_negrito as rn
-    from core.notacao import palavras_da_pagina
 
     if not boxes:
         return Efeitos([], [], {})
@@ -109,7 +110,7 @@ def medir_efeitos(imagem: Image.Image, boxes: Sequence[BoxEntry],
     medidas = espessuras_da_pagina(pagina, boxes)
     regua = rn.regua_da_pagina([box.char for box in boxes], medidas)
     return Efeitos(decidir_negritos(boxes, palavras, medidas, regua, regua_do_livro),
-                   _italicos(pagina, boxes, palavras), regua)
+                   _italicos(pagina, boxes, _palavras_com_os_nao_lidos(boxes)), regua)
 
 
 def efeitos_da_pagina(imagem: Image.Image, boxes: Sequence[BoxEntry],
@@ -199,11 +200,45 @@ INCLINACAO_DO_ITALICO = 7.0
 TETO_DO_ITALICO = 22.0
 GANHO_DO_ITALICO = 1.03
 MINIMO_DE_LETRAS_DO_ITALICO = 3
+#: A palavra de prosa (`_evidencia`) se decide pela projeção no ângulo do itálico da página
+#: contra a do ângulo das retas (o logaritmo da razão): não pede que as letras tenham sido
+#: lidas, nem que o pico caia no ângulo certo ("very", só de diagonais). Acima de
+#: `EVIDENCIA_DO_ITALICO` (na de duas letras, `EVIDENCIA_NA_CURTA`) ela é itálica; abaixo de
+#: `EVIDENCIA_DA_RETA`, reta; no meio, e na de uma letra que não é reta, vale o das vizinhas,
+#: se as duas concordam. **O limite:** "we", só de diagonais, mede como reta mesmo inclinada, e
+#: fica reta. Ajustados no Odds & Ends, no Ulf e no Meu Sistema com a leitura de verdade
+#: (`ferramentas/medir_leitura_do_italico.py`).
+EVIDENCIA_DO_ITALICO = 0.06
+EVIDENCIA_NA_CURTA = 0.15
+EVIDENCIA_DA_RETA = -0.12
+#: O ângulo do itálico na página que não tem palavra itálica medida, além das retas.
+ANGULO_COMUM_DO_ITALICO = 14.0
+#: A altura mínima, em alturas da página, do box que conta como letra na palavra de prosa: a
+#: pontuação e a sujeira não têm inclinação.
+ALTURA_DE_LETRA = 0.5
 #: Os ângulos que a projeção experimenta, em graus (positivo com o topo à direita).
 ANGULOS_DO_ITALICO = np.arange(-20.0, 31.0, 1.0)
 #: A inclinação até a qual a palavra conta como reta na referência da página (a página quase
 #: toda em itálico não puxa a referência para o itálico).
 RETA_ATE = 5.0
+
+
+def _pontos_da_projecao(recorte: np.ndarray, mascara: np.ndarray) -> Optional[np.ndarray]:
+    """O quanto a projeção da tinta é afiada em cada ângulo de `ANGULOS_DO_ITALICO`; None com
+    tinta de menos."""
+    tinta = (preprocess.binarize(recorte.astype(np.uint8), "otsu") > 0) & mascara
+    ys, xs = np.nonzero(tinta)
+    if len(ys) < 30:
+        return None
+    ys = ys - ys.mean()
+    deslocados = np.rint(xs[None, :] + ys[None, :] * np.tan(np.radians(ANGULOS_DO_ITALICO))[:, None]
+                         ).astype(np.int64)
+    deslocados -= deslocados.min(axis=1, keepdims=True)
+    largura = int(deslocados.max()) + 1
+    # Uma bincount só para todos os ângulos: cada ângulo na sua faixa de colunas.
+    faixas = deslocados + (np.arange(len(ANGULOS_DO_ITALICO)) * largura)[:, None]
+    projecoes = np.bincount(faixas.ravel(), minlength=largura * len(ANGULOS_DO_ITALICO))
+    return (projecoes.reshape(len(ANGULOS_DO_ITALICO), largura).astype(np.float64) ** 2).sum(1)
 
 
 def _inclinacao_por_projecao(recorte: np.ndarray, mascara: np.ndarray
@@ -218,21 +253,12 @@ def _inclinacao_por_projecao(recorte: np.ndarray, mascara: np.ndarray
     depende da direção do gradiente**, que a régua de antes media: na página escaneada em
     preto e branco a borda inclinada vira uma escada de degraus verticais, e o itálico sumia
     (0% no Odds & Ends em 1 bit)."""
-    from core import preprocess
+    pontos = _pontos_da_projecao(recorte, mascara)
+    return None if pontos is None else _pico(pontos)
 
-    tinta = (preprocess.binarize(recorte.astype(np.uint8), "otsu") > 0) & mascara
-    ys, xs = np.nonzero(tinta)
-    if len(ys) < 30:
-        return None
-    ys = ys - ys.mean()
-    deslocados = np.rint(xs[None, :] + ys[None, :] * np.tan(np.radians(ANGULOS_DO_ITALICO))[:, None]
-                         ).astype(np.int64)
-    deslocados -= deslocados.min(axis=1, keepdims=True)
-    largura = int(deslocados.max()) + 1
-    # Uma bincount só para todos os ângulos: cada ângulo na sua faixa de colunas.
-    faixas = deslocados + (np.arange(len(ANGULOS_DO_ITALICO)) * largura)[:, None]
-    projecoes = np.bincount(faixas.ravel(), minlength=largura * len(ANGULOS_DO_ITALICO))
-    pontos = (projecoes.reshape(len(ANGULOS_DO_ITALICO), largura).astype(np.float64) ** 2).sum(1)
+
+def _pico(pontos: np.ndarray) -> Tuple[float, float]:
+    """`(graus, ganho)` do pico da projeção (`_inclinacao_por_projecao`)."""
     k = int(np.argmax(pontos))
     desvio = 0.0
     if 0 < k < len(pontos) - 1:                 # o pico entre os ângulos, pela parábola
@@ -243,18 +269,161 @@ def _inclinacao_por_projecao(recorte: np.ndarray, mascara: np.ndarray
     return float(ANGULOS_DO_ITALICO[k] + desvio), float(pontos[k] / max(de_pe, 1e-9))
 
 
+def linhas_de_palavras(boxes: Sequence[BoxEntry]) -> List[List[List[int]]]:
+    """As palavras de cada linha da página, em índices e na ordem de leitura, com o glifo sem
+    leitura no lugar dele: a letra itálica é a que mais fica sem leitura. São as linhas do texto
+    do programa; as de `core.notacao` colam às vezes o fim de uma no começo da outra
+    ("8...exd5?A"), e a palavra colada saía inclinada."""
+    from abbychess import texto as tx
+
+    pagina = tx.pagina_avulsa(list(boxes))
+    indice = {b.gid: i for i, b in enumerate(pagina.boxes)}
+    return [[[indice[g] for g in palavra] for palavra in linha if palavra]
+            for linha in tx.linhas_dos_gids(pagina)]
+
+
+def _palavras_com_os_nao_lidos(boxes: Sequence[BoxEntry]) -> List[List[int]]:
+    """As palavras da página (`linhas_de_palavras`), sem as linhas."""
+    return [palavra for linha in linhas_de_palavras(boxes) for palavra in linha]
+
+
+#: O caractere do glifo sem leitura em `_palavras_com_os_nao_lidos`.
+NAO_LIDO = "□"
+
+
 def _italicos(pagina: np.ndarray, boxes: Sequence[BoxEntry], palavras: Sequence[List[int]]
               ) -> List[Optional[bool]]:
-    """O itálico de cada glifo, pela inclinação das letras da palavra
-    (`_inclinacao_por_projecao`) contra a das palavras retas da página (a página escaneada
-    torta não vira itálico). Só as letras de pé contam: algarismos, figurinas e a barra do ½
-    têm diagonais que não são itálico. A palavra inteira leva o resultado; sem letras que
-    bastem, `None`."""
-    altura, largura = pagina.shape[:2]
-    medidas = [_inclinacao_da_palavra(pagina, altura, largura, _letras_de_pe(boxes, indices))
-               for indices in palavras]
+    """O itálico de cada glifo, pela inclinação das letras da palavra contra a das palavras
+    retas da página (a página escaneada torta não vira itálico). A palavra inteira leva o
+    resultado; sem o que medir, `None`.
+
+    **A palavra de prosa** conta a tinta de todos os boxes com altura de letra, lidos ou não
+    (`_evidencia`): a rede não conhece a letra inclinada, e pedir que ela fosse lida como letra
+    deixava de fora metade das itálicas ("level" lido "/ee/"). **O lance, o número e a
+    figurina** seguem a regra de antes, só com as letras: algarismos, peças e a barra do ½ têm
+    diagonais que não são itálico."""
+    prosa = [e_de_prosa(boxes, indices) for indices in palavras]
+    letras = _letras_medidas(boxes, palavras, prosa)
+    pontos = [_pontos_da_palavra(pagina, da_palavra) for da_palavra in letras]
+    medidas = [_medida(p, len(da_palavra)) for p, da_palavra in zip(pontos, letras)]
     normal = _inclinacao_das_retas(medidas)
-    return _por_palavra(len(boxes), palavras, [_inclinada(m, normal) for m in medidas])
+    decididas = [_inclinada(m, normal) for m in medidas]
+    angulo = _angulo_do_italico(medidas, decididas, normal)
+    evidencias = {k: (len(letras[k]), None if _de_diagonais(letras[k])
+                      else _evidencia(pontos[k], normal, angulo))
+                  for k, da_prosa in enumerate(prosa) if da_prosa and letras[k]}
+    return _por_palavra(len(boxes), palavras, _com_a_prosa(decididas, evidencias))
+
+
+#: As letras de traços inclinados também no redondo.
+DIAGONAIS = frozenset("vwxyzkAVWXYZKM")
+
+
+def _de_diagonais(letras: Sequence[BoxEntry]) -> bool:
+    """A palavra curta com mais da metade das letras lidas diagonais ("way", "we"): a tinta
+    não diz se ela é itálica, e quem diz são as vizinhas."""
+    return len(letras) <= 3 and 2 * sum(b.char in DIAGONAIS for b in letras) > len(letras)
+
+
+def _com_a_prosa(decididas: Sequence[Optional[bool]],
+                 evidencias: Dict[int, Tuple[int, Optional[float]]]) -> List[Optional[bool]]:
+    """As decisões das palavras, com as de prosa pela `{palavra: (letras, evidência)}` delas."""
+    sozinhas = [_sozinha(n, evidencia) for n, evidencia in evidencias.values()]
+    da_prosa = dict(zip(evidencias, _com_as_vizinhas(sozinhas)))
+    return [da_prosa.get(k, decidida) for k, decidida in enumerate(decididas)]
+
+
+def _medida(pontos: Optional[np.ndarray], letras: int) -> Optional[Tuple[float, float]]:
+    """O `_pico` da palavra; None sem a projeção ou com letras de menos."""
+    if pontos is None or letras < MINIMO_DE_LETRAS_DO_ITALICO:
+        return None
+    return _pico(pontos)
+
+
+def _letras_medidas(boxes: Sequence[BoxEntry], palavras: Sequence[List[int]],
+                    prosa: Sequence[bool]) -> List[List[BoxEntry]]:
+    """Os boxes que contam em cada palavra: na prosa, pela forma; fora dela, as letras lidas."""
+    minima = ALTURA_DE_LETRA * (proporcao.altura_de_referencia(list(boxes)) or 0)
+    return [_letras_pela_forma(boxes, indices, minima) if da_prosa
+            else _letras_de_pe(boxes, indices) for indices, da_prosa in zip(palavras, prosa)]
+
+
+def e_de_prosa(boxes: Sequence[BoxEntry], indices: List[int]) -> bool:
+    """A palavra não é lance, número nem tem figurina, pelo que foi lido. **O algarismo
+    sozinho não a tira da prosa**: a rede lê o "n" e o "m" itálicos como "7" ("nem" vira
+    "77f□7") e o "o" como "0"; número é a palavra toda lida em algarismos. A letra sozinha
+    fica na prosa mesmo quando pode ser uma coluna ("o peão d"): o "e" itálico é lido "f", e o
+    "a", "d"; tirá-las perdia 16 itálicas em 449 no Meu Sistema, por 2 falsos a menos."""
+    # O não lido fica no texto: sem ele, "em" lido "f□7" seria a casa f7.
+    texto = "".join(boxes[i].char or NAO_LIDO for i in indices)
+    if any(c in SEM_ITALICO for c in texto) or parece_lance(texto.lstrip(NUMERO_DO_LANCE)):
+        return False
+    return texto == "0" or not _so_algarismos(texto)
+
+
+def _so_algarismos(texto: str) -> bool:
+    """O número: tem algarismo, e fora eles só pontuação (nem letra, nem glifo não lido)."""
+    return (any(c.isdigit() for c in texto) and NAO_LIDO not in texto
+            and not any(c.isalpha() for c in texto))
+
+
+#: O que vem antes do lance na mesma palavra ("3.e5", "(12...c5").
+NUMERO_DO_LANCE = "0123456789.…([ "
+
+
+#: O que tira a palavra da prosa: as figurinas, o ½ e os sinais de avaliação.
+SEM_ITALICO = frozenset("♔♕♖♗♘♙♚♛♜♝♞♟½±∓⩲⩱=+#")
+
+
+def _letras_pela_forma(boxes: Sequence[BoxEntry], indices: List[int], minima: float
+                       ) -> List[BoxEntry]:
+    """Os boxes da palavra com altura de letra, lidos ou não, sem os girados e em negativo."""
+    return [boxes[i] for i in indices
+            if boxes[i].y2 - boxes[i].y1 >= minima and not boxes[i].angulo
+            and not getattr(boxes[i], "negativo", False)]
+
+
+def _angulo_do_italico(medidas, decididas: Sequence[Optional[bool]], normal: float) -> float:
+    """O ângulo das palavras já achadas itálicas na página, ou o comum."""
+    inclinadas = [m[0] for m, italica in zip(medidas, decididas) if italica]
+    return median(inclinadas) if inclinadas else normal + ANGULO_COMUM_DO_ITALICO
+
+
+def _evidencia(pontos: Optional[np.ndarray], normal: float, angulo: float) -> Optional[float]:
+    """O logaritmo da projeção no ângulo do itálico sobre a no ângulo das retas: positivo na
+    palavra itálica. None sem a projeção."""
+    if pontos is None:
+        return None
+    de_pe, inclinada = np.interp([normal, angulo], ANGULOS_DO_ITALICO, pontos)
+    return float(np.log(max(inclinada, 1e-9) / max(de_pe, 1e-9)))
+
+
+def _com_as_vizinhas(sozinhas: Sequence[Optional[bool]]) -> List[Optional[bool]]:
+    """O itálico das palavras de prosa, na ordem de leitura: a que não se decide sozinha leva
+    o das vizinhas decididas, se as duas concordam."""
+    antes, depois = _ultima_decidida(sozinhas), _ultima_decidida(sozinhas[::-1])[::-1]
+    return [propria if propria is not None else (a if a == d else None)
+            for propria, a, d in zip(sozinhas, antes, depois)]
+
+
+def _sozinha(letras: int, evidencia: Optional[float]) -> Optional[bool]:
+    """O itálico da palavra só pela evidência dela; None no meio do caminho."""
+    if evidencia is None:
+        return None
+    if evidencia <= EVIDENCIA_DA_RETA:
+        return False
+    if letras >= MINIMO_DE_LETRAS_DO_ITALICO and evidencia >= EVIDENCIA_DO_ITALICO:
+        return True
+    return True if letras == 2 and evidencia >= EVIDENCIA_NA_CURTA else None
+
+
+def _ultima_decidida(sozinhas: Sequence[Optional[bool]]) -> List[Optional[bool]]:
+    """Para cada palavra, a decisão da última decidida antes dela."""
+    saida, ultima = [], None
+    for decidida in sozinhas:
+        saida.append(ultima)
+        ultima = ultima if decidida is None else decidida
+    return saida
 
 
 def _letras_de_pe(boxes: Sequence[BoxEntry], indices: List[int]) -> List[BoxEntry]:
@@ -265,17 +434,16 @@ def _letras_de_pe(boxes: Sequence[BoxEntry], indices: List[int]) -> List[BoxEntr
             and not getattr(boxes[i], "negativo", False)]
 
 
-def _inclinacao_da_palavra(pagina: np.ndarray, altura: int, largura: int,
-                           letras: List[BoxEntry]) -> Optional[Tuple[float, float]]:
-    """`(graus, ganho)` das letras da palavra na caixa delas (`_inclinacao_por_projecao`);
-    None com letras de menos ou com a caixa estreita demais."""
-    if len(letras) < MINIMO_DE_LETRAS_DO_ITALICO:
+def _pontos_da_palavra(pagina: np.ndarray, letras: List[BoxEntry]) -> Optional[np.ndarray]:
+    """A projeção das letras da palavra na caixa delas (`_pontos_da_projecao`); None sem letra
+    ou com a caixa estreita demais."""
+    if not letras:
         return None
-    x1, y1, x2, y2 = _caixa_das_letras(letras, altura, largura)
+    x1, y1, x2, y2 = _caixa_das_letras(letras, *pagina.shape[:2])
     if x2 - x1 <= 2 or y2 - y1 <= 2:
         return None
-    return _inclinacao_por_projecao(pagina[y1:y2, x1:x2],
-                                    _mascara_das_letras(letras, x1, y1, x2, y2))
+    return _pontos_da_projecao(pagina[y1:y2, x1:x2],
+                               _mascara_das_letras(letras, x1, y1, x2, y2))
 
 
 def _caixa_das_letras(letras: List[BoxEntry], altura: int, largura: int
@@ -300,8 +468,6 @@ def _mascara_das_letras(letras: List[BoxEntry], x1: int, y1: int, x2: int, y2: i
 def _inclinacao_das_retas(medidas: Sequence[Optional[Tuple[float, float]]]) -> float:
     """A inclinação das palavras retas da página (a referência: a página escaneada torta não
     vira itálico); 0 sem nenhuma."""
-    from statistics import median
-
     retas = [m[0] for m in medidas if m is not None and abs(m[0]) <= RETA_ATE]
     return median(retas) if retas else 0.0
 

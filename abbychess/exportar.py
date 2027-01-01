@@ -44,7 +44,7 @@ from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import gravacao as gv
 from abbychess import tabelas as tb
-from abbychess import links_de_analise
+from abbychess import links_de_analise, memoria_do_pdf
 from abbychess import pagina as pg
 from abbychess import sequencia as sq
 from abbychess import exportador_editorial as ee
@@ -307,18 +307,22 @@ def paginas_para_exportacao(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDeP
     faltam = [i for i in alvo if i not in da_edicao]
     if faltam:
         parte = replace(pedido, indices=tuple(faltam)) if da_edicao else pedido
-        da_edicao.update(_da_leitura_pela_arvore(projeto, fonte, parte, progresso, relatorio))
+        da_edicao.update(_da_leitura_pela_arvore(projeto, fonte, parte, progresso, relatorio,
+                                                 com_estilos=bool(da_edicao)))
     return [da_edicao[i] for i in alvo if i in da_edicao]
 
 
 def _da_leitura_pela_arvore(projeto: ProjetoDeLivro, fonte: Optional[pg.FonteDePaginas],
                             pedido: Pedido, progresso: Optional[Progresso],
-                            relatorio: Relatorio) -> Dict[int, PaginaExtraida]:
-    """As páginas do pedido lidas agora, importadas em memória e devolvidas pela árvore."""
+                            relatorio: Relatorio, com_estilos: bool) -> Dict[int, PaginaExtraida]:
+    """As páginas do pedido lidas agora, importadas em memória e devolvidas pela árvore. Os
+    estilos do editor, só `com_estilos`: junto das editadas; o livro sem edição não muda."""
     lidas = paginas_do_projeto(projeto, fonte, pedido.indices, progresso=progresso,
                                opcoes=pedido.opcoes, relatorio=relatorio, pedido=pedido)
     recursos: dict = {}
     documento = importar_paginas(Path(projeto.pasta).name, lidas, recursos)
+    if not com_estilos:
+        documento.styles.clear()
     return {p.numero: p for p in ee.paginas_do_documento(documento, recursos)}
 
 
@@ -580,8 +584,12 @@ def _extrair_o_trecho(projeto: ProjetoDeLivro, do_pdf: dict, idioma: str,
     """As páginas da camada num trecho; um trecho que falha não leva os outros (D-4)."""
     from core import pdf_nativo
 
+    if memoria_do_pdf.todas_recusadas(projeto.fonte, do_pdf):
+        return []
     try:
-        return pdf_nativo.extrair(str(projeto.fonte), sorted(do_pdf), idioma=idioma).paginas
+        extracao = pdf_nativo.extrair(str(projeto.fonte), sorted(do_pdf), idioma=idioma)
+        memoria_do_pdf.lembrar_as_recusadas(projeto.fonte, extracao.vereditos)
+        return extracao.paginas
     except Exception as erro:  # noqa: BLE001 — o trecho sai dos boxes, e o livro não falha
         log.warning("A camada de texto do PDF não foi lida (%s: %s); as páginas %s saem dos "
                     "boxes.", type(erro).__name__, erro, sorted(do_pdf.values()), exc_info=True)

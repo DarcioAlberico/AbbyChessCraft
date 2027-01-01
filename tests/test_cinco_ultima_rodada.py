@@ -18,7 +18,7 @@ def test_html_preserva_classe_de_estilo():
     doc = novo_documento("p")
     elemento = ElementoEditorial("paragraph", estilo="Nota", propriedades={"text": "x"})
     doc.inserir(elemento)
-    assert "class='editorial-style'" in exportar_html(doc, titulo="T")
+    assert "class='editorial-style estilo-Nota'" in exportar_html(doc, titulo="T")
     assert "data-style='Nota'" in exportar_html(doc, titulo="T")
 
 def test_workspace_pode_limpar_historico(qtbot):

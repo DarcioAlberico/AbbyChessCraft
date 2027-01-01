@@ -21,7 +21,15 @@ from typing import Any, Callable, List, Optional
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
 
+from abbychess import codigo_em_disco
+
 log = logging.getLogger(__name__)
+
+
+def _texto_do_erro(erro: Exception) -> str:
+    """O que o `falhou` recebe: o erro com o rastro, ou o pedido de reabrir o programa se
+    ele foi atualizado com a janela aberta. Chamada dentro do `except`."""
+    return codigo_em_disco.explicar(f"{erro}\n\n{traceback.format_exc(limit=3)}")
 
 
 class _Sinais(QObject):
@@ -41,7 +49,7 @@ class _Tarefa(QRunnable):
             resultado = self.funcao(self.sinais.progresso.emit)
         except Exception as erro:  # a interface precisa saber, e o log guarda o rastro
             log.exception("a tarefa falhou")
-            self.sinais.falhou.emit(f"{erro}\n\n{traceback.format_exc(limit=3)}")
+            self.sinais.falhou.emit(_texto_do_erro(erro))
             return
         self.sinais.concluido.emit(resultado)
 
@@ -136,7 +144,7 @@ class Executor(QObject):
                 except Exception as erro:
                     log.exception("a preparação de %r falhou", titulo)
                     if falhou is not None:
-                        falhou(f"{erro}\n\n{traceback.format_exc(limit=3)}")
+                        falhou(_texto_do_erro(erro))
                     continue
                 if par is None:
                     continue                    # nada a fazer fora da interface
@@ -172,7 +180,7 @@ class Executor(QObject):
         except Exception as erro:
             log.exception("o fim de %r falhou", titulo)
             if falhou is not None:
-                falhou(f"{erro}\n\n{traceback.format_exc(limit=3)}")
+                falhou(_texto_do_erro(erro))
         finally:
             self._no_laco = False
             self._proxima()                     # um erro no fim não para a fila

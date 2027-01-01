@@ -383,6 +383,7 @@ acoes:
   - {id: funcao_texto, descricao: "Função da zona: texto", escopo: [imagem_areas], padrao: T, desde_passo: F}
   - {id: funcao_capitulo, descricao: "Função da zona: capítulo", escopo: [imagem_areas], padrao: K, desde_passo: CAP}
   - {id: funcao_titulo, descricao: "Função da zona: título", escopo: [imagem_areas], padrao: H, desde_passo: F}
+  - {id: funcao_subtitulo, descricao: "Função da zona: subtítulo", escopo: [imagem_areas], padrao: S, desde_passo: CAP}
   - {id: funcao_cabecalho, descricao: "Função da zona: cabeçalho", escopo: [imagem_areas], padrao: C, desde_passo: F}
   - {id: funcao_rodape, descricao: "Função da zona: rodapé", escopo: [imagem_areas], padrao: R, desde_passo: F}
   - {id: funcao_numero, descricao: "Função da zona: número de página", escopo: [imagem_areas], padrao: P, desde_passo: F}

@@ -56,9 +56,10 @@ NAO_MEDIDO: dict = {}
 #: As funções de bloco que o CA-5.1 mede (o diagrama e o ignorar ficam de fora).
 FUNCOES_MEDIDAS = ("texto", "titulo", "cabecalho", "rodape", "numero_de_pagina", "nota",
                    "legenda")
-#: A função lida como o gabarito a rotula: ele não separa o capítulo do título nem o título
+#: A função lida como o gabarito a rotula: ele não separa o capítulo e o subtítulo do título nem o título
 #: do diagrama ("Diagrama 36") da legenda, e a medida segue comparável com a de antes.
-FUNCAO_NO_GABARITO = {"capitulo": "titulo", "titulo_do_diagrama": "legenda"}
+FUNCAO_NO_GABARITO = {"capitulo": "titulo", "subtitulo": "titulo",
+                      "titulo_do_diagrama": "legenda"}
 
 #: As perturbações do CA-10.1: quantas e a semente.
 PERTURBACOES, SEMENTE = 100, 1234

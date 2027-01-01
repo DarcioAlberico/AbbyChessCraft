@@ -10,7 +10,7 @@ as releituras de glifo, a leitura e releitura dos diagramas, e o lote.
 thread de trabalho do filho, e um pedido interativo (um F5, uma releitura) é atendido assim
 que chega: a página do lote para antes do glifo seguinte até ele terminar (`_Laco`), mesmo
 no meio da segmentação dela; um cancelamento do lote para a página no glifo seguinte.
-Prioridade `BELOW_NORMAL` e `torch.set_num_threads(núcleos − 2)`.
+Prioridade `BELOW_NORMAL` e uma thread do torch (`uma_thread_na_rede`).
 
 **Os padrões.** O filho tem os padrões do livro lidos do disco ao começar. Depois, a
 interface manda os **deltas** (as amostras criadas e as apagadas), que valem a partir do
@@ -168,22 +168,44 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                              classificar=leitor.arbitro, boxes=segmentada.boxes)
     efeitos = ef.medir_efeitos(imagem, segmentada.boxes, regua_do_livro)
     ef.reler_pelo_efeito(imagem, segmentada.boxes, leitor, efeitos.negritos, efeitos.italicos)
+    da_linha = _ler_o_italico(imagem, segmentada.boxes, efeitos, leitor, marcados)
     # O glifo sem leitura completado pela palavra ("wr□ng"); o par colado vira dois boxes.
     lp.completar_os_nao_lidos(segmentada.boxes, (efeitos.negritos, efeitos.italicos),
                               _ver(imagem, leitor, pg, lp.PALPITES),
                               lambda entry: ed.partes_pela_tinta(imagem, entry, 2),
-                              _ids(marcados), vocabulario)
+                              _ids(marcados) | da_linha.lidos(segmentada.boxes), vocabulario)
     return PaginaLida(segmentada.boxes, [procedencia.amostra_de(b) for b in segmentada.boxes],
                       list(segmentada.tabuleiros), segmentada.escala, lidos, efeitos.negritos,
                       efeitos.italicos, efeitos.regua,
-                      espacos=_espacos(ef, lp, imagem, segmentada.boxes, efeitos.italicos))
+                      espacos=_espacos(ef, lp, imagem, segmentada.boxes, efeitos.italicos,
+                                       da_linha.espacos))
 
 
-def _espacos(ef, lp, imagem, boxes, italicos) -> list:
-    """A marca automática do espaço: o escondido pela cauda do itálico
-    (`efeitos.espacos_do_italico`) e o perdido entre duas palavras
-    (`letra_pela_palavra.espacos_pela_palavra`). `ef` e `lp`, importados por quem chama."""
-    return sorted(set(ef.espacos_do_italico(imagem, boxes, italicos))
+def _ler_o_italico(imagem, boxes, efeitos, leitor, marcados):
+    """A prosa itálica lida pela linha e encaixada nos boxes (`italico_pela_linha.encaixar`); sem
+    o leitor de linha, ou se ele falha (a memória que acabou), a página fica com a leitura da
+    rede: o encaixe só muda os boxes no fim."""
+    from abbychess import italico_pela_linha as il
+    from abbychess.letra_pela_palavra import dicionario_do_texto
+
+    linha = getattr(leitor, "linha", None)
+    if linha is None:
+        return il.Encaixe()
+    try:
+        return il.encaixar(imagem, boxes, efeitos.italicos, [efeitos.negritos], linha.ler,
+                           lambda linhas: dicionario_do_texto(linhas, boxes), _ids(marcados))
+    except Exception:
+        log.warning("a leitura do itálico pela linha falhou nesta página", exc_info=True)
+        return il.Encaixe()
+
+
+def _espacos(ef, lp, imagem, boxes, italicos, da_linha) -> list:
+    """A marca automática do espaço: o que a linha leu entre as palavras itálicas (os boxes
+    `da_linha`), o escondido pela cauda do itálico (`efeitos.espacos_do_italico`) e o perdido
+    entre duas palavras (`letra_pela_palavra.espacos_pela_palavra`). `ef` e `lp`, importados por quem chama."""
+    depois_do_espaco = _ids(da_linha)
+    return sorted({i for i, b in enumerate(boxes) if id(b) in depois_do_espaco}
+                  | set(ef.espacos_do_italico(imagem, boxes, italicos))
                   | set(lp.espacos_pela_palavra(boxes)))
 
 
@@ -268,7 +290,8 @@ def estado_do_leitor(leitor) -> dict:
     """O que a abertura diz dos modelos (a rede carregou? quantas referências globais?)."""
     base = getattr(leitor, "base", None)
     return {"rede": getattr(leitor, "rede", None) is not None,
-            "base": getattr(base, "total", 0) if base is not None else 0}
+            "base": getattr(base, "total", 0) if base is not None else 0,
+            "falta_da_linha": getattr(leitor, "falta_da_linha", "")}
 
 
 def leitor_global(pasta_de_padroes, limiares):
@@ -294,8 +317,15 @@ def _baixar_a_prioridade() -> None:
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 10)
     except Exception:  # sem psutil ou sem permissão: roda na prioridade normal
         log.debug("a prioridade do servidor não baixou", exc_info=True)
+    uma_thread_na_rede()
+
+
+def uma_thread_na_rede() -> None:
+    """A rede lê um glifo por vez, conta curta demais para dividir: com a máquina ocupada, 10
+    threads liam de 158 a 387 glifos por segundo, e uma lê de 704 a 842. O diagrama (64 casas
+    por vez) não perde nada. As threads do BLAS ficam: elas dobram a busca na base global."""
     if "torch" in sys.modules:
-        sys.modules["torch"].set_num_threads(max(1, (os.cpu_count() or 2) - 2))
+        sys.modules["torch"].set_num_threads(1)
 
 
 class _Laco:

@@ -9,7 +9,7 @@ from functools import cached_property
 from typing import Callable, Iterable, List, Optional, Tuple
 
 from abbychess import idioma as idm
-from abbychess import links_de_analise
+from abbychess import links_de_analise, memoria_do_pdf
 from abbychess.projeto import ProjetoDeLivro
 
 
@@ -137,7 +137,8 @@ def idioma_do_livro(projeto: ProjetoDeLivro) -> str:
     (`idioma.da_camada_do_pdf`); sem camada (a digitalização), vale o do projeto.
     """
     if projeto.origem.e_pdf:
-        lido = idm.da_camada_do_pdf(projeto.fonte)
+        lido = memoria_do_pdf.idioma(projeto.fonte,
+                                     lambda: idm.da_camada_do_pdf(projeto.fonte))
         if lido:
             return lido
     return projeto.dados.idioma or "pt"

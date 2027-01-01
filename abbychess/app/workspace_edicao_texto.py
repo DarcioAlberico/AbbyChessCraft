@@ -33,11 +33,12 @@ from abbychess.app import pagina_editorial as pe
 from abbychess.app.aviso_pagina_mudada import AvisoDePaginaMudada
 from abbychess.app.colagem_editorial import Colagem
 from abbychess.app.comandos_editorial import Busca, Caracteres, Insercao, Paragrafos
+from abbychess.app.estrutura_editorial import PainelDaEstrutura, mudar_titulos
 from abbychess.app.extras_editorial import Impressao, Pincel, Tabelas, imagem_do_recurso
 from abbychess.app.folhas_editorial import CM_POR_POLEGADA, VistaEmFolhas
 from abbychess.app.objetos_editorial import Objetos
 from abbychess.app.widgets_editorial import (FUNDO_DA_MESA, BarraDeBusca, EditorRico,
-                                             PainelDaEstrutura, PainelDaPagina)
+                                             PainelDaPagina)
 from abbychess.layout_editorial import LayoutEditorial
 from abbychess.modelo_editorial import (DocumentoEditorial, ElementoEditorial, HistoricoEditorial,
                                         formatar, mudou_desde_origem, normalizar_estilos)
@@ -137,8 +138,8 @@ class WorkspaceEdicaoTexto(QWidget):
         self.objetos = Objetos(self)
         self.folhas = VistaEmFolhas(self)
         self.recursos_novos: dict = {}
-        #: A revisão da leitura de agora de uma página do livro (pid), dada por quem abre o
-        #: modo; sem ela, a página mudada não ganha aviso.
+        #: `ler_revisao(pid, gravada, linhas, chegou)`, de quem abre o modo: pede a revisão da
+        #: leitura de agora (ver `AvisoDePaginaMudada`); sem ela, a página mudada não ganha aviso.
         self.ler_revisao = None
         self._construir()
         self._carregar()
@@ -236,6 +237,7 @@ class WorkspaceEdicaoTexto(QWidget):
         self.busca.fechada.connect(self.editor.setFocus)
         self.painel.zoom_mudou.connect(self.zoom_mudou)
         self.estrutura.elemento_escolhido.connect(self._ir_ao_elemento)
+        self.estrutura.estilo_pedido.connect(lambda ids, estilo: mudar_titulos(self, ids, estilo))
 
     # ================================================================ página <-> editor
 
@@ -736,10 +738,9 @@ class WorkspaceEdicaoTexto(QWidget):
         self._atualizar_contagem()
 
     def _atualizar_contagem(self):
-        textos = [e for e in self.documento.elements if e.tipo in er.TIPOS_TEXTO]
-        pagina = sum(er.contar_palavras(e.texto) for e in pe.elementos_da_pagina(self.documento, self._indice)
-                     if e.tipo in er.TIPOS_TEXTO)
-        livro = sum(er.contar_palavras(e.texto) for e in textos)
+        pagina = er.contar_palavras(pe.texto_da_pagina(self.documento, self._indice))
+        livro = sum(er.contar_palavras(pe.texto_do_elemento(e)) for e in self.documento.elements
+                    if e.tipo in er.TIPOS_TEXTO or e.tipo == "table")
         caracteres = len(self.editor.toPlainText())
         self.rotulo_palavras.setText(f"Palavras: {pagina} na página · {livro} no livro · "
                                      f"{caracteres} caracteres")
@@ -814,30 +815,36 @@ class WorkspaceEdicaoTexto(QWidget):
     # ================================================================ trocar conteúdo de fora
 
     def substituir_pagina(self, pagina: int, elementos: List[ElementoEditorial],
-                          revisao: Optional[str] = None):
+                          revisao: Optional[str] = None, dados: Optional[dict] = None):
         """Os elementos da página trocados pelos de ``elementos`` (recriar do OCR); com a
-        ``revisao`` da leitura, ela passa a ser a da página."""
+        ``revisao`` da leitura e os ``dados`` dela (`paginas_de_origem`), eles passam a ser os
+        da página. Com outra página na tela, ela e o cursor ficam onde estão."""
         pid = self.pid_da_pagina(pagina)
 
         def mudar():
             if revisao is not None and pid is not None:
                 self.documento.source_revision[pid] = revisao
+            if dados is not None and pid is not None:
+                self.documento.paginas_de_origem[pid] = dados
             ini, fim = pe.faixa_da_pagina(self.documento, pagina)
             fora = {e.id for k, e in enumerate(self.documento.elements) if not ini <= k < fim}
             for e in elementos:
                 if e.id in fora:
                     e.id = str(uuid4())
             self.documento.elements[ini:fim] = list(elementos)
-        self._indice = pagina
-        self.mudar_modelo(f"Página {pagina + 1} recriada a partir do OCR", mudar, recarregar=False)
-        self._pid_do_pixmap = None
-        self._carregar()
+        na_tela = pagina == self._indice
+        self.mudar_modelo(f"Página {pagina + 1} recriada a partir do OCR", mudar,
+                          recarregar=not na_tela)
+        if na_tela:
+            self._pid_do_pixmap = None
+            self._carregar()
 
     def substituir_documento(self, documento: DocumentoEditorial):
         """O livro todo trocado (recriar do OCR); o desfazer volta ao de antes."""
         def mudar():
             self.documento.source_revision = documento.source_revision
             self.documento.styles = documento.styles
+            self.documento.paginas_de_origem = documento.paginas_de_origem
             self.documento.linhas = documento.linhas
             self.documento.elements = documento.elements
         self.mudar_modelo("Livro recriado a partir do OCR", mudar, recarregar=False)

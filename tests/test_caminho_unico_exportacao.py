@@ -3,7 +3,8 @@ editorial. Sem `edicao/documento-editorial.json`, a leitura corrente é importad
 com ele, a exportação sai dele, e o que foi editado no modo de edição chega ao arquivo.
 
 A árvore importada da leitura tem de reproduzir as mesmas formas normalizadas do golden
-(CA-12.1) que as páginas do OCR: é a prova de que o livro sem edição não muda."""
+(CA-12.1) que as páginas do OCR: é a prova de que o livro sem edição não muda. Os estilos
+do editor (Nota, Cabeçalho...) são a única diferença da edição gravada, e ficam fora da conta."""
 
 from __future__ import annotations
 
@@ -56,6 +57,7 @@ def test_a_arvore_reproduz_as_formas_do_ocr(tmp_path, margens, quebras, origem):
         caminho = tmp_path / "edicao" / "documento-editorial.json"
         salvar(documento, caminho, backup=False)
         documento = abrir(caminho)
+    documento.styles.clear()
     da_arvore = ee.paginas_do_documento(documento, recursos)
 
     (tmp_path / "ocr").mkdir()
@@ -122,6 +124,22 @@ def test_sem_edicao_a_exportacao_nao_muda(tmp_path, projeto):
     (tmp_path / "ocr").mkdir()
     assert forma_do_docx(destino) == _formas(tmp_path / "ocr", opcoes, paginas)["docx"]
     assert not (projeto.pasta / "edicao").exists(), "exportar não grava a edição"
+
+
+@pytest.mark.parametrize("editado, estilo", [(False, "Normal"), (True, "Cabeçalho")])
+def test_o_estilo_do_cabecalho_so_vem_com_a_edicao(tmp_path, projeto, editado, estilo):
+    if editado:
+        _editar(projeto, "Depois do diagrama.", "Texto corrigido no editorial.")
+        caminho = projeto.pasta / "edicao" / "documento-editorial.json"
+        documento = abrir(caminho)
+        corrido = next(e for e in documento.elements if "Texto corrigido" in e.texto)
+        corrido.estilo, corrido.propriedades["papel"] = "Cabeçalho", "header"
+        salvar(documento, caminho, backup=False)
+    destino = tmp_path / "livro.docx"
+    ex.exportar(projeto, destino, opcoes=ex.Opcoes(manter_margens=True))
+    linhas = forma_do_docx(destino).splitlines()
+    assert any(linha.startswith(f"{estilo}: ") for linha in linhas)
+    assert editado or not any(linha.startswith("Cabeçalho") for linha in linhas)
 
 
 def test_a_pagina_que_a_edicao_nao_tem_sai_da_leitura(tmp_path, projeto):

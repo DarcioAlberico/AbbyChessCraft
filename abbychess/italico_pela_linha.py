@@ -1,0 +1,624 @@
+"""A palavra itálica lida pela linha, encaixada nos boxes (I3 e I4 do `plans/plano-italico.md`).
+
+A rede de glifos não conhece a letra inclinada; o `leitor_de_linha` a lê bem, mas devolve texto,
+e o programa precisa de um caractere por box. Aqui, em cada linha com prosa itálica:
+
+1. a tira da linha é lida inteira, com a prosa reta e os lances em volta, que dão o contexto;
+2. os pedaços do texto lido (entre espaços) se ligam às palavras do programa pelo lugar na tira
+   (`_grupos`); o grupo com lance, número, figurina, letra reta ou box decidido pelo usuário
+   fica como está;
+3. dentro do grupo, os caracteres e os boxes se casam na ordem, pelo lugar (`_casar`): um para
+   um; um box com dois ou três caracteres (as letras coladas: o box é cortado entre elas, e a
+   ligadura fica inteira); ou dois boxes para um caractere (a letra partida, que se junta).
+   A palavra com sobra de caractere ou de box fica como estava;
+4. a palavra encaixada leva a fonte `linha`. A que o dicionário não conhece, ou lida com pouca
+   confiança, muda e vai para a revisão, com uma letra marcada (`CONFIANCA_DUVIDOSA`). A letra
+   que um padrão ensinado lia de outro jeito também muda e vai para a revisão: nas 91 vezes
+   medidas em que os dois discordavam, a linha estava certa em 90 e o padrão em nenhuma.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+import re
+import unicodedata
+from dataclasses import dataclass, field, replace
+from statistics import median
+from typing import Callable, Collection, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+from PIL import Image
+
+from core.box_model import BoxEntry
+from core.notacao import parece_lance
+
+from abbychess import editar_boxes as eb
+from abbychess.efeitos import e_de_prosa, linhas_de_palavras
+from abbychess.leitor import FONTE_LINHA, FONTE_LIVRO, FONTE_MANUAL, FONTE_NATIVA
+from abbychess.leitor_de_linha import Letra
+from abbychess.pagina import cinza
+
+#: A margem da tira, em larguras medianas dos boxes da linha.
+MARGEM = 0.5
+#: A lacuna, em larguras medianas, que separa dois trechos da mesma linha (a outra coluna).
+LACUNA_DO_TRECHO = 8.0
+#: Quanto o pedaço lido precisa cobrir da palavra, em larguras medianas, para ser dela.
+COBERTURA = 0.5
+#: O custo, em larguras medianas, de cortar um box, de juntar dois e de deixar um sem par.
+CUSTO_DO_CORTE, CUSTO_DA_JUNCAO, CUSTO_DA_SOBRA = 0.6, 0.6, 2.5
+#: O desconto do caractere que a rede de glifos já tinha lido igual.
+DESCONTO_DO_IGUAL = 0.4
+#: O peso da largura do box contra a esperada das letras (o logaritmo da razão das duas).
+PESO_DA_LARGURA = 0.8
+#: A largura das letras itálicas, em larguras medianas dos boxes da linha: a mediana de 3.686
+#: letras de três livros de fontes diferentes, que variam pouco entre si.
+_LARGURAS = {"i": 0.62, "l": 0.75, "t": 0.75, "s": 0.85, "e": 0.92, "c": 0.93, "r": 0.95,
+             "v": 0.95, "d": 1.3, "g": 1.25, "y": 1.25, "p": 1.4, "f": 1.5, "w": 1.55, "m": 1.6,
+             "I": 0.9, "J": 1.2, "L": 1.2, "S": 1.15, "M": 2.0, "W": 2.1}
+LARGURA_DA_MINUSCULA, LARGURA_DA_MAIUSCULA, LARGURA_DO_SINAL = 1.07, 1.45, 0.4
+#: A tangente da inclinação comum do itálico (14 graus), para o centro da letra inclinada.
+INCLINACAO = 0.25
+#: As ligaduras impressas numa peça só: o box fica inteiro, com as duas letras.
+LIGADURAS = frozenset({"fi", "fl", "ff", "ffi", "ffl", "Th"})
+#: A confiança com que a palavra vai para a revisão, abaixo de qualquer limiar de uso.
+CONFIANCA_DUVIDOSA = 0.3
+
+#: Os sinais de largura inteira, que o alfabeto do modelo tem por causa do chinês.
+_LARGOS = str.maketrans({"，": ",", "．": ".", "：": ":", "；": ";", "！": "!", "？": "?",
+                         "（": "(", "）": ")", "。": ".", "、": ","})
+#: Os desenhos que a leitura da linha não distingue: vale o que o programa leu.
+_IGUAIS = ("'’‘`´", "\"“”„", "-–—")
+
+#: A captura de peão sem a fileira ("exd"), que `parece_lance` não conhece.
+_CAPTURA = re.compile(r"[a-h]x[a-h]\b")
+
+#: O custo do espaço que só o programa ou só a linha tem.
+CUSTO_DO_ESPACO = 0.5
+
+#: Uma ligação: os boxes (posições no grupo) e os caracteres (posições no texto).
+Par = Tuple[range, range]
+#: Se o dicionário conhece a palavra (`None`: não há dicionário do idioma da página), e o que o
+#: escolhe pelo texto das linhas lidas.
+Conhece = Callable[[str], Optional[bool]]
+Dicionario = Callable[[List[str]], Conhece]
+
+
+@dataclass
+class Encaixe:
+    """O que mudou na página: as palavras trocadas, as delas que ficaram para a revisão, as que
+    não encaixaram, e os boxes antes dos quais a linha tem um espaço que o programa não via."""
+
+    trocadas: int = 0
+    duvidosas: int = 0
+    sem_encaixe: int = 0
+    espacos: List[BoxEntry] = field(default_factory=list)
+
+    def lidos(self, boxes: Sequence[BoxEntry]) -> set:
+        """Os `id` dos boxes que a linha leu: a palavra inteira já serviu de contexto, e a rede
+        de glifos não os completa nem os troca."""
+        return {id(b) for b in boxes if b.source == FONTE_LINHA}
+
+
+def encaixar(imagem: Image.Image, boxes: List[BoxEntry], italicos: List[Optional[bool]],
+             paralelas: Sequence[list], ler: Callable[[np.ndarray], List[Letra]],
+             dicionario: Dicionario, fora: Collection[int] = ()) -> Encaixe:
+    """Troca no lugar a leitura das palavras de prosa itálicas. Muda `boxes` e, com ele,
+    `italicos` e as listas `paralelas` (uma entrada por box). O idioma sai das linhas lidas
+    (`dicionario`): na página toda em itálico, a rede de glifos não lê palavra que o diga.
+    `fora`: os `id` dos boxes que o usuário decidiu."""
+    resultado = Encaixe()
+    if not any(italicos):
+        return resultado
+    pagina = cinza(imagem)
+    trocas: Dict[int, tuple] = {}
+    lidos = [(trecho, _ler_o_trecho(pagina, boxes, trecho, ler))
+             for trecho in _trechos_com_italico(boxes, italicos, fora)]
+    conhece = dicionario(["".join(letra.char for letra in letras) for _t, letras in lidos])
+    for trecho, letras in lidos:
+        for grupo in _grupos(boxes, trecho, letras):
+            _encaixar_o_grupo(imagem, boxes, grupo, conhece, trocas, resultado)
+    _aplicar(boxes, [italicos, *paralelas], trocas, resultado)
+    return resultado
+
+
+# ------------------------------------------------------------------ as linhas
+
+@dataclass
+class _Palavra:
+    indices: List[int]
+    x1: int
+    x2: int
+    #: De prosa, itálica e sem box decidido pelo usuário: pode mudar.
+    muda: bool
+
+
+def _trechos_com_italico(boxes, italicos, fora) -> List[List[_Palavra]]:
+    """Os trechos de linha com ao menos uma palavra que pode mudar."""
+    linhas = [[_palavra(boxes, italicos, fora, p) for p in linha]
+              for linha in linhas_de_palavras(boxes)]
+    return [trecho for palavras in linhas if palavras
+            for trecho in _partir_nas_lacunas(palavras, _largura_mediana(boxes, palavras))
+            if any(p.muda for p in trecho)]
+
+
+def _palavra(boxes, italicos, fora, indices: List[int]) -> _Palavra:
+    muda = (all(italicos[i] for i in indices) and e_de_prosa(boxes, indices)
+            and not _CAPTURA.search("".join(boxes[i].char for i in indices))
+            and not any(_decidido(boxes[i], fora) for i in indices))
+    return _Palavra(indices, min(boxes[i].x1 for i in indices),
+                    max(boxes[i].x2 for i in indices), muda)
+
+
+def _decidido(box: BoxEntry, fora: Collection[int]) -> bool:
+    """O box que a linha não toca: do usuário, do texto do PDF, girado ou em negativo."""
+    return (id(box) in fora or box.source in (FONTE_MANUAL, FONTE_NATIVA)
+            or bool(box.angulo) or box.negativo)
+
+
+def _largura_mediana(boxes, palavras: Sequence[_Palavra]) -> float:
+    return max(1.0, median(boxes[i].x2 - boxes[i].x1 for p in palavras for i in p.indices))
+
+
+def _partir_nas_lacunas(palavras: List[_Palavra], largura: float) -> List[List[_Palavra]]:
+    trechos, atual = [], []
+    for p in sorted(palavras, key=lambda p: p.x1):
+        if atual and p.x1 - max(q.x2 for q in atual) > LACUNA_DO_TRECHO * largura:
+            trechos.append(atual)
+            atual = []
+        atual.append(p)
+    return trechos + ([atual] if atual else [])
+
+
+def _ler_o_trecho(pagina: np.ndarray, boxes, trecho: List[_Palavra], ler) -> List[Letra]:
+    """Os caracteres do trecho, com o `x` nas colunas da página."""
+    da_linha = [boxes[i] for p in trecho for i in p.indices]
+    margem = round(MARGEM * _largura_mediana(boxes, trecho))
+    y1, y2 = _faixa(da_linha)
+    x1, x2 = trecho[0].x1 - margem, max(p.x2 for p in trecho) + margem
+    x1, y1 = max(0, x1), max(0, y1 - margem // 2)
+    tira = pagina[y1:y2 + margem // 2, x1:x2]
+    return [replace(letra, char=letra.char.translate(_LARGOS), x=letra.x + x1)
+            for letra in ler(tira)]
+
+
+def _faixa(da_linha: List[BoxEntry]) -> Tuple[int, int]:
+    """O topo e o pé da linha, sem o box perdido de outra linha ou a letra capitular: os que
+    passam mais de uma altura mediana do centro mediano ficam cortados nela."""
+    altura = median(b.y2 - b.y1 for b in da_linha)
+    meio = median((b.y1 + b.y2) / 2 for b in da_linha)
+    limite = 1.6 * altura
+    return (round(max(meio - limite, min(b.y1 for b in da_linha))),
+            round(min(meio + limite, max(b.y2 for b in da_linha))))
+
+
+# ------------------------------------------------------------------ os grupos
+
+@dataclass
+class _Grupo:
+    """As palavras do programa e os pedaços do texto lido que se cobrem."""
+
+    palavras: List[_Palavra]
+    pedacos: List[List[Letra]]
+    largura: float
+
+
+def _grupos(boxes, trecho: List[_Palavra], letras: List[Letra]) -> List[_Grupo]:
+    """Os grupos do trecho em que toda palavra pode mudar. O que não tem pedaço nenhum (a linha
+    não leu nada ali) fica fora."""
+    largura = _largura_mediana(boxes, trecho)
+    pedacos = _pedacos(letras, _divisas(trecho))
+    return [_Grupo(palavras, [pedacos[k] for k in deles], largura)
+            for palavras, deles in _juntos(trecho, pedacos, largura)
+            if deles and all(p.muda for p in palavras)]
+
+
+def _juntos(trecho: List[_Palavra], pedacos: List[List[Letra]], largura: float) -> list:
+    """`(palavras, posições dos pedaços)`: a palavra que divide um pedaço com a de antes fica
+    no grupo dela."""
+    abertos: List[Tuple[list, list]] = []
+    for palavra in trecho:
+        dela = [k for k, p in enumerate(pedacos) if _cobre(p, palavra, largura)]
+        if abertos and set(dela) & set(abertos[-1][1]):
+            abertos[-1][0].append(palavra)
+            abertos[-1][1].extend(k for k in dela if k not in abertos[-1][1])
+        else:
+            abertos.append(([palavra], dela))
+    return abertos
+
+
+def _divisas(trecho: List[_Palavra]) -> List[float]:
+    """O meio da lacuna entre a palavra que pode mudar e a vizinha que não pode: a linha às
+    vezes engole o espaço, e sem a divisa o lance vizinho prenderia a palavra."""
+    return [(a.x2 + b.x1) / 2 for a, b in zip(trecho, trecho[1:]) if a.muda != b.muda]
+
+
+def _pedacos(letras: List[Letra], divisas: Sequence[float]) -> List[List[Letra]]:
+    saida: List[List[Letra]] = [[]]
+    for letra in letras:
+        if saida[-1] and any(saida[-1][-1].x < d <= letra.x for d in divisas):
+            saida.append([])
+        if letra.char.isspace():
+            saida.append([])
+        else:
+            saida[-1].append(letra)
+    return [p for p in saida if p]
+
+
+def _cobre(pedaco: List[Letra], palavra: _Palavra, largura: float) -> bool:
+    meia = largura / 2
+    a, b = pedaco[0].x - meia, pedaco[-1].x + meia
+    comum = min(b, palavra.x2) - max(a, palavra.x1)
+    return comum > COBERTURA * min(largura, palavra.x2 - palavra.x1, b - a)
+
+
+# ------------------------------------------------------------------ o encaixe
+
+@dataclass(frozen=True)
+class _Casado:
+    """O grupo casado: os índices dos boxes e as letras, na ordem, e onde começa cada pedaço."""
+
+    imagem: Image.Image
+    boxes: List[BoxEntry]
+    indices: List[int]
+    letras: List[Letra]
+    comecos: set
+
+
+def _encaixar_o_grupo(imagem, boxes, grupo: _Grupo, conhece: Conhece, trocas: dict,
+                      resultado: Encaixe) -> None:
+    """Casa o grupo inteiro e julga cada parte dele (`_partes_do_grupo`) sozinha: a sobra ou o
+    algarismo de uma palavra não prende as vizinhas."""
+    casado, partes = _casar_o_grupo(imagem, boxes, grupo, conhece)
+    for parte in partes:
+        pedacos = _pedacos_da_parte(parte, casado.letras, casado.comecos)
+        if not all(a and b for a, b in parte) or not all(map(_e_de_texto, pedacos)):
+            resultado.sem_encaixe += 1
+            continue
+        duvidosas = _duvidosas(casado, parte, pedacos, conhece)
+        resultado.trocadas += 1
+        resultado.duvidosas += bool(duvidosas)
+        for par in parte:
+            troca = _troca_do_par(casado, par, duvidosas, par is not parte[0])
+            trocas[troca[0][0]] = troca
+
+
+def _casar_o_grupo(imagem, boxes, grupo: _Grupo, conhece: Conhece
+                   ) -> Tuple[_Casado, List[List[Par]]]:
+    de_quem = {i: k for k, p in enumerate(grupo.palavras) for i in p.indices}
+    meio = _meio_da_linha([boxes[i] for i in de_quem])
+    indices = sorted(de_quem, key=lambda i: (de_quem[i], _centro(boxes[i], meio)))
+    letras = [letra for pedaco in grupo.pedacos for letra in _pelo_dicionario(pedaco, conhece)]
+    casado = _Casado(imagem, boxes, indices, letras, _comecos(grupo.pedacos))
+    donas = [de_quem[i] for i in indices]
+    pares = _casar([boxes[i] for i in indices], letras, _Medidas(
+        grupo.largura, meio, _mudancas(donas), casado.comecos))
+    return casado, _partes_do_grupo(pares, donas)
+
+
+def _mudancas(donas: List[int]) -> set:
+    """As posições em que começa outra palavra, sem a primeira."""
+    return {k for k in range(1, len(donas)) if donas[k] != donas[k - 1]}
+
+
+def _duvidosas(casado: _Casado, parte: List[Par], pedacos: List[List[Letra]],
+               conhece: Conhece) -> set:
+    """As posições, nas letras do grupo, das que vão para a revisão."""
+    primeira = parte[0][1][0]
+    firmes = {das_letras[0] - primeira for dos_boxes, das_letras in parte
+              if len(dos_boxes) == len(das_letras) == 1
+              and _confirmada(casado.boxes[casado.indices[dos_boxes[0]]],
+                              casado.letras[das_letras[0]].char)}
+    return {primeira + k for k in _duvidosos(pedacos, conhece, firmes)}
+
+
+def _confirmada(box: BoxEntry, char: str) -> bool:
+    """O padrão do livro e a linha leem o mesmo: a letra fica como o livro a leu."""
+    return box.source == FONTE_LIVRO and _mesmo(box.char, char)
+
+
+def _troca_do_par(casado: _Casado, par: Par, duvidosas: set, no_meio: bool) -> tuple:
+    """`(índices que saem, boxes que entram, se a linha tem um espaço antes deles)`."""
+    dos_boxes, das_letras = par
+    origem = [casado.indices[k] for k in dos_boxes]
+    lidas = [replace(casado.letras[k], confianca=CONFIANCA_DUVIDOSA) if k in duvidosas
+             else casado.letras[k] for k in das_letras]
+    vizinhos = [casado.boxes[casado.indices[k]] if 0 <= k < len(casado.indices) else None
+                for k in (dos_boxes[0] - 1, dos_boxes[-1] + 1)]
+    peca = _com_a_letra_perdida([casado.boxes[i] for i in origem], lidas, *vizinhos)
+    return (origem, _partes(casado.imagem, peca, lidas),
+            no_meio and das_letras[0] in casado.comecos)
+
+
+def _com_a_letra_perdida(peca: List[BoxEntry], letras: List[Letra], antes: Optional[BoxEntry],
+                         depois: Optional[BoxEntry]) -> List[BoxEntry]:
+    """A letra a mais que a linha leu na beira do box, ao lado de um vão, pode ser uma que a
+    segmentação perdeu ("Mobil dade"): o box vai até o vizinho, e o corte dá a cada letra a
+    tinta dela. Se o vão estava vazio, o corte o devolve."""
+    if len(letras) <= len(peca):
+        return peca
+    primeiro, ultimo, saida = peca[0], peca[-1], list(peca)
+    if antes and antes.x2 < letras[0].x < primeiro.x1 + _beira(primeiro):
+        saida[0] = _ate(saida[0], antes, x1=antes.x2)
+    if depois and ultimo.x2 - _beira(ultimo) < letras[-1].x < depois.x1:
+        saida[-1] = _ate(saida[-1], depois, x2=depois.x1)
+    return saida
+
+
+def _beira(box: BoxEntry) -> float:
+    return (box.x2 - box.x1) / 5
+
+
+def _ate(box: BoxEntry, vizinho: BoxEntry, **lado) -> BoxEntry:
+    return replace(box, y1=min(box.y1, vizinho.y1), y2=max(box.y2, vizinho.y2), **lado)
+
+
+def _pelo_dicionario(pedaco: List[Letra], conhece: Conhece) -> List[Letra]:
+    """O pedaço que o dicionário não conhece, com a letra trocada pela gêmea que a rede viu no
+    mesmo lugar, se só uma troca faz uma palavra conhecida ("conbecida" é "conhecida",
+    "artisticos" é "artísticos"); senão, como veio. Com qualquer letra, o nome próprio e a
+    palavra estrangeira viravam a vizinha do dicionário ("Nimzovitsch", "tabiyat")."""
+    texto = "".join(letra.char for letra in pedaco)
+    if len(pedaco) < 4 or conhece(texto) is not False:
+        return pedaco
+    achadas = {}
+    for k, letra in enumerate(pedaco):
+        for outro in letra.outros:
+            if _gemeas(letra.char, outro) and conhece(texto[:k] + outro + texto[k + 1:]):
+                achadas[k, outro] = letra
+    if len(achadas) != 1:
+        return pedaco
+    [((k, outro), letra)] = achadas.items()
+    return pedaco[:k] + [replace(letra, char=outro)] + pedaco[k + 1:]
+
+
+def _gemeas(lida: str, outra: str) -> bool:
+    """A mesma letra com outro acento, ou o par `b` e `h`, que o itálico fecha igual."""
+    return (_do_livro(outra) and _sem_acento(lida) == _sem_acento(outra) and lida.isalpha()
+            or {lida, outra} == {"b", "h"})
+
+
+def _sem_acento(char: str) -> str:
+    return unicodedata.normalize("NFD", char)[0]
+
+
+def _partes_do_grupo(pares: List[Par], de_quem: List[int]) -> List[List[Par]]:
+    """Os pares partidos entre as palavras do programa. O caractere que sobrou entre duas fica
+    na de antes; o par com boxes de duas palavras as prende numa parte só."""
+    partes: List[List[Par]] = [[]]
+    ultima = None
+    for dos_boxes, das_letras in pares:
+        if dos_boxes:
+            if ultima is not None and de_quem[dos_boxes[0]] != ultima:
+                partes.append([])
+            ultima = de_quem[dos_boxes[-1]]
+        partes[-1].append((dos_boxes, das_letras))
+    return partes
+
+
+def _pedacos_da_parte(parte: List[Par], letras: List[Letra], comecos: set) -> List[List[Letra]]:
+    """As letras da parte, separadas onde a linha tem espaço."""
+    pedacos: List[List[Letra]] = [[]]
+    for k in (k for _boxes, das_letras in parte for k in das_letras):
+        if k in comecos and pedacos[-1]:
+            pedacos.append([])
+        pedacos[-1].append(letras[k])
+    return [p for p in pedacos if p]
+
+
+@dataclass(frozen=True)
+class _Medidas:
+    """O que o casamento mede do grupo: a largura mediana e o meio da altura dos boxes, e as
+    posições em que começa cada palavra (nos boxes) e cada pedaço (nas letras), sem a primeira."""
+
+    largura: float
+    meio: float
+    palavras: set
+    pedacos: set
+
+
+def _meio_da_linha(boxes: List[BoxEntry]) -> float:
+    return median((b.y1 + b.y2) / 2 for b in boxes)
+
+
+def _centro(box: BoxEntry, meio: float) -> float:
+    """O centro do box com a inclinação desfeita: a ponta solta do "f", no alto, fica sobre o
+    próprio "f", e não sobre a letra seguinte."""
+    return (box.x1 + box.x2) / 2 + INCLINACAO * ((box.y1 + box.y2) / 2 - meio)
+
+
+def _e_de_texto(pedaco: List[Letra]) -> bool:
+    """O pedaço lido é prosa: sem algarismo, sem cara de lance e só com caracteres do livro."""
+    texto = "".join(letra.char for letra in pedaco)
+    return (all(map(_do_livro, texto)) and not any(c.isdigit() for c in texto)
+            and not parece_lance(texto) and not _CAPTURA.search(texto))
+
+
+def _do_livro(char: str) -> bool:
+    """O caractere latino ou a pontuação; o resto do alfabeto do modelo (chinês, japonês) é
+    engano da leitura."""
+    return ord(char) < 0x250 or 0x2010 <= ord(char) <= 0x203A
+
+
+def _comecos(pedacos: List[List[Letra]]) -> set:
+    """As posições, no texto sem espaços, em que começa cada pedaço, menos o primeiro."""
+    saida, k = set(), 0
+    for pedaco in pedacos[:-1]:
+        k += len(pedaco)
+        saida.add(k)
+    return saida
+
+
+#: Abaixo desta confiança, o caractere põe a palavra na revisão.
+CONFIANCA_DA_LETRA = 0.6
+#: O mesmo, na página sem dicionário (o espanhol), em que nada mais confirma a palavra.
+CONFIANCA_SEM_DICIONARIO = 0.9
+
+
+def _duvidosos(pedacos: List[List[Letra]], conhece: Conhece, firmes: set) -> set:
+    """As posições das letras que vão para a revisão: as de pouca confiança, e a mais fraca do
+    pedaço que o dicionário não conhece (uma por palavra: a revisão mostra a palavra). As
+    `firmes`, que o livro confirma, nunca vão."""
+    saida, k = set(), 0
+    for pedaco in pedacos:
+        saida |= {k + i for i in _duvidosos_do_pedaco(
+            pedaco, conhece, [i for i in range(len(pedaco)) if k + i not in firmes])}
+        k += len(pedaco)
+    return saida
+
+
+def _duvidosos_do_pedaco(pedaco: List[Letra], conhece: Conhece, soltas: List[int]) -> set:
+    texto = "".join(letra.char for letra in pedaco)
+    conhecida = conhece(texto) if any(map(str.isalpha, texto)) else True
+    minima = CONFIANCA_SEM_DICIONARIO if conhecida is None else CONFIANCA_DA_LETRA
+    saida = {i for i in soltas if pedaco[i].confianca < minima}
+    if conhecida is False and soltas:
+        saida.add(min(soltas, key=lambda i: pedaco[i].confianca))
+    return saida
+
+
+def _casar(boxes: List[BoxEntry], letras: List[Letra], linha: _Medidas) -> List[Par]:
+    """Os pares de boxes e caracteres de menor custo, na ordem. O que sobrou vem com o
+    outro lado vazio."""
+    n, m = len(boxes), len(letras)
+    melhor = {(0, 0): (0.0, None, None)}
+    for i, j in itertools.product(range(n + 1), range(m + 1)):
+        if (i, j) not in melhor:
+            continue
+        ate_aqui = melhor[i, j][0]
+        for a, b in _PASSOS:
+            if i + a > n or j + b > m:
+                continue
+            novo = (ate_aqui + _custo(boxes[i:i + a], letras[j:j + b], linha)
+                    + _custo_do_espaco(range(i, i + a), range(j, j + b), linha))
+            if novo < melhor.get((i + a, j + b), (math.inf,))[0]:
+                melhor[i + a, j + b] = (novo, (i, j), (a, b))
+    return _caminho(melhor, n, m)
+
+
+def _custo_do_espaco(dos_boxes: range, das_letras: range, linha: _Medidas) -> float:
+    """O espaço que só um dos lados tem antes do par, e o que o par engoliria."""
+    if not dos_boxes or not das_letras:
+        return 0.0
+    discorda = (dos_boxes[0] in linha.palavras) != (das_letras[0] in linha.pedacos)
+    dentro = (sum(k in linha.palavras for k in dos_boxes[1:])
+              + sum(k in linha.pedacos for k in das_letras[1:]))
+    return CUSTO_DO_ESPACO * (discorda + dentro)
+
+
+#: Quantos boxes e quantos caracteres cada passo casa.
+_PASSOS = ((1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (2, 1), (3, 1), (1, 0), (0, 1))
+
+
+def _caminho(melhor: dict, n: int, m: int) -> List[Par]:
+    pares, onde = [], (n, m)
+    while onde != (0, 0):
+        _custo_total, anterior, (a, b) = melhor[onde]
+        pares.append((range(anterior[0], anterior[0] + a), range(anterior[1], anterior[1] + b)))
+        onde = anterior
+    return pares[::-1]
+
+
+def _custo(boxes: List[BoxEntry], letras: List[Letra], linha: _Medidas) -> float:
+    """O custo de casar estes boxes com estes caracteres, em larguras medianas: a distância
+    entre os centros, a largura que não é a das letras, e o corte ou a junção."""
+    if not boxes or not letras:
+        return CUSTO_DA_SOBRA
+    x1, x2 = min(b.x1 for b in boxes), max(b.x2 for b in boxes)
+    centro = _centro(boxes[0], linha.meio) if len(boxes) == 1 else (x1 + x2) / 2
+    distancia = abs(centro - sum(letra.x for letra in letras) / len(letras)) / linha.largura
+    esperada = sum(_largura_da_letra(letra.char) for letra in letras) * linha.largura
+    return (distancia + PESO_DA_LARGURA * abs(math.log(max(1, x2 - x1) / esperada))
+            + CUSTO_DO_CORTE * (len(letras) - 1) + CUSTO_DA_JUNCAO * (len(boxes) - 1)
+            - DESCONTO_DO_IGUAL * (len(boxes) == len(letras) == 1
+                                   and _mesmo(boxes[0].char, letras[0].char)))
+
+
+def _largura_da_letra(char: str) -> float:
+    base = _sem_acento(char)
+    if not base.isalpha():
+        return LARGURA_DO_SINAL
+    return _LARGURAS.get(base, LARGURA_DA_MAIUSCULA if base.isupper() else LARGURA_DA_MINUSCULA)
+
+
+def _mesmo(lido: str, da_linha: str) -> bool:
+    return lido == da_linha or bool(lido) and any(lido in g and da_linha in g for g in _IGUAIS)
+
+
+def _partes(imagem, dos_boxes: List[BoxEntry], letras: List[Letra]) -> List[BoxEntry]:
+    """Os boxes novos: o mesmo, os vários juntos num só, ou o cortado entre as letras."""
+    inteiro = _uniao(dos_boxes) if len(dos_boxes) > 1 else dos_boxes[0]
+    texto = "".join(letra.char for letra in letras)
+    if len(letras) > 1 and texto not in LIGADURAS:
+        cortadas = _cortar(imagem, inteiro, letras)
+        if cortadas:
+            return [_lida(p, letra.char, letra.confianca) for p, letra in zip(cortadas, letras)]
+    confianca = min(letra.confianca for letra in letras)
+    if len(dos_boxes) > 1:
+        return [_lida(inteiro, texto, confianca)]
+    return [_no_lugar(inteiro, texto, confianca)]
+
+
+def _uniao(boxes: List[BoxEntry]) -> BoxEntry:
+    return replace(boxes[0], x1=min(b.x1 for b in boxes), y1=min(b.y1 for b in boxes),
+                   x2=max(b.x2 for b in boxes), y2=max(b.y2 for b in boxes))
+
+
+def _no_lugar(box: BoxEntry, texto: str, confianca: float) -> BoxEntry:
+    """O box que fica do mesmo tamanho: a leitura equivalente continua a do programa (a aspa
+    curva), a que um padrão do livro confirma fica dele, com a amostra, e a que contraria um
+    vai para a revisão."""
+    if _confirmada(box, texto):
+        return box
+    if _mesmo(box.char, texto):
+        return _lida(box, box.char, confianca)
+    contraria = box.char and box.source == FONTE_LIVRO
+    return _lida(box, texto, CONFIANCA_DUVIDOSA if contraria else confianca)
+
+
+def _lida(box: BoxEntry, char: str, confianca: float) -> BoxEntry:
+    return replace(box, char=char, confidence=confianca, source=FONTE_LINHA)
+
+
+def _cortar(imagem, inteiro: BoxEntry, letras: List[Letra]) -> Optional[List[BoxEntry]]:
+    """O box cortado entre cada duas letras, na coluna de menos tinta perto do meio delas;
+    `None` se um corte cai fora dele ou deixa um lado sem tinta."""
+    tons = np.asarray(imagem.convert("L"))[inteiro.y1:inteiro.y2, inteiro.x1:inteiro.x2]
+    tinta = (255.0 - tons).sum(axis=0)
+    partes = [inteiro]
+    try:
+        for a, b in zip(letras, letras[1:]):
+            corte = _coluna_do_corte(tinta, (a.x + b.x) / 2 - inteiro.x1, (b.x - a.x) / 4)
+            eb.dividir(imagem, partes, len(partes) - 1, None, x=inteiro.x1 + corte)
+    except ValueError:
+        return None
+    return partes
+
+
+def _coluna_do_corte(tinta: np.ndarray, meio: float, folga: float) -> int:
+    a = max(1, int(meio - folga))
+    b = min(len(tinta) - 1, int(meio + folga) + 1)
+    if a >= b:
+        raise ValueError("o corte cai fora do box")
+    return a + int(np.argmin(tinta[a:b]))
+
+
+def _aplicar(boxes: List[BoxEntry], paralelas: Sequence[list], trocas: dict,
+             resultado: Encaixe) -> None:
+    """Refaz as listas no lugar, com os boxes trocados onde estava o primeiro de cada par."""
+    saem = {i for origem, _partes_novas, _e in trocas.values() for i in origem}
+    novos: List[BoxEntry] = []
+    de_onde: List[int] = []
+    for i, box in enumerate(boxes):
+        if i in trocas:
+            _origem, partes, espaco = trocas[i]
+            if espaco:
+                resultado.espacos.append(partes[0])
+            novos += partes
+            de_onde += [i] * len(partes)
+        elif i not in saem:
+            novos.append(box)
+            de_onde.append(i)
+    boxes[:] = novos
+    for lista in paralelas:
+        lista[:] = [lista[i] for i in de_onde]

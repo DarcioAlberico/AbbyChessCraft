@@ -23,7 +23,9 @@ from typing import Any, Dict, List, Sequence, Tuple
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QTextBlockFormat, QTextCharFormat, QTextFormat, QTextListFormat
 
+from abbychess import formatacao_editorial as fe
 from abbychess.app import estilo as tema
+from abbychess.estilos_editoriais import nome_do_estilo as estilo_do_elemento
 from abbychess.modelo_editorial import ElementoEditorial
 
 TIPOS_TEXTO = frozenset({"paragraph", "heading", "note", "caption", "text_run"})
@@ -92,20 +94,9 @@ def aspecto_do_bloco(estilos: Dict[str, Dict[str, Any]], bloco) -> Aspecto:
 
 # ---------------------------------------------------------------- estilo <-> tipo do elemento
 
-_ESTILO_DO_TIPO = {"note": "Nota", "caption": "Legenda", "table": "Tabela"}
-_ESTILO_DO_PAPEL = {"header": "Cabeçalho", "footer": "Rodapé"}
 _TIPO_DO_ESTILO = {"Nota": "note", "Legenda": "caption", "Corpo": "paragraph",
                    "Cabeçalho": "paragraph", "Rodapé": "paragraph", "Tabela": "paragraph"}
 _PAPEL_DO_ESTILO = {"Cabeçalho": "header", "Rodapé": "footer"}
-
-
-def estilo_do_elemento(e: ElementoEditorial) -> str:
-    if e.estilo:
-        return e.estilo
-    if e.tipo == "heading":
-        return "Título 1" if int(e.propriedades.get("nivel", 2) or 2) <= 1 else "Título 2"
-    return (_ESTILO_DO_TIPO.get(e.tipo) or _ESTILO_DO_PAPEL.get(e.propriedades.get("papel"))
-            or "Corpo")
 
 
 def aplicar_estilo_ao_elemento(e: ElementoEditorial, nome: str) -> None:
@@ -124,7 +115,7 @@ def aplicar_estilo_ao_elemento(e: ElementoEditorial, nome: str) -> None:
     papel = _PAPEL_DO_ESTILO.get(nome)
     if papel:
         e.propriedades["papel"] = papel
-    elif e.propriedades.get("papel") in _ESTILO_DO_PAPEL:
+    elif e.propriedades.get("papel") in _PAPEL_DO_ESTILO.values():
         e.propriedades["papel"] = "corpo"
 
 
@@ -367,4 +358,4 @@ def props_do_bloco(bloco, asp: Aspecto, escala: float) -> Dict[str, Any]:
 
 
 def contar_palavras(texto: str) -> int:
-    return len(re.findall(r"\S+", texto))
+    return len(texto.split())

@@ -75,7 +75,7 @@ NOMES = {CONFIAVEL: "confiável pelos lances", ILEGAL: "lance do texto não é l
 FORA_DO_TEXTO = frozenset({"legenda", "titulo_do_diagrama", "cabecalho", "rodape",
                            "numero_de_pagina", "ignorar", "imagem", "figura", "tabela"})
 #: As funções que encerram o texto de um diagrama (além do próximo diagrama).
-FIM_DO_TEXTO = frozenset({"capitulo", "titulo"})
+FIM_DO_TEXTO = frozenset({"capitulo", "titulo", "subtitulo"})
 
 _INGLES = "KQRBN"
 _PEOES = "♙♟"

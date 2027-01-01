@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 from abbychess.app.imagens import pixmap_da_pagina
 from abbychess.modelo_editorial import (LINHAS_CORRIDAS, LINHAS_IMPRESSAS, abrir,
                                         mudou_desde_origem, novo_documento, salvar)
-from abbychess.importador_editorial import VERSAO_DO_IMPORTADOR, elementos_da_pagina
+from abbychess.importador_editorial import VERSAO_DO_IMPORTADOR
 from abbychess import gravacao as gv
 from abbychess import exportar
 from abbychess.app import tarefas_da_edicao as tarefas
@@ -114,7 +114,7 @@ class EdicaoTextoNaJanela:
         janela.projeto = self.projeto
         ws = janela.workspace
         janela.rascunho = _rascunho_de(janela)
-        _ler_a_revisao(ws, self.projeto, self.fonte)
+        _ler_a_revisao(self, janela)
         ws.origem_solicitada.connect(self._ir_para_origem_editorial)
         ws.corrigir_na_origem_solicitada.connect(self._corrigir_na_origem_editorial)
         ws.voltar_ocr_solicitado.connect(self._voltar_ao_ocr)
@@ -167,22 +167,15 @@ class EdicaoTextoNaJanela:
             QMessageBox.information(janela, "Recriar a partir do OCR",
                                     "Não sei de que página do livro esta página veio.")
             return
-        if not _confirmar_o_recriar(
+        if not _quer_recriar(
                 janela, f"Recriar a página {pagina + 1} a partir do texto do OCR (página {pid + 1} "
                 "do livro)? As edições desta página serão substituídas (Desfazer volta ao de "
                 "antes)."):
             return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            extraida = _pagina_da_leitura(projeto, self.fonte, pid, ws.documento.linhas)
-            recursos: dict = {}
-            elementos = elementos_da_pagina(project_id, extraida, recursos)
-            self._gravar_recursos(recursos)
-            ws.aviso_de_origem.esquecer()
-            ws.substituir_pagina(pagina, elementos, revisao=revisao_da_leitura(extraida))
-        finally:
-            QApplication.restoreOverrideCursor()
-
+        tarefas.recriar_a_pagina(
+            self, janela, project_id, pagina, pid,
+            ler=partial(_pagina_da_leitura, projeto, self.fonte, pid, ws.documento.linhas),
+            guardar=partial(_guardar_o_que_ha, janela), gravar_recursos=self._gravar_recursos)
 
     def _recurso_editorial(self, nome: str):
         pasta = self._pasta_de_recursos()
@@ -293,10 +286,14 @@ def _rascunho_de(janela):
     return None if caminho is None else Rascunho(janela, caminho)
 
 
+def _quer_recriar(janela, pergunta: str) -> bool:
+    resposta = QMessageBox.question(janela, "Recriar a partir do OCR", pergunta)
+    return resposta == QMessageBox.StandardButton.Yes
+
+
 def _confirmar_o_recriar(janela, pergunta: str) -> bool:
     """O usuário quer recriar do OCR, e a cópia do que há agora ficou gravada."""
-    resposta = QMessageBox.question(janela, "Recriar a partir do OCR", pergunta)
-    return resposta == QMessageBox.StandardButton.Yes and _guardar_o_que_ha(janela)
+    return _quer_recriar(janela, pergunta) and _guardar_o_que_ha(janela)
 
 
 def _guardar_o_que_ha(janela) -> bool:
@@ -360,17 +357,15 @@ def _pagina_da_leitura(projeto, fonte, pid: int, linhas: str, **outras):
     return extraida
 
 
-def _revisao_da_leitura(projeto, fonte, ws, pid: int):
+def _revisao_da_leitura(projeto, fonte, pid: int, gravada: str, linhas: str):
     """A revisão da página `pid` como a leitura a dá agora, com as linhas da edição; None se
     ela não sai. Se a gravada é a mesma leitura montada de outro jeito (com as outras linhas, ou
     sem os parágrafos pela forma, que a edição de antes não tinha), a página não mudou, e a
     revisão é a gravada."""
-    gravada = ws.documento.source_revision.get(pid)
-    linhas = ws.documento.linhas
     outras = LINHAS_IMPRESSAS if linhas == LINHAS_CORRIDAS else LINHAS_CORRIDAS
     try:
         agora = revisao_da_leitura(_pagina_da_leitura(projeto, fonte, pid, linhas))
-        if gravada is None or agora == gravada:
+        if agora == gravada:
             return agora
         for modo, pela_forma in ((linhas, False), (outras, True), (outras, False)):
             if gravada == revisao_da_leitura(_pagina_da_leitura(
@@ -381,8 +376,11 @@ def _revisao_da_leitura(projeto, fonte, ws, pid: int):
         return None
 
 
-def _ler_a_revisao(ws, projeto, fonte):
-    """A revisão da leitura de cada página, para o aviso de página mudada."""
-    if projeto is not None:
-        ws.ler_revisao = partial(_revisao_da_leitura, projeto, fonte, ws)
+def _ler_a_revisao(principal, janela):
+    """A revisão da leitura de cada página, para o aviso de página mudada, lida fora da tela."""
+    ws = janela.workspace
+    if janela.projeto is not None:
+        ws.ler_revisao = partial(
+            tarefas.conferir_a_leitura, principal, janela,
+            partial(_revisao_da_leitura, janela.projeto, principal.fonte))
         ws.aviso_de_origem.conferir()

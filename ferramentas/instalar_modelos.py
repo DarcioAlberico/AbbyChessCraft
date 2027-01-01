@@ -1,16 +1,34 @@
-"""Instala os modelos versionados no PyBoxEditor do ambiente atual."""
+"""Instala os modelos versionados no PyBoxEditor do ambiente atual, e baixa o leitor de linha.
+
+O leitor de linha (PP-OCRv6 small, Apache 2.0, 21 MB) lê as palavras em itálico. Ele não está no
+repositório: vem do Hugging Face, do commit preso aqui, para `leitor_de_linha.pasta_do_modelo()`.
+Sem rede, `--sem-o-leitor-de-linha` instala só o resto, e o programa avisa da falta em Avisos.
+"""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
+import sys
+import urllib.request
 from pathlib import Path
 from shutil import copyfileobj
 
 RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ))
+
 META = "model_meta.json"
 SHA_META = "7ea79390a6525f5e70d2a29d53ef84718b66c826ef70cfbd05731a451edf9b50"
+#: O leitor de linha: o commit do modelo oficial e o SHA-256 de cada arquivo.
+FONTE_DA_LINHA = ("https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/"
+                  "b8f84f0b80c529de40b4fbb3544b84fa7233a513/")
+SHA_DA_LINHA = {
+    "inference.onnx": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+    "inference.yml": "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1",
+}
+ESPERA = 60                       # segundos sem resposta do servidor
 
 
 def sha256(caminho: Path) -> str:
@@ -40,9 +58,36 @@ def instalar(destino: Path) -> None:
     print(f"Três modelos e metadados conferidos em {destino} ({len(faltantes)} arquivos copiados).")
 
 
+def instalar_o_leitor_de_linha(destino: Path, fonte: str = FONTE_DA_LINHA) -> None:
+    """Baixa o que falta do leitor de linha; o arquivo só leva o nome dele com o SHA certo."""
+    baixados = 0
+    for nome, esperado in SHA_DA_LINHA.items():
+        alvo = destino / nome
+        if alvo.exists():
+            if sha256(alvo) != esperado:
+                raise ValueError(f"Arquivo diferente já existe em {alvo}. "
+                                 "Guarde-o antes de instalar.")
+            continue
+        destino.mkdir(parents=True, exist_ok=True)
+        parcial = alvo.with_name(f"{nome}.{os.getpid()}.parcial")
+        try:
+            with urllib.request.urlopen(fonte + nome, timeout=ESPERA) as entrada, \
+                    parcial.open("wb") as saida:
+                copyfileobj(entrada, saida)
+            if sha256(parcial) != esperado:
+                raise ValueError(f"O {nome} baixado não confere com o SHA-256 esperado.")
+            os.replace(parcial, alvo)
+        finally:
+            parcial.unlink(missing_ok=True)
+        baixados += 1
+    print(f"Leitor de linha conferido em {destino} ({baixados} arquivos baixados).")
+
+
 def main() -> None:
     argumentos = argparse.ArgumentParser(description=__doc__)
     argumentos.add_argument("--raiz-core", type=Path, help="Raiz alternativa do PyBoxEditor")
+    argumentos.add_argument("--sem-o-leitor-de-linha", action="store_true",
+                            help="Não baixa o modelo que lê o itálico (21 MB)")
     args = argumentos.parse_args()
     destino = args.raiz_core
     if destino is None:
@@ -51,6 +96,10 @@ def main() -> None:
         destino = projeto_dir()
     try:
         instalar(destino.resolve())
+        if not args.sem_o_leitor_de_linha:
+            from abbychess.leitor_de_linha import pasta_do_modelo
+
+            instalar_o_leitor_de_linha(pasta_do_modelo())
     except (OSError, ValueError) as erro:
         argumentos.exit(1, f"{erro}\n")
 

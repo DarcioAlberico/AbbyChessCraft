@@ -277,9 +277,9 @@ FineReader) só passam declaradas no YAML com o motivo.
 ### 4.2 Zona, decisões e documento
 
 - **Zona** (a área da página, gravada): `Zona(id, tipo, caixa, funcao, ordem, automatica,
-  diagrama_id)`, `funcao ∈ {texto, capitulo, titulo, cabecalho, rodape, numero_de_pagina, nota,
+  diagrama_id)`, `funcao ∈ {texto, capitulo, titulo, subtitulo, cabecalho, rodape, numero_de_pagina, nota,
   titulo_do_diagrama, legenda, diagrama, figura, tabela, ignorar}`. O tipo deriva da função
-  (texto ← texto, capítulo, título, cabeçalho, rodapé, nº de página, nota, título do diagrama,
+  (texto ← texto, capítulo, título, subtítulo, cabeçalho, rodapé, nº de página, nota, título do diagrama,
   legenda, tabela; diagrama ← diagrama; imagem ← figura; ignorar ← ignorar), e escolher um tipo (Ctrl+1…5 no perfil FineReader) dá a função padrão
   dele (texto, diagrama, figura, tabela, ignorar). O layout divide zonas automáticas por
   função; zona do usuário não é dividida. A **tabela** é lida sem as réguas
@@ -292,6 +292,10 @@ FineReader) só passam declaradas no YAML com o motivo.
   livro sem capítulo marcado (como antes de haver a função); com algum capítulo marcado em
   qualquer página, ele desce a título de seção, nível 2 (`montagem.niveis_dos_titulos`). O
   capítulo encerra o texto que segue o diagrama, como o título (`lances.FIM_DO_TEXTO`).
+- **Subtítulo** (2026-12-30): sempre um nível abaixo do título: 2 no livro sem capítulo
+  marcado, 3 no com capítulo (`<h2>`/`<h3>`, Heading 2/3, "Título 2"/"Título 3" na edição).
+  Só o usuário o dá (S no modo Áreas e no Snip); a classificação automática não o separa do
+  título. Encerra o texto que segue o diagrama, como ele.
 - **Título do diagrama e legenda** (2026-12-13): o **título do diagrama** é o rótulo que o
   numera ("Diagrama 36", "Exercício 1", "Teste 2", só o número); a **legenda**, o resto do que
   o acompanha ("Jogam as brancas", os jogadores, o lugar e o ano). As duas ficam ligadas a um
@@ -483,11 +487,19 @@ do grupo. A regra é `abbychess/snip.py` (`tests/test_snip.py`, `tests/test_snip
 Com o Snip ligado, o engano num pedaço sai sem perder os outros: o Ctrl+Z tira o último marcado
 e o Ctrl+Y o devolve; o clique escolhe um pedaço (borda grossa tracejada) e o Delete
 (`snip_tirar_pedaco`) ou o Backspace tira o escolhido, renumerando os outros, e o Ctrl+Z o
-devolve no lugar. O pedaço herda a função das áreas de mais da metade dos glifos dele, não só a
+devolve no lugar. Com um pedaço escolhido, a letra ou o menu troca a função dele, no mesmo
+lugar da ordem (o Ctrl+Z a devolve). Sair da página com pedaços marcados (outra página, o
+Ctrl+T, girar, fechar o projeto) os aplica nela, e o Snip segue ligado na seguinte
+(`SnipDaPagina.gravar_ao_sair`). O pedaço também pode ser diagrama (D) ou ignorar (X), com os
+glifos dele fora da página no mesmo passo, como o de imagem (I). O de diagrama toma o lugar da
+área de diagrama ou de figura que cobria o tabuleiro, e, na página já lida, o Enter (ou desligar
+o Snip) lê o tabuleiro dele, num passo próprio do desfazer; na não lida, ou ao sair da página, ele
+espera o reconhecer. O de ignorar tira também a figura e o diagrama com o centro nele, e a
+releitura não os traz. O pedaço herda a função das áreas de mais da metade dos glifos dele, não só a
 da maior área (`tests/test_precisao_das_areas.py`).
 **CA-5.7** (capítulo e título do diagrama, 2026-12-13) No modo Áreas, K dá capítulo e G título
 do diagrama, e o menu do botão direito lista todas as funções com a letra. Com o Snip ligado,
-a letra antes do arraste (K capítulo, H título, G título do diagrama, L legenda, T texto…; A
+a letra antes do arraste (K capítulo, H título, S subtítulo, G título do diagrama, L legenda, T texto…; A
 volta à automática), ou a seta do botão da tesoura, escolhe a função dos próximos pedaços: o
 pedaço mostra o número e a função ("1 · Cap.") na cor dela, a escolhida vale sobre a da área
 coberta ao aplicar, e o Snip seguinte começa na automática. Na exportação, o capítulo é nível
@@ -792,7 +804,24 @@ menor que a margem configurada (matriz montada à mão).
   `livro.json`), e o lote e o F5 mandam a régua das outras páginas com o pedido de leitura;
   na página de partida, a página sozinha não tem o redondo dos algarismos e das casas. O
   itálico mede a inclinação pela projeção cisalhada da tinta, que vale também na página em
-  preto e branco.
+  preto e branco. **Sem depender da leitura** (2026-12-31, `ferramentas/medir_leitura_do_italico.py`):
+  a palavra de prosa conta a tinta de todos os boxes com altura de letra, lidos ou não, e
+  compara a projeção no ângulo do itálico com a de pé; a que não se decide sozinha (de uma
+  letra, ou curta e de letras diagonais, como "way") leva o das vizinhas, se as duas concordam.
+  O lance, o número e a figurina seguem contando só as letras lidas.
+- **A prosa em itálico, lida pela linha** (2026-12-31, `leitor_de_linha.py` e
+  `italico_pela_linha.py`): a rede de glifos não conhece a letra inclinada. Na leitura da página
+  (F5, lote e CLI), a tira de cada linha com prosa itálica passa pelo PP-OCRv6 small (ONNX, na
+  CPU), e o texto se encaixa nos boxes pelo lugar de cada letra: um para um, o box colado
+  cortado, a letra partida junta, a ligadura inteira, a letra sem box buscada no vão ao lado.
+  Muda só a palavra de prosa itálica: o lance, o número, a figurina, o texto redondo e o box
+  manual, nativo ou marcado ficam. A palavra que não encaixa fica como estava. A fonte do glifo
+  é `linha`; a releitura do glifo e a propagação dos padrões não a trocam por outra letra. Vão
+  para a revisão a palavra que o dicionário do idioma não tem, a letra lida com pouca confiança
+  (0,6; 0,9 na página sem dicionário, como a espanhola) e a que um padrão ensinado lia de outro
+  jeito: a linha vale, porque nas 91 discordâncias medidas ela acertou 90 e o padrão nenhuma.
+  O modelo (Apache 2.0, 21 MB) é baixado por `ferramentas/instalar_modelos.py` para
+  `%LOCALAPPDATA%\AbbyChessCraft\modelos`; sem ele, a leitura é a de antes e Avisos diz.
 - **Ligaduras**: padrão de vários caracteres (`ﬁ` como "fi"); no Documento, cada letra
   sincroniza com o mesmo gid.
 - A faixa Linha no lugar do rótulo "Na linha".
@@ -810,6 +839,9 @@ as legendas em negrito é ≤ o de antes, e nenhum glifo de corpo certo passa a 
 letra no Documento sincroniza com o mesmo gid.
 **CA-9.3** Amostras com efeito diferente nunca são vizinhas no k-NN quando o efeito do glifo
 é conhecido (matriz montada à mão).
+**CA-9.6** Na prosa itálica dos livros de validação, degradada como escaneada, o erro por
+caractere com a leitura da linha é ≤ 1 %, e nenhuma palavra redonda, lance ou número muda
+(`medir_leitura_do_italico.py medir --linha`).
 **CA-9.4** Com o servidor de leitura falso, do Ctrl+N ao primeiro Enter na fila: ≤ 3 gestos
 além do diálogo de arquivo (contados por filtro de eventos). [desempenho] Com o real, o
 atraso de evento fica p99 ≤ 50 ms durante o carregamento dos modelos.
@@ -866,8 +898,8 @@ na imagem, dá o mesmo FEN e a orientação confirmada. As áreas seguem o corte
   "__main__"` em `__main__.py`; importa só `abbychess.servidor_de_leitura`, sem PySide6),
   guarda os modelos (a base global sozinha ocupa ~700 MB) e atende **toda** leitura global:
   F5, releituras de glifo (dividir, juntar, ajustar, quadro), lote, e a leitura e releitura
-  de diagramas e de legendas pelo core. Prioridade `BELOW_NORMAL`,
-  `torch.set_num_threads(max(1, núcleos − 2))`.
+  de diagramas e de legendas pelo core. Prioridade `BELOW_NORMAL`
+  e uma thread do torch, aqui e no `ocr` da linha de comando: a rede lê um glifo por vez.
 - **Se o servidor morrer**, a interface detecta, reinicia uma vez, reenvia os pedidos
   pendentes e registra em Avisos; na segunda falha, oferece reabrir o projeto.
 - **A interface não importa torch**: tem só os padrões do livro, para a propagação e o aviso

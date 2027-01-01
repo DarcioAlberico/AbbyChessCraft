@@ -1,17 +1,22 @@
-"""A formatação do editor do modo editorial no DOCX (``formatacao_editorial``): a direta em
+"""A formatação do editor do modo editorial no DOCX (``formatacao_editorial``): os estilos de
+parágrafo como estilos do Word (``estilos_editoriais``), a direta em
 cada run (fonte, tamanho, cor, realce de qualquer cor, tachado, sobrescrito, subscrito) e a de
 parágrafo (alinhamento, recuos, espaços). O ``escritor_docx`` importa este módulo só quando
 escreve, como faz com o python-docx."""
 from __future__ import annotations
 
+from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
+from abbychess.estilos_editoriais import Estilo
 from abbychess.formatacao_editorial import com_formatos, cor_valida, fonte_valida
+from abbychess.listas_editorial import MARCADORES, RECUO_DO_MARCADOR, RECUO_DO_NIVEL, Item
 
-__all__ = ["OxmlElement", "RGBColor", "com_formatos", "formato_do_paragrafo", "formato_do_run", "qn"]
+__all__ = ["Estilos", "Numeracao", "OxmlElement", "RGBColor", "celula_de_cabecalho", "com_formatos", "formato_do_paragrafo",
+           "formato_do_run", "qn"]
 
 ALINHAMENTOS = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
                 "right": WD_ALIGN_PARAGRAPH.RIGHT, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY}
@@ -60,8 +65,21 @@ def formato_do_run(run, atributos: dict) -> None:
         _fundo(run, atributos["fundo"])
 
 
+def celula_de_cabecalho(paragrafo) -> None:
+    """O parágrafo em negrito (salvo onde o editor o tirou), e a linha da tabela dele marcada
+    como cabeçalho: o Word a repete em cada página."""
+    for run in paragrafo.runs:
+        if run.bold is None:
+            run.bold = True
+    linha = paragrafo.paragraph_format.element.getparent().getparent()
+    if linha.find(qn("w:trPr")) is None:
+        props = OxmlElement("w:trPr")
+        props.append(OxmlElement("w:tblHeader"))
+        linha.insert(0, props)
+
+
 def formato_do_paragrafo(paragrafo, formato: dict) -> None:
-    """Alinhamento, recuos e espaços do editor no parágrafo do Word."""
+    """Alinhamento, recuos e espaços do editor no parágrafo (ou no estilo) do Word."""
     if not formato:
         return
     pf = paragrafo.paragraph_format
@@ -72,3 +90,113 @@ def formato_do_paragrafo(paragrafo, formato: dict) -> None:
             setattr(pf, campo, Pt(float(formato[chave])))
     if float(formato.get("espacamento") or 0) > 0:
         pf.line_spacing = float(formato["espacamento"])
+
+
+class Estilos:
+    """Os estilos do editor como estilos de parágrafo do Word, criados quando usados: mudar a
+    "Nota" no Word muda todas as notas."""
+
+    def __init__(self, doc):
+        self.doc = doc
+        self.criados: dict = {}                     # nome no editor -> estilo do Word
+
+    def do_word(self, estilo: Estilo | None):
+        """O estilo do Word para o parágrafo; ``None``, o normal do documento."""
+        if estilo is None:
+            return None
+        if estilo.nome not in self.criados:
+            self.criados[estilo.nome] = self._criar(estilo)
+        return self.criados[estilo.nome]
+
+    def _criar(self, estilo: Estilo):
+        estilos = self.doc.styles
+        nome, n = estilo.nome, 1
+        while nome in estilos:                      # um estilo do próprio Word com esse nome
+            n += 1
+            nome = f"{estilo.nome} {n}"
+        novo = estilos.add_style(nome, WD_STYLE_TYPE.PARAGRAPH)
+        normal = estilos["Normal"]
+        novo.base_style, novo.quick_style = normal, True
+        novo.font.size = Pt(round(normal.font.size.pt * estilo.proporcao * 2) / 2)
+        _letra(novo.font, estilo.letra)
+        _tracos(novo.font, estilo.letra)
+        formato_do_paragrafo(novo, estilo.paragrafo)
+        return novo
+
+
+#: Os níveis de uma lista no Word.
+_NIVEIS = 9
+_FORMATOS_DE_NUMERO = {"decimal": "decimal", "lower-alpha": "lowerLetter", "upper-alpha": "upperLetter",
+                       "lower-roman": "lowerRoman", "upper-roman": "upperRoman"}
+
+
+def _com_valor(pai, nome: str, valor) -> None:
+    filho = OxmlElement(nome)
+    filho.set(qn("w:val"), str(valor))
+    pai.append(filho)
+
+
+class Numeracao:
+    """As listas do editor como listas do Word: uma definição por estilo, e uma numeração por
+    lista, que começa no número do primeiro item dela."""
+
+    def __init__(self, doc):
+        self.doc = doc
+        self.definicoes: dict = {}                  # estilo -> id da definição
+        self.listas: dict = {}                      # grupo -> (id da numeração, último número)
+
+    @property
+    def raiz(self):
+        return self.doc.part.numbering_part.element
+
+    def _definicao(self, estilo: str) -> int:
+        if estilo in self.definicoes:
+            return self.definicoes[estilo]
+        existentes = self.raiz.findall(qn("w:abstractNum"))
+        ident = 1 + max((int(a.get(qn("w:abstractNumId"))) for a in existentes), default=-1)
+        definicao = OxmlElement("w:abstractNum")
+        definicao.set(qn("w:abstractNumId"), str(ident))
+        _com_valor(definicao, "w:multiLevelType", "hybridMultilevel")
+        for n in range(_NIVEIS):
+            definicao.append(self._nivel(estilo, n))
+        primeira = self.raiz.find(qn("w:num"))      # as definições vêm antes das numerações
+        if primeira is None:
+            self.raiz.append(definicao)
+        else:
+            primeira.addprevious(definicao)
+        self.definicoes[estilo] = ident
+        return ident
+
+    @staticmethod
+    def _nivel(estilo: str, n: int):
+        nivel = OxmlElement("w:lvl")
+        nivel.set(qn("w:ilvl"), str(n))
+        _com_valor(nivel, "w:start", 1)
+        _com_valor(nivel, "w:numFmt", _FORMATOS_DE_NUMERO.get(estilo, "bullet"))
+        _com_valor(nivel, "w:lvlText", MARCADORES.get(estilo, f"%{n + 1}."))
+        _com_valor(nivel, "w:lvlJc", "left")
+        props, recuo = OxmlElement("w:pPr"), OxmlElement("w:ind")
+        recuo.set(qn("w:left"), str(int(RECUO_DO_NIVEL * (n + 1) * 20)))
+        recuo.set(qn("w:hanging"), str(int(RECUO_DO_MARCADOR * 20)))
+        props.append(recuo)
+        nivel.append(props)
+        return nivel
+
+    def _lista(self, item: Item, ilvl: int) -> int:
+        """O id da numeração do item: a da lista dele, ou uma nova se ela não o continua."""
+        ident, ultimo = self.listas.get(item.grupo, (None, 0))
+        if ident is None or item.numero != ultimo + 1:
+            num = self.raiz.add_num(self._definicao(item.estilo))
+            num.add_lvlOverride(ilvl).add_startOverride(item.numero)
+            ident = num.numId
+        self.listas[item.grupo] = (ident, item.numero)
+        return ident
+
+    def aplicar(self, paragrafo, item: Item, recuo=None) -> None:
+        ilvl = min(item.nivel, _NIVEIS) - 1
+        props = paragrafo.paragraph_format.element.get_or_add_pPr().get_or_add_numPr()
+        props.get_or_add_ilvl().val = ilvl
+        props.get_or_add_numId().val = self._lista(item, ilvl)
+        formato = paragrafo.paragraph_format        # o recuo é o do nível, mais o do editor
+        formato.first_line_indent = None
+        formato.left_indent = Pt(RECUO_DO_NIVEL * (ilvl + 1) + float(recuo)) if recuo else None

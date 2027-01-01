@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plano do itálico: ler certo a palavra inclinada</title><style>
+:root{--fundo:#fbfaf7;--papel:#fff;--tinta:#1f2328;--fraco:#5c6370;--linha:#d9d6cf;
+--destaque:#1d5c8f;--feito:#2f7d4f;--aberto:#b5530f;--codigo:#f1efe9}
+@media (prefers-color-scheme:dark){:root{--fundo:#16181c;--papel:#1d2025;--tinta:#e3e5e8;
+--fraco:#9aa1ab;--linha:#363a42;--destaque:#7fb6e6;--feito:#6cc28f;--aberto:#f0a060;--codigo:#2a2e35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.55 system-ui,"Segoe UI",sans-serif}
+nav{position:fixed;top:0;left:0;bottom:0;width:290px;overflow:auto;padding:1rem .8rem;
+border-right:1px solid var(--linha);background:var(--papel);font-size:13px}
+nav a{display:flex;justify-content:space-between;gap:.5rem;color:var(--tinta);text-decoration:none;
+padding:.2rem .4rem;border-radius:4px}
+nav a:hover{background:var(--codigo)}
+nav a.n3{padding-left:1.3rem;color:var(--fraco)}
+nav .cont{color:var(--fraco);font-variant-numeric:tabular-nums;white-space:nowrap}
+nav .cont.zero{color:var(--feito)}
+main{margin-left:290px;padding:1.5rem 2.5rem 4rem;max-width:1180px}
+.barra{position:sticky;top:0;z-index:2;background:var(--fundo);padding:.6rem 0;
+border-bottom:1px solid var(--linha);display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.medidor{flex:1;min-width:200px;height:8px;background:var(--linha);border-radius:4px;overflow:hidden}
+.medidor div{height:100%;background:var(--feito);width:0}
+button{font:inherit;padding:.3rem .7rem;border:1px solid var(--linha);border-radius:5px;
+background:var(--papel);color:var(--tinta);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--destaque);color:var(--destaque)}
+h1{margin:.4rem 0 1rem;font-size:1.7rem}
+h2{margin:2.2rem 0 .8rem;padding-top:.4rem;border-top:2px solid var(--linha);font-size:1.3rem}
+h3{margin:1.6rem 0 .6rem;font-size:1.08rem}
+h2,h3{display:flex;align-items:baseline;gap:.7rem;scroll-margin-top:3.5rem}
+.progresso{font-size:.8rem;font-weight:500;color:var(--fraco)}
+.progresso.aberto{color:var(--aberto)}.progresso.completo{color:var(--feito)}
+code{background:var(--codigo);padding:.05rem .3rem;border-radius:3px;font-size:.9em}
+pre{background:var(--codigo);padding:.7rem 1rem;border-radius:6px;overflow:auto}
+pre code{background:none;padding:0}
+.tabela{overflow-x:auto;margin:.8rem 0}
+table{border-collapse:collapse;width:100%;background:var(--papel);font-size:14px}
+th,td{border:1px solid var(--linha);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--codigo)}
+ul,ol{padding-left:1.4rem}
+li{margin:.25rem 0}
+li.tarefa{list-style:none;margin-left:-1.4rem}
+li.tarefa>label{display:flex;gap:.55rem;align-items:flex-start;cursor:pointer;padding:.2rem .35rem;
+border-radius:5px}
+li.tarefa>label:hover{background:var(--codigo)}
+li.tarefa input{margin-top:.3rem;width:1.05rem;height:1.05rem;accent-color:var(--feito);flex:none}
+li.tarefa.feita>label>span{color:var(--fraco)}
+li.tarefa.mudada>label{outline:1px dashed var(--aberto)}
+body.so-falta li.tarefa.feita{display:none}
+body.so-falta .secao.sem-tarefa,body.so-falta .secao.completa{display:none}
+@media (max-width:900px){nav{display:none}main{margin-left:0;padding:1rem}}
+@media print{nav,.barra{display:none}main{margin:0}}
+</style></head>
+<body><nav><strong>Sumário</strong><a class="n2" href="#1-o-que-a-pesquisa-dizia-e-o-que-e-verdade"><span>1. O que a pesquisa dizia, e o que é verdade</span><span class="cont"></span></a><a class="n2" href="#2-onde-estamos-medido-em-2026-12-31"><span>2. Onde estamos (medido em 2026-12-31)</span><span class="cont"></span></a><a class="n2" href="#3-o-desenho"><span>3. O desenho</span><span class="cont"></span></a><a class="n2" href="#4-etapas"><span>4. Etapas</span><span class="cont"></span></a><a class="n2" href="#5-decisoes-do-usuario"><span>5. Decisões do usuário</span><span class="cont"></span></a><a class="n2" href="#6-riscos"><span>6. Riscos</span><span class="cont"></span></a><a class="n2" href="#7-o-que-nao-fazer"><span>7. O que não fazer</span><span class="cont"></span></a><a class="n2" href="#8-fontes"><span>8. Fontes</span><span class="cont"></span></a></nav>
+<main><div class="barra"><span id="total"></span><div class="medidor"><div></div></div>
+<button id="so-falta" aria-pressed="false">Só o que falta</button>
+<button id="restaurar" title="Volta às marcas do .md">Voltar ao .md</button>
+<span id="mudadas" style="color:var(--aberto)"></span></div>
+<p style="color:var(--fraco);font-size:13px">Gerado de <code>plano-italico.md</code> por
+<code>plans/gerar_roadmap_html.py</code>. O .md é a fonte: marcas feitas aqui ficam só neste
+navegador.</p>
+<h1 id="plano-do-italico-ler-certo-a-palavra-inclinada">Plano do itálico: ler certo a palavra inclinada</h1>
+<p>Escrito em 2026-12-31. Meta: a palavra em itálico sair tão certa quanto a redonda.</p>
+<section class="secao" id="s-1-o-que-a-pesquisa-dizia-e-o-que-e-verdade">
+<h2 id="1-o-que-a-pesquisa-dizia-e-o-que-e-verdade">1. O que a pesquisa dizia, e o que é verdade<span class="progresso"></span></h2>
+<p>O trecho da internet junta duas coisas diferentes:</p>
+<ul><li><strong>"Retificação automática de inclinação"</strong> é da <strong>página</strong> torta ou deformada (foto, escâner). Não endireita a letra itálica. Nas quatro páginas oficiais lidas, o PaddleOCR não fala de itálico, nem devolve "isto é itálico".</li><li><strong>O reconhecedor PP-OCRv6, porém, lê muito bem o itálico.</strong> Isso não veio da página deles: foi medido aqui (seção 2).</li><li><strong>O PaddleOCR-VL não serve para este caso.</strong> As caixas dele são por região, não por letra; o programa precisa de um caractere por box. Os servidores rápidos dele também não rodam direto no Windows.</li></ul>
+<p>A escolha é o <strong>PP-OCRv6 small em ONNX</strong>: 21 MB, em CPU, 0,023 s por linha e 166 MB de pico (medida de 16/12).</p>
+</section>
+<section class="secao" id="s-2-onde-estamos-medido-em-2026-12-31">
+<h2 id="2-onde-estamos-medido-em-2026-12-31">2. Onde estamos (medido em 2026-12-31)<span class="progresso"></span></h2>
+<p>Quatro PDFs digitais, com o texto exato na camada, degradados como escaneado (perfil <code>escaneado</code> do <code>medir_efeitos.py</code>). São as 9 páginas com mais itálico desses livros. Erro por caractere, e entre parênteses as palavras com algum erro:</p>
+<div class="tabela"><table><tr><th>Livro (fonte)</th><th>Palavras itálicas</th><th>Programa</th><th>Programa, página cisalhada</th><th>PP-OCRv6 small</th></tr><tr><td>Odds &amp; Ends (Garamond Pro)</td><td>436</td><td>41,8 % (74,5 %)</td><td>27,9 % (67,9 %)</td><td><strong>0,00 %</strong> (0 %)</td></tr><tr><td>Ulf (Times)</td><td>557</td><td>25,4 % (66,8 %)</td><td>19,6 % (59,6 %)</td><td><strong>0,00 %</strong> (0 %)</td></tr><tr><td>Hansen (Liberation Serif)</td><td>78</td><td>25,7 % (62,8 %)</td><td>19,7 % (50,0 %)</td><td><strong>0,00 %</strong> (0 %)</td></tr><tr><td>Meu Sistema, em português</td><td>340</td><td>87,0 % (98,5 %)</td><td>56,3 % (88,8 %)</td><td><strong>0,56 %</strong> (2,9 %)</td></tr><tr><td><strong>Todos, itálico</strong></td><td>1.411</td><td><strong>47,2 %</strong> (76,6 %)</td><td>32,2 % (68,7 %)</td><td><strong>0,15 %</strong> (0,7 %)</td></tr><tr><td>Todos, redondo</td><td>357</td><td>10,8 % (34,7 %)</td><td>não se aplica</td><td>0,23 % (1,1 %)</td></tr></table></div>
+<p>Descontadas as trocas <code>0/o</code> e <code>1/l</code>, que o programa corrige num passo depois, ele ainda erra 44,0 % no itálico.</p>
+<p><strong>O que está errado no programa:</strong></p>
+<ol><li><strong>A rede não conhece a letra itálica.</strong> 28 % das letras saem □, e as trocas são do desenho inclinado: <code>e→f</code>, <code>a→d</code>, <code>l→/</code>, <code>c→f</code>.</li><li><strong>O corte falha menos.</strong> O número de boxes está errado em 21 % das palavras; em 79 % está certo e a leitura é que falha.</li><li><strong>O detector do itálico depende da leitura.</strong> <code>efeitos._letras_de_pe</code> só mede glifo já lido como letra. A palavra que saiu □ fica sem medida: só 48 % das itálicas foram marcadas, contra os 99 % de outubro, medidos com as letras do gabarito.</li><li><strong>Cisalhar a página ajuda pouco e estraga o redondo</strong> (10,8 % → 44,8 %). O PP não precisa disso.</li></ol>
+<p><strong>Num escaneado de verdade</strong> (Aagaard e Yusupov), 22 linhas itálicas lidas pelo PP e conferidas a olho: um erro, uma aspa perdida.</p>
+<p><strong>Limites desta medida:</strong></p>
+<ul><li>São páginas escolhidas por terem muito itálico, o pior caso.</li><li>O programa leu sem padrões ensinados do livro; com eles, erra menos.</li><li>A amostra redonda é pequena.</li><li>O escaneado real tem só 22 linhas, e só de palavras que o programa já marcara como itálicas. Não dá para tirar dele o erro do programa.</li><li>Quem julgou as 22 linhas fui eu, não o usuário.</li></ul>
+</section>
+<section class="secao" id="s-3-o-desenho">
+<h2 id="3-o-desenho">3. O desenho<span class="progresso"></span></h2>
+<p>A rede de glifos continua dona dos boxes, dos lances e das figurinas. O PP entra como <strong>leitor de linha da prosa em itálico</strong>:</p>
+<ol><li>Achar as palavras itálicas pela tinta, sem depender da leitura.</li><li>Recortar a linha e ler com o PP small.</li><li>Encaixar o texto nos boxes. O core já tem <code>leitura_de_linha.distribuir</code>, para o número igual. Quando difere, a posição de cada letra na saída do CTC diz onde cortar ou juntar.</li><li>Trocar só a palavra de prosa. O resto fica como está.</li></ol>
+<p><strong>O PP nunca mexe em:</strong> lance, figurina, sinal de avaliação, box revisado, manual ou nativo. Ele não tem as figurinas, e os 4 erros dele no redondo foram pedaços de lance (<code>dxe</code>, <code>exd</code>, <code>Bc</code>, <code>Nf</code>).</p>
+</section>
+<section class="secao" id="s-4-etapas">
+<h2 id="4-etapas">4. Etapas<span class="progresso"></span></h2>
+<p>Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.</p>
+<ul><li class="tarefa"><label><input type="checkbox" id="c76f47e1c30" data-md="0"><span><strong>I0. A régua.</strong></span></label><ul><li class="tarefa"><label><input type="checkbox" id="c64d006499d" data-md="1" checked><span><code>ferramentas/medir_leitura_do_italico.py</code>, a partir dos rascunhos em <code>docs/pesquisa/italico-2026-12/</code>: itálico e redondo, com e sem padrões do livro, e a marcação do itálico pela leitura real.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c7ceb8aede0" data-md="1" checked><span>Livros separados: ajuste (Odds &amp; Ends, Ulf, Meu Sistema) e validação (Hansen, Powerhouse Pawn Sacrifices, Modernized Catalan, Maximize Your Chess Potential). O Meu Sistema passou da validação ao ajuste em 31/12: as falhas dele foram olhadas para corrigir a regra. A validação ficou sem livro em português.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c769c4bba7a" data-md="0"><span>Gabarito de escaneado real: a folha está pronta (<code>ferramentas/folha_do_italico.py</code>), com 124 linhas do Aagaard, do Yusupov, do Xadrez Básico e do Grau, sorteadas também entre as que o programa <strong>não</strong> marcou. São menos que as 150 previstas porque as páginas já lidas têm pouco itálico. <strong>Falta o usuário conferir</strong> (Dec-I3).</span></label></li><li><strong>Pronto quando:</strong> a linha de base está gravada em <code>docs/medidas/</code>, sem texto de livro. (Está.)</li></ul></li><li class="tarefa"><label><input type="checkbox" id="c9bfdb1d918" data-md="1" checked><span><strong>I1. Achar o itálico sem depender da leitura.</strong> (31/12, ramo <code>italico-regua</code>)</span></label><ul><li class="tarefa"><label><input type="checkbox" id="ce49316b876" data-md="1" checked><span>Em <code>efeitos.py</code>, medir a inclinação pela forma do box (altura e proporção), aceitando o glifo □ ou mal lido. Os lances, as figurinas e o ½ continuam fora.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c96c2b73120" data-md="1" checked><span>Palavras de 1 e 2 letras herdam das vizinhas, quando as duas concordam e a tinta delas não decide.</span></label></li><li><strong>Portão, na validação:</strong> ≥ 95 % das itálicas marcadas com a leitura real, e falsos ≤ 0,1 % das redondas.</li><li><strong>Resultado</strong> (validação, escaneado): 99,3 % de 437 itálicas marcadas, contra 64,5 % antes; no preto e branco 99,3 %, no ruim 97,8 %. <strong>Falsos: 0 em 4.696.</strong> Os 6 que sobravam eram letras de outra linha coladas à palavra itálica; as palavras agora são as do texto do programa (<code>efeitos.linhas_de_palavras</code>), e o portão passa.</li><li><strong>Em escaneado real</strong>, a olho: 54 marcas novas no Aagaard e no Yusupov, todas certas; 12 no Grau, 11 certas.</li><li><strong>Com 2 páginas ensinadas</strong>, o erro de leitura do itálico na validação cai de 26 % para 12 %: é a base com que o PP se compara no uso normal.</li></ul></li><li class="tarefa"><label><input type="checkbox" id="c97b7908f4b" data-md="1" checked><span><strong>I2. O leitor de linha.</strong> (31/12)</span></label><ul><li class="tarefa"><label><input type="checkbox" id="c95c751ddd3" data-md="1" checked><span><code>abbychess/leitor_de_linha.py</code>: por letra, o caractere, a confiança, a posição e as alternativas.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c4de6783993" data-md="1" checked><span>Roda no processo da leitura. Sem o modelo ou sem o <code>onnxruntime</code>, o programa lê como antes e Avisos diz.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c64db015fbc" data-md="1" checked><span><code>onnxruntime</code> no <code>pyproject.toml</code> e no <code>requirements.lock</code>. <code>ferramentas/instalar_modelos.py</code> baixa o modelo do Hugging Face oficial, de um commit preso, e confere o SHA-256. O cartão do modelo declara Apache 2.0.</span></label></li></ul></li><li class="tarefa"><label><input type="checkbox" id="c5b117ea862" data-md="1" checked><span><strong>I3. Encaixar nos boxes.</strong> (31/12, <code>abbychess/italico_pela_linha.py</code>)</span></label><ul><li class="tarefa"><label><input type="checkbox" id="c0590c98558" data-md="1" checked><span>Um alinhamento só, pelo lugar e pela largura esperada de cada letra: um para um, box cortado, letra partida junta. <code>distribuir</code> não foi preciso.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c916cc1339a" data-md="1" checked><span>As ligaduras, a ponta do <code>f</code>, a letra que a segmentação perdeu e os espaços têm teste próprio.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c9036770e46" data-md="1" checked><span>Fonte própria na procedência (<code>linha</code>), também no filtro da busca por glifo.</span></label></li><li><strong>Portão, na validação:</strong> erro ≤ 1 % por caractere no itálico; nenhum lance nem figurina alterado; o redondo igual byte a byte.</li><li><strong>Resultado:</strong> passa no simulado. Escaneado: 26,2 % → <strong>0,5 %</strong> (437 palavras); preto e branco: 30,8 → 0,5 %; com o livro ensinado: 11,9 → 0,3 %. No perfil <code>ruim</code> (borrado), 49,5 → 1,4 %, acima de 1 %. Nenhuma palavra redonda, lance ou número mudou nos livros de validação. Nos de ajuste, algumas redondas marcadas por engano como itálicas mudaram, todas para a leitura certa.</li><li><strong>Em escaneado real</strong>, a olho (74 linhas marcadas de quatro livros, em inglês, espanhol e português): quase todas as palavras certas, com acento e espaço. Ficaram: "Middlegame" ilegível, porque a leitura gravada tem uma figurina ali, e a palavra com figurina não muda; palavras curtas não marcadas ("My", "A", "tomar"); um espaço a mais em duas palavras da capa do Yusupov; e duas palavras retas ("in", "por") marcadas por estarem coladas a uma itálica. A conta exata espera a conferência do usuário.</li></ul></li><li class="tarefa"><label><input type="checkbox" id="c1a80f8e47b" data-md="1" checked><span><strong>I4. O que fazer na discordância</strong> (Dec-I2). (31/12)</span></label><ul><li class="tarefa"><label><input type="checkbox" id="c44eecc9778" data-md="1" checked><span>Confiança alta e palavra no dicionário do idioma: troca sozinho.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c8e5b8da7b4" data-md="1" checked><span>Palavra desconhecida ou confiança baixa: troca e marca uma letra para revisão. A leitura antiga <strong>não</strong> é guardada como sugestão.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c0b69fb720e" data-md="1" checked><span>Padrão do livro que discorda: <strong>mudou em relação ao plano.</strong> Troca e marca, em vez de só marcar: nas 91 discordâncias medidas, a linha acertou 90 e o padrão nenhuma. Quando os dois concordam, a letra continua do livro.</span></label></li><li><strong>Portão:</strong> ≥ 99,5 % das trocas automáticas certas.</li><li><strong>Resultado</strong> (validação, todos os perfis): 937 de 938 trocas automáticas certas (99,9 %); o erro é uma aspa perdida. As 49 palavras marcadas para revisão também estavam certas.</li></ul></li><li class="tarefa"><label><input type="checkbox" id="c3aaae5418f" data-md="0"><span><strong>I5. No programa.</strong></span></label><ul><li class="tarefa"><label><input type="checkbox" id="cc987b497b6" data-md="1" checked><span>F5, lote e CLI passam pela mesma <code>servidor_de_leitura.ler_pagina</code>. As páginas já lidas só melhoram relendo; as correções do usuário ficam.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c211b08f732" data-md="1" checked><span>Tempo por página: o trecho novo custa 0,65 s numa página de 9,5 s e 1,1 a 1,4 s numa toda em itálico, de 20 a 27 s: até 7 %, dentro dos 10 %. Medido com dois outros processos ocupando a máquina.</span></label></li><li class="tarefa"><label><input type="checkbox" id="c339c0af28e" data-md="0"><span>Conferência do usuário em três páginas de um livro dele.</span></label></li></ul></li><li class="tarefa"><label><input type="checkbox" id="c6f37a33276" data-md="0"><span><strong>I6. Ensinar a rede de glifos (opcional).</strong></span></label><ul><li class="tarefa"><label><input type="checkbox" id="c0a44f2d5ff" data-md="0"><span>Juntar recortes itálicos com rótulo confirmado e treinar no comitê (KC5), para o itálico também sair certo sem o PP e dentro dos lances.</span></label></li><li><strong>Só se</strong> o erro que sobrar depois da I5 estiver em lance itálico ou em figurina.</li></ul></li></ul>
+<p>Ordem: I0, I1 e I2 (independentes entre si depois da I0), I3, I4, I5. <strong>Ponto de parada depois da I3:</strong> se o portão não passar no escaneado real, o plano volta ao usuário antes de entrar na leitura.</p>
+</section>
+<section class="secao" id="s-5-decisoes-do-usuario">
+<h2 id="5-decisoes-do-usuario">5. Decisões do usuário<span class="progresso"></span></h2>
+<div class="tabela"><table><tr><th>#</th><th>Quando</th><th>Pergunta</th><th>Recomendo</th></tr><tr><td><strong>Dec-I1</strong> (sim, 31/12)</td><td>Antes da I2</td><td>O programa pode ganhar o <code>onnxruntime</code> e o modelo de 21 MB? É parte da Dec-2 e da Dec-K1, que esperavam. O modelo vem da fonte oficial, e não da pasta do Ruru; o repositório é Apache 2.0, mas a licença dos pesos ainda não foi confirmada</td><td>Sim, confirmada a licença</td></tr><tr><td><strong>Dec-I2</strong> (sim, 31/12)</td><td>Antes da I4</td><td>A palavra itálica é trocada sozinha, ou só sugerida?</td><td>Trocar sozinha dentro do portão, com marca nas duvidosas</td></tr><tr><td><strong>Dec-I3</strong> (sim, 31/12)</td><td>Na I0</td><td>Você confere as 150 linhas do escaneado real?</td><td>Sim: sem isso, a prova fica só no simulado</td></tr></table></div>
+</section>
+<section class="secao" id="s-6-riscos">
+<h2 id="6-riscos">6. Riscos<span class="progresso"></span></h2>
+<ul><li><strong>O escaneado ruim de verdade</strong> (borrado, 150 dpi) não foi medido no PP. A I0 inclui o perfil <code>ruim</code> e o preto e branco.</li><li><strong>O PP erra com cara de certo:</strong> devolve uma palavra plausível, sem □. Por isso a I4 marca o que o dicionário não conhece.</li><li><strong>Linha mista</strong> (itálico com lance no meio): só as palavras de prosa são trocadas. Precisa de teste próprio na I3.</li><li><strong>O redondo também ganharia</strong> (10,8 % contra 0,23 % nesta amostra), mas fica fora deste plano: a amostra é pequena, e o assunto é do comitê (KC8). Vale levar o número para lá.</li></ul>
+</section>
+<section class="secao" id="s-7-o-que-nao-fazer">
+<h2 id="7-o-que-nao-fazer">7. O que não fazer<span class="progresso"></span></h2>
+<ul><li>PaddleOCR-VL, ou o pacote <code>paddleocr</code> inteiro.</li><li>Cisalhar a página antes de ler.</li><li>Treinar primeiro: o ganho grande já existe pronto no PP.</li></ul>
+</section>
+<section class="secao" id="s-8-fontes">
+<h2 id="8-fontes">8. Fontes<span class="progresso"></span></h2>
+<ul><li>https://github.com/PaddlePaddle/PaddleOCR</li><li>https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv6/PP-OCRv6.html</li><li>https://www.paddleocr.ai/latest/en/version3.x/module_usage/text_recognition.html</li><li>https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PaddleOCR-VL.html</li><li><code>docs/pesquisa/checkup-2026-11.md</code>, §8 (tempo e memória do small)</li></ul>
+</section>
+</main><script>
+const CHAVE = 'roadmap:' + document.title + ':';
+const memoria = new Map();
+let guarda;
+try { guarda = window.localStorage; guarda.getItem(CHAVE); }
+catch (e) {  // file aberto como data: ou com o armazenamento bloqueado: só na memória
+  guarda = {getItem: k => memoria.has(k) ? memoria.get(k) : null,
+            setItem: (k, v) => memoria.set(k, v), removeItem: k => memoria.delete(k)};
+}
+const caixas = [...document.querySelectorAll('li.tarefa input')];
+function aplicar(c){
+  const li = c.closest('li');
+  li.classList.toggle('feita', c.checked);
+  li.classList.toggle('mudada', String(+c.checked) !== c.dataset.md);
+}
+function contar(raiz){
+  const cs = [...raiz.querySelectorAll('li.tarefa input')];
+  return [cs.filter(c => c.checked).length, cs.length];
+}
+function atualizar(){
+  caixas.forEach(aplicar);
+  const [f, t] = contar(document);
+  document.querySelector('.medidor div').style.width = (t ? 100 * f / t : 0) + '%';
+  document.getElementById('total').textContent = f + ' de ' + t + ' feitos';
+  const mudadas = caixas.filter(c => String(+c.checked) !== c.dataset.md).length;
+  document.getElementById('mudadas').textContent = mudadas ?
+    mudadas + ' marca(s) só neste navegador' : '';
+  document.querySelectorAll('h2, h3').forEach(h => {
+    const raiz = h.tagName === 'H2' ? h.closest('section') : trechoDe(h);
+    const [a, b] = contar(raiz);
+    const p = h.querySelector('.progresso');
+    p.textContent = b ? a + '/' + b : '';
+    p.className = 'progresso' + (b ? (a === b ? ' completo' : ' aberto') : '');
+    const link = document.querySelector('nav a[href="#' + h.id + '"] .cont');
+    if (link) { link.textContent = b ? (b - a ? 'faltam ' + (b - a) : '✓') : '';
+                link.className = 'cont' + (b && a === b ? ' zero' : ''); }
+    if (h.tagName === 'H2') {
+      raiz.classList.toggle('sem-tarefa', !b);
+      raiz.classList.toggle('completa', b > 0 && a === b);
+    }
+  });
+}
+function trechoDe(h){
+  const div = document.createElement('div');
+  let n = h.nextElementSibling;
+  while (n && !/^H[23]$/.test(n.tagName)) { div.appendChild(n.cloneNode(true)); n = n.nextElementSibling; }
+  return div;
+}
+caixas.forEach(c => {
+  const guardado = guarda.getItem(CHAVE + c.id);
+  if (guardado !== null) c.checked = guardado === '1';
+  c.addEventListener('change', () => {
+    if (String(+c.checked) === c.dataset.md) guarda.removeItem(CHAVE + c.id);
+    else guarda.setItem(CHAVE + c.id, c.checked ? '1' : '0');
+    atualizar();
+  });
+});
+const so = document.getElementById('so-falta');
+so.addEventListener('click', () => {
+  const ligado = document.body.classList.toggle('so-falta');
+  so.setAttribute('aria-pressed', ligado);
+});
+document.getElementById('restaurar').addEventListener('click', () => {
+  caixas.forEach(c => { guarda.removeItem(CHAVE + c.id); c.checked = c.dataset.md === '1'; });
+  atualizar();
+});
+atualizar();
+if (!caixas.length) document.querySelector('.barra').style.display = 'none';
+</script></body></html>

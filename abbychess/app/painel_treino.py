@@ -27,6 +27,7 @@ setas das bordas ficam com o campo (a exceção 6 de §3.4), que dispara a açã
 from __future__ import annotations
 
 import html
+import re
 from collections import Counter
 from typing import Optional, Tuple
 
@@ -100,10 +101,20 @@ def fonte_do_caractere(corpo: int) -> QFont:
     return fonte
 
 
+_FAMILIAS_EM_CSS = "font-family:" + ",".join(f"'{familia}'" for familia in FONTES_DO_CARACTERE)
+#: O caractere citado num aviso ('l', '!!'); o apóstrofo pode vir entre aspas duplas, do `repr`.
+_CITADO = re.compile(r"""("'"|'.{1,3}?')""")
+
+
 def caractere_em_html(char: str) -> str:
     """O caractere em destaque na leitura, na fonte que separa o I do l e o 0 do O."""
-    familias = ",".join(f"'{familia}'" for familia in FONTES_DO_CARACTERE)
-    return f'<b style="font-family:{familias}; font-size:16pt">{html.escape(char)}</b>'
+    return f'<b style="{_FAMILIAS_EM_CSS}; font-size:16pt">{html.escape(char)}</b>'
+
+
+def aviso_em_html(texto: str) -> str:
+    """O aviso escapado, com os caracteres citados na mesma fonte da leitura."""
+    return "".join(f'<span style="{_FAMILIAS_EM_CSS}">{html.escape(parte)}</span>' if n % 2
+                   else html.escape(parte) for n, parte in enumerate(_CITADO.split(texto)))
 
 
 #: O que se digita para achar o símbolo na paleta, além do nome: o que ele parece. ± em 3 teclas:
@@ -198,6 +209,7 @@ NOMES_DAS_FONTES = {
     "neural": "rede global",
     "learner": "base global",
     "lances": "corrigido pelos lances",
+    "linha": "leitura da linha",
     "easyocr": "EasyOCR",
     "none": "ninguém leu",
 }
@@ -460,11 +472,11 @@ class PainelDeTreino(QWidget):
         """O efeito ("Enter ensina 'l' · 23 iguais nesta página · 410 no livro") e, em
         laranja, o conflito ("⚠ este glifo está a 0,08 de 14 amostras de '1'")."""
         self._aviso = (efeito, conflito, livro)          # para repintar no tema novo
-        partes = [html.escape(efeito + livro)] if efeito else []
+        partes = [aviso_em_html(efeito + livro)] if efeito else []
         if conflito:
             # A cor de aviso do tema de agora (legível no claro e no escuro).
             partes.append(f"<span style='color:{estilo.hex_de('aviso')}'>⚠ "
-                          f"{html.escape(conflito)}</span>")
+                          f"{aviso_em_html(conflito)}</span>")
         self.aviso_de_ensino.setText("<br>".join(partes))
 
     def _tema_mudou(self, _nome: str) -> None:

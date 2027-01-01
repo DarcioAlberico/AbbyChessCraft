@@ -17,6 +17,7 @@ from core.box_model import BoxEntry
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import captura
+from abbychess import estilo_dos_vizinhos as ev
 from abbychess import marcas_do_diagrama
 from abbychess import paragrafos as pf
 from abbychess import tabelas as tb
@@ -59,8 +60,11 @@ _ABRE_PALAVRA = frozenset("([{\"'“‘«¿¡")
 FUNCOES_DE_MARGEM = ("cabecalho", "rodape", "numero_de_pagina")
 FORA_DA_EXPORTACAO = FUNCOES_DE_MARGEM + ("ignorar",)
 #: As funções de área que saem como título (`Paragrafo.titulo`): o capítulo sempre no
-#: nível 1; o título no 1 também, salvo num livro com capítulo marcado (`niveis_dos_titulos`).
-FUNCOES_DE_TITULO = ("capitulo", "titulo")
+#: nível 1; o título no 1 também, salvo num livro com capítulo marcado (`niveis_dos_titulos`);
+#: o subtítulo, um nível abaixo do título.
+FUNCOES_DE_TITULO = ("capitulo", "titulo", "subtitulo")
+NIVEL_SEM_CAPITULO = {"capitulo": 1, "titulo": 1, "subtitulo": 2}
+NIVEL_COM_CAPITULO = {"capitulo": 1, "titulo": 2, "subtitulo": 3}
 
 
 @dataclass
@@ -492,36 +496,20 @@ def _com_a_estrutura(linha: _Linha, palavras_da_linha, boxes: Sequence[BoxEntry]
     linha.hifen = id(entradas[-1]) in estrutura.hifen_de_quebra and linha.texto.endswith("-")
     linha.primeiro, linha.ultimo = id(entradas[0]), id(entradas[-1])
     linha.juncoes = estrutura.juncoes
+    ids, normal = {i: id(boxes[i]) for i in linha.indices}, tx.normalizador(tx.IMPRESSO)
+
+    def letra(item) -> str:
+        return normal(item if isinstance(item, str) else boxes[item].char)
+
     for nome, marcados in (("negrito", estrutura.negrito), ("italico", estrutura.italico),
                            ("duvidosos", estrutura.duvidosos),
                            ("sublinhado", estrutura.sublinhado)):
-        # O estilo cobre o glifo de vários caracteres só se todos o têm; a dúvida, se um
-        # só a tem (a palavra inteira é onde olhar).
-        trechos = _trechos_da_linha(palavras_da_linha, boxes, marcados, nome == "duvidosos")
+        # A dúvida cobre a palavra inteira se um glifo só a tem (é onde olhar).
+        if nome == "duvidosos":
+            trechos = ev.trechos_da_duvida(palavras_da_linha, ids, marcados)
+        else:
+            trechos = ev.trechos_do_estilo(palavras_da_linha, ids, marcados, estrutura, letra)
         setattr(linha, nome, _unir_trechos(trechos, linha.texto))
-
-
-def _trechos_da_linha(palavras_da_linha, boxes: Sequence[BoxEntry], marcados: set,
-                      basta_um: bool) -> List[Tuple[int, int]]:
-    """Os trechos `(início, fim)` da linha com os glifos `marcados`: letra a letra quando a
-    palavra tem um caractere por glifo; senão, a palavra inteira."""
-    trechos: List[Tuple[int, int]] = []
-    posicao = 0
-    for texto, grupo in palavras_da_linha:
-        if not texto:
-            continue
-        if len(texto) == len(grupo):            # um caractere por glifo: letra a letra
-            trechos += _letra_a_letra(grupo, posicao, boxes, marcados)
-        elif (any if basta_um else all)(id(boxes[i]) in marcados for i in grupo):
-            trechos.append((posicao, posicao + len(texto)))
-        posicao += len(texto) + 1
-    return trechos
-
-
-def _letra_a_letra(grupo: List[int], posicao: int, boxes: Sequence[BoxEntry],
-                   marcados: set) -> List[Tuple[int, int]]:
-    return [(posicao + k, posicao + k + 1) for k, i in enumerate(grupo)
-            if id(boxes[i]) in marcados]
 
 
 def _unir_trechos(trechos: Sequence[Tuple[int, int]], texto: str = "") -> List[Tuple[int, int]]:
@@ -604,14 +592,15 @@ class ParagrafoExportado(Paragrafo):
 
 def niveis_dos_titulos(paginas: Sequence[PaginaExtraida]) -> None:
     """No livro com algum capítulo marcado (área `capitulo`), o título (área `titulo`) é de
-    seção: desce ao nível 2 e deixa de abrir capítulo no EPUB, no DOCX e no sumário. Sem
-    capítulo marcado, o título continua no nível 1, como antes de haver a função."""
+    seção: desce ao nível 2 e deixa de abrir capítulo no EPUB, no DOCX e no sumário; o
+    subtítulo desce com ele, ao 3. Sem capítulo marcado, o título continua no nível 1, como
+    antes de haver a função, e o subtítulo no 2."""
     blocos = [b for p in paginas for b in p.blocos if isinstance(b, ParagrafoExportado)]
     if not any(b.funcao == "capitulo" for b in blocos):
         return
     for bloco in blocos:
-        if bloco.funcao == "titulo":
-            bloco.nivel = 2
+        if bloco.funcao in NIVEL_COM_CAPITULO:
+            bloco.nivel = NIVEL_COM_CAPITULO[bloco.funcao]
 
 
 def _juntar_entre_paginas(paginas: Sequence[PaginaExtraida]) -> None:
@@ -720,7 +709,8 @@ def _paragrafos_por_trecho(boxes: Sequence[BoxEntry], cortes: Sequence[int] = ()
     Com a `Estrutura`, também abre parágrafo onde a função da área muda (o título, a
     nota, a legenda) e onde o Documento pediu (`paragrafo_antes`); a linha de área
     `capitulo` ou `titulo` sai como título de capítulo (o `<h1>` do sumário; o título desce
-    ao nível 2 no livro com capítulo marcado, `niveis_dos_titulos`).
+    ao nível 2 no livro com capítulo marcado, `niveis_dos_titulos`), e a de área `subtitulo`,
+    um nível abaixo do título.
 
     Com `pela_forma` (os tabuleiros da página, mesmo nenhum), também abre pelo recuo e pela
     linha curta (`paragrafos.comecos`); `None`, só pelo vão, como era."""
@@ -764,7 +754,8 @@ def _paragrafo_do_grupo(g: List[_Linha], manter_quebras: bool
     texto, negrito, italico, duvidosos, sublinhado = _juntar(g, manter_quebras)
     titulo = g[0].funcao in FUNCOES_DE_TITULO
     return (g[0].trecho, ParagrafoExportado(
-        texto, titulo=titulo, nivel=1 if titulo else 2, negrito=negrito, italico=italico,
+        texto, titulo=titulo, nivel=NIVEL_SEM_CAPITULO.get(g[0].funcao, 2),
+        negrito=negrito, italico=italico,
         topo=g[0].topo, pe=g[-1].pe, duvidosos=duvidosos, sublinhado=sublinhado,
         ordem_da_area=g[0].ordem, funcao=g[0].funcao or ""))
 

@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt, QUrl
@@ -18,6 +19,7 @@ from PySide6.QtGui import (QFont, QFontMetricsF, QImage, QPainter, QPen, QTextBl
                            QTextListFormat, QTextTableFormat)
 
 from abbychess import formatacao_editorial as fe
+from abbychess import tabela_editorial as te
 from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial
@@ -82,7 +84,16 @@ def pid_da_pagina(documento: DocumentoEditorial, pagina: int) -> Optional[int]:
 
 
 def texto_da_pagina(documento: DocumentoEditorial, pagina: int) -> str:
-    return "\n".join(e.texto for e in elementos_da_pagina(documento, pagina) if e.tipo in er.TIPOS_TEXTO)
+    """O texto que o editor mostra na página: os parágrafos e as células das tabelas."""
+    return "\n".join(texto_do_elemento(e) for e in elementos_da_pagina(documento, pagina)
+                     if e.tipo in er.TIPOS_TEXTO or e.tipo == "table")
+
+
+def texto_do_elemento(e: ElementoEditorial) -> str:
+    """O texto do elemento; o da tabela, uma célula por linha."""
+    if e.tipo != "table":
+        return e.texto
+    return "\n".join(str(celula) for linha in e.propriedades.get("rows") or () for celula in linha)
 
 
 # ---------------------------------------------------------------- imagens dos objetos
@@ -197,8 +208,7 @@ class _Escritor:
         self.imagem_do_objeto = imagem_do_objeto
         self.cursor = QTextCursor(doc)
         self.livre = True                  # o bloco do cursor está vazio e ainda sem elemento
-        self.lista = None
-        self.chave_da_lista = None
+        self.listas: list = []             # (nível, estilo, lista) das abertas, do raso ao fundo
 
     def escrever(self, e: ElementoEditorial) -> None:
         if e.tipo == "table":
@@ -230,17 +240,20 @@ class _Escritor:
     def _lista(self, props: Dict[str, Any]) -> None:
         lista = props.get("lista")
         if lista not in er.ESTILOS_DE_LISTA:
-            self.lista, self.chave_da_lista = None, None
+            self.listas.clear()
             return
-        chave = (lista, int(props.get("nivel_lista") or 1))
-        if self.lista is not None and chave == self.chave_da_lista:
-            self.lista.add(self.cursor.block())
+        nivel = max(1, int(props.get("nivel_lista") or 1))
+        while self.listas and self.listas[-1][0] > nivel:
+            self.listas.pop()
+        if self.listas and self.listas[-1][:2] == (nivel, lista):       # continua, mesmo depois
+            self.listas[-1][2].add(self.cursor.block())                 # de um subitem
             return
+        if self.listas and self.listas[-1][0] == nivel:
+            self.listas.pop()
         fmt = QTextListFormat()
         fmt.setStyle(er.ESTILOS_DE_LISTA[lista])
-        fmt.setIndent(chave[1])
-        self.lista = self.cursor.createList(fmt)
-        self.chave_da_lista = chave
+        fmt.setIndent(nivel)
+        self.listas.append((nivel, lista, self.cursor.createList(fmt)))
 
     def _objeto(self, e: ElementoEditorial) -> None:
         asp = er.aspecto(self.estilos, "Corpo")
@@ -267,7 +280,7 @@ class _Escritor:
             base = er.formato_base(asp, self.escala)
             self._abrir_bloco(er.formato_do_bloco(asp, lado, self.escala, "", "Legenda"), base)
             self.cursor.insertText(legenda, base)
-        self.lista, self.chave_da_lista = None, None
+        self.listas.clear()
 
     def _medida(self, e: ElementoEditorial, imagem: QImage, largura_pt) -> Tuple[float, float]:
         """A largura e a altura no documento do Qt: a escolhida, ou a da imagem até o máximo."""
@@ -279,8 +292,9 @@ class _Escritor:
         return largura, largura * imagem.height() / max(1, imagem.width())
 
     def _tabela(self, e: ElementoEditorial) -> None:
-        base = er.formato_base(er.aspecto(self.estilos, "Tabela"), self.escala)
+        cabecalho = bool(e.propriedades.get("cabecalho"))
         if not self.livre:
+            base = er.formato_base(er.aspecto(self.estilos, "Tabela"), self.escala)
             self.cursor.insertBlock(QTextBlockFormat(), base)
         linhas = [list(map(str, linha)) for linha in (e.propriedades.get("rows") or [])] or [[""]]
         colunas = max(len(linha) for linha in linhas)
@@ -292,13 +306,34 @@ class _Escritor:
         fmt.setBorderBrush(tema.GRADE_DA_TABELA_EDITORIAL)
         fmt.setBorderStyle(QTextFrameFormat.BorderStyle.BorderStyle_Solid)
         fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        fmt.setHeaderRowCount(int(cabecalho))           # na impressão, repete em cada folha
         tabela = self.cursor.insertTable(len(linhas), colunas, fmt)
         for r, linha in enumerate(linhas):
+            asp = _aspecto_da_linha(self.estilos, cabecalho, r)
             for c in range(colunas):
-                celula = tabela.cellAt(r, c).firstCursorPosition()
-                celula.insertText(linha[c] if c < len(linha) else "", base)
+                texto = linha[c] if c < len(linha) else ""
+                self._celula(tabela.cellAt(r, c).firstCursorPosition(), asp,
+                             te.props_da_celula(e.propriedades, r, c, texto))
         self.cursor.setPosition(tabela.lastPosition() + 1)
-        self.livre, self.lista, self.chave_da_lista = True, None, None
+        self.livre = True
+        self.listas.clear()
+
+    def _celula(self, cursor: QTextCursor, asp: er.Aspecto, props: Dict[str, Any]) -> None:
+        base = er.formato_base(asp, self.escala)
+        bfmt = QTextBlockFormat()
+        bfmt.setAlignment(er.ALINHAMENTOS.get(str(props.get("alinhamento") or asp.alinhamento),
+                                              Qt.AlignmentFlag.AlignLeft))
+        cursor.setBlockFormat(bfmt)
+        cursor.setBlockCharFormat(base)
+        for pedaco, atributos in er.segmentos_das_props(props):
+            cursor.insertText(pedaco, er.formato_com(base, atributos, self.escala))
+
+
+def _aspecto_da_linha(estilos, cabecalho: bool, linha: int) -> er.Aspecto:
+    """O do estilo "Tabela"; na linha de cabeçalho, em negrito (que assim não é formatação
+    direta: desmarcar o cabeçalho o tira)."""
+    asp = er.aspecto(estilos, "Tabela")
+    return replace(asp, negrito=True) if cabecalho and linha == 0 else asp
 
 
 def escrever_pagina(doc: QTextDocument, elementos: Sequence[ElementoEditorial],
@@ -317,18 +352,33 @@ def escrever_pagina(doc: QTextDocument, elementos: Sequence[ElementoEditorial],
 
 # ---------------------------------------------------------------- ler a página
 
-def _texto_da_celula(celula) -> str:
-    cursor = celula.firstCursorPosition()
-    cursor.setPosition(celula.lastCursorPosition().position(), QTextCursor.MoveMode.KeepAnchor)
-    return cursor.selectedText().replace(er.SEPARADOR_DE_PARAGRAFO, "\n").replace(
-        er.SEPARADOR_DE_LINHA, "\n")
+def _ler_celula(celula, asp: er.Aspecto, escala: float) -> Dict[str, Any]:
+    """O texto da célula, cada parágrafo numa linha, e a formatação; o alinhamento é o do
+    primeiro parágrafo."""
+    bloco, fim = celula.firstCursorPosition().block(), celula.lastCursorPosition().position()
+    alinhamento = er.nome_do_alinhamento(bloco.blockFormat().alignment())
+    segmentos: list = []
+    while bloco.isValid() and bloco.position() <= fim:
+        segmentos += ([("\n", {})] if segmentos or bloco.position() > celula.firstPosition() else [])
+        segmentos += _segmentos_do_bloco(bloco, asp, escala)
+        bloco = bloco.next()
+    props = er.props_dos_segmentos(segmentos)
+    if alinhamento != asp.alinhamento:
+        props["alinhamento"] = alinhamento
+    return props
 
 
-def _ler_tabela(tabela) -> Dict[str, Any]:
-    linhas = [[_texto_da_celula(tabela.cellAt(r, c)) for c in range(tabela.columns())]
-              for r in range(tabela.rows())]
+def _ler_tabela(tabela, estilos, escala: float) -> Dict[str, Any]:
+    cabecalho = tabela.format().headerRowCount() > 0
+    linhas, celulas = [], {}
+    for r in range(tabela.rows()):
+        asp = _aspecto_da_linha(estilos, cabecalho, r)
+        lidas = [_ler_celula(tabela.cellAt(r, c), asp, escala) for c in range(tabela.columns())]
+        linhas.append([props["text"] for props in lidas])
+        celulas.update({te.chave(r, c): formato for c, props in enumerate(lidas)
+                        if (formato := {k: props[k] for k in te.PROPS_DA_CELULA if props.get(k)})})
     return {"tipo": "tabela", "id": str(tabela.format().property(er.PROP_ID) or ""),
-            "linhas": linhas, "tabela": tabela}
+            "linhas": linhas, "celulas": celulas, "cabecalho": cabecalho, "tabela": tabela}
 
 
 def _segmentos_do_bloco(bloco, asp: er.Aspecto, escala: float) -> list:
@@ -398,7 +448,7 @@ def ler_pagina(doc: QTextDocument, estilos: Dict[str, Dict[str, Any]],
             itens.extend(_ler_bloco(bloco, estilos, escala))
         elif tabela.firstPosition() not in tabelas:
             tabelas.add(tabela.firstPosition())
-            itens.append(_ler_tabela(tabela))
+            itens.append(_ler_tabela(tabela, estilos, escala))
         bloco = bloco.next()
     return itens
 
@@ -501,6 +551,11 @@ class _Atualizacao:
             e = ElementoEditorial("table", propriedades={})
             self.atribuidos[n] = e.id
         e.propriedades["rows"] = item["linhas"]
+        for chave in te.PROPS_DA_TABELA:
+            if item[chave]:
+                e.propriedades[chave] = item[chave]
+            else:
+                e.propriedades.pop(chave, None)
         self._aceitar(e)
 
     def _lugar_da_secao(self, i: int, secao: ElementoEditorial, resultado) -> int:

@@ -37,7 +37,8 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QMainWindow
 
 from abbychess import avisos as av
 from abbychess.snip import SnipDaPagina
-from abbychess.app import acessibilidade, acoes, dialogos, opcoes, recentes, teclado
+from abbychess.app import (acessibilidade, acoes, dialogos, opcoes, recentes, snip_na_imagem,
+                           teclado)
 from abbychess.app.imagens import qimage_da_pagina
 from abbychess.app.indicador_do_foco import IndicadorDoFoco
 from abbychess.app.modo_do_arraste import ModoDoArraste
@@ -196,7 +197,7 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         self.texto.sessao_confirmada.connect(self._sessao_do_documento)
         self.texto.sessao_mudou.connect(self._acoes_mudaram)
         self.texto.sem_duvidosas.connect(self._sem_duvidosas)
-        self.pagina.antes_de_sair_da_pagina = self.confirmar_a_sessao_aberta
+        self.pagina.antes_de_sair_da_pagina = partial(snip_na_imagem.gravar_antes_de_sair, self)
         self.texto.cursor_na_palavra.connect(self._palavra_do_documento)
         # O texto da página é refeito uma vez, um instante depois da última mudança: montar
         # o documento leva dezenas de ms, e um Enter muda a página duas vezes (o glifo e,
@@ -384,7 +385,7 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
         # A sessão aberta do Documento entra agora, depois da tarefa em voo (um F5 dela que
         # entrasse depois passaria por cima) e sem a fila, que acabou de ser esvaziada.
         self.pagina.sessoes.aplicar_as_sessoes_na_fila()
-        self.confirmar_a_sessao_aberta(agora=True)
+        snip_na_imagem.gravar_antes_de_sair(self, agora=True)
         self.livro.esperar_a_gravacao()
         if not self._gravou_ou_perder(projeto):   # e o que ele entregou também é gravado
             self.pagina.leitura.ler_os_aguardando()     # ficou aberto: o que foi abandonado volta

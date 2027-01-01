@@ -79,6 +79,7 @@ def test_o_modo_de_edicao_abre_o_projeto_so_leitura_sem_gravar(app, janela, so_l
                                                                monkeypatch):
     janela.pagina._gravar(_escrever(janela, "Texto da leitura"))
     pasta = janela.projeto.pasta
+    assert janela.projeto.paginas_em_memoria.descarregar(30)   # a página gravada antes da trava
     so_leitura(pasta)
     # Como na abertura real só para leitura: a janela também sabe, e não grava a página.
     monkeypatch.setattr(janela.projeto, "somente_leitura", True)

@@ -178,3 +178,13 @@ def atributo_style(formato: Formato) -> str:
     """`` style="..."`` do parágrafo, ou vazio."""
     css = css_do_paragrafo(formato)
     return f' style="{css}"' if css else ""
+
+
+#: O último nível de título (`<h3>`, Heading 3).
+NIVEL_MAXIMO = 3
+
+
+def nivel_do_titulo(nivel: int) -> int:
+    """O nível de título que as saídas escrevem: 1 (capítulo), 2 (seção) ou 3 (subtítulo no
+    livro com capítulo marcado)."""
+    return min(max(int(nivel), 1), NIVEL_MAXIMO)

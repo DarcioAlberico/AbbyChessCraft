@@ -50,6 +50,7 @@ from abbychess import sessao as ss
 from abbychess import texto as tx
 from abbychess import tokens as tk
 from abbychess.app import estilo, teclado
+from abbychess.app.formato_ao_corrigir import formato_mantido
 from abbychess.app.formatos_do_documento import (duvidosos, escrever_a_figura, escrever_as_linhas,
                                                  formato_novo)
 from abbychess.app.imagens import FONTE, imagem_do_diagrama
@@ -62,8 +63,9 @@ CORPO_MINIMO, CORPO_MAXIMO = 7, 28
 CORPO_DO_ENCAIXE = 9
 #: As funções em cinza pequeno, que Ctrl+Shift+H oculta.
 MARGENS = {"cabecalho", "rodape", "numero_de_pagina"}
-#: (corpo, espaço antes do bloco) do capítulo e do título, em corpos do texto montado.
-TITULOS = {"capitulo": (1.6, 1.4), "titulo": (1.3, 0.9)}
+#: (corpo, espaço antes do bloco) do capítulo, do título e do subtítulo, em corpos do texto montado.
+TITULOS = {"capitulo": (1.6, 1.4), "titulo": (1.3, 0.9),
+           "subtitulo": (1.15, 0.7)}
 FUNDO_DE_BAIXA_CONFIANCA = estilo.FUNDO_DE_BAIXA_CONFIANCA
 FUNDO_DO_ATUAL = estilo.FUNDO_DO_ATUAL
 #: O fundo das palavras da sessão aberta: o texto ainda não confirmado (§6.3).
@@ -941,7 +943,8 @@ class VistaDoDocumento(QTextEdit):
             return
         if evento.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             return                              # nunca um parágrafo novo no Documento
-        super().keyPressEvent(evento)
+        with formato_mantido(self, evento):
+            super().keyPressEvent(evento)
 
     def focusOutEvent(self, evento):
         super().focusOutEvent(evento)

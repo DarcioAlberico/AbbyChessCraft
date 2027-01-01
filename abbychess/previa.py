@@ -19,6 +19,7 @@ from typing import Sequence
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import epub
+from abbychess import estilos_editoriais as es
 from abbychess import formatacao_editorial as fe
 from abbychess import links_de_analise
 
@@ -40,10 +41,14 @@ a { color: #0b57a4; }
 """
 
 
-def _cabeca(titulo: str, idioma: str) -> str:
+#: O corpo do texto na prévia, em pontos: o da letra da janela.
+CORPO_PT = 9.0
+
+
+def _cabeca(titulo: str, idioma: str, css: str = "") -> str:
     return (f'<!DOCTYPE html><html lang="{html.escape(idioma, quote=True)}"><head>'
             f'<meta charset="utf-8"><title>{html.escape(titulo)}</title>'
-            f"<style>{CSS}</style></head><body>"
+            f"<style>{CSS}{css}</style></head><body>"
             f'<h1 class="previa">Pré-visualização: {html.escape(titulo)}</h1>')
 
 
@@ -62,7 +67,7 @@ def html_do_livro(paginas: Sequence[PaginaExtraida], linhas_do_relatorio: Sequen
     itálico como no EPUB) e os diagramas com o texto alternativo do EPUB embaixo, e o link
     de análise do `analise` (`links_de_analise`), como o EPUB e o DOCX o escrevem."""
     msg = epub.mensagens(idioma)
-    partes = [_cabeca(titulo, idioma), _relatorio(linhas_do_relatorio)]
+    partes = [_cabeca(titulo, idioma, es.css_das_paginas(paginas[:limite], CORPO_PT)), _relatorio(linhas_do_relatorio)]
     for pagina in paginas[:limite]:
         partes.append(f'<div class="pagina">{html.escape(msg["pagina"])} '
                       f"{pagina.numero + 1}</div>")
@@ -100,10 +105,11 @@ def _html_da_figura(bloco: Figura, msg, idioma: str, analise: str) -> str:
 
 def _html_do_paragrafo(bloco: Paragrafo, quebras: bool, realce: bool) -> str:
     corpo = epub.xhtml_do_texto(bloco, "", quebras=quebras, realce=realce)
+    estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
     if bloco.titulo:
-        nivel = 1 if bloco.nivel == 1 else 2
-        return f"<h{nivel + 1}>{corpo}</h{nivel + 1}>"
-    return f"<p>{corpo}</p>"
+        nivel = fe.nivel_do_titulo(bloco.nivel)
+        return f"<h{nivel + 1}{estilo}>{corpo}</h{nivel + 1}>"
+    return f"<p{es.atributo_class(bloco)}{estilo}>{corpo}</p>"
 
 
 def html_do_texto(texto: str, linhas_do_relatorio: Sequence[str], titulo: str,

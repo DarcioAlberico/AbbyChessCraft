@@ -193,6 +193,17 @@ def _lexico(lingua: str):
     return lexicos.carregar_lexico(lingua)
 
 
+def dicionario_do_texto(linhas: Sequence[str], boxes: Sequence = ()
+                        ) -> Callable[[str], Optional[bool]]:
+    """Se o dicionário do idioma tem a palavra: o das `linhas`, ou, se elas são poucas para
+    dizer, o da página inteira (`boxes`). Sem idioma claro, ou sem lista dele, `None`."""
+    lingua = idioma.provavel(linhas, minimo=contexto.MINIMO_DO_ESPANHOL)
+    if lingua is None and boxes:
+        pagina = tx.pagina_avulsa(list(boxes))
+        lingua = _palavras_e_lingua(pagina, {b.gid: b.entry.char for b in pagina.boxes})[1]
+    return lambda palavra: _conhece(palavra, lingua) if lingua else None
+
+
 def _conhece(palavra: str, lingua: Optional[str]) -> Optional[bool]:
     """Se o dicionário do idioma tem a palavra; `None` no idioma sem dicionário. A página que
     não diz o idioma não confirma nada."""

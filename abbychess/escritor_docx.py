@@ -39,6 +39,7 @@ from xml.etree import ElementTree
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import epub
+from abbychess import tabela_editorial as te
 from abbychess import tabelas as tb
 from abbychess import links_internos
 from abbychess import gravacao as gv
@@ -131,9 +132,10 @@ def _marcador(paragrafo, nome: str, ident: int) -> None:
 
 def _texto_com_estilo(paragrafo, bloco: Paragrafo, simbolos: str, familia: str,
                       links: Sequence[Tuple[int, int, str]], quebras: bool = False,
-                      realce: bool = False) -> None:
+                      realce: bool = False, cabecalho: bool = False) -> None:
     """Os trechos do parágrafo como runs: negrito, itálico, fonte dos símbolos e o
-    hiperlink interno por fora (o mesmo corte de `epub.xhtml_do_texto`)."""
+    hiperlink interno por fora (o mesmo corte de `epub.xhtml_do_texto`). `cabecalho`: ele é
+    de uma célula da linha de cabeçalho da tabela."""
     from abbychess import docx_editorial as dx
 
     # Como no EPUB: o comprimento fica; a quebra de linha é espaço, como no XHTML, salvo com
@@ -165,6 +167,15 @@ def _texto_com_estilo(paragrafo, bloco: Paragrafo, simbolos: str, familia: str,
         else:
             hiperlink, do_hiperlink = None, -1
     dx.formato_do_paragrafo(paragrafo, getattr(bloco, "formato_do_paragrafo", {}))
+    if cabecalho:
+        dx.celula_de_cabecalho(paragrafo)
+
+
+def _celula_simples(paragrafo, texto: str) -> None:
+    for k, linha in enumerate(epub.limpo(epub.aspas_curvas(texto)).split("\n")):
+        if k:
+            paragrafo.add_run().add_break()
+        paragrafo.add_run(linha)
 
 
 def _estilo_do_run(run, negrito: bool, italico: bool, duvidoso: bool, simbolo: bool,
@@ -321,9 +332,10 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
 
 
 def _com_conteudo(paginas: Sequence[PaginaExtraida]) -> List[PaginaExtraida]:
-    """As páginas com uma figura ou um parágrafo com texto."""
+    """As páginas com uma figura, uma tabela ou um parágrafo com texto."""
     return [p for p in paginas if any(
         isinstance(b, Figura) or (isinstance(b, Paragrafo) and b.texto.strip())
+        or (isinstance(b, Tabela) and tb.filas_retangulares(b))
         for b in p.blocos)]
 
 
@@ -398,10 +410,12 @@ class _EscritaDoDocx:
         for i, fila in enumerate(filas):
             for j, celula in enumerate(fila):
                 paragrafo = tabela.cell(i, j).paragraphs[0]
-                for k, linha in enumerate(epub.limpo(epub.aspas_curvas(celula)).split("\n")):
-                    if k:
-                        paragrafo.add_run().add_break()
-                    paragrafo.add_run(linha)
+                formatada = te.celula_de(bloco, i, j)
+                if formatada is None:
+                    _celula_simples(paragrafo, celula)
+                else:
+                    _texto_com_estilo(paragrafo, formatada, "", "", (), quebras=True,
+                                      cabecalho=i == 0 and te.tem_cabecalho(bloco))
         self.comecar_a_pagina(tabela.cell(0, 0).paragraphs[0])
 
     def comecar_a_pagina(self, paragrafo) -> None:

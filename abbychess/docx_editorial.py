@@ -11,7 +11,8 @@ from docx.shared import Pt, RGBColor
 
 from abbychess.formatacao_editorial import com_formatos, cor_valida, fonte_valida
 
-__all__ = ["OxmlElement", "RGBColor", "com_formatos", "formato_do_paragrafo", "formato_do_run", "qn"]
+__all__ = ["OxmlElement", "RGBColor", "celula_de_cabecalho", "com_formatos", "formato_do_paragrafo",
+           "formato_do_run", "qn"]
 
 ALINHAMENTOS = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
                 "right": WD_ALIGN_PARAGRAPH.RIGHT, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY}
@@ -58,6 +59,19 @@ def formato_do_run(run, atributos: dict) -> None:
     _tracos(run.font, atributos)
     if cor_valida(atributos.get("fundo")):
         _fundo(run, atributos["fundo"])
+
+
+def celula_de_cabecalho(paragrafo) -> None:
+    """O parágrafo em negrito (salvo onde o editor o tirou), e a linha da tabela dele marcada
+    como cabeçalho: o Word a repete em cada página."""
+    for run in paragrafo.runs:
+        if run.bold is None:
+            run.bold = True
+    linha = paragrafo.paragraph_format.element.getparent().getparent()
+    if linha.find(qn("w:trPr")) is None:
+        props = OxmlElement("w:trPr")
+        props.append(OxmlElement("w:tblHeader"))
+        linha.insert(0, props)
 
 
 def formato_do_paragrafo(paragrafo, formato: dict) -> None:

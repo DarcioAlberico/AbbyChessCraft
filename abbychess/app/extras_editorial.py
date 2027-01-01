@@ -312,6 +312,25 @@ class Tabelas:
             tabela.insertColumns(celula.column() + int(depois), 1)
         return True
 
+    def com_cabecalho(self) -> bool:
+        tabela = self.tabela()
+        return tabela is not None and tabela.format().headerRowCount() > 0
+
+    def cabecalho(self, ligado: bool) -> bool:
+        """A primeira linha como cabeçalho: em negrito, e repetida em cada folha impressa."""
+        tabela, _celula = self._onde()
+        if tabela is None:
+            return False
+        props = self.area.documento.elemento(tabela.format().stringProperty(er.PROP_ID)).propriedades
+
+        def mudar():
+            props.pop("cabecalho", None)
+            if ligado:
+                props["cabecalho"] = True
+        self.area.mudar_modelo("A primeira linha é o cabeçalho da tabela" if ligado
+                               else "A tabela ficou sem cabeçalho", mudar)
+        return True
+
     def apagar_linha(self) -> bool:
         tabela, celula = self._onde()
         if tabela is None:

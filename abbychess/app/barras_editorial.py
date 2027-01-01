@@ -206,6 +206,8 @@ class Acoes:
         a("linha_abaixo", "Inserir linha abaixo", lambda: t.linha(True))
         a("coluna_esquerda", "Inserir coluna à esquerda", lambda: t.coluna(False))
         a("coluna_direita", "Inserir coluna à direita", lambda: t.coluna(True))
+        a("cabecalho_da_tabela", "Primeira linha é cabeçalho", t.cabecalho, checavel=True,
+          dica="A primeira linha em negrito, repetida em cada folha em que a tabela continua")
         a("apagar_linha", "Apagar a linha", t.apagar_linha)
         a("apagar_coluna", "Apagar a coluna", t.apagar_coluna)
         a("apagar_tabela", "Apagar a tabela", t.apagar)
@@ -280,7 +282,7 @@ def _zoom_digitado(area, texto: str) -> None:
 
 
 ACOES_DE_TABELA = ("linha_acima", "linha_abaixo", "coluna_esquerda", "coluna_direita",
-                   "apagar_linha", "apagar_coluna", "apagar_tabela")
+                   "cabecalho_da_tabela", "apagar_linha", "apagar_coluna", "apagar_tabela")
 
 
 # ---------------------------------------------------------------- botões e menus
@@ -480,7 +482,7 @@ def barra_de_formatacao(area) -> QToolBar:
 
 def menu_de_tabela(pai, acoes, titulo: str = "") -> QMenu:
     return menu_de_acoes(pai, acoes, ["tabela", None, "linha_acima", "linha_abaixo", "coluna_esquerda",
-                                      "coluna_direita", None, "apagar_linha", "apagar_coluna",
+                                      "coluna_direita", None, "cabecalho_da_tabela", None, "apagar_linha", "apagar_coluna",
                                       "apagar_tabela"], titulo)
 
 
@@ -642,3 +644,4 @@ def atualizar_controles(area) -> None:
     na_tabela = cursor.currentTable() is not None
     for nome in ACOES_DE_TABELA:
         area.acoes[nome].setEnabled(na_tabela)
+    area.acoes["cabecalho_da_tabela"].setChecked(area.tabelas.com_cabecalho())

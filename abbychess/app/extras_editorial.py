@@ -12,12 +12,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Iterator, Mapping, Optional, Set, Tuple
 
+import fitz
 from PySide6.QtCore import QMarginsF, QSizeF, Qt
 from PySide6.QtGui import (QImage, QPageLayout, QPageSize, QTextBlockFormat, QTextCharFormat, QTextCursor,
                            QTextDocument, QTextFormat)
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrintPreviewDialog
 
 from abbychess import gravacao as gv
+from abbychess import sumario_editorial as se
 from abbychess.app import editor_rico as er
 from abbychess.app import pagina_editorial as pe
 from abbychess.app.comandos_editorial import selecao_ou_palavra
@@ -125,10 +127,13 @@ class Impressao:
             QPageLayout.Orientation.Landscape if deitada else QPageLayout.Orientation.Portrait, QMarginsF()))
         return impressora
 
+    def _folhas_no_papel(self, impressora: QPrinter, livro: bool) -> Folhas:
+        """As folhas no papel que a impressora tem."""
+        return self.folhas(livro, impressora.pageLayout().fullRect(QPageLayout.Unit.Point).size())
+
     def imprimir_em(self, impressora: QPrinter, livro: bool = True) -> bool:
-        """As folhas no papel que a impressora tem; falso se ela não aceitou."""
-        papel = impressora.pageLayout().fullRect(QPageLayout.Unit.Point).size()
-        return self.folhas(livro, papel).escrever_em(impressora)
+        """Falso se a impressora não aceitou."""
+        return self._folhas_no_papel(impressora, livro).escrever_em(impressora)
 
     def imprimir(self, livro: bool = True) -> None:
         impressora = self._impressora()
@@ -146,19 +151,29 @@ class Impressao:
         dialogo.resize(1000, 900)
         dialogo.exec()
 
-    def gravar_pdf(self, caminho: str, livro: bool = True) -> None:
-        """O PDF pelo motor da impressão (Dec-ED9). O Qt não diz quando não consegue gravar:
+    def gravar_pdf(self, caminho: str, livro: bool = True, titulo: str = "") -> None:
+        """O PDF pelo motor da impressão (Dec-ED9), com os marcadores dos títulos. O Qt não diz quando não consegue gravar:
         o PDF é conferido antes de trocar com o de antes, e a falha levanta."""
         def conferir(temporario):
             problemas = validar_exportacao(temporario, "pdf")
             if problemas:
                 raise OSError("o PDF não foi gravado: " + "; ".join(problemas))
-        gv.gravar_por(caminho, lambda temporario: self._escrever_pdf(temporario, livro), conferir)
+        gv.gravar_por(caminho, lambda temporario: self._escrever_pdf(temporario, livro, titulo),
+                      conferir)
 
-    def _escrever_pdf(self, caminho, livro: bool) -> None:
+    def _escrever_pdf(self, caminho, livro: bool, titulo: str) -> None:
         impressora = self._impressora(pdf=True)
         impressora.setOutputFileName(str(caminho))
-        self.imprimir_em(impressora, livro)
+        impressora.setDocName(titulo)
+        folhas = self._folhas_no_papel(impressora, livro)
+        if not folhas.escrever_em(impressora):
+            return                                      # a conferência diz que não gravou
+        titulos = se.titulos(self.area.documento)
+        lugares = folhas.lugares({t.id for t in titulos})
+        if lugares:
+            with fitz.open(caminho) as pdf:
+                se.marcar_pdf(pdf, titulos, lugares)
+                pdf.saveIncr()
 
 
 # ---------------------------------------------------------------- pincel de formatação

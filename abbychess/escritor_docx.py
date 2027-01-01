@@ -39,6 +39,7 @@ from xml.etree import ElementTree
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import epub
+from abbychess import estilos_editoriais as es
 from abbychess import tabela_editorial as te
 from abbychess import tabelas as tb
 from abbychess import links_internos
@@ -320,7 +321,7 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
                              _alvos_das_paginas(com_conteudo, numeros),
                              links_internos.numerados(com_conteudo), quebras, realce, analise,
                              imagens_do_docx.Imagens(doc, com_conteudo),
-                             docx_editorial.Numeracao(doc))
+                             docx_editorial.Numeracao(doc), docx_editorial.Estilos(doc))
     for numero_da_pagina, pagina in enumerate(com_conteudo):
         escrita.pagina(numero_da_pagina, pagina)
 
@@ -378,6 +379,7 @@ class _EscritaDoDocx:
     analise: str
     imagens: object
     numeracao: object
+    estilos: object
     ident: int = 0
     pendente: str = ""
     quebrar: bool = False
@@ -450,7 +452,7 @@ class _EscritaDoDocx:
             self.escrito.titulos += 1
             links: list = []
         else:
-            estilo = None
+            estilo = self.estilos.do_word(es.estilo_de(bloco))
             links = links_internos.referencias_internas(
                 bloco.texto, self.idioma, self.alvos,
                 {} if id(bloco) in self.contados.legendas else self.por_diagrama,

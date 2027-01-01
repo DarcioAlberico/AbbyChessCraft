@@ -47,6 +47,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
+from abbychess import estilos_editoriais as es
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
 from abbychess import listas_editorial as li
@@ -496,7 +497,7 @@ class _EscritaDosCapitulos:
         else:
             formato = getattr(bloco, "formato_do_paragrafo", {})
             estilo = fe.atributo_style(li.formato_do_item(formato) if id(bloco) in self.molduras else formato)
-            self.atual.partes.append(f"<p{estilo}>{corpo}</p>")
+            self.atual.partes.append(f"<p{es.atributo_class(bloco)}{estilo}>{corpo}</p>")
         antes, depois = self.molduras.get(id(bloco), ("", ""))
         self.atual.partes[-1] = antes + self.atual.partes[-1] + depois
         self.atual.tamanho += len(bloco.texto)
@@ -505,7 +506,8 @@ class _EscritaDosCapitulos:
         self.numero_do_titulo += 1
         nivel = fe.nivel_do_titulo(bloco.nivel)
         alvo = f"t{self.numero_do_titulo}"
-        self.atual.partes.append(f'<h{nivel} id="{alvo}">{corpo}</h{nivel}>')
+        estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
+        self.atual.partes.append(f'<h{nivel} id="{alvo}"{estilo}>{corpo}</h{nivel}>')
         self.atual.titulos.append((nivel, alvo, aspas_curvas(bloco.texto.strip())))
         if id(bloco) in self.numeros.capitulos:
             self.atual.numerados.append((self.numeros.capitulos[id(bloco)], alvo))
@@ -789,7 +791,7 @@ def _css_e_simbolos(paginas: Sequence[PaginaExtraida], pacote: _Pacote) -> Tuple
     livro, o CSS a declara e ela vai no pacote."""
     from core.exportar import fonte_dos_simbolos
 
-    css = CSS
+    css = CSS + es.css_das_paginas(paginas)
     recurso = fonte_dos_simbolos("".join(b.texto for p in paginas for b in p.blocos
                                          if isinstance(b, Paragrafo)))
     simbolos = ""

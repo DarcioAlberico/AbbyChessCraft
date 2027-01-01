@@ -1,18 +1,21 @@
-"""A formatação do editor do modo editorial no DOCX (``formatacao_editorial``): a direta em
+"""A formatação do editor do modo editorial no DOCX (``formatacao_editorial``): os estilos de
+parágrafo como estilos do Word (``estilos_editoriais``), a direta em
 cada run (fonte, tamanho, cor, realce de qualquer cor, tachado, sobrescrito, subscrito) e a de
 parágrafo (alinhamento, recuos, espaços). O ``escritor_docx`` importa este módulo só quando
 escreve, como faz com o python-docx."""
 from __future__ import annotations
 
+from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
+from abbychess.estilos_editoriais import Estilo
 from abbychess.formatacao_editorial import com_formatos, cor_valida, fonte_valida
 from abbychess.listas_editorial import MARCADORES, RECUO_DO_MARCADOR, RECUO_DO_NIVEL, Item
 
-__all__ = ["Numeracao", "OxmlElement", "RGBColor", "celula_de_cabecalho", "com_formatos", "formato_do_paragrafo",
+__all__ = ["Estilos", "Numeracao", "OxmlElement", "RGBColor", "celula_de_cabecalho", "com_formatos", "formato_do_paragrafo",
            "formato_do_run", "qn"]
 
 ALINHAMENTOS = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER,
@@ -76,7 +79,7 @@ def celula_de_cabecalho(paragrafo) -> None:
 
 
 def formato_do_paragrafo(paragrafo, formato: dict) -> None:
-    """Alinhamento, recuos e espaços do editor no parágrafo do Word."""
+    """Alinhamento, recuos e espaços do editor no parágrafo (ou no estilo) do Word."""
     if not formato:
         return
     pf = paragrafo.paragraph_format
@@ -87,6 +90,38 @@ def formato_do_paragrafo(paragrafo, formato: dict) -> None:
             setattr(pf, campo, Pt(float(formato[chave])))
     if float(formato.get("espacamento") or 0) > 0:
         pf.line_spacing = float(formato["espacamento"])
+
+
+class Estilos:
+    """Os estilos do editor como estilos de parágrafo do Word, criados quando usados: mudar a
+    "Nota" no Word muda todas as notas."""
+
+    def __init__(self, doc):
+        self.doc = doc
+        self.criados: dict = {}                     # nome no editor -> estilo do Word
+
+    def do_word(self, estilo: Estilo | None):
+        """O estilo do Word para o parágrafo; ``None``, o normal do documento."""
+        if estilo is None:
+            return None
+        if estilo.nome not in self.criados:
+            self.criados[estilo.nome] = self._criar(estilo)
+        return self.criados[estilo.nome]
+
+    def _criar(self, estilo: Estilo):
+        estilos = self.doc.styles
+        nome, n = estilo.nome, 1
+        while nome in estilos:                      # um estilo do próprio Word com esse nome
+            n += 1
+            nome = f"{estilo.nome} {n}"
+        novo = estilos.add_style(nome, WD_STYLE_TYPE.PARAGRAPH)
+        normal = estilos["Normal"]
+        novo.base_style, novo.quick_style = normal, True
+        novo.font.size = Pt(round(normal.font.size.pt * estilo.proporcao * 2) / 2)
+        _letra(novo.font, estilo.letra)
+        _tracos(novo.font, estilo.letra)
+        formato_do_paragrafo(novo, estilo.paragrafo)
+        return novo
 
 
 #: Os níveis de uma lista no Word.

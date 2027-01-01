@@ -128,6 +128,92 @@ def test_recriar_que_falha_avisa_e_deixa_a_edicao(app, janela, edicao, monkeypat
     assert "DIGITADO" in _texto(edicao) and not edicao.recriando
 
 
+# ---------------------------------------------------------------- uma página só
+
+def _anotar_a_leitura(monkeypatch):
+    """A thread em que cada página foi lida sozinha (a recriada e a conferida)."""
+    original, threads = exportar.paginas_do_projeto, []
+
+    def anotada(*a, **k):
+        threads.append(threading.current_thread())
+        return original(*a, **k)
+    monkeypatch.setattr(exportar, "paginas_do_projeto", anotada)
+    return threads
+
+
+def test_recriar_a_pagina_le_fora_da_tela(app, janela, edicao, monkeypatch):  # noqa: F811
+    threads = _anotar_a_leitura(monkeypatch)
+    ws = edicao.workspace
+    pid = ws.pid_da_pagina(0)
+    dados = ws.documento.paginas_de_origem[pid]
+    ws.documento.paginas_de_origem[pid] = {}            # os de uma leitura de antes
+    janela._reimportar_editorial(0)
+    assert "Recriando a página 1" in ws.estado.text()
+    ws.editor.insertPlainText("NO MEIO ")
+    _esperar(app, janela)
+    assert threads and threading.main_thread() not in threads
+    assert "Texto da leitura" in _texto(edicao) and "NO MEIO" not in _texto(edicao)
+    assert "NO MEIO" in _copia(janela)
+    assert ws.documento.paginas_de_origem[pid] == dados
+    assert ws.aviso_de_origem.isHidden() and not edicao.recriando
+    ws.desfazer()
+    assert "NO MEIO" in _texto(edicao)
+
+
+def test_a_pagina_recriada_e_achada_se_a_numeracao_mudou(app, janela, edicao):  # noqa: F811
+    ws = edicao.workspace
+    janela._reimportar_editorial(0)
+    ws.documento.elements[:0] = [ElementoEditorial("paragraph", propriedades={"text": "Capa"}),
+                                 ElementoEditorial("page_break")]
+    ws.ir_para_pagina(0)
+    assert ws.pid_da_pagina(0) == ws.pid_da_pagina(1)   # a capa, sem origem, também se diz a 0
+    _esperar(app, janela)
+    assert _texto(edicao) == "Capa"
+    ws.ir_para_pagina(1)
+    assert "Texto da leitura" in _texto(edicao)
+
+
+def test_a_pagina_que_saiu_no_meio_da_leitura_nao_troca_outra(app, janela, edicao):  # noqa: F811
+    ws = edicao.workspace
+    janela._reimportar_editorial(0)
+    ws.documento.elements[:] = [ElementoEditorial("paragraph", propriedades={"text": "Outra"})]
+    ws.ir_para_pagina(0)
+    _esperar(app, janela)
+    assert _texto(edicao) == "Outra"
+    assert "não foi recriada" in ws.estado.text() and not edicao.recriando
+
+
+@pytest.mark.erro_esperado
+def test_recriar_a_pagina_que_falha_avisa_e_a_deixa(app, janela, edicao, monkeypatch):  # noqa: F811
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **_k: avisos.append(a[2]))
+    edicao.workspace.editor.insertPlainText("DIGITADO ")
+
+    def quebrada(*_a, **_k):
+        raise ValueError("a página não abriu")
+    with monkeypatch.context() as m:
+        m.setattr(exportar, "paginas_do_projeto", quebrada)
+        janela._reimportar_editorial(0)
+        _esperar(app, janela)
+    assert "a página não abriu" in avisos[0]
+    assert "DIGITADO" in _texto(edicao) and not edicao.recriando
+
+
+def test_conferir_a_leitura_nao_para_a_tela(app, janela, edicao, monkeypatch):  # noqa: F811
+    _esperar(app, janela)
+    threads = _anotar_a_leitura(monkeypatch)
+    aviso = edicao.workspace.aviso_de_origem
+    aviso.esquecer()
+    aviso.conferir()
+    _esperar(app, janela)
+    assert threads and threading.main_thread() not in threads
+    aviso.esquecer()
+    aviso.conferir()
+    _fechar(janela)                                     # a resposta chega sem a janela
+    app.processEvents()
+    _esperar(app, janela)
+
+
 def test_fechar_a_edicao_durante_a_leitura_nao_a_reabre(app, janela, edicao):  # noqa: F811
     janela._reimportar_editorial("impressas")
     _fechar(janela)

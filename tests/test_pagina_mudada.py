@@ -53,9 +53,9 @@ def test_manter_guarda_a_revisao_nova():
 def _workspace(qtbot, revisoes):
     pedidas = []
 
-    def ler(pid):
+    def ler(pid, _gravada, _linhas, chegou):
         pedidas.append(pid)
-        return revisoes.get(pid)
+        chegou(revisoes.get(pid))
 
     documento = _documento()
     ws = WorkspaceEdicaoTexto(documento)
@@ -118,6 +118,80 @@ def test_recriar_a_pagina_guarda_a_revisao_da_leitura(qtbot):
     assert "corrigida" in ws.editor.toPlainText()
 
 
+def _workspace_que_espera(qtbot):
+    """A leitura que demora: cada pedido fica em `pedidos`, e o teste responde."""
+    pedidos = []
+    ws = WorkspaceEdicaoTexto(_documento())
+    qtbot.addWidget(ws)
+    ws.ler_revisao = lambda pid, _gravada, _linhas, chegou: pedidos.append((pid, chegou))
+    ws.aviso_de_origem.conferir()
+    return ws, pedidos
+
+
+def _responder(pedidos, revisao):
+    pid, chegou = pedidos.pop(0)
+    chegou(revisao)
+    return pid
+
+
+def test_um_pedido_por_vez_e_depois_so_a_pagina_da_tela(qtbot):
+    ws, pedidos = _workspace_que_espera(qtbot)
+    ws.ir_para_pagina(1)
+    ws.ir_para_pagina(0)
+    ws.ir_para_pagina(1)
+    assert [pid for pid, _c in pedidos] == [0]
+    assert _responder(pedidos, "outra") == 0
+    assert ws.aviso_de_origem.isHidden()                # a resposta era da página 0
+    assert _responder(pedidos, "outra") == 1
+    assert not ws.aviso_de_origem.isHidden() and not pedidos
+    ws.ir_para_pagina(0)
+    assert not ws.aviso_de_origem.isHidden() and not pedidos
+
+
+def test_de_volta_ao_foco_o_aviso_fica_ate_a_leitura_chegar(qtbot):
+    ws, pedidos = _workspace_que_espera(qtbot)
+    igual = ws.documento.source_revision[0]
+    _responder(pedidos, "outra")
+    ws.aviso_de_origem.esquecer()
+    ws.aviso_de_origem.conferir()
+    assert not ws.aviso_de_origem.isHidden()
+    _responder(pedidos, igual)
+    assert ws.aviso_de_origem.isHidden() and not pedidos
+
+
+def test_a_leitura_pedida_antes_do_foco_e_refeita(qtbot):
+    ws, pedidos = _workspace_que_espera(qtbot)
+    ws.aviso_de_origem.esquecer()                       # com a primeira ainda no meio
+    ws.aviso_de_origem.conferir()
+    _responder(pedidos, ws.documento.source_revision[0])
+    assert len(pedidos) == 1
+    _responder(pedidos, "outra")
+    assert not ws.aviso_de_origem.isHidden() and not pedidos
+
+
+def test_a_leitura_que_falha_nao_e_pedida_sem_parar(qtbot):
+    ws, pedidos = _workspace_que_espera(qtbot)
+    _responder(pedidos, None)
+    assert ws.aviso_de_origem.isHidden() and not pedidos
+
+
+def test_recriar_outra_pagina_nao_mexe_na_da_tela(qtbot):
+    from abbychess.importador_editorial import elementos_da_pagina
+
+    ws = WorkspaceEdicaoTexto(_documento())
+    qtbot.addWidget(ws)
+    ws.ir_para_pagina(1)
+    ws.editor.insertPlainText("DIGITADO ")
+    cursor = ws.editor.textCursor().position()
+    nova = _paginas("Primeira corrigida.")[0]
+    ws.substituir_pagina(0, elementos_da_pagina("livro", nova), dados={"colunas": 3})
+    assert ws.pagina_atual == 1 and ws.editor.textCursor().position() == cursor
+    assert ws.editor.toPlainText() == "DIGITADO Segunda página."
+    assert ws.documento.paginas_de_origem[0] == {"colunas": 3}
+    ws.ir_para_pagina(0)
+    assert ws.editor.toPlainText() == "Primeira corrigida."
+
+
 # ----------------------------------------------------------------------
 # Na janela: a leitura de verdade, o foco de volta e o Recriar
 # ----------------------------------------------------------------------
@@ -141,9 +215,11 @@ def test_na_janela_a_pagina_corrigida_no_ocr_ganha_aviso_e_se_recria(app, janela
 
     _ler(janela, "Texto corrigido depois")             # na janela do OCR, com a edição aberta
     QApplication.sendEvent(edicao, QEvent(QEvent.Type.WindowActivate))
+    _esperar(app, janela)
     assert not ws.aviso_de_origem.isHidden()
 
     ws.aviso_de_origem.recriar.click()                 # a pergunta responde "sim" (fixture)
+    _esperar(app, janela)
     assert "corrigido" in ws.editor.toPlainText()
     assert ws.aviso_de_origem.isHidden()
     ws.sujo = False                                    # fechar sem a pergunta de gravar

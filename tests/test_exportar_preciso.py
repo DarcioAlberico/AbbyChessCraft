@@ -383,8 +383,8 @@ def test_o_lado_conferido_na_revisao_vai_ao_diagrama_da_camada(tmp_path, conferi
 
 
 def test_o_idioma_do_livro_e_lido_uma_vez_por_exportacao(tmp_path, monkeypatch):
-    """O idioma pela camada do PDF abre o livro: a exportação e a prévia o pedem uma vez, e a
-    camada de texto e os metadados levam o mesmo (SPEC-qualidade Q-E5, Q-E6)."""
+    """O idioma pela camada do PDF abre o livro: a exportação o pede uma vez, a prévia usa o
+    que ela leu, e a camada de texto e os metadados levam o mesmo (SPEC-qualidade Q-E5, Q-E6)."""
     from abbychess import idioma as idm
 
     projeto = _projeto_digital(tmp_path)
@@ -396,7 +396,7 @@ def test_o_idioma_do_livro_e_lido_uma_vez_por_exportacao(tmp_path, monkeypatch):
     assert len(pedidos) == 1
     pedidos.clear()
     ex.previa(projeto, "docx")
-    assert len(pedidos) == 1
+    assert not pedidos
 
 
 def test_o_idioma_do_arquivo():

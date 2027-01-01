@@ -50,7 +50,7 @@ def importar_paginas(project_id: str, paginas: Sequence[PaginaExtraida],
     paginas = list(paginas)
     documento = novo_documento(project_id, revisoes_das_paginas(paginas), linhas)
     for pagina in paginas:
-        documento.paginas_de_origem[pagina.numero] = campos_de(pagina, sem={"blocos"})
+        documento.paginas_de_origem[pagina.numero] = dados_da_pagina(pagina)
         for elemento in elementos_da_pagina(project_id, pagina, recursos):
             documento.inserir(elemento)
         if pagina is not paginas[-1]:
@@ -58,6 +58,11 @@ def importar_paginas(project_id: str, paginas: Sequence[PaginaExtraida],
                 "page_break", id=_id(project_id, pagina.numero, "break"),
                 metadados={"source_pid": pagina.numero}))
     return documento
+
+
+def dados_da_pagina(pagina: PaginaExtraida) -> dict:
+    """O que a leitura sabe da página além dos blocos (as colunas, a folha), para a exportação."""
+    return campos_de(pagina, sem={"blocos"})
 
 
 def elementos_da_pagina(project_id: str, pagina: PaginaExtraida,

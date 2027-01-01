@@ -131,9 +131,11 @@ def test_recriar_como_impresso_troca_as_linhas_e_a_escolha_e_lembrada(app, janel
     assert ws.documento.linhas == LINHAS_IMPRESSAS
     assert linhas_da_edicao_nova(janela.config) == LINHAS_IMPRESSAS
     QApplication.sendEvent(edicao, QEvent(QEvent.Type.WindowActivate))
+    _esperar(app, janela)
     assert ws.aviso_de_origem.isHidden()
 
     ws.acoes["reimportar_pagina"].trigger()                 # a página segue o modo do documento
+    _esperar(app, janela)
     assert "as brancas ga-\nnham o final" in ws.editor.toPlainText()
     ws.acoes["reimportar_livro"].trigger()
     _esperar(app, janela)

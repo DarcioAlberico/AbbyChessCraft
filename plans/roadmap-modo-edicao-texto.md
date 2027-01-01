@@ -160,7 +160,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [x] O PDF paginado, pelo motor de M8. (Fechado em 2026-12-25, ED-12. Sem interface, a CLI continua no `fitz`, com a mesma folha do documento.)
 - [x] O HTML editorial, semântico, com CSS.
 - [x] O DOCX e o EPUB lendo a árvore direto, se o adaptador de M3 limitar algum estilo.
-- [ ] O relatório: elementos sem origem, recursos ausentes, fontes trocadas, páginas geradas, diagramas desenhados ou recortados. (Reaberto em 2026-12-16: a marca de 13/12 adiou as fontes trocadas.)
+- [x] O relatório: elementos sem origem, recursos ausentes, fontes trocadas, páginas geradas, diagramas desenhados ou recortados. (Fechado em 2027-01-01: o diagrama cuja imagem sumiu é redesenhado da posição, e a janela avisa das imagens que faltaram e das fontes que o computador não tem. O DOCX e o EPUB saíam sem a figura e sem aviso.)
 
 **CA:** CA-ED10. **Pronto quando:** os quatro formatos seguem a mesma ordem e estrutura e passam na validação estrutural.
 

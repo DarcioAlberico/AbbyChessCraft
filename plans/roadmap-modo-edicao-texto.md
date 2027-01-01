@@ -142,7 +142,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 
 - [x] O diagrama como objeto atômico: FEN, lado a jogar, imagem, legenda, texto alternativo, alinhamento e largura. (Fechado em 2026-12-24, ED-11: `test_apresentacao_dos_objetos.py`.)
 - [x] A imagem de recorte, com recurso externo e texto alternativo.
-- [ ] Tabelas com linhas, colunas e estilo. (Reaberto em 2026-12-16: a marca de 13/12 adiou o estilo.)
+- [x] Tabelas com linhas, colunas e estilo. (Reaberto em 2026-12-16: a marca de 13/12 adiou o estilo. Fechado em 2027-01-01: a formatação de cada célula e a linha de cabeçalho ficam no documento e saem nos quatro formatos; antes o negrito da célula sumia ao virar a página, e a página só de tabela não saía no DOCX; `tests/test_tabela_editorial.py`.)
 - [x] Âncoras estáveis entre objetos e parágrafos; reordenar sem perder a identidade.
 
 **CA:** CA-ED7. **Pronto quando:** os objetos sobrevivem a salvar, reabrir, exportar e desfazer.

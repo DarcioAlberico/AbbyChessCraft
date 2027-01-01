@@ -49,6 +49,7 @@ from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
+from abbychess import tabela_editorial as te
 from abbychess import tabelas as tb
 from abbychess import formatacao_editorial as fe
 from abbychess import marcacao
@@ -356,12 +357,28 @@ def _tem_conteudo(bloco) -> bool:
 
 
 def xhtml_da_tabela(tabela: Tabela) -> str:
-    """A tabela como `<table>`: sem `<th>`, porque nada diz se a primeira fila é cabeçalho
-    (o mesmo do `core.exportar`); a linha de uma célula de duas vira `<br/>`."""
-    filas = "".join("<tr>" + "".join(
-        "<td>" + "<br/>".join(_e(aspas_curvas(linha)) for linha in celula.split("\n")) + "</td>"
-        for celula in fila) + "</tr>" for fila in tb.filas_retangulares(tabela))
-    return f'<table class="tabela"><tbody>{filas}</tbody></table>' if filas else ""
+    """A tabela como `<table>`: a primeira fila só é `<th>` se a edição disse que é cabeçalho
+    (na leitura nada o diz, o mesmo do `core.exportar`); a linha de uma célula de duas vira
+    `<br/>`."""
+    filas = ["<tr>" + "".join(_celula(tabela, i, j, texto) for j, texto in enumerate(fila)) + "</tr>"
+             for i, fila in enumerate(tb.filas_retangulares(tabela))]
+    if not filas:
+        return ""
+    cabecalho = f"<thead>{filas.pop(0)}</thead>" if te.tem_cabecalho(tabela) else ""
+    corpo = f'<tbody>{"".join(filas)}</tbody>' if filas else ""
+    return f'<table class="tabela">{cabecalho}{corpo}</table>'
+
+
+def _celula(tabela: Tabela, i: int, j: int, texto: str) -> str:
+    formatada = te.celula_de(tabela, i, j)
+    if formatada is None:
+        return "<td>" + "<br/>".join(_e(aspas_curvas(linha)) for linha in texto.split("\n")) + "</td>"
+    corpo = xhtml_do_texto(formatada, "", quebras=True)
+    if i == 0 and te.tem_cabecalho(tabela):
+        lado = formatada.formato_do_paragrafo.get("alinhamento", "left")
+        return (f'<th scope="col" style="border:1px solid;padding:0.1em 0.5em;text-align:{lado}">'
+                f"{corpo}</th>")
+    return f"<td{fe.atributo_style(formatada.formato_do_paragrafo)}>{corpo}</td>"
 
 
 @dataclass

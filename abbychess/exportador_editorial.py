@@ -16,6 +16,7 @@ from abbychess.marcacao import trechos_marcados
 from abbychess.escritor_docx import conferir as conferir_docx
 from abbychess.validacao_do_epub import conferir as conferir_epub
 from abbychess.relatorio_editorial import analisar
+from abbychess.imagens_da_edicao import completar
 from abbychess import gravacao as gv
 from abbychess.modelo_editorial import abrir
 from abbychess.importador_editorial import importar_paginas
@@ -332,7 +333,10 @@ def exportar_com_relatorio(documento: DocumentoEditorial, caminho: str | Path, *
                            recursos: Mapping[str, bytes] | None = None):
     if documento_vazio(documento):
         raise ValueError("documento editorial vazio")
-    avisos = analisar(documento).linhas()
+    relatorio = analisar(documento)
+    documento, recursos, faltas = completar(documento, recursos)
+    relatorio.recursos_ausentes = [f"página {p}" for p in faltas.imagens + faltas.diagramas]
+    avisos = relatorio.linhas() + faltas.avisos()
     if formato == "docx":
         destino = exportar_docx(documento, caminho, titulo=titulo, autor=autor, recursos=recursos)
     elif formato == "epub":
@@ -348,6 +352,7 @@ def exportar_todos(documento: DocumentoEditorial, pasta: str | Path, *, titulo: 
     """Entrega DOCX, EPUB, HTML e PDF pela mesma árvore editorial."""
     pasta = Path(pasta)
     pasta.mkdir(parents=True, exist_ok=True)
+    documento, recursos, _faltas = completar(documento, recursos)
     caminhos = {formato: pasta / f"{titulo}.{formato}" for formato in ("docx", "epub", "html", "pdf")}
     exportar_docx(documento, caminhos["docx"], titulo=titulo, autor=autor, recursos=recursos)
     exportar_epub(documento, caminhos["epub"], titulo=titulo, autor=autor, recursos=recursos)

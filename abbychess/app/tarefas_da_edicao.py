@@ -9,12 +9,14 @@ from functools import partial
 from pathlib import Path
 from typing import Callable, Optional
 
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QMessageBox
 
 from abbychess import exportador_editorial as ee
 from abbychess import exportar
 from abbychess.app import pagina_editorial as pe
 from abbychess.app.extras_editorial import AreaForaDaTela, Impressao
+from abbychess.imagens_da_edicao import completar, fontes_escolhidas
 from abbychess.importador_editorial import (dados_da_pagina, elementos_da_pagina,
                                             importar_paginas)
 from abbychess.pagina_mudada import revisao_da_leitura
@@ -171,10 +173,12 @@ def exportar_a_edicao(principal, janela, formato: str, caminho: str, titulo: str
             if pasta_de_recursos is not None:
                 recursos = ee.carregar_recursos(pasta_de_recursos, documento)
             recursos.update(na_memoria)
+            documento, recursos, faltas = completar(documento, recursos)
             _EXPORTADORES[formato](documento, caminho, titulo=titulo, recursos=recursos)
+            return faltas, fontes_escolhidas(documento)
 
-        def pronto(_resultado):
-            _dizer(principal, janela, f"Exportado: {caminho}")
+        def pronto(resultado):
+            _contar_a_exportacao(principal, janela, caminho, *resultado)
         return trabalho, pronto
 
     def falhou(mensagem: str) -> None:
@@ -185,6 +189,19 @@ def exportar_a_edicao(principal, janela, formato: str, caminho: str, titulo: str
 
     janela.workspace.estado.setText(f"Exportando: {caminho}…")
     principal.pagina.tarefa(f"Exportando a edição em {formato.upper()}", preparar, falhou=falhou)
+
+
+def _contar_a_exportacao(principal, janela, caminho: str, faltas, fontes) -> None:
+    """Diz que o arquivo saiu e, se faltou alguma coisa nele, o quê: ao abri-lo não se vê."""
+    avisos = faltas.avisos()
+    trocadas = [nome for nome in fontes if not QFontDatabase.hasFamily(nome)]
+    if trocadas:
+        avisos.append("este computador não tem a(s) fonte(s) "
+                      + ", ".join(trocadas) + ": o texto aparece com outra")
+    _dizer(principal, janela, "; ".join([f"Exportado: {caminho}"] + avisos))
+    if faltas.perdas() or trocadas:
+        QMessageBox.warning(janela if _aberta(principal, janela) else principal, "Exportar",
+                            "O arquivo foi exportado, mas confira:\n\n• " + "\n• ".join(avisos))
 
 
 def _aberta(principal, janela) -> bool:

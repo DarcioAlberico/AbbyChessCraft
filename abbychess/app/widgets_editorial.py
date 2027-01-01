@@ -1,5 +1,5 @@
-"""As peças visuais do Modo de Edição de Texto: o editor rico, a página original com zoom, a
-estrutura do livro e a barra de localizar e substituir."""
+"""As peças visuais do Modo de Edição de Texto: o editor rico, a página original com zoom e a
+barra de localizar e substituir."""
 from __future__ import annotations
 
 from typing import Optional
@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QPixmap, QTextDocument
 from PySide6.QtWidgets import (QCheckBox, QGridLayout, QLabel, QLineEdit, QPushButton,
                                QScrollArea, QSpinBox, QTextEdit, QToolBar, QToolButton,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget)
 
 from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
@@ -216,60 +216,6 @@ class PainelDaPagina(QWidget):
             Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         self.visor.resize(exibicao.size())
         self.visor.setPixmap(exibicao)
-
-
-class PainelDaEstrutura(QTreeWidget):
-    """Os títulos do livro, com a página de cada um; o clique leva ao título."""
-    elemento_escolhido = Signal(str)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setHeaderLabels(["Estrutura", "p."])
-        self.setColumnWidth(0, 150)
-        self.setMinimumWidth(120)
-        self.itemClicked.connect(self._escolhido)
-        self.itemActivated.connect(self._escolhido)
-
-    def _escolhido(self, item, _coluna=0):
-        eid = item.data(0, Qt.ItemDataRole.UserRole)
-        if eid:
-            self.elemento_escolhido.emit(eid)
-
-    def atualizar(self, documento, pagina_atual: int):
-        self.clear()
-        pagina, capitulo, atual = 0, None, None
-        for e in documento.elements:
-            pagina += e.tipo == "page_break"
-            if e.tipo == "heading" and e.texto.strip():
-                item = self._item(e, pagina)
-                capitulo = self._pendurar(item, _nivel(e), capitulo)
-                atual = atual or (item if pagina == pagina_atual else None)
-        self.expandAll()
-        if atual is not None:
-            self.setCurrentItem(atual)
-
-    def _pendurar(self, item, nivel: int, capitulo):
-        """O capítulo no topo; o título debaixo do último capítulo. Devolve o capítulo."""
-        if capitulo is not None and nivel > 1:
-            capitulo.addChild(item)
-            return capitulo
-        self.addTopLevelItem(item)
-        return item if nivel <= 1 else capitulo
-
-    @staticmethod
-    def _item(e, pagina: int) -> QTreeWidgetItem:
-        texto = e.texto.replace("\n", " ").strip()
-        item = QTreeWidgetItem([texto, str(pagina + 1)])
-        item.setData(0, Qt.ItemDataRole.UserRole, e.id)
-        item.setToolTip(0, texto)
-        fonte = item.font(0)
-        fonte.setBold(_nivel(e) <= 1)
-        item.setFont(0, fonte)
-        return item
-
-
-def _nivel(e) -> int:
-    return int(e.propriedades.get("nivel", 2) or 2)
 
 
 class BarraDeBusca(QWidget):

@@ -22,7 +22,7 @@ Ao escolher “Modo de Edição de Texto”, a janela entra no workspace editori
 - visor PDF/imagem à esquerda;
 - editor rico à direita;
 - barra de estilos e inserção acima do editor;
-- painel opcional de estrutura/origem à direita ou inferior;
+- painel opcional da estrutura do livro à esquerda: os títulos, na árvore do sumário exportado; o clique leva ao título, e o menu muda o nível dos escolhidos ou tira o que não é título;
 - barra de estado com salvamento, origem e alterações.
 
 O visor é somente referência editorial. Ferramentas de OCR continuam no modo OCR.

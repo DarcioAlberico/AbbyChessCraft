@@ -252,6 +252,33 @@ def _texto_do_arquivo(caminho, formato):
                        if n.endswith(("xml", "html")))
 
 
+@pytest.mark.parametrize("formato", ["docx", "epub", "html", "pdf"])
+def test_exportar_avisa_do_que_faltou(app, janela, edicao, tmp_path, monkeypatch, formato):  # noqa: F811
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **_k: avisos.append(a[2]))
+    monkeypatch.setattr(te.QFontDatabase, "hasFamily", lambda nome: nome != "Fonte Rara")
+    documento = edicao.workspace.documento
+    documento.inserir(ElementoEditorial("image", propriedades={"resource": "sumiu.png"}))
+    documento.inserir(ElementoEditorial("paragraph", propriedades={
+        "text": "rara", "formatos": [[0, 4, {"fonte": "Fonte Rara"}]]}))
+    _escolher(monkeypatch, tmp_path / f"saida.{formato}")
+    janela._exportar_editorial(formato)
+    _esperar(app, janela)
+    assert len(avisos) == 1
+    assert "1 imagem(ns) sem o arquivo" in avisos[0] and "Fonte Rara" in avisos[0]
+    assert "1 imagem(ns) sem o arquivo" in edicao.workspace.estado.text()
+
+
+def test_exportar_sem_falta_nao_abre_aviso(app, janela, edicao, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **_k: pytest.fail(a[2]))
+    edicao.workspace.documento.inserir(ElementoEditorial(
+        "diagram", propriedades={"fen": "8/8/8/4k3/8/8/4K3/8 w - - 0 1", "resource": "x.png"}))
+    _escolher(monkeypatch, tmp_path / "saida.docx")
+    janela._exportar_editorial("docx")
+    _esperar(app, janela)
+    assert "1 diagrama(s) desenhado(s) de novo" in edicao.workspace.estado.text()
+
+
 @pytest.mark.erro_esperado
 def test_exportar_que_falha_avisa(app, janela, edicao, tmp_path, monkeypatch):  # noqa: F811
     avisos = []

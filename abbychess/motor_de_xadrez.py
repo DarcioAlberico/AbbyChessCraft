@@ -5,7 +5,7 @@ a continuação deixaram iguais, e confere o que o próprio livro afirma: "mate 
 
 É opcional, e o programa não o traz: usa o executável que a pessoa escolheu (`escolher`), ou o de
 `ABBY_STOCKFISH`. Sem ele, nada disto aparece. O processo abre na primeira pergunta e fecha no fim do
-`with`, com uma thread, prioridade baixa e limite por nós: a mesma posição dá a mesma resposta.
+`with`, com uma thread e limite por nós: a mesma posição dá a mesma resposta.
 """
 
 from __future__ import annotations
@@ -118,7 +118,8 @@ def _motivo(erro: Exception) -> str:
 
 
 def _sem_janela() -> dict:
-    """No Windows, o processo não abre um console nem disputa com o programa."""
+    """No Windows, o processo não abre um console. A prioridade é a normal: na baixa, com a máquina
+    lotada, ele ficava sem processador e não abria em 10 s (como a leitura, `vigia_da_leitura`)."""
     if os.name != "nt":
         return {}
-    return {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS}
+    return {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.NORMAL_PRIORITY_CLASS}

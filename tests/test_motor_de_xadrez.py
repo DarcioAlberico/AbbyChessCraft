@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 
 import chess
+import psutil
 import pytest
 
 from abbychess import motor_de_xadrez as mx
@@ -68,6 +69,16 @@ def test_o_motor_que_nao_abre_ou_cai_falha_com_nome(tmp_path):
         motor.nome()
     with mx.Motor([sys.executable, UCI_FALSO, "cai"]) as motor, pytest.raises(mx.MotorFalhou, match="parou"):
         motor.avaliar(chess.Board())
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a classe de prioridade é do Windows")
+@pytest.mark.processo
+def test_o_motor_abre_em_prioridade_normal():
+    """Na baixa, com a CPU a 100 %, ele não recebia processador e "não abria" em 10 s."""
+    with mx.Motor([sys.executable, UCI_FALSO, "cp", "34"]) as motor:
+        motor.nome()
+        pid = motor._uci.transport.get_pid()
+        assert psutil.Process(pid).nice() == psutil.NORMAL_PRIORITY_CLASS
 
 
 @pytest.mark.processo

@@ -37,8 +37,9 @@ ALTURA = 48
 LARGURA_MINIMA = 320
 LARGURA_MAXIMA = 3200
 #: As threads da rede em cada linha, e quantas linhas quem tem várias lê ao mesmo tempo: a
-#: leitura já divide a máquina com a interface. Medido: 2 × 2 é mais rápido que 4 × 1, e igual.
-THREADS, LINHAS_JUNTAS = 2, 2
+#: leitura já divide a máquina com a interface. Medido nas 76 linhas de
+#: uma página, com a mesma saída: 1,7 s com 4 × 1, 1,5 com 2 × 2 e 1,3 com 2 × 3.
+THREADS, LINHAS_JUNTAS = 2, 3
 #: Quantos caracteres além do lido se guardam em cada passo.
 OUTROS = 4
 

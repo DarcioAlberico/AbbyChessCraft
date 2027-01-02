@@ -11,7 +11,7 @@ seguras (844 páginas do Aagaard, *A Matter of Endgame Technique*, contra a cama
   "when", e "whell" sairia da revisão sem estar certo. O idioma sem dicionário (o espanhol)
   fica com o juízo do `contexto`;
 - **`l→1`, `o→0`:** só no número do lance ou na palavra com figurina ("l5.♘f3", "♕dl");
-- **`,→'`:** só no fim de palavra inglês ("Black,s", "don,t");
+- **`,→'` e `.→'`:** só no fim de palavra inglês ("Black,s", "don,t", "king.s");
 - **`l→I`:** a palavra que o dicionário só conhece com o `I` ("lt", "lnternet"), e o `l` sozinho
   antes de uma minúscula, na página em inglês ("l think"; "(l point)" é "1 point").
 
@@ -39,7 +39,7 @@ _PARA_LETRA = {("0", "o"), ("1", "l")}
 _PARA_ALGARISMO = {("l", "1"), ("I", "1"), ("|", "1"), ("o", "0"), ("O", "0")}
 _ASPAS = ("'", "’", "‘")
 _PARA_VIRGULA = {(aspa, ",") for aspa in _ASPAS}
-_PARA_APOSTROFO = {(",", "'"), (",", "’")}
+_PARA_APOSTROFO = {(",", "'"), (",", "’"), (".", "'")}
 _FIGURINA = re.compile("[♔-♟]")
 _ALGARISMO_OU_FIGURINA = re.compile(r"[\d♔-♟]")
 _NUMERO_DO_LANCE = re.compile(r"^\W*\d+(?:\.|…|$)")

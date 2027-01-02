@@ -700,6 +700,14 @@ separadas, todas certas, e 1 colada que escapou; nas páginas de outros livros (
 Nimzowitsch, Odds & Ends, catalão, Ulf), 46, também todas certas. A que fica colada vai à revisão
 sem sugestão, mesmo na página em que a maioria está colada (`figurina_colada.figurinas_largas`).
 
+**CA-6.17** A pontuação do alto da linha pela forma. A aspa dupla que a segmentação deixa em dois
+traços ("freeze//", ou dois glifos sem leitura na que abre) vira um box com `"` (`aspas.juntar`):
+dois traços em pé, encostados, da mesma altura, com menos de 0,8 do x e o pé a mais de meio x da
+base. E o ponto entre duas letras, acima do meio delas, é o apóstrofo: a sugestão vai à
+revisão, e no possessivo e na contração do inglês a troca já sai na leitura ("king.s" →
+"king's"). Quem mede o ponto são as letras vizinhas, e não a base da linha: numa linha torta do
+Panchenko, a base punha 50 pontos no alto. As duas aspas simples ("''You") também viram uma `"`.
+
 ## 7. Localizar e substituir
 
 ### 7.1 Localizar (Ctrl+F)

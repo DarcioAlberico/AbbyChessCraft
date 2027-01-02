@@ -103,6 +103,19 @@ def test_a_virgula_no_alto_fecha_a_aspa_aberta(lida, certa):
     assert "".join(b.char for b in boxes) == certa.replace(" ", "")
 
 
+@pytest.mark.parametrize("lida, certa", [
+    ("king.s own", "king's own"), ("the men don.t", "the men don't"),
+    ("King.The pawn", "King.The pawn"),                       # só o fim de palavra inglês
+])
+def test_o_ponto_no_alto_e_o_apostrofo(lida, certa):
+    boxes = _linha(lida)
+    for b in boxes:
+        if b.char == ".":
+            b.y1, b.y2 = 100, 109
+    lp.corrigir_na_leitura(boxes + _linha(INGLES, y=200))
+    assert "".join(b.char for b in boxes) == certa.replace(" ", "")
+
+
 def test_o_l_sozinho_so_e_i_em_ingles():
     assert _corrigida("l rey", prosa=ESPANHOL) == "l rey"
 

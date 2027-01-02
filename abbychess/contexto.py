@@ -46,8 +46,8 @@ que ela não era: "1a" é "la", "10s" é "los", "l" sozinho é "1", "''gl''" é 
 palavra de letras não vira casa pela forma ("el" fica: quem decide é `_artigos_do_espanhol`),
 nem o número vira palavra; e a página com as duas formas iguais (Mirkovic) não decide.
 
-A página decide a figurina larga demais (`_figurinas_largas`): as figurinas de um livro têm
-todas a mesma largura, e a que passa disso engoliu a letra colada nela ("♘f4" lido "♘4" na
+A página decide a figurina larga demais (`figurina_larga.figurinas_largas`): as figurinas de um
+livro têm todas a mesma largura, e a que passa disso engoliu a letra colada nela ("♘f4" lido "♘4" na
 p. 88 do Mirkovic, com confiança alta). Ela não tem sugestão: a revisão a divide.
 
 Cada improvável traz a sugestão quando há uma (`sugestoes`): o painel a põe no campo e o
@@ -64,6 +64,7 @@ from typing import Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple
 from abbychess import captura
 from abbychess import descritiva as dsc
 from abbychess import idioma
+from abbychess.figurina_larga import figurinas_largas
 from abbychess.modelo import LETRAS_DAS_PECAS
 
 #: Um lance em SAN, com as letras das peças de todos os idiomas (`modelo.LETRAS_DAS_PECAS`, e
@@ -749,40 +750,6 @@ def _numero_ao_lado_de_numero(limpa: str, trocada: str, vizinhas: Sequence[str])
             and any(v.strip(_PONTUACAO)[:1].isdigit() for v in vizinhas))
 
 
-#: Quanto a figurina pode passar da largura das outras iguais da página, em frações da altura
-#: dela: as do Mirkovic variam 2 px em 36, e uma letra colada acrescenta pelo menos um "l".
-FOLGA_DA_FIGURINA = 0.2
-#: Quantas figurinas iguais a página precisa ter para a mediana delas medir a largura; com
-#: menos, a medida é a de todas as figurinas da página.
-FIGURINAS_DA_MEDIDA = 3
-
-
-def _figurinas_largas(pagina) -> FrozenSet[int]:
-    """Os gids das figurinas mais largas que as outras da página (`FOLGA_DA_FIGURINA`)."""
-    from core.notacao import FIGURINAS
-
-    figurinas = [b for b in pagina.boxes if b.entry.char and b.entry.char in FIGURINAS]
-    if len(figurinas) < FIGURINAS_DA_MEDIDA:
-        return frozenset()
-    medida = _largura_de_cada_figurina(figurinas)
-    return frozenset(b.gid for b in figurinas
-                     if b.entry.x2 - b.entry.x1
-                     > medida[b.entry.char] + FOLGA_DA_FIGURINA * (b.entry.y2 - b.entry.y1))
-
-
-def _largura_de_cada_figurina(figurinas) -> Dict[str, float]:
-    """{figurina: a largura dela na página}: a mediana das iguais, ou a de todas as figurinas
-    quando as iguais são menos de `FIGURINAS_DA_MEDIDA`."""
-    from statistics import median
-
-    larguras: Dict[str, List[int]] = {}
-    for b in figurinas:
-        larguras.setdefault(b.entry.char, []).append(b.entry.x2 - b.entry.x1)
-    todas = median(w for ws in larguras.values() for w in ws)
-    return {c: median(ws) if len(ws) >= FIGURINAS_DA_MEDIDA else todas
-            for c, ws in larguras.items()}
-
-
 #: As últimas páginas julgadas: chave -> {gid: sugestão}, a mais recente no fim. A fila da
 #: janela pergunta várias vezes por ação (~2–3 ms cada numa página do livro); a chave custa
 #: uma fração disso. Mais de uma: o resumo da página gravada (`improvaveis_da_lista`, com os
@@ -793,8 +760,9 @@ _TRAVA = threading.Lock()
 
 
 def _chave(pagina) -> tuple:
-    """O que a regra lê: o caractere e a caixa de cada glifo, e as decisões de palavra."""
-    return (tuple((b.gid, b.entry.char, b.entry.x1, b.entry.y1, b.entry.x2, b.entry.y2,
+    """O que a regra lê: o caractere, a fonte (`figurinas_largas`) e a caixa de cada glifo, e as
+    decisões de palavra."""
+    return (tuple((b.gid, b.entry.char, b.entry.source, b.entry.x1, b.entry.y1, b.entry.x2, b.entry.y2,
                    getattr(b.entry, "angulo", 0)) for b in pagina.boxes), pagina.decisoes,
             getattr(pagina, "forma_do_livro", None))
 
@@ -841,7 +809,7 @@ def _julgada(pagina) -> Dict[int, str]:
     saida.update(_entre_lances(linhas, char))
     saida.update(_artigos_do_espanhol(linhas, char))
     saida.update(_pela_forma(pagina, linhas, char, saida))
-    saida.update((g, "") for g in _figurinas_largas(pagina) if g not in saida)
+    saida.update((g, "") for g in figurinas_largas(pagina) if g not in saida)
     return saida
 
 

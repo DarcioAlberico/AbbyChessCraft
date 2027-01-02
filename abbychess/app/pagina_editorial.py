@@ -296,6 +296,7 @@ class _Escritor:
         if not self.livre:
             base = er.formato_base(er.aspecto(self.estilos, "Tabela"), self.escala)
             self.cursor.insertBlock(QTextBlockFormat(), base)
+        self.corpo_no_bloco()
         linhas = [list(map(str, linha)) for linha in (e.propriedades.get("rows") or [])] or [[""]]
         colunas = max(len(linha) for linha in linhas)
         fmt = QTextTableFormat()
@@ -316,7 +317,15 @@ class _Escritor:
                              te.props_da_celula(e.propriedades, r, c, texto))
         self.cursor.setPosition(tabela.lastPosition() + 1)
         self.livre = True
+        self.corpo_no_bloco()
         self.listas.clear()
+
+    def corpo_no_bloco(self) -> None:
+        """O bloco ainda sem elemento, no editor, com o estilo do texto que se digitar nele."""
+        if not self.para_imprimir:
+            asp = er.aspecto(self.estilos, "Corpo")
+            self.cursor.setBlockFormat(er.formato_do_bloco(asp, {}, self.escala, "", "Corpo"))
+            self.cursor.setBlockCharFormat(er.formato_base(asp, self.escala))
 
     def _celula(self, cursor: QTextCursor, asp: er.Aspecto, props: Dict[str, Any]) -> None:
         base = er.formato_base(asp, self.escala)
@@ -345,6 +354,7 @@ def escrever_pagina(doc: QTextDocument, elementos: Sequence[ElementoEditorial],
     doc.clear()
     escritor = _Escritor(doc, estilos, escala, imagem_do_objeto, para_imprimir)
     escritor.cursor.beginEditBlock()
+    escritor.corpo_no_bloco()
     for e in elementos:
         escritor.escrever(e)
     escritor.cursor.endEditBlock()
@@ -393,15 +403,40 @@ def _segmentos_do_bloco(bloco, asp: er.Aspecto, escala: float) -> list:
     return segmentos
 
 
-def _ler_bloco(bloco, estilos, escala: float) -> List[Dict[str, Any]]:
+def _ler_bloco(bloco, estilos, escala: float, objetos) -> List[Dict[str, Any]]:
+    """Os itens do bloco; ``objetos`` são os ids dos que continuam na página."""
     fmt = bloco.blockFormat()
     eid = fmt.stringProperty(er.PROP_ID)
-    if fmt.stringProperty(er.PROP_OBJETO):
-        if er.OBJETO in bloco.text():
-            return _ler_objeto(bloco, eid, estilos, escala)
-        if not bloco.text():
-            return []                      # o objeto apagado (o U+FFFC saiu) apaga o elemento
-    return [_ler_texto(bloco, eid, estilos, escala)]
+    if not fmt.stringProperty(er.PROP_OBJETO):
+        return [] if _e_do_qt(bloco, eid) else [_ler_texto(bloco, eid, estilos, escala)]
+    if er.OBJETO in bloco.text():
+        return _ler_objeto(bloco, eid, estilos, escala)
+    if not bloco.text() and eid not in objetos:
+        return []                          # o objeto apagado (o U+FFFC saiu) apaga o elemento
+    return [_ler_ao_lado_do_objeto(bloco, estilos, escala)]
+
+
+def _tem_tabela(bloco) -> bool:
+    return bloco.isValid() and QTextCursor(bloco).currentTable() is not None
+
+
+def _e_do_qt(bloco, eid: str) -> bool:
+    """O bloco vazio que o Qt exige antes e depois de uma tabela, ou na página sem nada: não é
+    uma linha em branco do usuário."""
+    if eid or bloco.text():
+        return False
+    antes, depois = bloco.previous(), bloco.next()
+    return _tem_tabela(depois) or (not depois.isValid() and (not antes.isValid() or _tem_tabela(antes)))
+
+
+def _ler_ao_lado_do_objeto(bloco, estilos, escala: float) -> Dict[str, Any]:
+    """O parágrafo que o Enter abriu junto do objeto: o Qt copia nele o id, a marca e o
+    alinhamento do objeto, e ele é um parágrafo do Corpo."""
+    asp = er.aspecto(estilos, "Corpo")
+    item = er.props_dos_segmentos(_segmentos_do_bloco(bloco, asp, escala))
+    item.update(tipo="texto", id="", estilo="Corpo", bloco=bloco, props_bloco={},
+                formato=er.formato_do_bloco(asp, {}, escala, "", "Corpo"))
+    return item
 
 
 def _ler_objeto(bloco, eid: str, estilos, escala: float) -> List[Dict[str, Any]]:
@@ -435,17 +470,27 @@ def _ler_texto(bloco, eid: str, estilos, escala: float) -> Dict[str, Any]:
     return item
 
 
+def _objetos_da_pagina(doc: QTextDocument) -> set:
+    ids, bloco = set(), doc.begin()
+    while bloco.isValid():
+        if bloco.blockFormat().stringProperty(er.PROP_OBJETO) and er.OBJETO in bloco.text():
+            ids.add(bloco.blockFormat().stringProperty(er.PROP_ID))
+        bloco = bloco.next()
+    return ids
+
+
 def ler_pagina(doc: QTextDocument, estilos: Dict[str, Dict[str, Any]],
                escala: float = 1.0) -> List[Dict[str, Any]]:
     """Os itens da página na ordem: ``texto``, ``objeto`` e ``tabela``, cada um com o bloco
     (ou a tabela) do Qt de onde veio, para quem precisar gravar nele o id atribuído."""
     itens: List[Dict[str, Any]] = []
+    objetos = _objetos_da_pagina(doc)
     tabelas = set()
     bloco = doc.begin()
     while bloco.isValid():
         tabela = QTextCursor(bloco).currentTable()
         if tabela is None:
-            itens.extend(_ler_bloco(bloco, estilos, escala))
+            itens.extend(_ler_bloco(bloco, estilos, escala, objetos))
         elif tabela.firstPosition() not in tabelas:
             tabelas.add(tabela.firstPosition())
             itens.append(_ler_tabela(tabela, estilos, escala))
@@ -530,8 +575,6 @@ class _Atualizacao:
         return e
 
     def _texto(self, n: int, item) -> None:
-        if not item.get("id") and not item["text"]:
-            return                               # o bloco que o Qt exige junto de uma tabela
         eid, pai = self._id_e_pai(n, item)
         e = self.por_id.get(eid)
         if e is None or e.tipo not in er.TIPOS_TEXTO:

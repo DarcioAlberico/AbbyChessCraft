@@ -351,9 +351,11 @@ class Tabelas:
         tabela, _celula = self._onde()
         if tabela is None:
             return False
-        with self.area.comando():
-            tabela.removeRows(0, tabela.rows())
-        self.area.estado.setText("Tabela apagada")
+        # Pelo modelo, e não pelo editor: os blocos vazios que o Qt punha em volta vão com ela.
+        self.area.sincronizar_pagina()
+        documento = self.area.documento
+        elemento = documento.elemento(tabela.format().stringProperty(er.PROP_ID))
+        self.area.mudar_modelo("Tabela apagada", lambda: documento.elements.remove(elemento))
         return True
 
 

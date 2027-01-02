@@ -18,6 +18,15 @@
  },
  "dicionario": true,
  "grupos": {
+  "validacao/escaneado": {
+   "certas": 908,
+   "certas_desconhecidas": 31,
+   "certas_na_revisao": 127,
+   "certas_marcadas": 127,
+   "erradas": 2,
+   "erradas_na_revisao": 1,
+   "erradas_marcadas": 1
+  },
   "ajuste/escaneado": {
    "certas": 739,
    "certas_desconhecidas": 18,
@@ -26,6 +35,16 @@
    "erradas": 1,
    "erradas_na_revisao": 1,
    "erradas_marcadas": 1
+  },
+  "validacao/limpo": {
+   "certas": 904,
+   "certas_desconhecidas": 31,
+   "certas_na_revisao": 133,
+   "certas_marcadas": 134,
+   "erradas": 3,
+   "erradas_na_revisao": 3,
+   "erradas_marcadas": 3,
+   "erradas_desconhecidas": 2
   },
   "ajuste/limpo": {
    "certas": 738,

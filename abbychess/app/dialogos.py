@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog
 
 from abbychess import avisos as av
 from abbychess import idioma as idm
+from abbychess import leitor_de_linha
 from abbychess import livro
 from abbychess import nativo
 from abbychess.leitor import base_global
@@ -346,12 +347,25 @@ def avisos_dos_modelos(janela, estado: dict, padroes: int) -> None:
     à barra."""
     for texto in _faltas_dos_pesos(estado):
         janela.registrar_aviso(av.AVISO, "Modelos", texto)
+    avisar_do_idioma(janela)
     if not estado.get("rede"):
         QMessageBox.warning(janela, "Modelo", "A rede de glifos do PyBoxEditor não "
                             "carregou. A leitura usa só os padrões e a base global.")
     janela.statusBar().showMessage(
         f"Modelos prontos. Base global com {estado.get('base', 0)} referências; "
         f"{padroes} padrões deste livro.", AVISO_LONGO_MS)
+
+
+def avisar_do_idioma(janela) -> None:
+    """O modelo próprio do idioma do livro que não está instalado vai a Avisos."""
+    idioma = janela.projeto.dados.idioma if janela.projeto is not None else ""
+    if idioma in leitor_de_linha.MODELOS:
+        falta = leitor_de_linha.falta(leitor_de_linha.pasta_do_modelo(idioma))
+        if falta:
+            janela.registrar_aviso(
+                av.AVISO, "Modelos", f"O livro está em {idm.NOMES[idioma]}, e o leitor desse "
+                f"idioma não abre: falta {falta}. "
+                "ferramentas/instalar_modelos.py --russo o instala.")
 
 
 def _faltas_dos_pesos(estado: dict) -> List[str]:

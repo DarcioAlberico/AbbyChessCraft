@@ -68,24 +68,43 @@ Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
     | Escaneado | Lances | 32,6 % | 3,7 % | 21,6 % | 205 de 220 |
 
     Nos lances, metade dos erros do modelo é letra gêmea (`с` por `c`), que a R2 resolve pela palavra. As páginas e a conta são outras que as da seção 2: os números das duas não se comparam.
-- [ ] **R1. O idioma e o modelo.**
-  - [ ] Russo em `IDIOMAS`, `NOMES` e `COMUNS`, para o projeto novo já sugerir o idioma.
-  - [ ] `instalar_modelos.py` baixa o eslavo de um commit preso e confere o SHA-256.
-  - [ ] `leitor_de_linha.carregar` escolhe o modelo pelo idioma do projeto, e o pedido ao servidor de leitura leva esse idioma. Sem o modelo, Avisos diz o que falta.
+- [x] **R1. O idioma e o modelo.** (01/01, ramo `russo-idioma`)
+  - [x] Russo em `IDIOMAS`, `NOMES` e `COMUNS`, para o projeto novo já sugerir o idioma.
+  - [x] `instalar_modelos.py --russo` baixa o eslavo de um commit preso e confere o SHA-256.
+  - [x] `LeitorDoLivro.linha_do_idioma` escolhe o modelo pelo idioma do projeto, e o pedido ao servidor de leitura leva esse idioma. Sem o modelo, Avisos diz o que falta.
   - **Portão:** nenhum livro em outro idioma muda, byte a byte.
-- [ ] **R2. A prosa inteira pela linha.**
-  - [ ] Aceitar o cirílico no encaixe, só no livro russo.
-  - [ ] Encaixar toda a prosa. Quem diz o que é prosa é a linha, e não a rede.
-  - [ ] Nunca mexer em figurina, lance, box revisado, manual ou nativo.
-  - [ ] Letras gêmeas: na palavra russa, o `a`, `c`, `e`, `o`, `p`, `x` latinos viram cirílicos; na casa e no lance, o contrário (`с5` → `c5`, `ь2` → `b2`).
-  - [ ] Larguras das letras cirílicas no casamento (`ш`, `щ`, `ж`, `ю`, `ы`), medidas nas páginas de ajuste.
+- [x] **R2. A prosa inteira pela linha.** (01/01, ramo `russo-prosa`; o que é do alfabeto está em `abbychess/escrita.py`)
+  - [x] Aceitar o cirílico no encaixe, só no livro russo.
+  - [x] Encaixar toda a prosa. Quem diz o que é prosa é a linha, e não a rede.
+  - [x] Nunca mexer em figurina, lance, box revisado, manual ou nativo.
+  - [x] Letras gêmeas: na palavra russa, o `a`, `c`, `e`, `o`, `p`, `x` latinos viram cirílicos; na casa e no lance, o contrário (`с5` → `c5`, `ь2` → `b2`).
+  - [x] Larguras das letras cirílicas no casamento (`ш`, `щ`, `ж`, `ю`, `ы`), medidas nas páginas de ajuste.
   - **Portão, na validação:** prosa ≤ 1,5 % por caractere no limpo e ≤ 2 % no `escaneado`, com os espaços; nenhuma figurina perdida em relação à rede.
   - **Ponto de parada:** se não passar, o plano volta ao usuário.
-- [ ] **R3. Os lances desses livros.**
-  - [ ] Juntar os dois pontos empilhados em `:`.
-  - [ ] `♘:e5`, `ed`, `gf`, `hg+` e `#` reconhecidos como lance no livro russo. A captura curta só vale junto de lance: fora dele é palavra.
-  - [ ] Medir quantos lances são legais na sequência da partida (`lances.py`), antes e depois. Os PGN da pasta servem de conferência.
-  - **Portão:** ≤ 3 % de erro por caractere nas linhas com lances, na validação.
+  - **Resultado: passou.** Validação, medida uma vez, com as regras já fechadas (`docs/medidas/2027-01-01-leitura-do-russo-r2.json`); o erro conta os espaços:
+
+    | Perfil | Linhas | Antes | Depois | Portão | Figurinas, antes e depois |
+    |---|---|---|---|---|---|
+    | Limpo | Prosa | 88,8 % | **0,43 %** | 1,5 % | |
+    | Escaneado | Prosa | 89,2 % | **0,71 %** | 2 % | |
+    | Limpo | Lances | 32,2 % | 6,4 % | (R3) | 220 e 220 de 220 |
+    | Escaneado | Lances | 29,5 % | 4,5 % | (R3) | 205 e 205 de 220 |
+
+    O número sem letra junto também é lido pela linha. O que sobra na prosa são aspas `«»` que o modelo não lê e espaços a mais em volta da vírgula decimal. É um livro só, em dois perfis: os escaneados de verdade dependem da folha (Dec-R3).
+- [x] **R3. Os lances desses livros.** (02/01, ramo `russo-lances`)
+  - [x] Juntar os dois pontos empilhados em `:` (também o `=` em pé, que é como a rede os lê às vezes).
+  - [x] O lance que a rede não leu inteiro é completado pela linha, só se com isso passa a ser um lance (`lances_russos.py`): a casa sem leitura, o zero lido `o`, a vírgula lida `1` e a figurina colada à coluna. A figurina nunca vem da linha.
+  - [x] `♘:e5`, `ed`, `gf`, `hg+` e `#` reconhecidos como lance no livro russo (`captura_curta.py`); o tabuleiro diz a casa. Na leitura, a captura curta só vale junto de lance: fora dele é palavra.
+  - [x] Os lances legais na sequência da partida, com o PGN do volume (`medir_lances_russos.py`).
+  - **Portão:** ≤ 3 % de erro por caractere nas linhas com lances, na validação. **Passou.**
+  - **Resultado** (validação, 4 páginas, 89 linhas com lances, medida uma vez com as regras fechadas):
+
+    | Perfil | Erro na R2, com espaços | Erro na R3, com espaços | Figurinas | Lances legais antes | Depois | No gabarito |
+    |---|---|---|---|---|---|---|
+    | Limpo | 6,4 % | **0,7 %** | 220 de 220 | 145 | **231** | 231 |
+    | Escaneado | 4,5 % | **1,9 %** | 215 de 220 | 174 | **213** | 231 |
+
+    "Antes" é a R2, com a gramática dela. A prosa não piorou (0,40 % e 0,66 %). Nas 8 páginas de ajuste, com a escrita latina, o encaixe dá o mesmo que antes. Sobram no escaneado o cavalo colado que a rede lê como bispo, o `27` lido `21` e as aspas `«»`. Continua sendo um livro só, em dois perfis.
 - [ ] **R4. O tempo.**
   - [ ] Medir em que passo vão os 57 s. Se for nos glifos não lidos, ler a linha antes e pular a releitura do que ela resolve.
   - **Portão:** a página russa no máximo 1,5 vez a página latina equivalente, medida sozinha na máquina.

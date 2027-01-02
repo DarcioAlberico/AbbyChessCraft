@@ -713,6 +713,15 @@ O traço lido por um padrão do livro fica como está. A sugestão do apóstrofo
 da palavra: no gabarito de efeitos são 113, e só uma dúzia é apóstrofo (40 vêm de uma foto do Odds
 & Ends, e quase todo o resto dos perfis degradados); por isso ela só troca sozinha no inglês.
 
+**CA-6.18** O par de notação colado que ninguém leu ("□." de "29.", "□6" de "296", "♖□" de "♖a4")
+é cortado na coluna de menos tinta e lido em duas metades (`par_sem_leitura.separar`): vale só
+com 0,9 ou mais da rede em cada uma, e se elas são dois algarismos, a casa ou as duas colunas da
+captura curta ("ef"). Com 0,5, a prosa itálica do Nimzowitsch e do Odds & Ends dava pares onde
+havia uma letra ("a" lido "f7"), até 0,87. O par de duas colunas
+lê também a sílaba da prosa que só tem letras de "a" a "h" ("s**eg**unda", "C**af**e"): 10 dos 33
+pares do gabarito de efeitos, todos certos; as outras ("Wh", "wi") continuam com o dicionário
+(CA-6.14). Em 15 páginas de validação do Panchenko, 20 pares, todos certos.
+
 ## 7. Localizar e substituir
 
 ### 7.1 Localizar (Ctrl+F)

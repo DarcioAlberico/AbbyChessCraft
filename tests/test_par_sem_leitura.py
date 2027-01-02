@@ -70,6 +70,7 @@ def test_o_que_não_é_par_certo_continua_sem_leitura(a, b):
 @pytest.mark.parametrize("mudanca", [
     {"lido": "M"}, {"angulo": 90}, {"negativo": True}, {"fora": True},
     {"desenho": _par(blocos=1)}, {"desenho": _par(blocos=3)},
+    {"desenho": _par(altura=70)},                               # estreito: um glifo só
 ])
 def test_o_lido_o_girado_o_mantido_e_o_de_outra_largura_ficam(mudanca):
     assert len(_separado([{"3": 1.0}, {"4": 1.0}], **mudanca)) == 3

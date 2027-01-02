@@ -99,3 +99,46 @@ def test_o_w_unido_cobre_os_dois_boxes():
 
 def test_o_w_partido_mantido_à_mão_fica():
     assert _le([("w", 23), ("r", 6), "i", "t", "h"], fora=(1,)) == "writh"
+
+
+def test_varias_lascas_com_a_lista_fora_da_ordem_de_leitura():
+    """Os boxes nem sempre estão na ordem de leitura: aqui o "w" da primeira palavra é o último."""
+    boxes = (_linha([("w", 23), ("r", 6), "i", "t", "h"], 10)
+             + _linha(_PROSA[0], 60) + _linha(_PROSA[1], 110)
+             + _linha(["p", "a", ("w", 23), ("r", 7), "n"], 160))
+    boxes.append(boxes.pop(0))                               # r i t h ... p a w r n w
+    paralela = [b.char for b in boxes]
+    assert lp.completar_os_nao_lidos(boxes, (paralela,), lambda p: [{}] * len(p),
+                                     lambda e: [e]) == 2
+    assert paralela == [b.char for b in boxes]
+    assert "".join(b.char for b in boxes[:3]) == "ith"
+    assert "".join(b.char for b in boxes[-5:]) == "pawnw"
+    assert all(b.x2 - b.x1 > 23 for b in (boxes[-1], boxes[-3]))
+
+
+def test_a_letra_so_exige_a_palavra_lida_mesmo_com_certeza():
+    """O corte em dois é a prova; uma letra só, mesmo a 0,95, pode dar outra palavra."""
+    boxes = _linha(["w", "r", ("", 20), "n", "g"], 10)
+    for k, linha in enumerate(_PROSA, start=1):
+        boxes += _linha(linha, 10 + 50 * k)
+    assert lp.completar_os_nao_lidos(boxes, (), lambda p: [{"o": 0.95}] * len(p),
+                                     lambda e: [e]) == 0
+
+
+def test_a_lasca_so_sai_se_a_palavra_existe_sem_ela():
+    assert _le([("w", 23), ("r", 6), "q", "x", "h"]) == "wrqxh"
+
+
+def test_o_r_quase_inteiro_nao_e_lasca():
+    assert _le([("w", 23), ("r", 11), "i", "t", "h"]) == "writh"
+
+
+def test_o_m_girado_ou_negativo_nao_e_cortado():
+    larguras = {"m": 32, "r": 14}
+    box = BoxEntry("m", 0, 0, 36, 30, 1.0, "neural")
+    assert len(lp._no_r(box, larguras)[0]) == 2
+    box.angulo = 90
+    assert lp._no_r(box, larguras) == ()
+    box.angulo, box.negativo = 0, True
+    assert lp._no_r(box, larguras) == ()
+    assert lp._no_r(BoxEntry("m", 0, 0, 36, 30, 1.0, "neural"), {"m": 32}) == ()

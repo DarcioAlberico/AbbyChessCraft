@@ -653,7 +653,7 @@ O par colado lido como uma letra só tem a mesma regra: na palavra que o dicion�
 glifo com 1,25 vez ou mais a largura mediana da mesma letra na página é tentado como duas, pelo
 corte da tinta (o "gr" de "Diagram" num box de 36 px lido "g"). Nas 264 páginas gravadas do
 vol. 7, 8 palavras ("Diagam" → "Diagram" 5, "strengh" → "strength", "motfs" → "motifs",
-"quichy" → "quickly"), nenhuma errada.
+"quichy" → "quickly"), nenhuma errada, medido ainda com 1,3 vez.
 A letra trocada também: na palavra desconhecida sem glifo largo, cada glifo lido pela máquina
 com menos de 0,9 de confiança é tentado pelas alternativas da rede, e vale a melhor palavra
 entre todos, com a mesma regra. Relendo 51 páginas do vol. 7: "dways" → "always",
@@ -665,8 +665,10 @@ lida em outro lugar. O "rn" e o "rm" colados não têm vão: o "m" a partir de 1
 mediana é cortado na largura do "r" da página ("Toumament", "unifom"). O "w" que saiu "wr" volta
 a ser um box quando o "r" é uma lasca (menos de 0,65 do "r" da página) e a palavra só existe sem
 ele ("writh"). A pontuação em volta não conta ("wiming.)"); a palavra com hífen na ponta fica.
-Medido em 2027-01-01 no Suba (11 páginas relidas: 31 palavras) e em 33 páginas de outros seis
-livros. **Limite:** o "o" inicial sem leitura pode sair maiúsculo ("old" → "Old").
+Medido em 2027-01-01: 31 palavras consertadas em 11 páginas relidas do Suba, e 35 em 10.159
+palavras de 33 páginas escaneadas de outros seis livros; conferidas na imagem, nenhuma palavra
+certa foi estragada. **Limites:** o "o" inicial sem leitura pode sair maiúsculo ("old" → "Old"),
+e o nome com um "m" largo que o dicionário só conhece com "rn" muda ("Lemer" → "Lerner").
 
 **CA-6.15** O espaço perdido entre duas palavras na linha justificada apertada ("rookand":
 lacuna 10, as outras até 4, largura 17, e o limiar do core é a metade da largura) ganha a marca

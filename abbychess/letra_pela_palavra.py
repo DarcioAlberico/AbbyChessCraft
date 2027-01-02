@@ -272,13 +272,13 @@ def _e_o_eu(anterior: str, seguinte: str) -> bool:
 # glifo mais largo que `LARGURA_DO_PAR` vezes a mediana da mesma letra na página é tentado
 # como duas (o corte pela tinta), com a mesma regra. Medido nas 264 páginas gravadas do vol.
 # 7: 8 palavras ("Diagam" → "Diagram" 5, "strengh" → "strength", "motfs" → "motifs",
-# "quichy" → "quickly"), nenhuma errada.
+# "quichy" → "quickly"), nenhuma errada, ainda com 1,3 no lugar de `LARGURA_DO_PAR`.
 #
 # **O par lido como outro par.** A rede tem classes de duas letras, e no *Hedgehog* do Suba o
 # "tw" de "two" saía "rw", o "th" de "three", "tr", e o "fy" de "justify", "fx", com confiança
 # de 0,9 ou mais. As duas metades, lidas uma a uma, dão o par certo com 0,7 a 1,0
 # (`CONFIANCA_DO_CORTE`), e aí a palavra não precisa ter sido lida em outro lugar: "cannot",
-# lido "camot", sai errado em todas as páginas do livro. O "rn" colado tem quase a largura do
+# lido "camot", sai errado em metade das vezes. O "rn" colado tem quase a largura do
 # "m" ("Toumament") e não tem vão: o "m" é tentado desde `LARGURA_DO_RN`, cortado na largura do
 # "r" da página (`_no_r`), e também o "rm" de "uniform". Aí a rede não desempata, porque a metade
 # de um "m" também é um "r"; quem decide é a largura e o dicionário.
@@ -301,7 +301,10 @@ PROBABILIDADE_DO_PALPITE = 0.1
 #: página, ou mais (com ao menos `AMOSTRAS_DA_LARGURA` delas).
 LARGURA_DO_PAR = 1.25
 AMOSTRAS_DA_LARGURA = 3
-#: O "m" que pode ser "rn" colado, em larguras do "m" da página: o do Suba mede 1,06 a 1,09.
+#: O "m" que pode ser "rn" colado, em larguras do "m" da página: o do Suba mede 1,06 a 1,13.
+#: Um em cada vinte "m" redondos de verdade também passa (um em quatro no Ulf), e quem os protege
+#: é o dicionário: só muda a palavra que ele não conhece e conhece com "rn" (o nome "Lemer" viraria
+#: "Lerner").
 LARGURA_DO_RN = 1.05
 #: O par lido com esta probabilidade nas duas metades vale sem a palavra ter sido lida antes.
 CONFIANCA_DO_CORTE = 0.7
@@ -321,15 +324,19 @@ def completar_os_nao_lidos(boxes: list, paralelas: Sequence[list], ver: Ver, cor
                            fora: Collection[int] = (),
                            vocabulario: Collection[str] = frozenset()) -> int:
     """Dá ao glifo sem leitura, sozinho numa palavra de letras, a letra (ou as duas, no par
-    colado, que vira dois boxes) que faz uma palavra conhecida e já lida na página. Muda
+    colado, que vira dois boxes) que faz uma palavra conhecida e já lida na página; e conserta
+    o par colado lido como outra letra, que com `CONFIANCA_DO_CORTE` dispensa a já lida. Muda
     `boxes` no lugar, e com ele as listas `paralelas` (uma entrada por box: o negrito e o
     itálico medidos), que repetem a do box partido. `fora`: os `id` dos que ficam (os mantidos
     à mão). `vocabulario`: as palavras lidas inteiras nas outras páginas do livro. A leitura
     vem com a probabilidade da rede como confiança, e fica na revisão. O "w" partido volta a
     ser um box. Devolve quantos completou."""
     lascas = _os_w_partidos(boxes, fora)
-    for w, r in sorted(lascas, key=lambda par: -par[1]):
+    for w, r in lascas:
         boxes[w] = _unidos(boxes[w], boxes[r])
+    # Só depois de todas as uniões: a lista nem sempre está na ordem de leitura, e apagar
+    # no meio mudaria os índices das que faltam.
+    for r in sorted((r for _w, r in lascas), reverse=True):
         for lista in (boxes, *paralelas):
             del lista[r]
     achados = _completados(boxes, ver, cortar, fora, vocabulario)
@@ -348,18 +355,24 @@ def _os_w_partidos(boxes: list, fora: Collection[int]) -> List[tuple]:
     char = {b.gid: b.entry.char for b in pagina.boxes}
     palavras, lingua = _palavras_e_lingua(pagina, char)
     larguras = _larguras_das_letras(boxes)
+
+    def lasca(w: int, r: int) -> bool:
+        return (char[w] in ("w", "W") and char[r] == "r"
+                and 0 < _razao(boxes[indice[r]], larguras) < LARGURA_DA_LASCA
+                and all(_da_maquina(boxes[indice[g]], fora) for g in (w, r)))
+
     achados = []
     for palavra in (_sem_as_pontas(p, char) for p in palavras):
-        for w, r in zip(palavra, palavra[1:]):
-            if (char[w] not in ("w", "W") or char[r] != "r"
-                    or not 0 < _razao(boxes[indice[r]], larguras) < LARGURA_DA_LASCA
-                    or not all(_da_maquina(boxes[indice[g]], fora) for g in (w, r))):
-                continue
-            sem = [g for g in palavra if g != r]
-            if (_desconhecida(palavra, char, lingua) and _conhece(_texto(sem, char), lingua)):
-                achados.append((indice[w], indice[r]))
-                break
+        par = next((p for p in zip(palavra, palavra[1:]) if lasca(*p)), None)
+        if par and _so_existe_sem(palavra, par[1], char, lingua):
+            achados.append((indice[par[0]], indice[par[1]]))
     return achados
+
+
+def _so_existe_sem(palavra: Sequence[int], gid: int, char: Dict[int, str], lingua) -> bool:
+    """O dicionário só conhece a palavra sem esse glifo."""
+    sem = _texto([g for g in palavra if g != gid], char)
+    return _desconhecida(palavra, char, lingua) and bool(_conhece(sem, lingua))
 
 
 def _unidos(a, b):
@@ -409,14 +422,19 @@ def _os_alvos(palavra, char, boxes, indice, fora, larguras, cortar: Cortar, ling
         return [(vazio, ([copy.copy(entry)], cortar(entry)))]
     if not _desconhecida(palavra, char, lingua):
         return []
-    glifos = [(g, boxes[indice[g]]) for g in palavra]
-    largos = [g for g, e in glifos if _da_maquina(e, fora) and _e_par(e, larguras)]
+    return _os_da_desconhecida([(g, boxes[indice[g]]) for g in palavra
+                                if _da_maquina(boxes[indice[g]], fora)], larguras, cortar)
+
+
+def _os_da_desconhecida(glifos: List[tuple], larguras: Dict[str, float], cortar: Cortar) -> list:
+    """`_os_alvos` da palavra lida inteira que o dicionário não conhece; `glifos`: os `(gid,
+    box)` que a máquina leu."""
+    largos = [(g, (cortar(e), *_no_r(e, larguras))) for g, e in glifos if _e_par(e, larguras)]
     if largos:
-        return [(g, (cortar(boxes[indice[g]]), *_no_r(boxes[indice[g]], larguras)))
-                for g in largos]
-    return ([(g, ([copy.copy(e)],)) for g, e in glifos if _trocavel(e, fora)]
+        return largos
+    return ([(g, ([copy.copy(e)],)) for g, e in glifos if e.confidence < CONFIANCA_DA_TROCA]
             + [(g, _no_r(e, larguras)) for g, e in glifos
-               if _da_maquina(e, fora) and _razao(e, larguras) >= LARGURA_DO_RN])
+               if _razao(e, larguras) >= LARGURA_DO_RN])
 
 
 def _e_par(entry, larguras: Dict[str, float]) -> bool:
@@ -427,16 +445,12 @@ def _e_par(entry, larguras: Dict[str, float]) -> bool:
 def _no_r(entry, larguras: Dict[str, float]) -> tuple:
     """O "m" cortado na largura do "r" da página: o "rn" e o "rm" colados não têm vão, e o corte
     pela tinta cai na haste do meio. Vazio nas outras letras e na página sem a medida do "r"."""
-    if entry.char != "m" or "r" not in larguras or larguras["r"] >= entry.x2 - entry.x1:
+    if (entry.char != "m" or entry.angulo or entry.negativo
+            or not 0 < larguras.get("r", 0) < entry.x2 - entry.x1):
         return ()
     r, resto = copy.copy(entry), copy.copy(entry)
     r.x2 = resto.x1 = entry.x1 + round(larguras["r"])
     return ([r, resto],)
-
-
-def _trocavel(entry, fora: Collection[int]) -> bool:
-    """O glifo lido pela máquina com menos de `CONFIANCA_DA_TROCA`, que não foi mantido à mão."""
-    return entry.confidence < CONFIANCA_DA_TROCA and _da_maquina(entry, fora)
 
 
 def _larguras_das_letras(boxes: list) -> Dict[str, float]:
@@ -450,7 +464,8 @@ def _larguras_das_letras(boxes: list) -> Dict[str, float]:
 
 def _desconhecida(palavra: Sequence[int], char: Dict[int, str], lingua) -> bool:
     """A palavra de letras (3 ou mais), toda lida, que o dicionário do idioma não conhece."""
-    return (sum(len(char[g]) for g in palavra) >= 3 and all(char[g] for g in palavra) and _de_letras(palavra, char)
+    return (sum(len(char[g]) for g in palavra) >= 3 and all(char[g] for g in palavra)
+            and _de_letras(palavra, char)
             and _conhece(_texto(palavra, char), lingua) is False)
 
 
@@ -520,13 +535,17 @@ def _as_opcoes(opcoes: Dict[str, tuple], palavra: Sequence[int], alvo: int,
             meio = "".join(c for c, _p in combo)
             nova = antes + meio + depois
             prob = _produto(p for _c, p in combo)
-            vale = vista if len(partes) == 1 or prob < CONFIANCA_DO_CORTE else _sem_exigir
-            if prob > opcoes.get(nova, (0.0,))[0] and _vale(antes, meio, depois, vale, lingua):
+            aceita = _exigencia(vista, partes, prob)
+            if prob > opcoes.get(nova, (0.0,))[0] and _vale(antes, meio, depois, aceita, lingua):
                 opcoes[nova] = (prob, partes, combo, alvo)
 
 
-def _sem_exigir(_palavra: str) -> bool:
-    return True
+def _exigencia(vista: Callable[[str], bool], partes: list, prob: float) -> Callable[[str], bool]:
+    """A palavra precisa ter sido lida em outro lugar, menos no par de leitura segura
+    (`CONFIANCA_DO_CORTE`)."""
+    if len(partes) == 2 and prob >= CONFIANCA_DO_CORTE:
+        return lambda _palavra: True
+    return vista
 
 
 def _na_caixa(antes: str, meio: str, depois: str) -> bool:

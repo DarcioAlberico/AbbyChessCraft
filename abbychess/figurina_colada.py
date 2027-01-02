@@ -83,17 +83,17 @@ def _divisoes(cinza: np.ndarray, entry) -> Iterator[list]:
     """As divisões a tentar: a peça e um glifo ou, com a direita larga, a peça, a letra e o
     algarismo."""
     altura = entry.y2 - entry.y1
-    for peca, resto in _cortes(cinza, entry, [f * altura for f in CORTE_DA_PECA], altura):
+    for peca, resto in cortes(cinza, entry, [f * altura for f in CORTE_DA_PECA], altura):
         largura = resto.x2 - resto.x1
         if largura <= LARGURA_DE_UM_GLIFO * altura:
             yield [peca, resto]
             continue
-        for letra, algarismo in _cortes(cinza, resto, [f * largura for f in CORTE_DA_CASA],
+        for letra, algarismo in cortes(cinza, resto, [f * largura for f in CORTE_DA_CASA],
                                         altura):
             yield [copy.copy(peca), letra, algarismo]
 
 
-def _cortes(cinza: np.ndarray, entry, faixa: Sequence[float], altura: int) -> Iterator[tuple]:
+def cortes(cinza: np.ndarray, entry, faixa: Sequence[float], altura: int) -> Iterator[tuple]:
     """O box cortado em dois nas `CORTES` colunas de menos tinta da `faixa`, que é medida em
     pixels a partir da esquerda dele."""
     de, ate = entry.x1 + round(faixa[0]), min(entry.x2, entry.x1 + round(faixa[1]))

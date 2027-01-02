@@ -44,7 +44,7 @@ def parece_lances(texto: str) -> bool:
 #: O número da seção que abre o título ("1. Promotion and underpromotion", "72. Deep
 #: resources", "18. Losing a tempo" no Aagaard): o número com ponto e logo uma palavra, não um
 #: lance ("1.e4", "12.Nf3", "3.Bxe4"). Com ele o título parecia lance e virava texto.
-_NUMERO_DA_SECAO = re.compile(r"^\s*\d{1,3}\s*\.\s*(?=[A-ZÀ-Ý][a-zà-ÿ]{3})")
+_NUMERO_DA_SECAO = re.compile(r"^\s*\d{1,3}\s*\.\s*(?=[A-ZÀ-ÝА-ЯЁ][a-zà-ÿа-яё]{3})")
 
 
 def pode_ser_titulo(texto: str) -> bool:

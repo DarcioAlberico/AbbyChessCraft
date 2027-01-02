@@ -21,7 +21,8 @@ NOMES: Dict[str, str] = {"nenhum": "Nenhum", "lichess": "Lichess", "chesscom": "
 #: O texto do link, por idioma do livro (o começo da etiqueta BCP 47, como `epub.MENSAGENS`).
 ROTULOS: Dict[str, str] = {"pt": "Analisar no {site}", "en": "Analyze on {site}",
                            "es": "Analizar en {site}", "de": "Auf {site} analysieren",
-                           "fr": "Analyser sur {site}"}
+                           "fr": "Analyser sur {site}",
+                           "ru": "Анализировать на {site}"}
 #: Os campos que completam o FEN depois do lado a jogar: roque, en passant e os contadores.
 _FIM_DO_FEN = ("-", "-", "0", "1")
 

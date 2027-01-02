@@ -85,6 +85,12 @@ _FIM_DE_FRASE = re.compile(r"[.:!?…»”\"]\s*$")
 #: perde o espaço ("whitemoves") e lê o `o` como `0` ("Black m0ves").
 _VEZ_PELO_VERBO = re.compile(r"^\W*(white|black)\s*m[o0]ves?\s*(?:[-–—:,.]|$)", re.IGNORECASE)
 
+#: "Ход белых", "Белые начинают и выигрывают", "Черные на ходу": só no começo da legenda e com a
+#: frase acabando ali. "Ход белых слонов" e "Белые начинают атаку" são prosa.
+_VEZ_EM_RUSSO = re.compile(
+    r"^\W*(?:ход\s+(?:за\s+)?(?:белы|ч[её]рны)[хм]и?|(?:белые|ч[её]рные)\s+(?:начинают|на\s+ходу))"
+    r"(?:\s+и\s+(?:выигрывают|делают\s+ничью|дают\s+мат.*))?\s*(?:[-–—:,.;)]|$)", re.IGNORECASE)
+
 #: O lance que levou à posição, que a legenda diz ("Posición después de 30. ...P×P", "Posição
 #: após 7 — P4TD", "Position after 12 N-B3"): a vez é do outro lado. Com as reticências, o lance
 #: foi das pretas. O que segue o número precisa ser lance (`_e_lance_de_algum_livro`). **Só com
@@ -92,8 +98,8 @@ _VEZ_PELO_VERBO = re.compile(r"^\W*(white|black)\s*m[o0]ves?\s*(?:[-–—:,.]|$
 #: lance fechando a frase. Na prosa, "after 12 PxB, NxB; 13" é uma variante, e não a posição
 #: (Horowitz e Reinfeld, *Chess Traps*), e a prosa encostada no tabuleiro entra nas legendas.
 _CABECA_DA_LEGENDA = (r"(?:^\W*|(?<!\w)(?:posici[oó]n|posi[cç][aã]o|position|situaci[oó]n"
-                      r"|situa[cç][aã]o|diagram[ae]?)\s+)")
-_DEPOIS_DE = rf"{_CABECA_DA_LEGENDA}(?:ap[oó]s|depois\s+d[eo]|despu[eé]s\s+de|after|apr[eè]s)"
+                      r"|situa[cç][aã]o|diagram[ae]?|позиция|положение|диаграмма)\s+)")
+_DEPOIS_DE = rf"{_CABECA_DA_LEGENDA}(?:ap[oó]s|depois\s+d[eo]|despu[eé]s\s+de|after|apr[eè]s|после)"
 _FIM_DA_LEGENDA = r"[\s.,;:!?)\]]*$"
 _VEZ_DEPOIS_DO_LANCE = re.compile(
     rf"{_DEPOIS_DE}\s+[1-9]\d{{0,2}}\s*(?:\.|[—–-])?\s*(?P<pretas>(?:\.\s*){{2,}}|…)?\s*"
@@ -125,7 +131,12 @@ def ler_legenda(texto: Optional[str]) -> "lado_a_jogar.LadoLido":
     if lido or lido.origem != "ausente":
         return lido
     limpo = str(texto or "").strip()
-    return _vez_pelo_verbo(limpo) or _vez_depois_do_lance(limpo) or lido
+    return _vez_pelo_verbo(limpo) or _vez_em_russo(limpo) or _vez_depois_do_lance(limpo) or lido
+
+
+def comeca_com_a_vez(texto: str) -> bool:
+    """A legenda que diz a vez de um jeito que o core não lê ("White moves –", "Ход белых")."""
+    return bool(_VEZ_PELO_VERBO.match(texto) or _VEZ_EM_RUSSO.match(texto))
 
 
 def _vez_pelo_verbo(texto: str) -> Optional["lado_a_jogar.LadoLido"]:
@@ -134,6 +145,14 @@ def _vez_pelo_verbo(texto: str) -> Optional["lado_a_jogar.LadoLido"]:
         return None
     return lado_a_jogar.LadoLido("w" if casado.group(1).lower() == "white" else "b",
                                  LADO_DA_LEGENDA, casado.group(0).strip(" -–—:,."))
+
+
+def _vez_em_russo(texto: str) -> Optional["lado_a_jogar.LadoLido"]:
+    casado = _VEZ_EM_RUSSO.match(texto)
+    if casado is None:
+        return None
+    return lado_a_jogar.LadoLido("w" if "бел" in casado.group(0).lower() else "b",
+                                 LADO_DA_LEGENDA, casado.group(0).strip(" -–—:,.;)"))
 
 
 def _vez_depois_do_lance(texto: str) -> Optional["lado_a_jogar.LadoLido"]:

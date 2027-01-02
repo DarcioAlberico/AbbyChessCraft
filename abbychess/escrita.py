@@ -35,6 +35,17 @@ _PARA_CIRILICO = str.maketrans(_LATINAS, _CIRILICAS)
 _PARA_LATINO = str.maketrans(_CIRILICAS, _LATINAS)
 
 
+#: O russo em letras latinas, como no nome de uma pasta ("Каспаров" vira "Kasparov").
+_TRANSLITERADAS = str.maketrans({
+    **dict(zip("абвгдеёзийклмнопрстуфыэ", "abvgdeeziiklmnoprstufye")), "ж": "zh", "х": "kh",
+    "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch", "ъ": "", "ь": "", "ю": "yu", "я": "ya"})
+
+
+def transliterar(texto: str) -> str:
+    """O texto em minúsculas com as letras russas trocadas pelas latinas que soam igual."""
+    return texto.lower().translate(_TRANSLITERADAS)
+
+
 #: As latinas que o modelo às vezes põe no meio da palavra russa.
 _PERDIDAS = str.maketrans("dlmnrtu", "длмпгти")
 #: Os trechos só de letras ou algarismos: "55-летний" tem dois.

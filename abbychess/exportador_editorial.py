@@ -193,14 +193,16 @@ def carregar_recursos(pasta: str | Path, documento: DocumentoEditorial) -> dict[
     return saida
 
 def exportar_docx(documento: DocumentoEditorial, caminho: str | Path, *, titulo: str,
-                  autor: str = "", recursos: Mapping[str, bytes] | None = None) -> Path:
+                  autor: str = "", recursos: Mapping[str, bytes] | None = None,
+                  idioma: str = "pt-BR") -> Path:
     paginas = paginas_do_documento(com_linhas_juntas(documento), recursos)
-    return exportar.exportar_docx(paginas, caminho, titulo=titulo, autor=autor)
+    return exportar.exportar_docx(paginas, caminho, titulo=titulo, autor=autor, idioma=idioma)
 
 def exportar_epub(documento: DocumentoEditorial, caminho: str | Path, *, titulo: str,
-                  autor: str = "", recursos: Mapping[str, bytes] | None = None) -> Path:
+                  autor: str = "", recursos: Mapping[str, bytes] | None = None,
+                  idioma: str = "pt-BR") -> Path:
     paginas = paginas_do_documento(com_linhas_juntas(documento), recursos)
-    return exportar.exportar_epub(paginas, caminho, titulo=titulo, autor=autor)
+    return exportar.exportar_epub(paginas, caminho, titulo=titulo, autor=autor, idioma=idioma)
 
 def exportar_html(documento: DocumentoEditorial, *, titulo: str,
                   recursos: Mapping[str, bytes] | None = None, idioma: str = "pt-BR",
@@ -256,7 +258,8 @@ def gravar_html(documento: DocumentoEditorial, caminho: str | Path, *, titulo: s
 def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: str = "Documento editorial",
                  autor: str = "", recursos: Mapping[str, bytes] | None = None,
                  margem: float | None = None, cabecalho: str | None = None,
-                 rodape: str | None = None, layout: LayoutEditorial | None = None) -> Path:
+                 rodape: str | None = None, layout: LayoutEditorial | None = None,
+                 idioma: str = "pt-BR") -> Path:
     """O PDF paginado sem interface (a CLI), composto do mesmo HTML dos elementos; o do modo
     de edição sai do motor da impressão (`Impressao.gravar_pdf`). A folha é a do documento;
     ``margem`` (os dois lados, em pontos), ``cabecalho`` e ``rodape`` a trocam só aqui."""
@@ -278,6 +281,7 @@ def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: 
     escritor.close()
     with fitz.open("pdf", corpo.getvalue()) as pdf:
         pdf.set_metadata({"title": titulo, "author": autor})
+        pdf.set_language(idioma)
         for pagina, numero in zip(pdf, numeros):
             _margens_da_folha(pagina, numero, area, layout)
         se.marcar_pdf(pdf, se.pelas_ancoras(se.titulos(documento)), lugares)
@@ -340,14 +344,19 @@ def _escrever_folhas(escritor, folha, area, elementos, recursos, primeira: int, 
 def _margens_da_folha(pagina, numero: int, area, layout: LayoutEditorial) -> None:
     """O cabeçalho, o rodapé e o número no meio das margens de cima e de baixo."""
     base = (area.y1 + pagina.rect.height) / 2 + 3
+    fonte = "helv"
+    if not (layout.cabecalho + layout.rodape).isascii():
+        # A "helv" embutida no PyMuPDF só escreve o Latin-1: o cirílico saía "?".
+        fonte = "margem"
+        pagina.insert_font(fontname=fonte, fontbuffer=fitz.Font("helv").buffer)
     if layout.numerar:
         texto = str(numero)
         largura = fitz.get_text_length(texto, fontsize=9)
         pagina.insert_text((area.x1 - largura, base), texto, fontsize=9)
     if layout.cabecalho:
-        pagina.insert_text((area.x0, area.y0 / 2 + 3), layout.cabecalho, fontsize=9)
+        pagina.insert_text((area.x0, area.y0 / 2 + 3), layout.cabecalho, fontname=fonte, fontsize=9)
     if layout.rodape:
-        pagina.insert_text((area.x0, base), layout.rodape, fontsize=9)
+        pagina.insert_text((area.x0, base), layout.rodape, fontname=fonte, fontsize=9)
 
 def _folha_do_pdf(folha: LayoutEditorial, margem, cabecalho, rodape) -> LayoutEditorial:
     lados = {} if margem is None else dict.fromkeys(("margem_esquerda", "margem_direita"),
@@ -385,34 +394,37 @@ def _validar_pdf(caminho: Path) -> list[str]:
 
 def exportar_com_relatorio(documento: DocumentoEditorial, caminho: str | Path, *,
                            formato: str, titulo: str = "", autor: str = "",
-                           recursos: Mapping[str, bytes] | None = None):
+                           recursos: Mapping[str, bytes] | None = None, idioma: str = "pt-BR"):
     if documento_vazio(documento):
         raise ValueError("documento editorial vazio")
     relatorio = analisar(documento)
     documento, recursos, faltas = completar(documento, recursos)
     relatorio.recursos_ausentes = [f"página {p}" for p in faltas.imagens + faltas.diagramas]
     avisos = relatorio.linhas() + faltas.avisos()
+    comuns = {"titulo": titulo, "autor": autor, "recursos": recursos, "idioma": idioma}
     if formato == "docx":
-        destino = exportar_docx(documento, caminho, titulo=titulo, autor=autor, recursos=recursos)
+        destino = exportar_docx(documento, caminho, **comuns)
     elif formato == "epub":
-        destino = exportar_epub(documento, caminho, titulo=titulo, autor=autor, recursos=recursos)
+        destino = exportar_epub(documento, caminho, **comuns)
     elif formato == "pdf":
-        destino = exportar_pdf(documento, caminho, titulo=titulo, autor=autor, recursos=recursos)
+        destino = exportar_pdf(documento, caminho, **comuns)
     else:
         raise ValueError("HTML deve ser obtido por exportar_html, que retorna texto")
     return destino, avisos, validar_exportacao(destino, formato)
 
 def exportar_todos(documento: DocumentoEditorial, pasta: str | Path, *, titulo: str,
-                   autor: str = "", recursos: Mapping[str, bytes] | None = None) -> dict:
+                   autor: str = "", recursos: Mapping[str, bytes] | None = None,
+                   idioma: str = "pt-BR") -> dict:
     """Entrega DOCX, EPUB, HTML e PDF pela mesma árvore editorial."""
     pasta = Path(pasta)
     pasta.mkdir(parents=True, exist_ok=True)
     documento, recursos, _faltas = completar(documento, recursos)
     caminhos = {formato: pasta / f"{titulo}.{formato}" for formato in ("docx", "epub", "html", "pdf")}
-    exportar_docx(documento, caminhos["docx"], titulo=titulo, autor=autor, recursos=recursos)
-    exportar_epub(documento, caminhos["epub"], titulo=titulo, autor=autor, recursos=recursos)
-    gravar_html(documento, caminhos["html"], titulo=titulo, autor=autor, recursos=recursos)
-    exportar_pdf(documento, caminhos["pdf"], titulo=titulo, autor=autor, recursos=recursos)
+    comuns = {"autor": autor, "recursos": recursos, "idioma": idioma}
+    exportar_docx(documento, caminhos["docx"], titulo=titulo, **comuns)
+    exportar_epub(documento, caminhos["epub"], titulo=titulo, **comuns)
+    gravar_html(documento, caminhos["html"], titulo=titulo, **comuns)
+    exportar_pdf(documento, caminhos["pdf"], titulo=titulo, **comuns)
     problemas = {formato: validar_exportacao(caminho, formato)
                  for formato, caminho in caminhos.items()}
     return {"caminhos": caminhos, "problemas": problemas}

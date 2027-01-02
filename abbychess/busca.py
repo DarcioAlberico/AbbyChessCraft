@@ -571,6 +571,10 @@ class Resultado:
         return contagem
 
 
+#: O livro russo imprime "е" onde o dicionário e quem digita podem ter "ё": um acha o outro.
+_YO = str.maketrans({"е": "[её]", "ё": "[её]", "Е": "[ЕЁ]", "Ё": "[ЕЁ]"})
+
+
 def compilar(opcoes: Opcoes):
     """A regex compilada, e a dica (a expansão das classes). `PadraoInvalido` se não compila."""
     dica = ""
@@ -580,6 +584,8 @@ def compilar(opcoes: Opcoes):
         padrao = _figurina_igual_a_letra(opcoes.texto, opcoes.idioma)
     else:
         padrao = regex.escape(opcoes.texto)
+    if not opcoes.regex:
+        padrao = padrao.translate(_YO)
     if opcoes.palavra_inteira:
         padrao = rf"(?<!\w)(?:{padrao})(?!\w)"
     # MULTILINE: `^` e `$` em cada linha impressa da página.

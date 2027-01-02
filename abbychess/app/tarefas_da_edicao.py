@@ -20,12 +20,14 @@ from abbychess.imagens_da_edicao import completar, fontes_escolhidas
 from abbychess.importador_editorial import (dados_da_pagina, elementos_da_pagina,
                                             importar_paginas)
 from abbychess.pagina_mudada import revisao_da_leitura
+from abbychess.pedido import idioma_do_arquivo, idioma_do_livro
 
 
-def _gravar_pdf(documento, caminho: str, *, titulo: str, recursos: dict) -> None:
+def _gravar_pdf(documento, caminho: str, *, titulo: str, recursos: dict, idioma: str) -> None:
     """O PDF do motor da impressão, igual à vista em folhas (Dec-ED9). O `QTextDocument` pode
     ser composto fora da tela, desde que nasça e morra na mesma thread."""
-    Impressao(AreaForaDaTela(documento, recursos)).gravar_pdf(caminho, titulo=titulo)
+    Impressao(AreaForaDaTela(documento, recursos)).gravar_pdf(caminho, titulo=titulo,
+                                                               idioma=idioma)
 
 
 _EXPORTADORES = {"docx": ee.exportar_docx, "epub": ee.exportar_epub, "html": ee.gravar_html,
@@ -165,6 +167,7 @@ def exportar_a_edicao(principal, janela, formato: str, caminho: str, titulo: str
     # A foto do documento: o pickle leva 5 ms onde o `clonar` leva 120, e é ele que a tela espera.
     foto = pickle.dumps(janela.workspace.documento)
     na_memoria = {**janela.workspace.recursos_novos, **so_na_memoria}
+    projeto = janela.projeto
 
     def preparar():
         def trabalho(_progresso):
@@ -174,7 +177,8 @@ def exportar_a_edicao(principal, janela, formato: str, caminho: str, titulo: str
                 recursos = ee.carregar_recursos(pasta_de_recursos, documento)
             recursos.update(na_memoria)
             documento, recursos, faltas = completar(documento, recursos)
-            _EXPORTADORES[formato](documento, caminho, titulo=titulo, recursos=recursos)
+            _EXPORTADORES[formato](documento, caminho, titulo=titulo, recursos=recursos,
+                                   idioma=idioma_do_arquivo(idioma_do_livro(projeto)))
             return faltas, fontes_escolhidas(documento)
 
         def pronto(resultado):

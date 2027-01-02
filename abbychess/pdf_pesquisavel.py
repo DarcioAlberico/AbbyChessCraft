@@ -12,7 +12,7 @@ import os
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, List, Optional, Sequence
+from typing import Iterable, List, NamedTuple, Optional, Sequence
 
 from core.box_model import BoxEntry
 
@@ -22,7 +22,8 @@ from abbychess import sequencia as sq
 from abbychess.diagramas import DiagramaLido
 from abbychess.margens import _funcoes_dos_candidatos, numeros_impressos
 from abbychess.montagem import DPI_DA_LEITURA, Estrutura, palavras, titulos_das_paginas
-from abbychess.pedido import NadaParaExportar, Progresso
+from abbychess.pedido import (NadaParaExportar, Progresso, idioma_do_arquivo,
+                              idioma_do_livro)
 from abbychess.projeto import ProjetoDeLivro
 from abbychess.verificacao import caixa_da_palavra
 
@@ -110,42 +111,42 @@ def _escrever_camada(page, boxes: Sequence[BoxEntry], escala: float, fontes, res
     faz ocupar essa largura. A palavra girada, ou com caractere que a fonte
     principal não desenha, cai para o caminho de lá, caractere a caractere.
     """
-    from core.searchable_pdf import FONTE_OCR
-
     _inserir_as_fontes(page, fontes)
     lidos = [b for b in boxes if b.char]
     for linha in palavras(lidos):
-        _escrever_linha(page, linha, lidos, escala, fontes, resumo, FONTE_OCR)
+        _escrever_linha(page, linha, lidos, escala, fontes, resumo)
 
 
 def _inserir_as_fontes(page, fontes) -> None:
-    from core.searchable_pdf import FONTE_OCR, FONTE_SIMBOLOS
-
-    _, caminho, fonte_sym, caminho_sym = fontes
-    page.insert_font(fontname=FONTE_OCR, fontfile=caminho)
-    if fonte_sym is not None:
-        page.insert_font(fontname=FONTE_SIMBOLOS, fontfile=caminho_sym)
+    for fonte in fontes:
+        page.insert_font(fontname=fonte.nome, **fonte.origem)
 
 
-def _escrever_linha(page, linha, lidos: Sequence[BoxEntry], escala: float, fontes, resumo,
-                    nome: str) -> None:
+def _escrever_linha(page, linha, lidos: Sequence[BoxEntry], escala: float, fontes, resumo) -> None:
     """Cada palavra da linha inteira no retângulo dos boxes dela, ou caractere a caractere."""
-    fonte = fontes[0]
     for texto, indices in linha:
         grupo = [lidos[i] for i in indices]
-        if _cabe_inteira(texto, grupo, fonte):
+        fonte = _a_que_cabe_inteira(texto, grupo, fontes)
+        if fonte is not None:
             caixa = BoxEntry(texto, *caixa_da_palavra(lidos, indices))
-            _escrever(page, caixa, texto, nome, fonte, escala)
+            _escrever(page, caixa, texto, fonte.nome, fonte.metrica, escala)
             resumo.caracteres += len(texto)
             continue
         for b in grupo:
             _escrever_box(page, b, escala, fontes, resumo)
 
 
-def _cabe_inteira(texto: str, grupo: Sequence[BoxEntry], fonte) -> bool:
-    """A palavra não está girada e a fonte principal desenha todo caractere dela."""
-    return bool(texto) and all(not (b.angulo or 0) % 360 for b in grupo) \
-        and all(fonte.has_glyph(ord(c)) for c in texto)
+def _a_que_cabe_inteira(texto: str, grupo: Sequence[BoxEntry], fontes) -> Optional["_Fonte"]:
+    """A fonte que desenha todo caractere da palavra, se ela não está girada; a dos símbolos,
+    que não tem letras, não conta."""
+    if any((b.angulo or 0) % 360 for b in grupo):
+        return None
+    return _a_que_desenha(texto, fontes[:2])
+
+
+def _a_que_desenha(texto: str, fontes) -> Optional["_Fonte"]:
+    return next((f for f in fontes if texto and all(f.metrica.has_glyph(ord(c)) for c in texto)),
+                None)
 
 
 def _escrever_fens(page, diagramas: Sequence[DiagramaLido], escala: float, fontes,
@@ -158,39 +159,32 @@ def _escrever_fens(page, diagramas: Sequence[DiagramaLido], escala: float, fonte
     conferiu, "não revisado".
     """
     from core import lado_a_jogar
-    from core.searchable_pdf import FONTE_OCR
 
-    fonte = fontes[0]
+    nome, fonte = fontes[0].nome, fontes[0].metrica
     for d in diagramas:
         if not d.confiavel:
             continue
         x1, y1, x2, y2 = d.caixa
         altura = max(10, (y2 - y1) // 8)
         faixa = BoxEntry(d.fen, x1, y1, x2, y1 + altura)
-        _escrever(page, faixa, d.fen, FONTE_OCR, fonte, escala)
+        _escrever(page, faixa, d.fen, nome, fonte, escala)
         marca = d.marca_do_lado() + ("" if d.conferido else f"; {lado_a_jogar.NAO_REVISADO}")
         _escrever(page, BoxEntry(marca, x1, y1 + altura, x2, y1 + 2 * altura), marca,
-                  FONTE_OCR, fonte, escala)
+                  nome, fonte, escala)
         resumo.fens += 1
 
 
 def _escrever_box(page, b: BoxEntry, escala: float, fontes, resumo) -> None:
-    from core.searchable_pdf import FONTE_OCR, FONTE_SIMBOLOS
-
     from abbychess import texto as tx
 
-    fonte, _, fonte_sym, _ = fontes
     char = tx.normalizar(b.char, tx.IMPRESSO)          # a ligadura sai "fi": a busca acha
     if not char:
         return
-    if all(fonte.has_glyph(ord(c)) for c in char):
-        nome, metrica = FONTE_OCR, fonte
-    elif fonte_sym is not None and all(fonte_sym.has_glyph(ord(c)) for c in char):
-        nome, metrica = FONTE_SIMBOLOS, fonte_sym
-    else:
+    fonte = _a_que_desenha(char, fontes)
+    if fonte is None:
         resumo.sem_glifo += 1
         return
-    _escrever(page, b, char, nome, metrica, escala)
+    _escrever(page, b, char, fonte.nome, fonte.metrica, escala)
     resumo.caracteres += len(char)
 
 
@@ -230,15 +224,33 @@ def _escrever(page, b: BoxEntry, texto: str, nome: str, metrica, escala: float) 
                      fontsize=corpo, render_mode=3, rotate=angulo)
 
 
-def _fontes():
+class _Fonte(NamedTuple):
+    nome: str
+    metrica: object
+    #: De onde o `insert_font` a tira: o arquivo ou os bytes.
+    origem: dict
+
+
+#: O nome, no PDF, da fonte das letras que a das peças não tem.
+FONTE_DAS_LETRAS = "abbytexto"
+
+
+def _fontes() -> List[_Fonte]:
+    """A das peças, a das letras e a dos símbolos, na ordem em que são tentadas. A primeira
+    (Segoe UI Symbol) não tem o cirílico: sem a segunda, a que o PyMuPDF traz, o livro russo
+    saía sem as letras na camada e a busca do leitor de PDF não achava nada."""
     import fitz
 
     from core.chess_pdf_processor import FONTES_DE_SIMBOLO, resolve_chess_font
+    from core.searchable_pdf import FONTE_OCR, FONTE_SIMBOLOS
 
-    caminho = resolve_chess_font()
-    caminho_sym = next((p for p in FONTES_DE_SIMBOLO if os.path.exists(p)), "")
-    return (fitz.Font(fontfile=caminho), caminho,
-            fitz.Font(fontfile=caminho_sym) if caminho_sym else None, caminho_sym)
+    caminho, letras = resolve_chess_font(), fitz.Font("helv")
+    fontes = [_Fonte(FONTE_OCR, fitz.Font(fontfile=caminho), {"fontfile": caminho}),
+              _Fonte(FONTE_DAS_LETRAS, letras, {"fontbuffer": letras.buffer})]
+    simbolos = next((p for p in FONTES_DE_SIMBOLO if os.path.exists(p)), "")
+    if simbolos:
+        fontes.append(_Fonte(FONTE_SIMBOLOS, fitz.Font(fontfile=simbolos), {"fontfile": simbolos}))
+    return fontes
 
 
 def _na_original(caixa, angulo: float, largura: int, altura: int):
@@ -287,6 +299,7 @@ def exportar_pdf_pesquisavel(projeto: ProjetoDeLivro, caminho: str | Path,
             resumo.paginas += 1
             if progresso:
                 progresso(feitas, len(alvo))
+        doc.set_language(idioma_do_arquivo(idioma_do_livro(projeto)))
         _marcar_reduzir_e_gravar(doc, projeto, alvo, resumo, tinha_rotulos, Path(caminho))
     finally:
         doc.close()

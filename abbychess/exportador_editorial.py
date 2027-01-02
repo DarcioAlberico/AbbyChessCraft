@@ -95,17 +95,23 @@ def paginas_do_projeto_editorial(projeto, fonte, *, caminho=None):
         documento = importar_paginas(project_id, paginas_ocr)
     return paginas_do_documento(documento)
 
+def _bloco_de_texto(elemento: ElementoEditorial, item, documento: DocumentoEditorial) -> Paragrafo:
+    paragrafo = _paragrafo(elemento)
+    paragrafo.item_de_lista = item
+    paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles, documento.linhas)
+    paragrafo.quebras_da_edicao = documento.linhas == LINHAS_CORRIDAS and "\n" in paragrafo.texto
+    da_edicao = bool(documento.styles)          # sem estilos, é a leitura pura
+    paragrafo.espacos_da_edicao = da_edicao
+    paragrafo.linha_em_branco = da_edicao and fe.e_linha_em_branco(elemento)
+    return paragrafo
+
 def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item,
            documento: DocumentoEditorial):
     props = elemento.propriedades
     if elemento.tipo in {"paragraph", "heading", "note", "caption", "text_run"}:
-        paragrafo = _paragrafo(elemento)
-        paragrafo.item_de_lista = item
-        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles, documento.linhas)
-        paragrafo.quebras_da_edicao = documento.linhas == LINHAS_CORRIDAS and "\n" in paragrafo.texto
-        return paragrafo
+        return _bloco_de_texto(elemento, item, documento)
     if elemento.tipo == "table":
-        tabela = te.tabela_das_props(props)
+        tabela = te.tabela_das_props(props, bool(documento.styles))
         tabela.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles, documento.linhas)
         return tabela
     if elemento.tipo in {"diagram", "image"}:
@@ -151,16 +157,20 @@ def _da_leitura(elemento: ElementoEditorial, padrao, sem=(), **do_editor):
 
 
 def _html_formatado(elemento: ElementoEditorial) -> str:
-    return _html_do_paragrafo(_paragrafo(elemento))
+    if fe.e_linha_em_branco(elemento):
+        return "&#160;"
+    paragrafo = _paragrafo(elemento)
+    paragrafo.espacos_da_edicao = True
+    return _html_do_paragrafo(paragrafo)
 
 
 def _html_do_paragrafo(paragrafo: Paragrafo) -> str:
     """O texto em HTML, com negrito, itálico, sublinhado e a formatação direta."""
     saida = []
     for cru, marca, atributos in fe.com_formatos(trechos_marcados(
-            paragrafo.texto, "", paragrafo.negrito, paragrafo.italico, (), (), paragrafo.sublinhado),
+            fe.com_os_espacos(paragrafo.texto, paragrafo), "", paragrafo.negrito, paragrafo.italico, (), (), paragrafo.sublinhado),
             paragrafo.formatos):
-        pedaco = html.escape(cru)
+        pedaco = fe.com_a_tabulacao(html.escape(cru), paragrafo)
         if marca[5]:
             pedaco = f"<u>{pedaco}</u>"
         if marca[1]:

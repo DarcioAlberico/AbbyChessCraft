@@ -80,12 +80,23 @@ class EditorRico(QTextEdit):
             cursor = self.textCursor()
             depois_de_titulo = (cursor.atBlockEnd() and not cursor.hasSelection() and
                                 cursor.blockFormat().stringProperty(er.PROP_ESTILO).startswith("Título"))
-            super().keyPressEvent(evento)
+            if not self._linha_vazia_a_mais(cursor):
+                super().keyPressEvent(evento)
             if depois_de_titulo:
                 self.paragrafo_depois_de_titulo.emit()
         else:
             with formato_mantido(self, evento):
                 super().keyPressEvent(evento)
+
+    def _linha_vazia_a_mais(self, cursor) -> bool:
+        """O Enter numa linha vazia: o Qt só tiraria o formato dela, sem criar outra. Na lista
+        fica com ele, que ali encerra a lista."""
+        if cursor.hasSelection() or cursor.block().text() or cursor.currentList() is not None:
+            return False
+        cursor.insertBlock()
+        self.setTextCursor(cursor)
+        self.ensureCursorVisible()
+        return True
 
     def wheelEvent(self, evento):
         if evento.modifiers() & Qt.KeyboardModifier.ControlModifier:

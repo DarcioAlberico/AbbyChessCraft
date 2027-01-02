@@ -483,9 +483,12 @@ class _Atualizacao:
         self.textos_antes = {e.id: e.texto for e in self.antigos}
         self.novos: List[ElementoEditorial] = []
         self.vistos = set()
+        #: Em que item cada id fica: no primeiro com texto, senão no primeiro.
+        self.lugares: Dict[str, int] = {}
         self.atribuidos: Dict[int, str] = {}
 
     def aplicar(self, itens: List[Dict[str, Any]]) -> Dict[int, str]:
+        self._por_os_ids(itens)
         for n, item in enumerate(itens):
             if item["tipo"] == "texto":
                 self._texto(n, item)
@@ -504,11 +507,18 @@ class _Atualizacao:
         self.vistos.add(e.id)
         self.novos.append(e)
 
-    def _id_e_pai(self, item) -> Tuple[str, Optional[str]]:
+    def _por_os_ids(self, itens) -> None:
+        """O Enter no começo do parágrafo deixa o id dele na linha vazia de cima e o copia no
+        texto: o id, com a origem do OCR, é do texto."""
+        textos = [(n, item) for n, item in enumerate(itens) if item["tipo"] == "texto" and item.get("id")]
+        for n, item in [par for par in textos if par[1]["text"]] + textos:
+            self.lugares.setdefault(item["id"], n)
+
+    def _id_e_pai(self, n: int, item) -> Tuple[str, Optional[str]]:
         """O id do item; o repetido (o Enter copia o formato do bloco) ou desconhecido é
         novo, e o elemento de onde ele veio é o pai."""
         eid = item.get("id") or ""
-        if eid and (eid in self.vistos or eid not in self.por_id):
+        if eid and (self.lugares[eid] != n or eid in self.vistos or eid not in self.por_id):
             return "", (eid if eid in self.por_id else None)
         return eid, None
 
@@ -520,11 +530,9 @@ class _Atualizacao:
         return e
 
     def _texto(self, n: int, item) -> None:
-        eid, pai = self._id_e_pai(item)
-        if not eid and not item["text"]:
-            if item.get("id"):
-                self.atribuidos[n] = ""          # o vazio do Enter não leva o id de outro
-            return
+        if not item.get("id") and not item["text"]:
+            return                               # o bloco que o Qt exige junto de uma tabela
+        eid, pai = self._id_e_pai(n, item)
         e = self.por_id.get(eid)
         if e is None or e.tipo not in er.TIPOS_TEXTO:
             e = self._novo_paragrafo(pai)

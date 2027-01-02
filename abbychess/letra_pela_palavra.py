@@ -66,7 +66,8 @@ _I_SOZINHO = re.compile(r"^I\W*$")
 _I_CONTRAIDO = re.compile(r"^I['’](?:d|ll|m|ve)\W*$")
 #: As palavras que vêm antes desse `I` e que, com um `l`, também estão no dicionário ("asl", "sol",
 #: "howl", "Partl").
-_ANTES_DO_I = frozenset("as so how do have had here until once was is part".split())
+_ANTES_DO_I = frozenset(("as so how do have had here until once was is part "
+                          "hand more done made see he him me").split())
 #: O que se conta: antes destas o `l` sozinho é o número ("1 point", "1 move"). O `p` inteiro,
 #: porque o "point" do Yusupov chega também como "pOint" e "pTint".
 _SE_CONTA = re.compile(r"^(?:p|(?:move|minute|hour|game|day|year|tempo|square|file|rank)s?\b)")

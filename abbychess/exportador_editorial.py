@@ -8,10 +8,14 @@ import base64
 from dataclasses import replace
 from pathlib import Path
 from typing import Mapping
-from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
+from core.pagina import Figura, PaginaExtraida, Paragrafo
 from abbychess import exportar
 from abbychess import campos_editoriais as ce
+from abbychess import estilos_editoriais as es
 from abbychess import formatacao_editorial as fe
+from abbychess import listas_editorial as li
+from abbychess import sumario_editorial as se
+from abbychess import tabela_editorial as te
 from abbychess.marcacao import trechos_marcados
 from abbychess.escritor_docx import conferir as conferir_docx
 from abbychess.validacao_do_epub import conferir as conferir_epub
@@ -21,7 +25,8 @@ from abbychess import gravacao as gv
 from abbychess.modelo_editorial import abrir
 from abbychess.importador_editorial import importar_paginas
 from abbychess.layout_editorial import LayoutEditorial
-from abbychess.modelo_editorial import DocumentoEditorial, ElementoEditorial, documento_vazio
+from abbychess.modelo_editorial import (LINHAS_CORRIDAS, DocumentoEditorial, ElementoEditorial,
+                                        documento_vazio)
 
 PT_POR_CM = 72 / 2.54
 
@@ -37,7 +42,10 @@ def paginas_do_documento(documento: DocumentoEditorial,
     paginas = []
     for indice, elementos in enumerate(grupos):
         numero = _numero_da_pagina(indice, elementos, quebras)
-        blocos = [bloco for bloco in (_bloco(e, recursos) for e in elementos) if bloco is not None]
+        listas = li.itens(elementos)
+        blocos = [bloco for bloco in (_bloco(e, recursos, listas.get(e.id), documento)
+                                      for e in elementos)
+                  if bloco is not None]
         campos = documento.paginas_de_origem.get(numero, {})
         paginas.append(ce.construir(PaginaExtraida, campos, numero=numero, blocos=blocos))
     return paginas
@@ -83,12 +91,17 @@ def paginas_do_projeto_editorial(projeto, fonte, *, caminho=None):
         documento = importar_paginas(project_id, paginas_ocr)
     return paginas_do_documento(documento)
 
-def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes]):
+def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item,
+           documento: DocumentoEditorial):
     props = elemento.propriedades
     if elemento.tipo in {"paragraph", "heading", "note", "caption", "text_run"}:
-        return _paragrafo(elemento)
+        paragrafo = _paragrafo(elemento)
+        paragrafo.item_de_lista = item
+        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles)
+        paragrafo.quebras_da_edicao = documento.linhas == LINHAS_CORRIDAS and "\n" in paragrafo.texto
+        return paragrafo
     if elemento.tipo == "table":
-        return Tabela([list(linha) for linha in props.get("rows", [])])
+        return te.tabela_das_props(props)
     if elemento.tipo in {"diagram", "image"}:
         png = recursos.get(props.get("resource") or "") or recursos.get(elemento.id)
         if png is None:
@@ -136,8 +149,11 @@ def _da_leitura(elemento: ElementoEditorial, padrao, sem=(), **do_editor):
 
 
 def _html_formatado(elemento: ElementoEditorial) -> str:
-    """O texto do elemento em HTML, com negrito, itálico, sublinhado e a formatação direta."""
-    paragrafo = _paragrafo(elemento)
+    return _html_do_paragrafo(_paragrafo(elemento))
+
+
+def _html_do_paragrafo(paragrafo: Paragrafo) -> str:
+    """O texto em HTML, com negrito, itálico, sublinhado e a formatação direta."""
     saida = []
     for cru, marca, atributos in fe.com_formatos(trechos_marcados(
             paragrafo.texto, "", paragrafo.negrito, paragrafo.italico, (), (), paragrafo.sublinhado),
@@ -179,24 +195,33 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
                   autor: str = "") -> str:
     if documento_vazio(documento):
         raise ValueError("documento editorial vazio")
-    estilos = "".join(f".estilo-{html.escape(nome)}{{font-size:{valor.get('size', 11)}pt;}}"
-                       for nome, valor in documento.styles.items() if nome != "Corpo")
-    estilos += _css_do_corpo(documento.styles.get("Corpo") or {})
+    estilos = es.css_do_documento(documento) + _css_do_corpo(documento.styles.get("Corpo") or {})
     partes = [f"<!doctype html><html lang='{html.escape(idioma, quote=True)}'><head><meta charset='utf-8'>",
               "<meta name='viewport' content='width=device-width, initial-scale=1'>",
               f"<title>{html.escape(titulo)}</title><meta name='author' content='{html.escape(autor, quote=True)}'><style>body{{font-family:Georgia}}"
-              "h1,h2,h3{font-family:sans-serif}table{border-collapse:collapse}td{border:1px solid #888;padding:4px}"
+              "h1,h2,h3{font-family:sans-serif}.sumario ol{list-style:none}table{border-collapse:collapse}"
+              "td,th{border:1px solid #888;padding:4px}th{text-align:left}"
               f".editorial-style{{display:block}}{estilos}"
               "</style></head><body>", f"<meta name='description' content='{html.escape(titulo, quote=True)}'>",
-              f"<h1>{html.escape(titulo)}</h1>"]
-    pagina = 0
-    for elemento in documento.elements:
-        if elemento.tipo == "page_break":
-            pagina += 1
-        partes.append(f"<div data-page='{pagina}'></div>" if elemento.tipo != "page_break" else "")
-        partes.append(_html_elemento(elemento, recursos or {}))
+              f"<h1>{html.escape(titulo)}</h1>", se.lista_html(documento, idioma)]
+    partes += _html_dos_elementos(documento, recursos or {})
     partes.append("</body></html>")
     return "".join(partes)
+
+def _html_dos_elementos(documento: DocumentoEditorial, recursos: Mapping[str, bytes]) -> list[str]:
+    partes, pagina = [], 0
+    listas = li.itens(documento.elements)
+    molduras = li.molduras((e.id, listas.get(e.id)) for e in documento.elements)
+    for elemento in documento.elements:
+        antes, depois = molduras.get(elemento.id, ("", ""))
+        if elemento.tipo == "page_break":
+            pagina += 1
+        partes.append(f"{antes}<div data-page='{pagina}'></div>" if elemento.tipo != "page_break" else "")
+        corpo = _html_elemento(li.no_li(elemento) if antes else elemento, recursos)
+        if documento.linhas == LINHAS_CORRIDAS and elemento.tipo in fe.TIPOS_COM_TEXTO:
+            corpo = corpo.replace("\n", "<br>")     # só há as quebras postas no editor
+        partes.append(corpo + depois)
+    return partes
 
 def _css_do_corpo(estilo: Mapping) -> str:
     """O alinhamento e o recuo do "Corpo", quando não são os de sempre (à esquerda, sem recuo)."""
@@ -230,23 +255,26 @@ def exportar_pdf(documento: DocumentoEditorial, caminho: str | Path, *, titulo: 
     area = folha + (esquerda, superior, -direita, -inferior)
     corpo = io.BytesIO()
     escritor = fitz.DocumentWriter(corpo)
-    numeros = []
+    numeros, lugares = [], {}
+    css = _CSS_DO_PDF + es.css_do_documento(documento)
     grupos, quebras = _grupos_por_pagina(documento)
     for indice, elementos in enumerate(grupos):
         numero = _numero_da_pagina(indice, elementos, quebras) + 1
-        numeros += [numero] * _escrever_folhas(escritor, folha, area, elementos, recursos or {})
+        numeros += [numero] * _escrever_folhas(escritor, folha, area, elementos, recursos or {},
+                                                len(numeros), lugares, css)
     escritor.close()
     with fitz.open("pdf", corpo.getvalue()) as pdf:
         pdf.set_metadata({"title": titulo, "author": autor})
         for pagina, numero in zip(pdf, numeros):
             _margens_da_folha(pagina, numero, area, layout)
+        se.marcar_pdf(pdf, se.pelas_ancoras(se.titulos(documento)), lugares)
         gv.gravar_por(caminho, lambda temporario: pdf.save(str(temporario)))
     return Path(caminho)
 
 _CSS_DO_PDF = ("body{margin:0;font-family:serif;font-size:11pt} p,aside,figcaption{display:block;margin:0 0 6pt 0}"
                "aside{font-size:9.5pt} figure{display:block;margin:6pt 0;text-align:center}"
                "h1{font-size:20pt} h2{font-size:15pt} h3{font-size:12.5pt} table{border-collapse:collapse}"
-               "td,th{border:1px solid #888;padding:4px}")
+               "td,th{border:1px solid #888;padding:4px} th{text-align:left}")
 
 #: A largura máxima, em pontos, do diagrama e da imagem no PDF: as do editor.
 _LARGURAS_NO_PDF = {"diagram": 250, "image": 420}
@@ -266,15 +294,29 @@ def _html_na_folha(elemento: ElementoEditorial, recursos: Mapping[str, bytes], a
     medida = f"width:{imagem.width * escala:.1f}pt;height:{imagem.height * escala:.1f}pt"
     return re.sub(r'<img( style="[^"]*")? ', f"<img style='{medida}' ", saida, count=1)
 
-def _escrever_folhas(escritor, folha, area, elementos, recursos) -> int:
+def _html_do_item(elemento: ElementoEditorial, item) -> str:
+    """O item da lista com o número ou o marcador escrito logo depois da etiqueta que o abre."""
+    return _html_elemento(li.na_folha(elemento, item), {}).replace(">", f">{li.rotulo(item)} ", 1)
+
+def _escrever_folhas(escritor, folha, area, elementos, recursos, primeira: int, lugares: dict,
+                     css: str) -> int:
     """Uma página do livro em quantas folhas o texto dela pedir; devolve quantas foram. O que
-    não cabe passa para a folha seguinte: nada se corta."""
-    corpo = "".join(_html_na_folha(e, recursos, area) for e in elementos).replace("\n", "<br>")
-    historia = fitz.Story(f"<html><body>{corpo}</body></html>", user_css=_CSS_DO_PDF)
+    não cabe passa para a folha seguinte: nada se corta. ``lugares`` ganha a folha (contada de
+    ``primeira``) e a altura de cada título."""
+    listas = li.itens(elementos)
+    corpo = "".join(_html_do_item(e, listas[e.id]) if e.id in listas else _html_na_folha(e, recursos, area)
+                    for e in elementos).replace("\n", "<br>")
+    historia = fitz.Story(f"<html><body>{corpo}</body></html>", user_css=css)
     folhas, falta = 0, True
+
+    def anotar(posicao):
+        if posicao.heading and posicao.id:
+            lugares.setdefault(posicao.id, (primeira + folhas, posicao.rect[1]))
+
     while falta:
         saida = escritor.begin_page(folha)
         falta, usado = historia.place(area)
+        historia.element_positions(anotar)
         historia.draw(saida)
         escritor.end_page()
         folhas += 1
@@ -364,7 +406,9 @@ def exportar_todos(documento: DocumentoEditorial, pasta: str | Path, *, titulo: 
 
 def _atributos_do_html(elemento: ElementoEditorial) -> str:
     corpo = " data-corpo" if (elemento.tipo, elemento.estilo or "Corpo") == ("paragraph", "Corpo") else ""
-    return f" class='editorial-style'{corpo}" + fe.atributo_style(fe.paragrafo_das_props(elemento.propriedades))
+    nome = es.nome_do_estilo(elemento)
+    classe = "" if elemento.tipo == "heading" or nome == es.CORPO else f" {es.classe(nome)}"
+    return f" class='editorial-style{classe}'{corpo}" + fe.atributo_style(fe.paragrafo_das_props(elemento.propriedades))
 
 def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -> str:
     props = elemento.propriedades
@@ -378,7 +422,7 @@ def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -
     if elemento.tipo == "page_break":
         return "<hr class='page-break' data-page-break='true'>"
     if elemento.tipo == "table":
-        return _html_tabela(props.get("rows", []))
+        return _html_tabela(te.tabela_das_props(props))
     if elemento.tipo == "diagram":
         return _html_diagrama(elemento, recursos)
     if elemento.tipo == "image":
@@ -389,24 +433,24 @@ def _html_estrutura(elemento: ElementoEditorial, classe: str, texto: str, marcad
     if elemento.tipo == "section":
         return _html_secao(elemento)
     nivel = fe.nivel_do_titulo(elemento.propriedades.get("nivel", 1))
-    return f"<h{nivel}{classe} data-element-id='{html.escape(elemento.id)}'>{texto}{marcador}</h{nivel}>"
+    return f"<h{nivel} id='{se.ancora(elemento.id)}'{classe} data-element-id='{html.escape(elemento.id)}'>{texto}{marcador}</h{nivel}>"
 
-def _html_tabela(linhas) -> str:
-    partes = []
-    for i, linha in enumerate(linhas):
-        celulas = "".join(_html_celula(c, i == 0) for c in linha)
-        partes.append(f"<tr>{celulas}</tr>")
-    corpo = "".join(partes)
-    return f"<table>{corpo}</table>"
+def _html_tabela(tabela) -> str:
+    linhas = ["<tr>" + "".join(_html_celula(tabela, i, j, texto) for j, texto in enumerate(linha)) + "</tr>"
+              for i, linha in enumerate(tabela.linhas)]
+    return f"<table>{''.join(linhas)}</table>"
 
 def _html_secao(elemento: ElementoEditorial) -> str:
     titulo = html.escape(str(elemento.propriedades.get("title", "")))
     return f"<section class='editorial-section' data-element-id='{html.escape(elemento.id)}' data-title='{titulo}'></section>"
 
-def _html_celula(valor, cabecalho: bool) -> str:
-    if cabecalho:
-        return f"<th scope='col'>{html.escape(str(valor))}</th>"
-    return f"<td>{html.escape(str(valor))}</td>"
+def _html_celula(tabela, i: int, j: int, texto: str) -> str:
+    """A célula com a formatação do editor; a de duas linhas continua com duas."""
+    formatada = te.celula_de(tabela, i, j)
+    corpo = html.escape(texto) if formatada is None else _html_do_paragrafo(formatada)
+    estilo = "" if formatada is None else fe.atributo_style(formatada.formato_do_paragrafo)
+    abre, fecha = ("th scope='col'", "th") if i == 0 and te.tem_cabecalho(tabela) else ("td", "td")
+    return f"<{abre}{estilo}>" + corpo.replace("\n", "<br>") + f"</{fecha}>"
 
 def _html_textual(elemento: ElementoEditorial, classe: str, texto: str, marcador: str) -> str:
     alvo = {"note": "aside", "caption": "figcaption"}.get(elemento.tipo, "p")

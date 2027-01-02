@@ -41,13 +41,17 @@ import re
 import uuid
 import zipfile
 from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
+from abbychess import estilos_editoriais as es
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
+from abbychess import listas_editorial as li
+from abbychess import tabela_editorial as te
 from abbychess import tabelas as tb
 from abbychess import formatacao_editorial as fe
 from abbychess import marcacao
@@ -205,7 +209,8 @@ def xhtml_do_texto(paragrafo: Paragrafo, simbolos: str,
     """O texto com `<strong>`, `<em>`, o `<span class="s">` dos símbolos e os `<a>` de
     `links` (`(início, fim, href)`), sem aninhar errado: a marcação abre e fecha por trecho
     de mesmo estilo, e o link fica por fora. Com `quebras`, a quebra de linha do texto (as
-    linhas impressas mantidas, `Opcoes.manter_quebras`) vira `<br/>`; sem, é espaço. `realce`
+    linhas impressas mantidas, `Opcoes.manter_quebras`) vira `<br/>`; sem, é espaço, salvo a
+    que o editor pôs no texto corrido (`fe.quebras_da_edicao`). `realce`
     põe os trechos duvidosos do parágrafo (`exportar.ParagrafoExportado`) em `<mark>`: é a
     prévia do realce do DOCX."""
     texto = paragrafo.texto
@@ -220,7 +225,7 @@ def xhtml_do_texto(paragrafo: Paragrafo, simbolos: str,
             trechos_marcados(texto, simbolos, paragrafo.negrito, paragrafo.italico, duvidosos, links,
                              getattr(paragrafo, "sublinhado", ())), getattr(paragrafo, "formatos", ())):
         pedaco = html.escape(cru, quote=False)
-        if quebras:
+        if quebras or fe.quebras_da_edicao(paragrafo):
             pedaco = pedaco.replace("\n", "<br/>")
         pedaco = fe.com_css(_com_estilo(pedaco, negrito, italico, simbolo, duvidoso, sublinhado),
                             atributos)
@@ -355,12 +360,28 @@ def _tem_conteudo(bloco) -> bool:
 
 
 def xhtml_da_tabela(tabela: Tabela) -> str:
-    """A tabela como `<table>`: sem `<th>`, porque nada diz se a primeira fila é cabeçalho
-    (o mesmo do `core.exportar`); a linha de uma célula de duas vira `<br/>`."""
-    filas = "".join("<tr>" + "".join(
-        "<td>" + "<br/>".join(_e(aspas_curvas(linha)) for linha in celula.split("\n")) + "</td>"
-        for celula in fila) + "</tr>" for fila in tb.filas_retangulares(tabela))
-    return f'<table class="tabela"><tbody>{filas}</tbody></table>' if filas else ""
+    """A tabela como `<table>`: a primeira fila só é `<th>` se a edição disse que é cabeçalho
+    (na leitura nada o diz, o mesmo do `core.exportar`); a linha de uma célula de duas vira
+    `<br/>`."""
+    filas = ["<tr>" + "".join(_celula(tabela, i, j, texto) for j, texto in enumerate(fila)) + "</tr>"
+             for i, fila in enumerate(tb.filas_retangulares(tabela))]
+    if not filas:
+        return ""
+    cabecalho = f"<thead>{filas.pop(0)}</thead>" if te.tem_cabecalho(tabela) else ""
+    corpo = f'<tbody>{"".join(filas)}</tbody>' if filas else ""
+    return f'<table class="tabela">{cabecalho}{corpo}</table>'
+
+
+def _celula(tabela: Tabela, i: int, j: int, texto: str) -> str:
+    formatada = te.celula_de(tabela, i, j)
+    if formatada is None:
+        return "<td>" + "<br/>".join(_e(aspas_curvas(linha)) for linha in texto.split("\n")) + "</td>"
+    corpo = xhtml_do_texto(formatada, "", quebras=True)
+    if i == 0 and te.tem_cabecalho(tabela):
+        lado = formatada.formato_do_paragrafo.get("alinhamento", "left")
+        return (f'<th scope="col" style="border:1px solid;padding:0.1em 0.5em;text-align:{lado}">'
+                f"{corpo}</th>")
+    return f"<td{fe.atributo_style(formatada.formato_do_paragrafo)}>{corpo}</td>"
 
 
 @dataclass
@@ -384,6 +405,7 @@ class _EscritaDosCapitulos:
         default_factory=lambda: [_Capitulo("capitulo-001.xhtml")])
     vistas: set = field(default_factory=set)
     numero_do_titulo: int = 0
+    molduras: Dict[int, Tuple[str, str]] = field(default_factory=dict)
 
     @property
     def atual(self) -> _Capitulo:
@@ -395,6 +417,7 @@ class _EscritaDosCapitulos:
     def pagina(self, pagina: PaginaExtraida) -> None:
         numero = pagina.numero + 1
         pendente = True
+        self.molduras = li.molduras((id(b), li.item_de(b)) for b in pagina.blocos if _tem_conteudo(b))
         for bloco in pagina.blocos:
             pendente = self.bloco(bloco, numero, pendente)
         if pendente:                            # página sem bloco: a âncora fica mesmo assim
@@ -473,15 +496,19 @@ class _EscritaDosCapitulos:
         if bloco.titulo:
             self.titulo(bloco, corpo)
         else:
-            estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
-            self.atual.partes.append(f"<p{estilo}>{corpo}</p>")
+            formato = getattr(bloco, "formato_do_paragrafo", {})
+            estilo = fe.atributo_style(li.formato_do_item(formato) if id(bloco) in self.molduras else formato)
+            self.atual.partes.append(f"<p{es.atributo_class(bloco)}{estilo}>{corpo}</p>")
+        antes, depois = self.molduras.get(id(bloco), ("", ""))
+        self.atual.partes[-1] = antes + self.atual.partes[-1] + depois
         self.atual.tamanho += len(bloco.texto)
 
     def titulo(self, bloco: Paragrafo, corpo: str) -> None:
         self.numero_do_titulo += 1
         nivel = fe.nivel_do_titulo(bloco.nivel)
         alvo = f"t{self.numero_do_titulo}"
-        self.atual.partes.append(f'<h{nivel} id="{alvo}">{corpo}</h{nivel}>')
+        estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
+        self.atual.partes.append(f'<h{nivel} id="{alvo}"{estilo}>{corpo}</h{nivel}>')
         self.atual.titulos.append((nivel, alvo, aspas_curvas(bloco.texto.strip())))
         if id(bloco) in self.numeros.capitulos:
             self.atual.numerados.append((self.numeros.capitulos[id(bloco)], alvo))
@@ -542,10 +569,11 @@ def _marcos(capitulos: Sequence[_Capitulo], msg: Dict[str, str], tem_capa: bool)
     return marcos
 
 
-def lista_do_sumario(titulos: Sequence[Tuple[str, int, str, str]]) -> str:
+def lista_do_sumario(titulos: Sequence[Tuple[str, int, str, str]], pasta: str = "texto/") -> str:
     """Os itens do `<ol>` do sumário: cada título com um `<ol>` dos de nível mais fundo que o
     seguem (o `<h2>` dentro do `<h1>`, o `<h3>` dentro do `<h2>`); o que não tem título acima
-    dele fica no primeiro nível. `titulos` é (arquivo, nível, âncora, texto)."""
+    dele fica no primeiro nível. `titulos` é (arquivo, nível, âncora, texto); `pasta`, a dos
+    arquivos."""
     partes: List[str] = []
     abertos: List[int] = []         # os níveis dos `<li>` ainda abertos, do mais raso ao mais fundo
     for nome, nivel, alvo, texto in titulos:
@@ -556,7 +584,7 @@ def lista_do_sumario(titulos: Sequence[Tuple[str, int, str, str]]) -> str:
             partes.append("</li>")
             if abertos and nivel <= abertos[-1]:
                 partes.append("</ol>")
-        partes.append(f'<li><a href="texto/{nome}#{alvo}">{_e(texto)}</a>')
+        partes.append(f'<li><a href="{pasta}{nome}#{alvo}">{_e(texto)}</a>')
         abertos.append(nivel)
     partes.append("</ol>".join("</li>" for _ in abertos))
     return "".join(partes)
@@ -589,6 +617,16 @@ def png_otimizado(dados: bytes) -> bytes:
         return dados
     referencia = original.convert("RGBA").tobytes()
     return _o_menor_sem_perda(dados, _candidatos(original), info, referencia)
+
+
+def pngs_otimizados(paginas: Sequence[PaginaExtraida]) -> Dict[bytes, bytes]:
+    """A imagem de cada figura -> a otimizada, uma vez para cada imagem diferente. Quem aperta
+    é o zlib, que solta a trava do Python: dois fios levam metade do tempo (e quatro, o mesmo
+    que dois)."""
+    diferentes = list(dict.fromkeys(
+        b.png for p in paginas for b in p.blocos if isinstance(b, Figura)))
+    with ThreadPoolExecutor(2, thread_name_prefix="png") as fios:
+        return dict(zip(diferentes, fios.map(png_otimizado, diferentes)))
 
 
 def _png_aberto(dados: bytes):
@@ -725,13 +763,14 @@ def _imagens(paginas: Sequence[PaginaExtraida], escrito: Escrito, pacote: _Pacot
     otimizado; as iguais byte a byte são um recurso só."""
     por_hash: Dict[str, str] = {}
     imagens: Dict[int, str] = {}
+    otimizados = pngs_otimizados(paginas)
     for pagina in paginas:
         for bloco in pagina.blocos:
             if not isinstance(bloco, Figura):
                 continue
             if not bloco.fen:
                 escrito.sem_fen += 1
-            png = png_otimizado(bloco.png)
+            png = otimizados[bloco.png]
             soma = hashlib.sha256(png).hexdigest()
             if soma in por_hash:
                 escrito.reutilizadas += 1
@@ -753,7 +792,7 @@ def _css_e_simbolos(paginas: Sequence[PaginaExtraida], pacote: _Pacote) -> Tuple
     livro, o CSS a declara e ela vai no pacote."""
     from core.exportar import fonte_dos_simbolos
 
-    css = CSS
+    css = CSS + es.css_das_paginas(paginas)
     recurso = fonte_dos_simbolos("".join(b.texto for p in paginas for b in p.blocos
                                          if isinstance(b, Paragrafo)))
     simbolos = ""

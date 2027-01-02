@@ -560,7 +560,15 @@ def _entre_letras(entries: Sequence, k: int) -> bool:
     return entries[k].char.isalpha() and entries[k + 1].char.isalpha()
 
 
+#: As palavras de uma letra só, que o dicionário não traz ("of|a", "I|think").
+PALAVRAS_DE_UMA_LETRA = {"en": frozenset("aAI"), "es": frozenset("aAyYoOeEuU"),
+                         "pt": frozenset("aAeEoOàÀ")}
+
+
 def _de_letras_conhecida(texto: str, lingua: str) -> bool:
-    """O núcleo (sem a pontuação em volta) só de letras, e no dicionário."""
+    """O núcleo (sem a pontuação em volta) só de letras, e no dicionário (ou palavra de uma
+    letra do idioma, `PALAVRAS_DE_UMA_LETRA`)."""
     nucleo = texto.strip(_PONTUACAO)
+    if len(nucleo) == 1:
+        return nucleo in PALAVRAS_DE_UMA_LETRA.get(lingua, frozenset())
     return nucleo.isalpha() and bool(_conhece(nucleo, lingua))

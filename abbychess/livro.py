@@ -144,6 +144,23 @@ def paginas_da_amostra(indices: Iterable[int]) -> List[int]:
     return [paginas[round(ultima * fracao)] for fracao in (0.1, 0.5, 0.9)]
 
 
+def mais_paginas_da_amostra(candidatos: Iterable[int], ocupadas: Iterable[int],
+                            quantas: int) -> List[int]:
+    """Até `quantas` páginas novas dos `candidatos`, cada uma a mais longe das `ocupadas` (as
+    da amostra e as já lidas) e das novas já escolhidas: preenchem os maiores vãos do livro."""
+    ocupadas = set(ocupadas)
+    livres = sorted(set(candidatos) - ocupadas)
+    if not ocupadas:
+        return livres[:max(0, quantas)]
+    novas: List[int] = []
+    while livres and len(novas) < quantas:
+        longe = max(livres, key=lambda i: min(abs(i - o) for o in ocupadas))
+        livres.remove(longe)
+        ocupadas.add(longe)
+        novas.append(longe)
+    return sorted(novas)
+
+
 def ja_lidas(projeto: ProjetoDeLivro, indices: Iterable[int]) -> List[int]:
     """Quais destas páginas já têm boxes gravados no projeto."""
     lidas = set(projeto.resumo.paginas_lidas())

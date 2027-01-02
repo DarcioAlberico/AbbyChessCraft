@@ -74,7 +74,7 @@ navegador.</p>
 <section class="secao" id="s-3-workspace">
 <h2 id="3-workspace">3. Workspace<span class="progresso"></span></h2>
 <p>Ao escolher “Modo de Edição de Texto”, a janela entra no workspace editorial:</p>
-<ul><li>visor PDF/imagem à esquerda;</li><li>editor rico à direita;</li><li>barra de estilos e inserção acima do editor;</li><li>painel opcional de estrutura/origem à direita ou inferior;</li><li>barra de estado com salvamento, origem e alterações.</li></ul>
+<ul><li>visor PDF/imagem à esquerda;</li><li>editor rico à direita;</li><li>barra de estilos e inserção acima do editor;</li><li>painel opcional da estrutura do livro à esquerda: os títulos, na árvore do sumário exportado; o clique leva ao título, e o menu muda o nível dos escolhidos ou tira o que não é título;</li><li>barra de estado com salvamento, origem e alterações.</li></ul>
 <p>O visor é somente referência editorial. Ferramentas de OCR continuam no modo OCR.</p>
 </section>
 <section class="secao" id="s-4-modelo-editorial">
@@ -113,6 +113,7 @@ navegador.</p>
 <section class="secao" id="s-7-importacao">
 <h2 id="7-importacao">7. Importação<span class="progresso"></span></h2>
 <p>Quando não houver documento editorial, “Criar edição a partir do OCR” gera uma versão inicial determinística. Capítulos viram seções ou títulos; títulos viram headings; texto vira parágrafo; notas, legendas, tabelas e diagramas preservam sua função. O texto corrigido é copiado exatamente e a origem é preservada por faixa de glifos.</p>
+<p>As linhas entram de um de dois jeitos, gravado no documento (<code>lines</code>): <strong>corridas</strong> (o padrão da edição nova: as linhas do parágrafo juntas, sem o hífen de quebra, e o estilo "Corpo" justificado com recuo de primeira linha) ou <strong>impressas</strong> (uma quebra em cada linha do livro; é o que vale no documento sem o campo). O menu Arquivo recria o livro em qualquer dos dois, e a última escolha vale para a próxima edição nova. Recriar uma página e o aviso de página mudada seguem o jeito do documento. O parágrafo que a página partiu fica nas duas páginas.</p>
 </section>
 <section class="secao" id="s-8-edicao">
 <h2 id="8-edicao">8. Edição<span class="progresso"></span></h2>
@@ -122,6 +123,7 @@ navegador.</p>
 <section class="secao" id="s-9-estilos">
 <h2 id="9-estilos">9. Estilos<span class="progresso"></span></h2>
 <p>Estilos iniciais: Corpo, Título 1, Título 2, Nota, Legenda, Cabeçalho, Rodapé e Tabela. Cada estilo pode definir fonte, tamanho, peso, itálico, sublinhado, cor, alinhamento, recuos, espaçamento e regras de página. Formatação direta deve ficar separada do estilo.</p>
+<p>Nas exportações, o estilo usado sai como estilo de parágrafo do Word no DOCX e como classe do CSS no EPUB, no HTML e no PDF, com o corpo em relação ao do "Corpo"; a prévia os mostra. Só com uma edição gravada: o livro sem edição sai como a leitura o deu. No texto corrido, a quebra de linha posta no editor (Shift+Enter) sai em todos os formatos; com as linhas impressas, só os PDFs as mostram, e as outras saídas as juntam, salvo com "Manter as quebras de linha". O "Corpo" e os títulos seguem o desenho de cada formato.</p>
 </section>
 <section class="secao" id="s-10-diagramas-e-imagens">
 <h2 id="10-diagramas-e-imagens">10. Diagramas e imagens<span class="progresso"></span></h2>
@@ -138,7 +140,7 @@ navegador.</p>
 <section class="secao" id="s-13-exportacao">
 <h2 id="13-exportacao">13. Exportação<span class="progresso"></span></h2>
 <p>Os exportadores recebem um intermediário editorial comum. Parte dele já existe: <code>exportar.paginas_do_projeto</code> monta a lista de <code>core.pagina.PaginaExtraida</code>, que o DOCX, o EPUB e a prévia HTML já leem. A árvore editorial nasce dela, e os escritores de hoje a servem por um adaptador antes de lerem a árvore direto. Sem arquivo editorial, a exportação importa a árvore em memória: um caminho de texto só (Dec-ED6).</p>
-<ul><li>DOCX: estilos, títulos, runs, tabelas, imagens, diagramas e texto alternativo;</li><li>HTML: elementos semânticos e CSS;</li><li>EPUB: XHTML, CSS, navegação e recursos;</li><li>PDF: composição paginada e recursos incorporados.</li></ul>
+<ul><li>DOCX: estilos, títulos, runs, tabelas, imagens, diagramas e texto alternativo;</li><li>HTML: elementos semânticos e CSS, com o sumário dos títulos em links no começo;</li><li>EPUB: XHTML, CSS, navegação e recursos;</li><li>PDF: composição paginada e recursos incorporados, com os títulos nos marcadores.</li></ul>
 <p>O relatório indica elementos sem origem, recursos ausentes, fontes substituídas, páginas geradas e diagramas desenhados ou recortados.</p>
 </section>
 <section class="secao" id="s-14-compatibilidade-com-o-modo-ocr">

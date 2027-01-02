@@ -675,6 +675,9 @@ pedaços estão no dicionário. Depois do "f", a lacuna ganha 0,25 larguras, o g
 dele passa da tinta ("ofcourse", lacuna 6 com largura 17). Relendo 51 páginas, mais 9
 palavras ("which makes", "of course", "already studied various", "are very easy to"),
 todas certas.
+A palavra de uma letra só, que o dicionário não traz, vale pelo idioma ("a" e "I" no inglês;
+"a", "y", "o", "e", "u" no espanhol; "a", "e", "o", "à" no português): relendo 15
+páginas, "ofa" → "of a" 13, "astudyby" → "a study by", "apassed" → "a passed", todas certas.
 
 ## 7. Localizar e substituir
 
@@ -788,6 +791,9 @@ menor que a margem configurada (matriz montada à mão).
 5. O cartão **Saúde do livro** (estado vazio do Documento; e a gaveta, quando aberta) mostra pendentes
    por página da amostra, antes e agora, e os padrões ensinados; "Reconhecer o livro" fica
    em destaque quando a amostra cai abaixo do limiar escolhido.
+6. **Mais páginas…**, no cartão, lê mais páginas (o usuário diz quantas) e as junta à amostra: as
+   ainda não lidas, nos maiores vãos entre as lidas. Os pendentes com que elas chegam medem o
+   que o já ensinado não resolve; a cancelada ou que falhou não entra.
 
 ### 9.2 O que muda no treino
 
@@ -895,8 +901,12 @@ na imagem, dá o mesmo FEN e a orientação confirmada. As áreas seguem o corte
   "__main__"` em `__main__.py`; importa só `abbychess.servidor_de_leitura`, sem PySide6),
   guarda os modelos (a base global sozinha ocupa ~700 MB) e atende **toda** leitura global:
   F5, releituras de glifo (dividir, juntar, ajustar, quadro), lote, e a leitura e releitura
-  de diagramas e de legendas pelo core. Prioridade `BELOW_NORMAL`,
-  `torch.set_num_threads(max(1, núcleos − 2))`.
+  de diagramas e de legendas pelo core. Prioridade `BELOW_NORMAL`
+  (normal enquanto atende um pedido interativo) e uma thread do torch, aqui e no `ocr` da linha de comando: a rede lê um glifo por vez.
+- **O vigia** (`vigia_da_leitura`): com um pedido em curso e 30 s sem sinal, o filho vai à
+  prioridade normal até o fim da página; com 60 s, o parado, ou que gastou 60 s de processador
+  calado, é morto. O que só anda devagar, com a máquina lotada
+  por outros programas, continua, até 600 s.
 - **Se o servidor morrer**, a interface detecta, reinicia uma vez, reenvia os pedidos
   pendentes e registra em Avisos; na segunda falha, oferece reabrir o projeto.
 - **A interface não importa torch**: tem só os padrões do livro, para a propagação e o aviso

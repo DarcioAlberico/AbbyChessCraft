@@ -142,7 +142,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 
 - [x] O diagrama como objeto atômico: FEN, lado a jogar, imagem, legenda, texto alternativo, alinhamento e largura. (Fechado em 2026-12-24, ED-11: `test_apresentacao_dos_objetos.py`.)
 - [x] A imagem de recorte, com recurso externo e texto alternativo.
-- [ ] Tabelas com linhas, colunas e estilo. (Reaberto em 2026-12-16: a marca de 13/12 adiou o estilo.)
+- [x] Tabelas com linhas, colunas e estilo. (Reaberto em 2026-12-16: a marca de 13/12 adiou o estilo. Fechado em 2027-01-01: a formatação de cada célula e a linha de cabeçalho ficam no documento e saem nos quatro formatos; antes o negrito da célula sumia ao virar a página, e a página só de tabela não saía no DOCX; `tests/test_tabela_editorial.py`.)
 - [x] Âncoras estáveis entre objetos e parágrafos; reordenar sem perder a identidade.
 
 **CA:** CA-ED7. **Pronto quando:** os objetos sobrevivem a salvar, reabrir, exportar e desfazer.
@@ -159,7 +159,10 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 
 - [x] O PDF paginado, pelo motor de M8. (Fechado em 2026-12-25, ED-12. Sem interface, a CLI continua no `fitz`, com a mesma folha do documento.)
 - [x] O HTML editorial, semântico, com CSS.
-- [x] O DOCX e o EPUB lendo a árvore direto, se o adaptador de M3 limitar algum estilo.
+- [x] O sumário pelos títulos também no PDF (os marcadores, na folha e na altura de cada um) e no HTML (a lista com links). (Feito em 2027-01-01: só o EPUB e o DOCX tinham navegação; `tests/test_sumario_editorial.py`.)
+- [x] As listas (marcadores e números) nas saídas. (Feito em 2027-01-01: só o PDF da janela as tinha; no HTML, no EPUB, no DOCX e no PDF da CLI o item saía como parágrafo comum. A lista continua depois de um subitem; `tests/test_listas_editorial.py`.)
+- [x] Os títulos corrigidos pelo painel da estrutura: mudar o nível ou tirar vários de uma vez, num passo do desfazer. (Feito em 2027-01-01: `tests/test_estrutura_editorial.py`.)
+- [x] O DOCX e o EPUB lendo a árvore direto, se o adaptador de M3 limitar algum estilo. (Reaberto e fechado em 2027-01-01: o adaptador perdia o estilo do parágrafo, e a nota, a legenda, o cabeçalho e o rodapé saíam como texto comum nos quatro formatos da CLI. Agora cada um é um estilo do Word no DOCX e uma classe do CSS no EPUB, no HTML e no PDF; o "Corpo" e os títulos ficam com o desenho de cada formato. O alinhamento do título chega ao EPUB. No mesmo dia: a quebra de linha posta no texto corrido, que virava espaço no DOCX, no EPUB e no HTML, sai em todos, e o sobrescrito com tamanho escolhido o mantém no CSS.)
 - [x] O relatório: elementos sem origem, recursos ausentes, fontes trocadas, páginas geradas, diagramas desenhados ou recortados. (Fechado em 2027-01-01: o diagrama cuja imagem sumiu é redesenhado da posição, e a janela avisa das imagens que faltaram e das fontes que o computador não tem. O DOCX e o EPUB saíam sem a figura e sem aviso.)
 
 **CA:** CA-ED10. **Pronto quando:** os quatro formatos seguem a mesma ordem e estrutura e passam na validação estrutural.
@@ -169,7 +172,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 - [ ] A validação do DOCX e do EPUB (Dec-ED10), e a abertura em outros leitores disponíveis. (Reaberto em 2026-12-16: a marca de 13/12 adiou a abertura em outros leitores.)
 - [x] As renderizações das páginas sintéticas e reais comparadas.
 - [x] As migrações de versão do JSON; arquivo incompleto, recurso ausente e gravação interrompida.
-- [ ] Tempo de abertura, edição, gravação e exportação no maior livro, com meta escrita antes de medir. (Reaberto em 2026-12-16: não foi medido no maior livro.)
+- [ ] Tempo de abertura, edição, gravação e exportação no maior livro, com meta escrita antes de medir. (Reaberto em 2026-12-16: não foi medido no maior livro. Medido em 2027-01-01 num livro sintético do tamanho do maior, de 869 páginas, 11.256 elementos e 1.820 imagens: abrir 0,3 s, gravar 0,3 s, virar a página 39 ms, digitar uma letra 5 ms, HTML 0,8 s, PDF 21 s. O DOCX passou de 99,9 para 19,8 s e o EPUB de 19,9 para 11,0 s, com o arquivo igual byte a byte (`tests/test_livro_grande.py`). Continua aberto: a meta não foi escrita antes, e falta medir um livro real inteiro.)
 
 **CA:** CA-ED11, CA-ED12.
 

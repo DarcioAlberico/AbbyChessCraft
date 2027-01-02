@@ -14,7 +14,7 @@ o PDF: a linha quebra no mesmo lugar nos três."""
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import Iterator, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSizeF, Qt, Signal
 from PySide6.QtGui import (QAbstractTextDocumentLayout, QColor, QFont, QFontMetricsF, QGuiApplication,
@@ -201,6 +201,20 @@ class Folhas:
             if quadro.frameFormat().stringProperty(er.PROP_ID) == elemento_id:
                 return composicao.frameBoundingRect(quadro).top()
         return None
+
+    def lugares(self, ids) -> Dict[str, Tuple[int, float]]:
+        """A folha (de 0) e a altura nela, em pontos, dos blocos de ``ids``, numa passada só."""
+        composicao, achados = self.doc.documentLayout(), {}
+        alto = self.corpo.height()
+        bloco = self.doc.begin()
+        while bloco.isValid():
+            nome = bloco.blockFormat().stringProperty(er.PROP_ID)
+            if nome in ids and nome not in achados:
+                topo = composicao.blockBoundingRect(bloco).top()
+                folha = min(self.quantas - 1, int((topo + 1) // alto))
+                achados[nome] = folha, (self.corpo.top() + topo - folha * alto) * 72 / self.dpi
+            bloco = bloco.next()
+        return achados
 
     def folha_do_elemento(self, elemento_id: str) -> Optional[int]:
         topo = self._topo_do_elemento(elemento_id)

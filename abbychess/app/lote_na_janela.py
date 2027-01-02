@@ -39,6 +39,16 @@ class LoteNaJanela:
         self.vista.setCurrentWidget(self.painel_do_documento)
         self.inspetor.focar()
 
+    def aumentar_a_amostra(self) -> None:
+        """O botão do cartão Saúde: quantas páginas a mais ler para ensinar (§9.1)."""
+        livres = len(self.livro.livres_para_a_amostra())
+        if not livres:
+            self.statusBar().showMessage("Não há página do corpo por ler para a amostra.", 8000)
+            return
+        quantas = dialogos.paginas_a_mais_na_amostra(self, livres)
+        if quantas:
+            self.livro.aumentar_a_amostra(quantas)
+
     def _servidor_caiu(self, texto: str, desistiu: bool) -> None:
         """§11: a primeira queda do servidor de leitura (reaberto sozinho) vai para os Avisos;
         na segunda ele desistiu, e a janela oferece reabrir o projeto."""

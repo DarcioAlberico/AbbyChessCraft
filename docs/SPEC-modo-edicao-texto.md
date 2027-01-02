@@ -22,7 +22,7 @@ Ao escolher “Modo de Edição de Texto”, a janela entra no workspace editori
 - visor PDF/imagem à esquerda;
 - editor rico à direita;
 - barra de estilos e inserção acima do editor;
-- painel opcional de estrutura/origem à direita ou inferior;
+- painel opcional da estrutura do livro à esquerda: os títulos, na árvore do sumário exportado; o clique leva ao título, e o menu muda o nível dos escolhidos ou tira o que não é título;
 - barra de estado com salvamento, origem e alterações.
 
 O visor é somente referência editorial. Ferramentas de OCR continuam no modo OCR.
@@ -87,6 +87,8 @@ O editor deve usar comandos editoriais transacionais. O desfazer não deve depen
 
 Estilos iniciais: Corpo, Título 1, Título 2, Nota, Legenda, Cabeçalho, Rodapé e Tabela. Cada estilo pode definir fonte, tamanho, peso, itálico, sublinhado, cor, alinhamento, recuos, espaçamento e regras de página. Formatação direta deve ficar separada do estilo.
 
+Nas exportações, o estilo usado sai como estilo de parágrafo do Word no DOCX e como classe do CSS no EPUB, no HTML e no PDF, com o corpo em relação ao do "Corpo"; a prévia os mostra. Só com uma edição gravada: o livro sem edição sai como a leitura o deu. No texto corrido, a quebra de linha posta no editor (Shift+Enter) sai em todos os formatos; com as linhas impressas, só os PDFs as mostram, e as outras saídas as juntam, salvo com "Manter as quebras de linha". O "Corpo" e os títulos seguem o desenho de cada formato.
+
 ## 10. Diagramas e imagens
 
 Um diagrama pode guardar FEN, lado a jogar, imagem, legenda, texto alternativo, alinhamento, largura, âncora e origem OCR. Deve ser atômico para seleção e desfazer.
@@ -104,9 +106,9 @@ Existem os submodos **Fluxo**, para editar, e **Página**, para visualizar papel
 Os exportadores recebem um intermediário editorial comum. Parte dele já existe: `exportar.paginas_do_projeto` monta a lista de `core.pagina.PaginaExtraida`, que o DOCX, o EPUB e a prévia HTML já leem. A árvore editorial nasce dela, e os escritores de hoje a servem por um adaptador antes de lerem a árvore direto. Sem arquivo editorial, a exportação importa a árvore em memória: um caminho de texto só (Dec-ED6).
 
 - DOCX: estilos, títulos, runs, tabelas, imagens, diagramas e texto alternativo;
-- HTML: elementos semânticos e CSS;
+- HTML: elementos semânticos e CSS, com o sumário dos títulos em links no começo;
 - EPUB: XHTML, CSS, navegação e recursos;
-- PDF: composição paginada e recursos incorporados.
+- PDF: composição paginada e recursos incorporados, com os títulos nos marcadores.
 
 O relatório indica elementos sem origem, recursos ausentes, fontes substituídas, páginas geradas e diagramas desenhados ou recortados.
 

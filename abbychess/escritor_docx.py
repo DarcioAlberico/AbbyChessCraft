@@ -39,10 +39,13 @@ from xml.etree import ElementTree
 from core.pagina import Figura, PaginaExtraida, Paragrafo, Tabela
 
 from abbychess import epub
+from abbychess import estilos_editoriais as es
+from abbychess import tabela_editorial as te
 from abbychess import tabelas as tb
 from abbychess import links_internos
 from abbychess import gravacao as gv
 from abbychess import links_de_analise
+from abbychess import listas_editorial as li
 from abbychess import formatacao_editorial as fe
 from abbychess import marcacao
 
@@ -129,19 +132,25 @@ def _marcador(paragrafo, nome: str, ident: int) -> None:
     p.append(fim)
 
 
+def _texto_a_escrever(bloco: Paragrafo, quebras: bool) -> str:
+    """O texto do parágrafo, no mesmo comprimento, como no EPUB: a quebra de linha é espaço,
+    salvo com `quebras` (as linhas impressas mantidas) ou posta no editor (o python-docx a
+    escreve `w:br`); as aspas retas do OCR viram as curvas do impresso (PD-07)."""
+    texto = epub.aspas_curvas(epub.sem_proibidos(bloco.texto).replace("\r", " "))
+    return texto if quebras or fe.quebras_da_edicao(bloco) else texto.replace("\n", " ")
+
+
 def _texto_com_estilo(paragrafo, bloco: Paragrafo, simbolos: str, familia: str,
                       links: Sequence[Tuple[int, int, str]], quebras: bool = False,
-                      realce: bool = False) -> None:
+                      realce: bool = False, cabecalho: bool = False) -> None:
     """Os trechos do parágrafo como runs: negrito, itálico, fonte dos símbolos e o
-    hiperlink interno por fora (o mesmo corte de `epub.xhtml_do_texto`)."""
+    hiperlink interno por fora (o mesmo corte de `epub.xhtml_do_texto`). `cabecalho`: ele é
+    de uma célula da linha de cabeçalho da tabela."""
     from abbychess import docx_editorial as dx
 
-    # Como no EPUB: o comprimento fica; a quebra de linha é espaço, como no XHTML, salvo com
-    # `quebras` (as linhas impressas mantidas): aí ela fica, e o python-docx a escreve `w:br`.
-    # As aspas retas do OCR viram as curvas do impresso (PD-07), uma por uma.
-    texto = epub.aspas_curvas(epub.sem_proibidos(bloco.texto).replace("\r", " "))
-    if not quebras:
-        texto = texto.replace("\n", " ")
+    texto = _texto_a_escrever(bloco, quebras)
+    if fe.quebras_da_edicao(bloco):
+        dx.nao_esticar_a_linha_quebrada(paragrafo)
     duvidosos = getattr(bloco, "duvidosos", ()) if realce else ()
     hiperlink, do_hiperlink = None, -1
     for pedaco, marca, atributos in dx.com_formatos(marcacao.trechos_marcados(
@@ -165,6 +174,15 @@ def _texto_com_estilo(paragrafo, bloco: Paragrafo, simbolos: str, familia: str,
         else:
             hiperlink, do_hiperlink = None, -1
     dx.formato_do_paragrafo(paragrafo, getattr(bloco, "formato_do_paragrafo", {}))
+    if cabecalho:
+        dx.celula_de_cabecalho(paragrafo)
+
+
+def _celula_simples(paragrafo, texto: str) -> None:
+    for k, linha in enumerate(epub.limpo(epub.aspas_curvas(texto)).split("\n")):
+        if k:
+            paragrafo.add_run().add_break()
+        paragrafo.add_run(linha)
 
 
 def _estilo_do_run(run, negrito: bool, italico: bool, duvidoso: bool, simbolo: bool,
@@ -187,7 +205,8 @@ def _estilo_do_run(run, negrito: bool, italico: bool, duvidoso: bool, simbolo: b
         fontes.set(qn("w:eastAsia"), familia)
 
 
-def _figura(doc, figura: Figura, alt: str, numero: int) -> None:
+def _figura(doc, figura: Figura, alt: str, numero: int, imagens):
+    """Escreve a figura num parágrafo só dela, e o devolve."""
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Cm, Pt
 
@@ -205,13 +224,14 @@ def _figura(doc, figura: Figura, alt: str, numero: int) -> None:
         proporcao = (figura.largura / figura.altura) if figura.altura else 1.0
         largura = Cm(min(LARGURA_MAXIMA_DO_RECORTE_CM,
                          LARGURA_DO_DIAGRAMA_CM * max(proporcao, 0.5)))
-    doc.add_picture(io.BytesIO(epub.png_otimizado(figura.png)), width=largura)
-    paragrafo = doc.paragraphs[-1]
+    paragrafo = doc.add_paragraph()
+    imagens.por(paragrafo.add_run(), figura.png, largura, numero)
     lado = fe.apresentacao_de(figura).get("alinhamento", "center")
     paragrafo.alignment = WD_ALIGN_PARAGRAPH[lado.upper()]
     for propriedades in paragrafo._p.xpath(".//wp:docPr"):
         propriedades.set("descr", epub.limpo(alt))
         propriedades.set("name", f"Diagrama {numero}")
+    return paragrafo
 
 
 def _legenda(doc, figura: Figura, alinhamento) -> None:
@@ -282,7 +302,7 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
     diagrama lido o link que abre a posição no Lichess ou no Chess.com
     (`Opcoes.links_de_analise`); `nenhum`, nenhum link."""
     links_de_analise.validar(analise)
-    from docx import Document
+    from abbychess import docx_editorial, imagens_do_docx
 
     from core.exportar import data_no_zip, instante
 
@@ -294,7 +314,7 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
     msg = epub.mensagens(idioma)
     escrito = EscritoDocx(paginas=len(paginas))
     idioma = epub.limpo(idioma)
-    doc = Document()
+    doc = imagens_do_docx.documento_novo()
     _desenho_da_pagina(doc)
     _idioma_no_estilo(doc, idioma)
 
@@ -304,7 +324,9 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
     # "ver o Diagrama 6" e "no capítulo 3", como no EPUB.
     escrita = _EscritaDoDocx(doc, escrito, idioma, msg, simbolos, familia,
                              _alvos_das_paginas(com_conteudo, numeros),
-                             links_internos.numerados(com_conteudo), quebras, realce, analise)
+                             links_internos.numerados(com_conteudo), quebras, realce, analise,
+                             imagens_do_docx.Imagens(doc, com_conteudo),
+                             docx_editorial.Numeracao(doc), docx_editorial.Estilos(doc))
     for numero_da_pagina, pagina in enumerate(com_conteudo):
         escrita.pagina(numero_da_pagina, pagina)
 
@@ -318,9 +340,10 @@ def escrever(paginas: Sequence[PaginaExtraida], caminho: str | Path, metadados: 
 
 
 def _com_conteudo(paginas: Sequence[PaginaExtraida]) -> List[PaginaExtraida]:
-    """As páginas com uma figura ou um parágrafo com texto."""
+    """As páginas com uma figura, uma tabela ou um parágrafo com texto."""
     return [p for p in paginas if any(
         isinstance(b, Figura) or (isinstance(b, Paragrafo) and b.texto.strip())
+        or (isinstance(b, Tabela) and tb.filas_retangulares(b))
         for b in p.blocos)]
 
 
@@ -359,6 +382,9 @@ class _EscritaDoDocx:
     quebras: bool
     realce: bool
     analise: str
+    imagens: object
+    numeracao: object
+    estilos: object
     ident: int = 0
     pendente: str = ""
     quebrar: bool = False
@@ -394,10 +420,12 @@ class _EscritaDoDocx:
         for i, fila in enumerate(filas):
             for j, celula in enumerate(fila):
                 paragrafo = tabela.cell(i, j).paragraphs[0]
-                for k, linha in enumerate(epub.limpo(epub.aspas_curvas(celula)).split("\n")):
-                    if k:
-                        paragrafo.add_run().add_break()
-                    paragrafo.add_run(linha)
+                formatada = te.celula_de(bloco, i, j)
+                if formatada is None:
+                    _celula_simples(paragrafo, celula)
+                else:
+                    _texto_com_estilo(paragrafo, formatada, "", "", (), quebras=True,
+                                      cabecalho=i == 0 and te.tem_cabecalho(bloco))
         self.comecar_a_pagina(tabela.cell(0, 0).paragraphs[0])
 
     def comecar_a_pagina(self, paragrafo) -> None:
@@ -413,9 +441,8 @@ class _EscritaDoDocx:
 
     def figura(self, bloco: Figura) -> None:
         self.escrito.figuras += 1
-        _figura(self.doc, bloco, epub.alternativo(bloco, self.msg, self.idioma),
-                self.escrito.figuras)
-        paragrafo = self.doc.paragraphs[-1]
+        paragrafo = _figura(self.doc, bloco, epub.alternativo(bloco, self.msg, self.idioma),
+                            self.escrito.figuras, self.imagens)
         self.comecar_a_pagina(paragrafo)
         if id(bloco) in self.contados.figuras:
             self.marcar(paragrafo, f"dg{self.contados.figuras[id(bloco)]}")
@@ -430,7 +457,7 @@ class _EscritaDoDocx:
             self.escrito.titulos += 1
             links: list = []
         else:
-            estilo = None
+            estilo = self.estilos.do_word(es.estilo_de(bloco))
             links = links_internos.referencias_internas(
                 bloco.texto, self.idioma, self.alvos,
                 {} if id(bloco) in self.contados.legendas else self.por_diagrama,
@@ -439,12 +466,19 @@ class _EscritaDoDocx:
         paragrafo = self.doc.add_paragraph(style=estilo)
         _texto_com_estilo(paragrafo, bloco, self.simbolos, self.familia, links, self.quebras,
                           self.realce)
+        self.numerar(paragrafo, bloco)
         if self.realce and getattr(bloco, "duvidosos", None):
             self.escrito.realcados += 1
         self.escrito.paragrafos += 1
         if id(bloco) in self.contados.capitulos:
             self.marcar(paragrafo, f"cap{self.contados.capitulos[id(bloco)]}")
         self.comecar_a_pagina(paragrafo)
+
+    def numerar(self, paragrafo, bloco: Paragrafo) -> None:
+        """O item de lista com a numeração do Word; o livro sem listas não a usa."""
+        item = li.item_de(bloco)
+        if item is not None:
+            self.numeracao.aplicar(paragrafo, item, bloco.formato_do_paragrafo.get("recuo"))
 
 
 def _propriedades(doc, metadados: epub.Metadados, idioma: str, momento) -> None:

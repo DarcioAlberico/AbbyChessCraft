@@ -107,3 +107,22 @@ def test_a_leitura_da_página_separa_o_par(tmp_path, monkeypatch):
     lida = sl.ler_pagina(Image.fromarray(cinza), [], [], leitor)
     assert [b.char for b in lida.boxes] == ["3", "3"]
     assert len(lida.negritos) == 2
+
+
+def test_a_pagina_e_convertida_uma_vez_para_todos_os_pares(monkeypatch):
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    from abbychess import pagina as pg
+    from abbychess import servidor_de_leitura as sl
+
+    convertidas = []
+    converter = Image.Image.convert
+    monkeypatch.setattr(Image.Image, "convert",
+                        lambda self, *a, **k: convertidas.append(1) or converter(self, *a, **k))
+    leitor = SimpleNamespace(alternativas=lambda recorte, k: {"e": 0.9})
+    ver = sl._ver(Image.new("L", (40, 40), 255), leitor, pg, 1)
+    box = BoxEntry("", 5, 5, 15, 20)
+    assert [ver([box]) for _ in range(3)] == [[{"e": 0.9}]] * 3
+    assert len(convertidas) == 1

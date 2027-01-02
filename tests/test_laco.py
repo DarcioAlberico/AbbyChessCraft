@@ -31,6 +31,8 @@ def imagem(tmp_path):
 @pytest.fixture
 def laco(tmp_path, monkeypatch):
     monkeypatch.setattr(sl, "_baixar_a_prioridade", lambda: None)   # não a do pytest
+    prioridades: list = []
+    monkeypatch.setattr(sl, "_mudar_a_prioridade", lambda normal: prioridades.append(normal))
     monkeypatch.setenv("ABBY_FALSO_MS_POR_GLIFO", "3")
     entrada, saida = queue.Queue(), queue.Queue()
     laco = sl._Laco(entrada, saida, "tests.leitor_falso:criar", tmp_path / "padroes", Limiares())
@@ -38,6 +40,7 @@ def laco(tmp_path, monkeypatch):
     thread.start()
     assert saida.get(timeout=10)[0] == "pronto"
     laco.pasta_de_teste = tmp_path / "padroes"
+    laco.prioridades = prioridades
     yield laco
     entrada.put(("sair",))
     thread.join(5)
@@ -73,6 +76,15 @@ def test_o_interativo_passa_na_frente_da_proxima_pagina_do_lote(laco, imagem):
     assert laco.ordem.index(1) < laco.ordem.index(9) and laco.fins.index(9) < laco.fins.index(1)
     lida = respostas[9][1]
     assert {b.char for b in lida.boxes} == {leitor_falso.LETRA}
+
+
+def test_a_prioridade_e_normal_so_enquanto_atende_um_interativo(laco, imagem):
+    laco.entrada.put(("pedido", 1, sl.LOTE, "ler_pagina", (imagem, [], [])))
+    _respostas(laco, 1)
+    assert esperar(lambda: laco.prioridades == [False], 10)     # o lote fica (ou volta) na baixa
+    laco.entrada.put(("pedido", 2, sl.INTERATIVO, "operação que falha", None))
+    assert not _respostas(laco, 1)[2][0]
+    assert esperar(lambda: laco.prioridades == [False, True, False], 10)
 
 
 def test_o_delta_vale_no_pedido_seguinte_e_o_apagado_sai(laco):

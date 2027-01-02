@@ -899,7 +899,11 @@ na imagem, dá o mesmo FEN e a orientação confirmada. As áreas seguem o corte
   guarda os modelos (a base global sozinha ocupa ~700 MB) e atende **toda** leitura global:
   F5, releituras de glifo (dividir, juntar, ajustar, quadro), lote, e a leitura e releitura
   de diagramas e de legendas pelo core. Prioridade `BELOW_NORMAL`
-  e uma thread do torch, aqui e no `ocr` da linha de comando: a rede lê um glifo por vez.
+  (normal enquanto atende um pedido interativo) e uma thread do torch, aqui e no `ocr` da linha de comando: a rede lê um glifo por vez.
+- **O vigia** (`vigia_da_leitura`): com um pedido em curso e 30 s sem sinal, o filho vai à
+  prioridade normal até o fim da página; com 60 s, o parado, ou que gastou 60 s de processador
+  calado, é morto. O que só anda devagar, com a máquina lotada
+  por outros programas, continua, até 600 s.
 - **Se o servidor morrer**, a interface detecta, reinicia uma vez, reenvia os pedidos
   pendentes e registra em Avisos; na segunda falha, oferece reabrir o projeto.
 - **A interface não importa torch**: tem só os padrões do livro, para a propagação e o aviso

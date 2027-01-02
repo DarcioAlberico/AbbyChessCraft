@@ -94,11 +94,12 @@ def test_o_modelo_do_russo_que_falta_vai_a_avisos(monkeypatch, idioma, falta, av
     from abbychess.app import dialogos
 
     monkeypatch.setattr(ll, "falta", lambda pasta=None: falta)
+    monkeypatch.setattr(dialogos.lexicos, "falta_o_dicionario", lambda idioma: bool(falta) and idioma == "ru")
     avisos = []
     janela = SimpleNamespace(projeto=SimpleNamespace(dados=SimpleNamespace(idioma=idioma)),
                              registrar_aviso=lambda *a: avisos.append(a[2]))
     dialogos.avisar_do_idioma(janela)
-    assert bool(avisos) is avisa
+    assert len(avisos) == 2 * avisa                 # o leitor de linha e o dicionário
     assert all("--russo" in a and "russo" in a for a in avisos)
 
 

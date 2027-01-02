@@ -1,0 +1,37 @@
+{
+ "data": "2027-01-02",
+ "git": {
+  "commit": "db133743",
+  "arvore_suja": true,
+  "arquivos_sujos": [
+   "M abbychess/app/dialogos.py",
+   "M abbychess/italico_pela_linha.py",
+   "M abbychess/letra_pela_palavra.py",
+   "M abbychess/lexicos.py",
+   "M abbychess/verificacao.py",
+   "M ferramentas/instalar_modelos.py",
+   "M tests/test_idioma_russo.py",
+   "?? abbychess/vocabulario_russo.py",
+   "?? ferramentas/medir_verificacao_russa.py",
+   "?? tests/test_dicionario_russo.py"
+  ]
+ },
+ "dicionario": true,
+ "grupos": {
+  "ajuste/escaneado": {
+   "certas": 739,
+   "certas_desconhecidas": 18,
+   "certas_na_revisao": 109,
+   "certas_marcadas": 110,
+   "erradas": 1,
+   "erradas_na_revisao": 1,
+   "erradas_marcadas": 1
+  },
+  "ajuste/limpo": {
+   "certas": 738,
+   "certas_desconhecidas": 18,
+   "certas_na_revisao": 115,
+   "certas_marcadas": 117
+  }
+ }
+}

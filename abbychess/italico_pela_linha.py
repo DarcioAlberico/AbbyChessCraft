@@ -43,6 +43,7 @@ from abbychess.efeitos import SEM_ITALICO, e_de_prosa, linhas_de_palavras
 from abbychess.escrita import LATINA, Escrita, palavra_russa, prosa_ou_numero
 from abbychess.leitor import FONTE_LINHA, FONTE_LIVRO, FONTE_MANUAL, FONTE_NATIVA
 from abbychess.leitor_de_linha import LINHAS_JUNTAS, Letra
+from abbychess.letra_pela_palavra import com_as_metades
 from abbychess.pagina import cinza
 
 #: A margem da tira, em larguras medianas dos boxes da linha.
@@ -127,7 +128,7 @@ def encaixar(imagem: Image.Image, boxes: List[BoxEntry], italicos: List[Optional
     trocas: Dict[int, tuple] = {}
     trechos = _trechos_que_mudam(boxes, italicos, fora, escrita)
     lidos = _ler_os_trechos(cinza(imagem), boxes, trechos, ler, escrita)
-    conhece = dicionario(["".join(letra.char for letra in letras) for _t, letras in lidos])
+    conhece = _do_dicionario(dicionario, lidos, escrita)
     for trecho, letras in lidos:
         for grupo in _grupos(boxes, trecho, letras, escrita, italicos):
             _encaixar_o_grupo(imagem, boxes, grupo, conhece, trocas, resultado)
@@ -137,6 +138,12 @@ def encaixar(imagem: Image.Image, boxes: List[BoxEntry], italicos: List[Optional
     if escrita.toda_a_prosa:
         _minusculas_pela_altura(boxes)
     return resultado
+
+
+def _do_dicionario(dicionario: Dicionario, lidos, escrita: Escrita) -> Conhece:
+    textos = ["".join(letra.char for letra in letras) for _t, letras in lidos]
+    conhece = dicionario(textos)
+    return com_as_metades(conhece, textos) if escrita.toda_a_prosa else conhece
 
 
 def _consertar_os_lances(imagem, boxes, lidos, trocas: dict,

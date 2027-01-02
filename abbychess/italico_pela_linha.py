@@ -580,7 +580,7 @@ def _troca_do_par(casado: _Casado, par: Par, duvidosas: set, no_meio: bool) -> t
     lidas = _de_italico(velhos, lidas)
     if casado.reticencias and _pontos_juntados(velhos, lidas):
         return origem, velhos, espaco
-    pontos = _pontos_que_a_linha_perdeu(velhos, lidas, vizinhos[0]) if casado.reticencias else 0
+    pontos = casado.reticencias * _pontos_que_a_linha_perdeu(velhos, lidas, vizinhos[0])
     peca = _com_a_letra_perdida(velhos[pontos:], lidas, *vizinhos)
     return origem, velhos[:pontos] + _partes(casado.imagem, peca, lidas), espaco
 

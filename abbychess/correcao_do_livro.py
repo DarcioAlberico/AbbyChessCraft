@@ -7,32 +7,22 @@ desfazer, pela `ControladorDaSubstituicao`: um Ctrl+Z devolve o livro inteiro.
 
 from __future__ import annotations
 
-import logging
-from itertools import chain
-from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 from abbychess import correcao_de_lances as cl
-from abbychess import edicao as ed
 from abbychess import evidencia as ev
-from abbychess import pagina as pg
-from abbychess import servidor_de_leitura as sl
 from abbychess import substituir as sb
 from abbychess import sugestao_de_lances as sg
 from abbychess.modelo import VERIFICADA
 from abbychess.percurso_do_livro import PaginasLidas, PercursoDoLivro
-
-log = logging.getLogger(__name__)
-
-#: O que a rede vê em cada recorte (`servidor_de_leitura.alternativas_dos_recortes`).
-Perguntar = Callable[[list], List[Dict[str, float]]]
+from abbychess.rede_no_livro import RedeNoLivro, rede_da_pagina
 
 
 class LancesQuebrados:
-    """As correções do livro, página por página. `imagem_de(indice)` é a imagem da página, ou None."""
+    """As correções do livro, página por página."""
 
-    def __init__(self, projeto, letras: str, imagem_de: Callable[[int], object], perguntar: Perguntar):
-        self._letras = letras
-        self._imagem_de, self._perguntar = imagem_de, perguntar
+    def __init__(self, projeto, letras: str, rede: RedeNoLivro):
+        self._letras, self._rede = letras, rede
         self._lidas = PaginasLidas(projeto, letras)
 
     def da_pagina(self, indice: int) -> Tuple[Optional[sb.Previa], List[cl.Correcao]]:
@@ -54,23 +44,9 @@ class LancesQuebrados:
         chars = {gid: e.char for gid, e in caixas.items()}
         decididos = ev.conferidos(pagina)
         glifos = {g: c for caso, _ in casos for g, c in cl.glifos_do_lance(caso, chars)}
-        vistas = self._vistas(pagina.indice, {g: caixas[g] for g in glifos})
+        vistas = self._rede.vistas(pagina.indice, {g: caixas[g] for g in glifos})
         achadas = (cl.corrigir(caso, sans, impressao, chars, vistas, decididos) for caso, sans in casos)
         return [c for c in achadas if c is not None]
-
-    def _vistas(self, indice: int, caixas) -> Dict[int, sg.Alternativas]:
-        """{gid: o que a rede vê em cada letra}, com o glifo colado cortado pela tinta; sem a
-        imagem, ou se o corte não dá uma parte por letra, nada."""
-        imagem = self._imagem_de(indice) if caixas else None
-        if imagem is None:
-            return {}
-        cortados = ((gid, ed.partes_pela_tinta(imagem, e, len(e.char)), len(e.char))
-                    for gid, e in caixas.items())
-        partes = {gid: p for gid, p, letras in cortados if len(p) == letras}
-        entries = list(chain.from_iterable(partes.values()))
-        lidas = iter(self._perguntar(pg.recortes_para_ler(imagem, entries, range(len(entries)))))
-        return {gid: [sg.em_letras_inglesas(next(lidas), self._letras) for _ in p]
-                for gid, p in partes.items()}
 
 
 class CorrecaoDosLances(PercursoDoLivro):
@@ -90,8 +66,7 @@ class CorrecaoDosLances(PercursoDoLivro):
         if p.projeto is not None and p.projeto.somente_leitura:
             self.dizer("O projeto está aberto só para leitura: nenhum lance foi corrigido.")
         elif self.pode_comecar():
-            quebrados = LancesQuebrados(p.projeto, p.projeto.dados.chave_das_pecas,
-                                        self._imagem_de(p.fonte), self._perguntar(p.servidor, p.leitor))
+            quebrados = LancesQuebrados(p.projeto, p.projeto.dados.chave_das_pecas, rede_da_pagina(p))
             geracao = p.geracao
             self.comecar(lambda paginas: self._procurar(quebrados, paginas, geracao),
                          lambda achado: self._aplicar(*achado))
@@ -105,23 +80,6 @@ class CorrecaoDosLances(PercursoDoLivro):
                 previa.geracao, previas[indice] = geracao, previa
                 correcoes += achadas
         return previas, correcoes
-
-    @staticmethod
-    def _imagem_de(fonte) -> Callable[[int], object]:
-        def imagem(indice: int):
-            try:
-                return fonte.pagina(indice)
-            except (OSError, RuntimeError, ValueError) as erro:
-                log.warning("sem a imagem da página %d, os lances dela ficam: %s", indice + 1, erro)
-                return None
-        return imagem
-
-    @staticmethod
-    def _perguntar(servidor, leitor) -> Perguntar:
-        if servidor is None:
-            return lambda recortes: sl.alternativas_dos_recortes(recortes, leitor)
-        return lambda recortes: servidor.chamar("alternativas_dos_recortes", recortes,
-                                                timeout=sl.TEMPO_DO_PEDIDO)
 
     def _aplicar(self, previas, correcoes: Sequence[cl.Correcao]) -> None:
         if not correcoes:

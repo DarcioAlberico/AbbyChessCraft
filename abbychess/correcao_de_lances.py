@@ -64,10 +64,15 @@ def candidatos(caso: sg.Caso) -> List[str]:
 def escolher(caso: sg.Caso, sans: Sequence[str], vistas: sg.Alternativas) -> str:
     """O candidato que a imagem confirma; vazio se nenhum, ou se ela não decide."""
     minimo = CHANCE if len(sans) == 1 else CERTEZA
-    aceitos = [san for san in sans
-               if all(vista.get(certa, 0.0) >= minimo
-                      for lida, certa, vista in zip(caso.lido, san, vistas) if lida != certa)]
+    aceitos = admitidos(caso.lido, sans, vistas, minimo)
     return aceitos[0] if len(aceitos) == 1 else ""
+
+
+def admitidos(lido: str, sans: Sequence[str], vistas: sg.Alternativas, minimo: float = CHANCE) -> List[str]:
+    """Os lances cujas letras diferentes das lidas a rede também vê, com `minimo` ou mais."""
+    return [san for san in sans
+            if all(vista.get(certa, 0.0) >= minimo
+                   for lida, certa, vista in zip(lido, san, vistas) if lida != certa)]
 
 
 def glifos_do_lance(caso: sg.Caso, chars: Mapping[int, str]) -> List[Tuple[int, str]]:

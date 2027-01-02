@@ -23,7 +23,7 @@ from abbychess import sugestao_de_lances as sg
 from abbychess import texto as tx
 from abbychess import verificacao as vf
 from abbychess import tokens as tk
-from abbychess.sugestoes_na_pagina import SugestoesNaPagina
+from abbychess.sugestoes_na_pagina import SugestoesNaPagina, SuspeitosNaPagina
 
 MENSAGEM_SEM_LANCE = "Nenhuma forma de lance lida nesta página"
 
@@ -48,9 +48,13 @@ class SugestaoNaLinha:
     opcoes: Tuple[sg.Opcao, ...]
     seguintes: int
     quebrado: bool
+    suspeito: bool = False
 
     @property
     def explicacao(self) -> str:
+        if self.suspeito:
+            return (f"{self.lido} se joga, mas perde muito, e a resposta do livro não aproveita. "
+                    "Confira na imagem; talvez seja")
         return (f"{self.lido} não está escrito como lance. Aqui cabe" if self.quebrado
                 else f"{self.lido} não se joga aqui. Cabe")
 
@@ -59,9 +63,10 @@ class SugestaoNaLinha:
             return "não há lance seguinte que o confirme"
         return f"depois dele se jogam {opcao.continuam} dos {self.seguintes} lances seguintes"
 
-    @staticmethod
-    def do_motor(opcao: sg.Opcao) -> str:
-        """O que desempatou a opção, para a dica dela."""
+    def do_motor(self, opcao: sg.Opcao) -> str:
+        """O que o motor diz da opção, para a dica dela."""
+        if self.suspeito:
+            return "; para o Stockfish, não perde o que o lido perde"
         return "; no empate, é o que o Stockfish prefere" if opcao.pelo_motor else ""
 
 
@@ -87,6 +92,8 @@ class FilaDeLances:
         self._vistas: Set[tuple] = set()
         #: O que cabe no lugar dos lances que não se jogam, calculado em segundo plano.
         self.sugestoes = SugestoesNaPagina(pagina)
+        #: Os que se jogam e o Stockfish estranha; vazio sem ele.
+        self.suspeitos = SuspeitosNaPagina(pagina)
 
     def _chave(self) -> str:
         projeto = self._p.projeto
@@ -148,7 +155,7 @@ class FilaDeLances:
 
     def sugestoes_da_linha(self, linha: LinhaNaFila) -> List[SugestaoNaLinha]:
         """As sugestões dos lances inteiros na linha, na ordem; vazio enquanto não chegam."""
-        prontas = self.sugestoes.agora()
+        prontas = (*self.sugestoes.agora(), *self.suspeitos.agora())
         da_linha = set(linha.linha.gids)
         if not any(da_linha.issuperset(s.gids) for s in prontas):
             return []
@@ -159,7 +166,7 @@ class FilaDeLances:
             onde = [k for k, p in enumerate(palavras) if set(p.gids) & set(s.gids)]
             if onde and da_linha.issuperset(s.gids):
                 saida.append(SugestaoNaLinha(" ".join(textos[onde[0]:onde[-1] + 1]), onde[0],
-                                             s.opcoes, s.seguintes, s.quebrado))
+                                             s.opcoes, s.seguintes, s.quebrado, s.suspeito))
         return sorted(saida, key=lambda s: s.palavra)
 
     def confirmar(self, texto: str, ensinar: bool = False) -> None:

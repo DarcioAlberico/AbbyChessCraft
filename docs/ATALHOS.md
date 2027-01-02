@@ -47,6 +47,7 @@ Gerado de `abbychess/atalhos.yaml` por `ferramentas/atalhos.py`; não edite à m
 | Painel anterior | — | Ctrl+Shift+Tab | global | K |
 | Painel seguinte | — | Ctrl+Tab | global | K |
 | Primeira página | Alt+Home | Alt+Home | global | A1 |
+| Procurar com o Stockfish os lances que não parecem os do livro | — | — | global | PP7 |
 | Próxima ocorrência | F3 | F3 | global | B |
 | Próxima página com pendentes | F6 | Alt+PgDn | global | A2 |
 | Próximo diagrama por conferir do livro | F8 | Ctrl+F8 | global | A1 |

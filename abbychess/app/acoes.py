@@ -127,6 +127,9 @@ def montar(janela) -> None:
     j.acao_conferir_com_motor = acao(j, "conferir_com_motor", j.conferencia_com_motor.conferir,
                                      texto="Conferir mates e avaliações")
     j.acao_conferir_com_motor.setToolTip(conferencia_na_janela.DICA)
+    j.acao_lances_suspeitos = acao(j, "lances_suspeitos", j.conferencia_com_motor.procurar_suspeitos,
+                                   texto="Procurar lances suspeitos")
+    j.acao_lances_suspeitos.setToolTip(conferencia_na_janela.DICA_DOS_SUSPEITOS)
     j.acao_ler_como_texto = acao(j, "ler_como_texto", lambda: p.leitura.ler_como_texto(),
                                  texto="Ler como texto")
     j.acao_listar_as_imagens = acao(j, "listar_as_imagens", j.listar_as_tratadas_como_imagem,
@@ -408,7 +411,8 @@ def _menus(j) -> None:
              j.acao_reconhecer_zona, j.acao_ordenar_areas,
              j.acao_salvar_modelo_areas, j.acao_aplicar_modelo_areas,
              j.acao_modo_edicao_texto, j.acao_verificar, j.acao_relatorio_de_lances,
-             j.acao_corrigir_lances, j.acao_conferir_com_motor, j.acao_listar_as_imagens, None,
+             j.acao_corrigir_lances, j.acao_conferir_com_motor, j.acao_lances_suspeitos,
+             j.acao_listar_as_imagens, None,
              j.acao_lote, None,
              j.acao_opcoes, j.acao_teclado))
     menu = j.menuBar().addMenu("Aj&uda")

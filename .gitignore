@@ -15,6 +15,9 @@ build/
 # Outro repositório clonado aqui dentro
 rea/
 
+# O Stockfish de cada máquina (100 MB); o programa usa o escolhido nas Opções
+/engine/
+
 # Projetos de livro e saídas locais
 projetos/
 *.tmp

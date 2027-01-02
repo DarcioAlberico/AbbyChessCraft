@@ -76,7 +76,7 @@ def _bloco_do_elemento(doc, elemento_id: str):
 def _gravar_id(item, eid: str) -> None:
     """O id dado pelo modelo ao parágrafo ou à tabela nova, gravado no editor."""
     if "bloco" in item:
-        fmt = item["bloco"].blockFormat()
+        fmt = item.get("formato") or item["bloco"].blockFormat()
         fmt.setProperty(er.PROP_ID, eid)
         QTextCursor(item["bloco"]).setBlockFormat(fmt)
     elif "tabela" in item:

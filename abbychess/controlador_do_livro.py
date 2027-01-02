@@ -277,6 +277,18 @@ class ControladorDoLivro:
         self.reconhecer(novas, refazer=False)
         return True
 
+    def por_que_nao_tirar_da_amostra(self, posicoes: Sequence[int]) -> str:
+        """O que impede tirar estas páginas da amostra agora; vazio se nada impede."""
+        projeto = self.pagina.projeto
+        if projeto is None or projeto.somente_leitura:
+            return "O projeto está aberto só para leitura."
+        if self._condutor is not None:
+            return "O lote está lendo o livro. Espere o fim dele para mudar a amostra."
+        if not set(livro.saude(projeto).paginas) - set(posicoes):
+            return ("A amostra precisa de ao menos uma página. Junte outras com "
+                    "“Mais páginas…” antes de tirar esta.")
+        return ""
+
     def _progrediu(self, feitas: int, total: int, estimativa: Optional[float]) -> None:
         condutor = self._condutor
         if condutor is not None and feitas:     # o ponto, a cada página (G1 da rodada 3)

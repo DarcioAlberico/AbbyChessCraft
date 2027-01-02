@@ -27,6 +27,8 @@ from abbychess.log_em_arquivo import pasta_de_dados
 log = logging.getLogger(__name__)
 
 NOME_DO_MODELO = "ppocrv6-small-rec"
+#: O modelo dos idiomas que o de cima não lê: ele não tem o cirílico (`plans/plano-russo.md`).
+MODELOS = {"ru": "eslav-ppocrv5-mobile-rec"}
 ARQUIVO_DO_MODELO = "inference.onnx"
 ARQUIVO_DO_ALFABETO = "inference.yml"
 
@@ -51,8 +53,9 @@ class Letra:
     outros: Tuple[str, ...] = ()
 
 
-def pasta_do_modelo() -> Path:
-    return pasta_de_dados() / "modelos" / NOME_DO_MODELO
+def pasta_do_modelo(idioma: str = "") -> Path:
+    """A pasta do modelo que lê o `idioma` do livro."""
+    return pasta_de_dados() / "modelos" / MODELOS.get(idioma, NOME_DO_MODELO)
 
 
 class LeitorDeLinha:
@@ -63,6 +66,7 @@ class LeitorDeLinha:
 
         opcoes = onnxruntime.SessionOptions()
         opcoes.intra_op_num_threads = THREADS
+        opcoes.log_severity_level = 3       # só os erros: o do russo dá 40 avisos ao abrir
         self._sessao = onnxruntime.InferenceSession(
             str(pasta / ARQUIVO_DO_MODELO), opcoes, providers=["CPUExecutionProvider"])
         self._entrada = self._sessao.get_inputs()[0].name

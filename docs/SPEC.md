@@ -689,6 +689,51 @@ A palavra de uma letra só, que o dicionário não traz, vale pelo idioma ("a" e
 "a", "y", "o", "e", "u" no espanhol; "a", "e", "o", "à" no português): relendo 15
 páginas, "ofa" → "of a" 13, "astudyby" → "a study by", "apassed" → "a passed", todas certas.
 
+**CA-6.16** A peça colada à casa num box só ("♔f7", a cruz do rei encostada no "f" do negrito) é
+separada na leitura da página (`figurina_colada.separar`; a releitura de um glifo já gravado não
+separa): o box lido como peça ou sem leitura, mais largo que 1,15 vez a altura, é cortado onde há
+menos tinta, e o corte só vale se a rede lê uma peça à esquerda (0,7) e uma coluna, uma linha ou o
+"x" à direita (0,5). A rede só tem seis classes de peça com outro glifo ("♕f", "♗x", "♔e"...)
+e dava a mais parecida com confiança perto de 1: o rei virava dama e "♗b7", "♗x7", sem ir à
+revisão. O box que um padrão do livro leu fica: é a decisão de quem o ensinou. Medido em
+2027-01-02, com cada recorte conferido na imagem: em 43 páginas do *Theory and Practice of Chess
+Endings* (Panchenko), 251 separadas, todas certas, e 4 coladas que escaparam ("♔c4", o "c"
+cortado que a rede lê "o"); no gabarito de efeitos (Suba, Nimzowitsch, Odds & Ends, catalão,
+Ulf), 42, todas certas. A que fica colada vai à revisão sem sugestão, mesmo na página em que a
+maioria está colada (`figurina_larga.figurinas_largas`).
+
+**CA-6.17** A pontuação do alto da linha pela forma. A aspa dupla que a segmentação deixa em dois
+traços ("freeze//", ou dois glifos sem leitura na que abre) vira um box com `"` (`aspas.juntar`):
+dois traços em pé, encostados, da mesma altura, com menos de 0,8 do x e o pé a mais de meio x da
+base. E o ponto entre duas letras, acima do meio delas, é o apóstrofo: a sugestão vai à
+revisão, e no possessivo e na contração do inglês a troca já sai na leitura ("king.s" →
+"king's"). Quem mede o ponto são as letras vizinhas, e não a base da linha: numa linha torta do
+Panchenko, a base punha 50 pontos no alto. As duas aspas simples ("''You") também viram uma `"`.
+O traço lido por um padrão do livro fica como está. A sugestão do apóstrofo erra onde o ponto não é
+da palavra: no gabarito de efeitos são 113, e só uma dúzia é apóstrofo (40 vêm de uma foto do Odds
+& Ends, e quase todo o resto dos perfis degradados); por isso ela só troca sozinha no inglês.
+
+**CA-6.18** O par de notação colado que ninguém leu ("□." de "29.", "□6" de "296", "♖□" de "♖a4")
+é cortado na coluna de menos tinta e lido em duas metades (`par_sem_leitura.separar`): vale só
+com 0,9 ou mais da rede em cada uma, e se elas são dois algarismos, a casa ou as duas colunas da
+captura curta ("ef"). Com 0,5, a prosa itálica do Nimzowitsch e do Odds & Ends dava pares onde
+havia uma letra ("a" lido "f7"), até 0,87. O par de duas colunas
+lê também a sílaba da prosa que só tem letras de "a" a "h" ("s**eg**unda", "C**af**e"): 10 dos 33
+pares do gabarito de efeitos, todos certos; as outras ("Wh", "wi") continuam com o dicionário
+(CA-6.14). Em 15 páginas de validação do Panchenko, 20 pares, todos certos.
+
+**CA-6.19** Depois da casa de um lance com figurina ou com número, a haste lida "l", "I", "|" ou
+"!" é o sinal (`sinal_do_lance.trocas`): da altura do algarismo, o `!` ("♗c8l" → "♗c8!"), e
+começando abaixo do meio dele, a vírgula ("♖f7I" → "♖f7,"). O "1" não entra (o número do lance
+seguinte colado), nem a casa sozinha ("a1l" é "all"), nem a haste seguida de letra.
+
+**CA-6.20** O `l` lido `I` na palavra em minúsculas vira `l` na leitura (`letra_pela_palavra`):
+depois de uma minúscula ("foIlows", "exceIIent", "DoImatov"), menos quando o `I` começa uma palavra
+que o dicionário conhece, colada à anterior ("inItaly"), quando é o pronome ou o romano colado a uma
+palavra conhecida ("thatI", "butI'd", "PartI"; "fataI" é "fatal", que o dicionário tem), e
+no "McIntyre"; no começo, só se o dicionário conhece a palavra com `l` e não com `I` ("Iimited",
+"BIack"). Precisa do idioma da página, com dicionário.
+
 ## 7. Localizar e substituir
 
 ### 7.1 Localizar (Ctrl+F)
@@ -804,6 +849,9 @@ menor que a margem configurada (matriz montada à mão).
 6. **Mais páginas…**, no cartão, lê mais páginas (o usuário diz quantas) e as junta à amostra: as
    ainda não lidas, nos maiores vãos entre as lidas. Os pendentes com que elas chegam medem o
    que o já ensinado não resolve; a cancelada ou que falhou não entra.
+7. **Tirar da amostra**, no ✕ de cada página do cartão ou no menu da gaveta, tira as que o usuário
+   julga não servirem (um índice, uma página em branco): os pendentes delas deixam de contar, e
+   elas não voltam sozinhas. A leitura e os padrões ensinados ficam, e sobra ao menos uma página.
 
 ### 9.2 O que muda no treino
 

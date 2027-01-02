@@ -60,7 +60,8 @@ def reconhecer(caminho, pid, leitores=None):
         regua = projeto.resumo.regua_do_negrito(sem_o_pid=pid)
         lida = servidor_de_leitura.ler_pagina(
             imagem, list(pagina.zonas), marcados, leitor, regua_do_livro=regua,
-            vocabulario=projeto.resumo.vocabulario_do_livro(sem_o_pid=pid))
+            vocabulario=projeto.resumo.vocabulario_do_livro(sem_o_pid=pid),
+            idioma=projeto.dados.idioma)
         caidas = arrumacao.aplicar_lida(pagina, lida, projeto.dados.chave_das_pecas, tamanho=imagem.size)
         return {"pid": pid, "revisao": revisao, "pagina": pagina_para_json(pagina), "decisoes_caidas": caidas,
                 "modelos": {"rede": leitor.rede is not None, "amostras_globais": base_total,

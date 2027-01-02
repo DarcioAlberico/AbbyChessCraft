@@ -128,14 +128,17 @@ class PonteDeLeitura:
         servidor = self.servidor_para_pedir()
         regua = self._p.projeto.resumo.regua_do_negrito(sem_o_pid=pagina.pid)
         vocabulario = self._p.projeto.resumo.vocabulario_do_livro(sem_o_pid=pagina.pid)
+        idioma = self._p.projeto.dados.idioma
 
         def trabalho(progresso):
             if servidor is None:                # sem servidor: a vez da carga é aqui (G1-f5)
                 with carga.VEZ.leitura():
                     return sl.ler_pagina(imagem, zonas, marcados, leitor, regua_do_livro=regua,
-                                         vocabulario=vocabulario, progresso=progresso)
+                                         vocabulario=vocabulario, idioma=idioma,
+                                         progresso=progresso)
             try:
-                lida = servidor.chamar("ler_pagina", (imagem, zonas, marcados, regua, vocabulario),
+                lida = servidor.chamar("ler_pagina",
+                                       (imagem, zonas, marcados, regua, vocabulario, idioma),
                                        timeout=sl.TEMPO_DO_PEDIDO)
             except sl.Cancelado:                # o projeto fechou: nada a pôr
                 return None

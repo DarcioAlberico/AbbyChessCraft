@@ -3,6 +3,7 @@
 O leitor de linha (PP-OCRv6 small, Apache 2.0, 21 MB) lê as palavras em itálico. Ele não está no
 repositório: vem do Hugging Face, do commit preso aqui, para `leitor_de_linha.pasta_do_modelo()`.
 Sem rede, `--sem-o-leitor-de-linha` instala só o resto, e o programa avisa da falta em Avisos.
+Com `--russo`, baixa também o que lê o cirílico (PP-OCRv5 eslavo, Apache 2.0, 8 MB).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import sys
 import urllib.request
 from pathlib import Path
 from shutil import copyfileobj
+from typing import Optional
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
@@ -27,6 +29,13 @@ FONTE_DA_LINHA = ("https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/r
 SHA_DA_LINHA = {
     "inference.onnx": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
     "inference.yml": "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1",
+}
+#: O do russo, do mesmo jeito (`leitor_de_linha.MODELOS`).
+FONTE_DO_RUSSO = ("https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx/resolve/"
+                  "9a32171fc5718746875e1a261818884517975013/")
+SHA_DO_RUSSO = {
+    "inference.onnx": "b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd",
+    "inference.yml": "025039bac23eb4a308efcefa4d58eab3af440767815c6ba6938468bf6353ee5a",
 }
 ESPERA = 60                       # segundos sem resposta do servidor
 
@@ -58,10 +67,12 @@ def instalar(destino: Path) -> None:
     print(f"Três modelos e metadados conferidos em {destino} ({len(faltantes)} arquivos copiados).")
 
 
-def instalar_o_leitor_de_linha(destino: Path, fonte: str = FONTE_DA_LINHA) -> None:
-    """Baixa o que falta do leitor de linha; o arquivo só leva o nome dele com o SHA certo."""
+def instalar_o_leitor_de_linha(destino: Path, fonte: str = FONTE_DA_LINHA,
+                              esperados: Optional[dict] = None) -> None:
+    """Baixa o que falta do leitor de linha; o arquivo só leva o nome dele com o SHA certo (os
+    `esperados`, ou os do modelo de sempre)."""
     baixados = 0
-    for nome, esperado in SHA_DA_LINHA.items():
+    for nome, esperado in (esperados or SHA_DA_LINHA).items():
         alvo = destino / nome
         if alvo.exists():
             if sha256(alvo) != esperado:
@@ -88,6 +99,8 @@ def main() -> None:
     argumentos.add_argument("--raiz-core", type=Path, help="Raiz alternativa do PyBoxEditor")
     argumentos.add_argument("--sem-o-leitor-de-linha", action="store_true",
                             help="Não baixa o modelo que lê o itálico (21 MB)")
+    argumentos.add_argument("--russo", action="store_true",
+                            help="Baixa também o leitor de linha do russo (8 MB)")
     args = argumentos.parse_args()
     destino = args.raiz_core
     if destino is None:
@@ -100,6 +113,10 @@ def main() -> None:
             from abbychess.leitor_de_linha import pasta_do_modelo
 
             instalar_o_leitor_de_linha(pasta_do_modelo())
+        if args.russo:
+            from abbychess.leitor_de_linha import pasta_do_modelo
+
+            instalar_o_leitor_de_linha(pasta_do_modelo("ru"), FONTE_DO_RUSSO, SHA_DO_RUSSO)
     except (OSError, ValueError) as erro:
         argumentos.exit(1, f"{erro}\n")
 

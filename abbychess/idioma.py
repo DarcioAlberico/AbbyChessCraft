@@ -19,10 +19,10 @@ from typing import Iterable, Optional
 
 #: Os idiomas do projeto: o rótulo e o código (o do léxico, `verificacao.carregar_lexico`).
 IDIOMAS = (("Português", "pt"), ("English", "en"), ("Español", "es"),
-           ("Deutsch", "de"), ("Français", "fr"))
+           ("Deutsch", "de"), ("Français", "fr"), ("Русский", "ru"))
 #: O nome de cada idioma numa frase ("o texto parece em inglês").
 NOMES = {"pt": "português", "en": "inglês", "es": "espanhol", "de": "alemão",
-         "fr": "francês"}
+         "fr": "francês", "ru": "russo"}
 
 #: As palavras mais comuns de cada idioma, sem as que dois deles dividem ("a", "de", "que",
 #: "para", "das", "un", "an", "in", "on", "as", "do", "no"…): só as que dizem o idioma.
@@ -39,6 +39,8 @@ COMUNS = {
            "sich", "von", "auch", "wird", "weiß", "schwarz", "zug", "nach", "aber"},
     "fr": {"le", "les", "et", "des", "du", "est", "une", "pour", "pas", "avec", "dans", "par",
            "sur", "au", "aux", "qui", "ce", "noirs", "blancs", "coup", "mais"},
+    "ru": {"и", "в", "не", "на", "с", "что", "но", "как", "это", "после", "из", "от", "за",
+           "по", "его", "он", "если", "или", "черные", "черных", "белые", "белых", "ход"},
 }
 
 #: Quantas palavras comuns o texto precisa ter para o idioma dele valer.

@@ -14,7 +14,8 @@ from abbychess.projeto import ProjetoDeLivro
 
 
 #: O idioma do arquivo exportado (`dc:language`, `xml:lang`) pelo do livro.
-IDIOMAS_DO_ARQUIVO = {"pt": "pt-BR", "en": "en", "es": "es", "de": "de", "fr": "fr"}
+IDIOMAS_DO_ARQUIVO = {"pt": "pt-BR", "en": "en", "es": "es", "de": "de", "fr": "fr",
+                      "ru": "ru"}
 
 
 Progresso = Callable[[int, int], None]

@@ -87,7 +87,7 @@ O editor deve usar comandos editoriais transacionais. O desfazer não deve depen
 
 Estilos iniciais: Corpo, Título 1, Título 2, Nota, Legenda, Cabeçalho, Rodapé e Tabela. Cada estilo pode definir fonte, tamanho, peso, itálico, sublinhado, cor, alinhamento, recuos, espaçamento e regras de página. Formatação direta deve ficar separada do estilo.
 
-Nas exportações, o estilo usado sai como estilo de parágrafo do Word no DOCX e como classe do CSS no EPUB, no HTML e no PDF, com o corpo em relação ao do "Corpo"; a prévia os mostra. Só com uma edição gravada: o livro sem edição sai como a leitura o deu. No texto corrido, a quebra de linha posta no editor (Shift+Enter) sai em todos os formatos; com as linhas impressas, só os PDFs as mostram, e as outras saídas as juntam, salvo com "Manter as quebras de linha". O "Corpo" e os títulos seguem o desenho de cada formato.
+Nas exportações, o estilo usado sai como estilo de parágrafo do Word no DOCX e como classe do CSS no EPUB, no HTML e no PDF, com o corpo em relação ao do "Corpo"; a prévia os mostra. Só com uma edição gravada: o livro sem edição sai como a leitura o deu. No texto corrido, a quebra de linha posta no editor (Shift+Enter) sai em todos os formatos; com as linhas impressas, só os PDFs as mostram, e as outras saídas as juntam, sem o hífen que partia a palavra, salvo com "Manter as quebras de linha". O "Corpo" e os títulos seguem o desenho de cada formato.
 
 ## 10. Diagramas e imagens
 

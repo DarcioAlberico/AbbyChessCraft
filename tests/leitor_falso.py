@@ -43,7 +43,7 @@ class RedeFalsa:
 class LeitorFalso(LeitorDoLivro):
     glifos_lidos = 0
 
-    def _ler_global(self, recorte, altura_de_referencia) -> Leitura:
+    def _ler_global(self, recorte, altura_de_referencia, base=None) -> Leitura:
         LeitorFalso.glifos_lidos += 1
         _defeito_no_glifo(LeitorFalso.glifos_lidos)
         time.sleep(float(os.environ.get("ABBY_FALSO_MS_POR_GLIFO", "10")) / 1000)

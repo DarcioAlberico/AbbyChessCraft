@@ -27,6 +27,7 @@ from core import proporcao, vertical
 from core.box_model import BoxEntry
 from core.services.box_service import BoxService
 
+from abbychess import base_em_lote as bl
 from abbychess import contexto
 from abbychess import gravacao as gv
 from abbychess import procedencia
@@ -811,20 +812,31 @@ def _alvos_da_leitura(boxes: List[BoxEntry], so_pendentes: bool,
 def _ler_os_alvos(pagina: np.ndarray, alvos: List[BoxEntry], leitor: LeitorDoLivro,
                   referencia: Optional[float], progresso: Optional[Progresso],
                   cancelado: Callable[[], bool]) -> None:
-    """Lê os boxes no lugar, um por um, até o `cancelado`; o `progresso` a cada 10 e no fim."""
+    """Lê os boxes no lugar, um por um, até o `cancelado`; o `progresso` a cada 10 e no fim. Os
+    que precisam da base global esperam uns pelos outros, e ela é varrida uma vez por lote."""
+    adiar = bl.primeira_passada(getattr(leitor, "base", None))
+    adiados: List[Tuple[BoxEntry, np.ndarray]] = []
     for i, box in enumerate(alvos):
         if cancelado():
             break
-        _ler_um(pagina, box, leitor, referencia)
-        if progresso and (i % 10 == 0 or i == len(alvos) - 1):
+        try:
+            _ler_um(pagina, box, leitor, referencia, adiar)
+        except bl.Adiado:
+            adiados.append((box, vertical.recorte_de_pe(pagina, box)))
+        fim = i == len(alvos) - 1
+        if fim or len(adiados) == bl.GLIFOS_POR_VEZ:
+            bl.ler_os_adiados(adiados, leitor, referencia, por_leitura)
+            adiados = []
+        if progresso and (fim or i % 10 == 0):
             progresso(i + 1, len(alvos))
 
 
 def _ler_um(pagina: np.ndarray, box: BoxEntry, leitor: LeitorDoLivro,
-            referencia: Optional[float]) -> None:
+            referencia: Optional[float], adiar: Optional[bl.SoDepois] = None) -> None:
     """A letra da tarja já veio lida com a linha toda (`tarja`), que sabe mais que o glifo
     sozinho: só um padrão do livro a troca. A da palavra itálica lida pela linha
-    (`italico_pela_linha`) fica como está."""
+    (`italico_pela_linha`) fica como está. Com `adiar`, o que precisa da base global sai por
+    `base_em_lote.Adiado`."""
     if box.source == FONTE_LINHA:
         return
     if box.negativo and box.char and box.source == FONTE_REDE:
@@ -833,7 +845,8 @@ def _ler_um(pagina: np.ndarray, box: BoxEntry, leitor: LeitorDoLivro,
             por_leitura(box, pelo_livro)
         return
     por_leitura(box, leitor.ler(vertical.recorte_de_pe(pagina, box),
-                                altura_de_referencia=referencia))
+                                altura_de_referencia=referencia,
+                                **({"base": adiar} if adiar else {})))
 
 
 def por_leitura(box: BoxEntry, leitura) -> None:

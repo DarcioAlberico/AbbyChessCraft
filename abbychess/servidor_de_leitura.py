@@ -144,7 +144,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     O negrito é decidido com a régua do livro (`projeto.resumo.regua_do_negrito`), quando dada;
     o glifo sem leitura é completado também pelo `vocabulario` do livro
     (`projeto.resumo.vocabulario_do_livro`)."""
-    from abbychess import aspas, capitular, figurina_colada, par_sem_leitura
+    from abbychess import aspas, capitular
     from abbychess import diagramas as dg
     from abbychess import pagina as pg
     from abbychess import editar_boxes as eb
@@ -166,9 +166,8 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     pg.ler_boxes(imagem, segmentada.boxes, leitor, progresso=progresso, cancelado=cancelado)
     if cancelado():
         raise Cancelado
-    for colados in (figurina_colada, par_sem_leitura):
-        colados.separar(pg.cinza(imagem), segmentada.boxes,
-                        _ver(imagem, leitor, pg, 1), _ids(marcados))
+    _separar_os_colados(pg.cinza(imagem), segmentada.boxes, _ver(imagem, leitor, pg, 1),
+                        _ids(marcados))
     aspas.juntar(segmentada.boxes, _ids(marcados))
     segmentada.boxes = trama.resolver_os_nao_lidos(
         imagem, capitular.sem_as_figuras(segmentada.boxes), leitor.sugerir, marcados)
@@ -187,6 +186,12 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                       efeitos.italicos, efeitos.regua,
                       espacos=_espacos(ef, lp, imagem, segmentada.boxes, efeitos.italicos,
                                        da_linha.espacos))
+
+
+def _separar_os_colados(cinza, boxes, ver, fora) -> None:
+    from abbychess import figurina_colada, par_sem_leitura
+    for colados in (figurina_colada, par_sem_leitura):
+        colados.separar(cinza, boxes, ver, fora)
 
 
 def _ler_o_italico(imagem, boxes, efeitos, leitor, marcados):

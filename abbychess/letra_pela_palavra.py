@@ -177,20 +177,28 @@ def _o_i_que_e_l(palavra: Sequence[int], char: Dict[int, str], lingua: Optional[
                  ) -> Dict[int, str]:
     """O `l` lido `I` na palavra em minúsculas. Depois de uma minúscula ele só não é `l` quando
     começa outra palavra, colada ("inItaly"), ou no "McIntyre"; no começo, decide o dicionário."""
-    if not lingua or any(not char[g] for g in palavra):
-        return {}
     texto = _texto(palavra, char)
+    if not lingua or not all(map(char.get, palavra)):
+        return {}
     lido = _I_DEPOIS_DE_MINUSCULA.search(texto)
+    if not lido and not _I_E_MINUSCULAS.match(texto):
+        return {}
+    trocas = _trocados(palavra, char, lido.start() if lido else 0)
+    conhecida = _conhece(_texto(palavra, char, trocas), lingua)
+    return trocas if _o_l_e_seguro(texto, lido, conhecida, lingua) else {}
+
+
+def _o_l_e_seguro(texto: str, lido: Optional[re.Match], conhecida: Optional[bool],
+                   lingua: str) -> bool:
+    """Se o `I` da palavra é `l`; `conhecida`, se o dicionário tem a palavra com o `l`."""
     if lido:
-        antes, resto = texto[:lido.start()], texto[lido.start():]
-        trocas = _trocados(palavra, char, lido.start())
-        certa = _conhece(_texto(palavra, char, trocas), lingua)
-        outra = _MC.match(antes) or _conhece(resto, lingua) is not False
-        return trocas if certa or not outra else {}
-    trocas = _trocados(palavra, char, 0) if _I_E_MINUSCULAS.match(texto) else {}
-    so_com_l = (trocas and _conhece(texto, lingua) is False
-                and _conhece(_texto(palavra, char, trocas), lingua))
-    return trocas if so_com_l else {}
+        return conhecida or not _comeca_outra(texto, lido.start(), lingua)
+    return conhecida and _conhece(texto, lingua) is False
+
+
+def _comeca_outra(texto: str, desde: int, lingua: str) -> bool:
+    """Se o `I` dessa posição começa uma palavra: a colada na de antes, ou a do "McIntyre"."""
+    return bool(_MC.match(texto[:desde])) or _conhece(texto[desde:], lingua) is not False
 
 
 def _trocados(palavra: Sequence[int], char: Dict[int, str], desde: int) -> Dict[int, str]:

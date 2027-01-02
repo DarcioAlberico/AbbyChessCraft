@@ -8,6 +8,7 @@ pode ser o número do lance seguinte, colado.
 from __future__ import annotations
 
 import re
+from itertools import takewhile
 from typing import Dict, Mapping, Sequence
 
 #: O lance até a casa, com a figurina ou com o número: sem nenhum dos dois, "a1l" pode ser "all".
@@ -21,13 +22,19 @@ def trocas(palavra: Sequence[int], char: Mapping[int, str], entry: Mapping[int, 
            ) -> Dict[int, str]:
     """{gid: `!` ou `,`} das hastes que fecham o lance da palavra."""
     fim = _fim_do_lance(palavra, char)
-    resto = palavra[fim:]
-    hastes = [g for k, g in enumerate(resto) if all(char[v] in _HASTES for v in resto[:k + 1])]
-    if not fim or not hastes or any(c.isalnum() for g in resto[len(hastes):] for c in char[g]):
+    if not fim:
         return {}
+    hastes = _hastes_que_fecham(palavra[fim:], char)
     casa = entry.get(palavra[fim - 1])
     lidas = {g: _sinal(entry.get(g), casa, char[g]) for g in hastes}
     return {g: sinal for g, sinal in lidas.items() if sinal != char[g]}
+
+
+def _hastes_que_fecham(resto: Sequence[int], char: Mapping[int, str]) -> Sequence[int]:
+    """As hastes do começo do resto da palavra; nenhuma, se depois delas vem letra ou número."""
+    hastes = list(takewhile(lambda g: char[g] in _HASTES, resto))
+    depois = "".join(char[g] for g in resto[len(hastes):])
+    return [] if any(c.isalnum() for c in depois) else hastes
 
 
 def _fim_do_lance(palavra: Sequence[int], char: Mapping[int, str]) -> int:

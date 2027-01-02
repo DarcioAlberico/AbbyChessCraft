@@ -68,10 +68,10 @@ Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
     | Escaneado | Lances | 32,6 % | 3,7 % | 21,6 % | 205 de 220 |
 
     Nos lances, metade dos erros do modelo é letra gêmea (`с` por `c`), que a R2 resolve pela palavra. As páginas e a conta são outras que as da seção 2: os números das duas não se comparam.
-- [ ] **R1. O idioma e o modelo.**
-  - [ ] Russo em `IDIOMAS`, `NOMES` e `COMUNS`, para o projeto novo já sugerir o idioma.
-  - [ ] `instalar_modelos.py` baixa o eslavo de um commit preso e confere o SHA-256.
-  - [ ] `leitor_de_linha.carregar` escolhe o modelo pelo idioma do projeto, e o pedido ao servidor de leitura leva esse idioma. Sem o modelo, Avisos diz o que falta.
+- [x] **R1. O idioma e o modelo.** (01/01, ramo `russo-idioma`)
+  - [x] Russo em `IDIOMAS`, `NOMES` e `COMUNS`, para o projeto novo já sugerir o idioma.
+  - [x] `instalar_modelos.py --russo` baixa o eslavo de um commit preso e confere o SHA-256.
+  - [x] `LeitorDoLivro.linha_do_idioma` escolhe o modelo pelo idioma do projeto, e o pedido ao servidor de leitura leva esse idioma. Sem o modelo, Avisos diz o que falta.
   - **Portão:** nenhum livro em outro idioma muda, byte a byte.
 - [ ] **R2. A prosa inteira pela linha.**
   - [ ] Aceitar o cirílico no encaixe, só no livro russo.

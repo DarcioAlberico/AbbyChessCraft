@@ -15,6 +15,8 @@ from typing import Any, Iterable
 
 _TUPLA, _ARRAY, _CLASSE = "__tupla__", "__array__", "__classe__"
 _MODULOS = ("core.", "abbychess.")
+#: Os campos do parágrafo que apontam para o texto lido: saem quando ele muda.
+DESLOCAMENTOS_DA_LEITURA = ("inicios", "registros", "pesos", "lacunas", "juncoes", "duvidosos")
 
 
 def campos_de(objeto, sem: Iterable[str] = ()) -> dict[str, Any]:

@@ -417,9 +417,12 @@ class _EscritaDoDocx:
         tabela = self.doc.add_table(rows=len(filas), cols=len(filas[0]))
         if "Table Grid" in [s.name for s in self.doc.styles]:
             tabela.style = self.doc.styles["Table Grid"]
+        estilo = self.estilos.do_word(es.estilo_de(bloco))
         for i, fila in enumerate(filas):
             for j, celula in enumerate(fila):
                 paragrafo = tabela.cell(i, j).paragraphs[0]
+                if estilo is not None:
+                    paragrafo.style = estilo
                 formatada = te.celula_de(bloco, i, j)
                 if formatada is None:
                     _celula_simples(paragrafo, celula)
@@ -453,7 +456,7 @@ class _EscritaDoDocx:
 
     def paragrafo(self, bloco: Paragrafo) -> None:
         if bloco.titulo:
-            estilo = f"Heading {fe.nivel_do_titulo(bloco.nivel)}"
+            estilo = self.estilos.do_titulo(es.estilo_de(bloco), fe.nivel_do_titulo(bloco.nivel))
             self.escrito.titulos += 1
             links: list = []
         else:

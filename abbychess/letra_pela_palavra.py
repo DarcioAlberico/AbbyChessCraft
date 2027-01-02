@@ -12,6 +12,8 @@ seguras (844 páginas do Aagaard, *A Matter of Endgame Technique*, contra a cama
   fica com o juízo do `contexto`;
 - **`l→1`, `o→0`:** só no número do lance ou na palavra com figurina ("l5.♘f3", "♕dl");
 - **`,→'` e `.→'`:** só no fim de palavra inglês ("Black,s", "don,t", "king.s");
+- **`I→l`:** o `I` depois de uma minúscula ("foIlows", "exceIIent", "DoImatov"), e o do começo da
+  palavra que o dicionário só conhece com o `l` ("Iimited", "BIack");
 - **`l→I`:** a palavra que o dicionário só conhece com o `I` ("lt", "lnternet"), e o `l` sozinho
   antes de uma minúscula, na página em inglês ("l think"; "(l point)" é "1 point").
 
@@ -50,10 +52,15 @@ _PONTAS = _PONTUACAO.translate({ord(c): None for c in "-–—"})
 _CONTRACAO = re.compile(r"(?:n't|'(?:s|d|m|re|ve|ll))\W*$")
 #: Só letras e zeros, com uma letra que não se confunde com algarismo: "0f", "t0", "tw0".
 _LETRAS_E_ZEROS = re.compile(r"^\W*(?=\w*[^\W\doOlI])(?:[^\W\d]|0)+\W*$")
+#: O `I` depois de uma minúscula, e o do começo da palavra ("Iimited", "BIack's").
+_I_DEPOIS_DE_MINUSCULA = re.compile(r"(?<=[^\W\d_A-Z])I")
+_I_E_MINUSCULAS = re.compile(r"^\W*[A-Z]?I[^\W\d_A-Z]+(?:'[a-z]+)?\W*$")
 #: Nenhuma palavra começa por "l" e consoante, fora o "ll" do espanhol, o "lh" do português e as
 #: abreviaturas, que são minúsculas no dicionário; o ordinal "1st" se lê "lst".
 _I_INICIAL = re.compile(r"^\W*(?!l(?:st|ls|td|bs?)\b)l(?:[bcdfgjkmnpqrstvwxz]|l(?=l))[^\W\d]*\W*$")
 _L_SOZINHO = re.compile(r"^[\"“'‘]?l$")
+#: O sobrenome em que a maiúscula vem depois de uma minúscula ("McIntyre", "MacIver").
+_MC = re.compile(r"^\W*Ma?c$")
 #: O que se conta: antes destas o `l` sozinho é o número ("1 point", "1 move"). O `p` inteiro,
 #: porque o "point" do Yusupov chega também como "pOint" e "pTint".
 _SE_CONTA = re.compile(r"^(?:p|(?:move|minute|hour|game|day|year|tempo|square|file|rank)s?\b)")
@@ -72,7 +79,8 @@ def corrigir_na_leitura(boxes: Sequence, fora: Collection[int] = ()) -> int:
     trocas: Dict[int, str] = {}
     for linha in linhas:
         for palavra in linha:
-            trocas.update(_na_palavra(palavra, char, sugestoes, lingua))
+            trocas.update(_na_palavra(palavra, char, sugestoes, lingua)
+                          or _o_i_que_e_l(palavra, char, lingua))
             trocas.update(sinal_do_lance.trocas(palavra, char, entry))
         trocas.update(_aspa_que_fecha(linha, char, sugestoes))
     trocas.update(_o_i_das_linhas(linhas, {**char, **trocas}, sugestoes, lingua))
@@ -163,6 +171,36 @@ def _letras(palavra: Sequence[int], char: Dict[int, str], sugestoes: Dict[int, s
     texto = _texto(palavra, char, trocas)
     desconhecida = "l" in trocas.values() and _conhece(texto, lingua) is False
     return {} if desconhecida or _tem_lance(texto) else trocas
+
+
+def _o_i_que_e_l(palavra: Sequence[int], char: Dict[int, str], lingua: Optional[str]
+                 ) -> Dict[int, str]:
+    """O `l` lido `I` na palavra em minúsculas. Depois de uma minúscula ele só não é `l` quando
+    começa outra palavra, colada ("inItaly"), ou no "McIntyre"; no começo, decide o dicionário."""
+    if not lingua or any(not char[g] for g in palavra):
+        return {}
+    texto = _texto(palavra, char)
+    lido = _I_DEPOIS_DE_MINUSCULA.search(texto)
+    if lido:
+        antes, resto = texto[:lido.start()], texto[lido.start():]
+        trocas = _trocados(palavra, char, lido.start())
+        certa = _conhece(_texto(palavra, char, trocas), lingua)
+        outra = _MC.match(antes) or _conhece(resto, lingua) is not False
+        return trocas if certa or not outra else {}
+    trocas = _trocados(palavra, char, 0) if _I_E_MINUSCULAS.match(texto) else {}
+    so_com_l = (trocas and _conhece(texto, lingua) is False
+                and _conhece(_texto(palavra, char, trocas), lingua))
+    return trocas if so_com_l else {}
+
+
+def _trocados(palavra: Sequence[int], char: Dict[int, str], desde: int) -> Dict[int, str]:
+    """Os `I` da palavra, a partir dessa posição no texto dela, trocados por `l`."""
+    trocas, posicao = {}, 0
+    for g in palavra:
+        if char[g] == "I" and posicao >= desde:
+            trocas[g] = "l"
+        posicao += len(char[g])
+    return trocas
 
 
 def _o_f6_que_e_fo(palavra: Sequence[int], char: Dict[int, str], lingua: Optional[str]

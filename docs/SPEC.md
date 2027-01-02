@@ -722,6 +722,12 @@ dicionário (CA-6.14). Em 15 páginas de validação do Panchenko, 20 pares, tod
 começando abaixo do meio dele, a vírgula ("♖f7I" → "♖f7,"). O "1" não entra (o número do lance
 seguinte colado), nem a casa sozinha ("a1l" é "all"), nem a haste seguida de letra.
 
+**CA-6.20** O `l` lido `I` na palavra em minúsculas vira `l` na leitura (`letra_pela_palavra`):
+depois de uma minúscula ("foIlows", "exceIIent", "DoImatov"), menos quando o `I` começa uma palavra
+que o dicionário conhece, colada à anterior ("inItaly"), e no "McIntyre"; no começo, só se o
+dicionário conhece a palavra com `l` e não com `I` ("Iimited", "BIack"). Precisa do idioma da página, com
+dicionário.
+
 ## 7. Localizar e substituir
 
 ### 7.1 Localizar (Ctrl+F)

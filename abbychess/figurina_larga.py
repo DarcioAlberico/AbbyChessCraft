@@ -27,11 +27,15 @@ def figurinas_largas(pagina) -> FrozenSet[int]:
     que a rede leu como peça, mais largos que uma sozinha (`LARGURA_DA_PECA`): esta medida vê a
     página em que a maioria das "♕" é "♔f". O que um padrão do livro leu ("♔f" ensinado
     num box só) segue quem o ensinou."""
-    da_rede = [b for b in pagina.boxes if b.entry.char and b.entry.char[0] in FIGURINAS
-               and b.entry.source != "livro" and not b.entry.angulo]
-    return (frozenset(b.gid for b in da_rede if proporcao(b.entry) > LARGURA_DA_PECA)
+    return (frozenset(b.gid for b in pagina.boxes
+                      if _peca_da_rede(b.entry) and proporcao(b.entry) > LARGURA_DA_PECA)
             | _mais_largas_que_as_iguais([b for b in pagina.boxes if b.entry.char
                                           and b.entry.char in FIGURINAS]))
+
+
+def _peca_da_rede(entry) -> bool:
+    return (entry.char[:1] in tuple(FIGURINAS) and entry.source != "livro"
+            and not entry.angulo)
 
 
 def _mais_largas_que_as_iguais(figurinas: Sequence) -> FrozenSet[int]:

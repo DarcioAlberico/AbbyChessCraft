@@ -18,6 +18,7 @@ from abbychess.app import editor_rico as er
 from abbychess.app import estilo as tema
 from abbychess.app import extras_editorial as extras
 from abbychess.app import folhas_editorial as folhas
+from abbychess.app.estilos_na_edicao import perguntar_estilos
 from abbychess.app.icones import icone
 from abbychess.app.objetos_editorial import perguntar_objeto
 from abbychess.modelo_editorial import LINHAS_CORRIDAS, LINHAS_IMPRESSAS
@@ -165,6 +166,8 @@ class Acoes:
         a("titulo2", "Título 2", lambda: w.aplicar_estilo("Título 2"), "Ctrl+Alt+2")
         a("titulo3", "Título 3", lambda: w.aplicar_estilo("Título 3"), "Ctrl+Alt+3")
         a("corpo", "Corpo", lambda: w.aplicar_estilo("Corpo"), "Ctrl+Alt+0")
+        a("configurar_estilos", "Estilos do livro…", lambda: perguntar_estilos(w),
+          dica="Mudar a aparência de cada estilo, no livro todo, e criar os seus")
 
     def _inserir_e_exibir(self):
         a, w, i = self.nova, self.area, self.area.insercao
@@ -543,18 +546,27 @@ def menus_da_janela(janela, area) -> None:
     barra.addMenu(menu_de_acoes(janela, acoes, ["primeira", "anterior", "proxima", "ultima", "ir_para"], "&Página"))
 
 
+def _acoes_dos_estilos(area, menu: QMenu) -> None:
+    for nome in area.documento.styles:
+        menu.addAction(nome.replace("&", "&&"), lambda n=nome: area.aplicar_estilo(n))
+
+
 def _menu_formatar(janela, area) -> QMenu:
     acoes = area.acoes
     estilos = QMenu("Estilo do parágrafo", janela)
     area.controles_da_edicao.append(estilos)
-    for nome in area.documento.styles:
-        estilos.addAction(nome, lambda n=nome: area.aplicar_estilo(n))
-    estilos.addSeparator()
-    for nome in ("titulo1", "titulo2", "titulo3", "corpo"):
-        estilos.addAction(acoes[nome])
+
+    def encher():
+        estilos.clear()
+        _acoes_dos_estilos(area, estilos)
+        estilos.addSeparator()
+        for nome in ("titulo1", "titulo2", "titulo3", "corpo"):
+            estilos.addAction(acoes[nome])
+    encher()
+    estilos.aboutToShow.connect(encher)             # os estilos do livro mudam
     caixa = menu_de_acoes(janela, acoes, ["maiusculas", "minusculas", "iniciais", "frase"], "Maiúsculas e minúsculas")
     return menu_de_acoes(janela, acoes, [
-        estilos, None, "negrito", "italico", "sublinhado", "tachado", "sobrescrito", "subscrito",
+        estilos, "configurar_estilos", None, "negrito", "italico", "sublinhado", "tachado", "sobrescrito", "subscrito",
         "fonte_maior", "fonte_menor", caixa,
         "limpar", None, "alinhar_esquerda", "alinhar_centro", "alinhar_direita", "alinhar_justificar", None,
         "lista", "lista_numerada", "recuo_menos", "recuo_mais", "primeira_linha", "espaco_antes",
@@ -565,8 +577,9 @@ def completar_menu_de_contexto(area, menu: QMenu) -> None:
     acoes = area.acoes
     primeira = menu.actions()[0] if menu.actions() else None
     estilo = QMenu("Estilo do parágrafo", menu)
-    for nome in area.documento.styles:
-        estilo.addAction(nome, lambda n=nome: area.aplicar_estilo(n))
+    _acoes_dos_estilos(area, estilo)
+    estilo.addSeparator()
+    estilo.addAction(acoes["configurar_estilos"])
     extras_do_menu = [acoes["colar_texto"], None, estilo.menuAction(), acoes["juntar_linhas"],
                       acoes["paragrafos_pagina"], acoes["limpar"],
                       None, acoes["ir_origem"], acoes["corrigir_origem"], None]

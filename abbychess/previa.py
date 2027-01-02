@@ -108,7 +108,7 @@ def _html_do_paragrafo(bloco: Paragrafo, quebras: bool, realce: bool) -> str:
     estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
     if bloco.titulo:
         nivel = fe.nivel_do_titulo(bloco.nivel)
-        return f"<h{nivel + 1}{estilo}>{corpo}</h{nivel + 1}>"
+        return f"<h{nivel + 1}{es.atributo_class(bloco)}{estilo}>{corpo}</h{nivel + 1}>"
     return f"<p{es.atributo_class(bloco)}{estilo}>{corpo}</p>"
 
 

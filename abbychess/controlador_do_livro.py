@@ -92,6 +92,8 @@ class ControladorDoLivro:
         self._modelos_avisados = None
         #: As três páginas do primeiro treino enquanto o lote delas está rodando.
         self._amostra_guiada: Optional[tuple[int, ...]] = None
+        #: As páginas a mais da amostra enquanto o lote delas roda, como o projeto as grava.
+        self._amostra_a_mais: tuple = ()
 
     @property
     def lote_rodando(self) -> bool:
@@ -220,15 +222,7 @@ class ControladorDoLivro:
         if not p.pronto or not p.projeto.dados.extras.get("amostra_guiada_pendente"):
             return False
         extras = p.projeto.dados.extras
-        candidatos = extras.get(lv.CHAVE_DOS_CANDIDATOS_DA_AMOSTRA)
-        if candidatos is not None:               # gravados por pid (§12.4)
-            candidatos = p.projeto.ordem.posicoes_das_gravadas(candidatos)
-        else:                                    # projeto criado antes desta chave
-            ponta = p.projeto.ordem.posicoes_das_gravadas(extras.get("intervalo_do_corpo") or ())
-            inicio, fim = (ponta[0], ponta[-1]) if len(ponta) == 2 else (0, p.fonte.total - 1)
-            candidatos = range(max(0, int(inicio)), min(p.fonte.total - 1, int(fim)) + 1)
-        candidatos = [int(i) for i in candidatos if 0 <= int(i) < p.fonte.total]
-        indices = tuple(lv.paginas_da_amostra(candidatos))
+        indices = tuple(lv.paginas_da_amostra(self._candidatos_da_amostra()))
         if not indices:
             extras["amostra_guiada_pendente"] = False
             p.projeto.salvar()
@@ -238,6 +232,49 @@ class ControladorDoLivro:
         p.projeto.salvar()
         self._amostra_guiada = indices
         self.reconhecer(indices, refazer=False)
+        return True
+
+    def _candidatos_da_amostra(self) -> List[int]:
+        """As páginas do corpo de onde a amostra sai, em posições de agora."""
+        p = self.pagina
+        extras, ordem = p.projeto.dados.extras, p.projeto.ordem
+        candidatos = extras.get(livro.CHAVE_DOS_CANDIDATOS_DA_AMOSTRA)
+        if candidatos is not None:               # gravados por pid (§12.4)
+            candidatos = ordem.posicoes_das_gravadas(candidatos)
+        else:                                    # projeto criado antes desta chave
+            ponta = ordem.posicoes_das_gravadas(extras.get("intervalo_do_corpo") or ())
+            inicio, fim = (ponta[0], ponta[-1]) if len(ponta) == 2 else (0, p.fonte.total - 1)
+            candidatos = range(max(0, int(inicio)), min(p.fonte.total - 1, int(fim)) + 1)
+        return [int(i) for i in candidatos if 0 <= int(i) < p.fonte.total]
+
+    def livres_para_a_amostra(self) -> List[int]:
+        """As páginas do corpo ainda não lidas: as que podem entrar na amostra. As já lidas
+        ficam de fora porque só a página nova mostra o que o ensinado já resolve."""
+        p = self.pagina
+        if not p.pronto or p.projeto.somente_leitura:
+            return []
+        fora = set(p.projeto.resumo.paginas_lidas()) | set(livro.saude(p.projeto).paginas)
+        return [i for i in self._candidatos_da_amostra() if i not in fora]
+
+    def aumentar_a_amostra(self, quantas: int) -> bool:
+        """Lê mais `quantas` páginas, nos maiores vãos entre as já lidas, e as junta à amostra
+        do cartão Saúde (§9.1). O que já foi ensinado e os pendentes de antes ficam."""
+        p = self.pagina
+        livres = self.livres_para_a_amostra()
+        if not livres or quantas < 1:
+            return False
+        if self._condutor is not None:
+            self.eventos.emitir("mensagem", "O lote já está lendo o livro. Espere o fim "
+                                "dele para aumentar a amostra.", AVISO_LONGO_MS)
+            return False
+        if p.projeto.dados.extras.get("amostra_guiada_pendente"):
+            self.eventos.emitir("mensagem", "A primeira amostra não foi lida inteira. Reabra "
+                                "o projeto para completá-la antes de aumentar.", AVISO_LONGO_MS)
+            return False
+        ocupadas = set(p.projeto.resumo.paginas_lidas()) | set(livro.saude(p.projeto).paginas)
+        novas = livro.mais_paginas_da_amostra(livres, ocupadas, quantas)
+        self._amostra_a_mais = tuple(p.projeto.ordem.paginas_para_gravar(novas))
+        self.reconhecer(novas, refazer=False)
         return True
 
     def _progrediu(self, feitas: int, total: int, estimativa: Optional[float]) -> None:
@@ -253,6 +290,7 @@ class ControladorDoLivro:
         era_amostra = self._amostra_guiada is not None
         paginas_da_amostra = self._amostra_guiada or ()
         self._amostra_guiada = None
+        a_mais, self._amostra_a_mais = self._amostra_a_mais, ()
         self._trocar_condutor(None)
         # O que faltou (cancelado, ou o servidor parou) e as páginas para reler depois ficam
         # para "Retomar o lote", guardadas no projeto (`lote.json`).
@@ -265,6 +303,8 @@ class ControladorDoLivro:
         if era_amostra:
             # A mensagem da amostra é a que fica (antes, o resumo do lote a apagava).
             mensagem = self._fim_da_amostra(paginas_da_amostra, resultado) or mensagem
+        elif a_mais:
+            mensagem = self._juntar_a_amostra(a_mais, mensagem)
         detalhe = " Detalhes em Avisos (⚠)." if lt.tem_detalhe(resultado) else ""
         self.pagina._avisar(mensagem + detalhe, 20000)
 
@@ -298,6 +338,27 @@ class ControladorDoLivro:
                     "que falta para o livro inteiro.")
         self.eventos.emitir("amostra_terminou", paginas_da_amostra)
         return mensagem
+
+    def _juntar_a_amostra(self, a_mais, mensagem: str) -> str:
+        """As páginas a mais que o lote leu entram na amostra, com os pendentes de agora como
+        ponto de partida; a cancelada ou que falhou não entra. Devolve a mensagem do fim."""
+        projeto = self.pagina.projeto
+        extras, ordem = projeto.dados.extras, projeto.ordem
+        lidas = set(projeto.resumo.paginas_lidas())
+        novas = [i for i in ordem.posicoes_das_gravadas(a_mais) if i in lidas]
+        if not novas:
+            return mensagem
+        antes = livro.saude(projeto).paginas
+        extras[livro.CHAVE_DA_AMOSTRA] = ordem.paginas_para_gravar(sorted({*antes, *novas}))
+        iniciais = _pendentes_iniciais(projeto, novas)
+        extras[livro.CHAVE_DOS_PENDENTES_INICIAIS] = {
+            **(extras.get(livro.CHAVE_DOS_PENDENTES_INICIAIS) or {}), **iniciais}
+        projeto.salvar()
+        self.eventos.emitir("amostra_aumentou", tuple(novas))
+        media = round(sum(iniciais.values()) / len(novas))
+        return (f"{mensagem} Na amostra entraram as páginas "
+                f"{', '.join(str(i + 1) for i in novas)}, com {media} pendentes em média: "
+                "abra-as pelo cartão Saúde e ensine o que falta.")
 
     def _reler_depois_de(self, condutor) -> List[int]:
         """As páginas para reler depois: as de antes deste lote que ele não leu, e as dele."""
@@ -351,6 +412,7 @@ class ControladorDoLivro:
         if self._condutor is not None:
             self._condutor.cancelar()
         self._trocar_condutor(None)
+        self._amostra_guiada, self._amostra_a_mais = None, ()     # eram do outro projeto
         self.restante, self.reler_depois = None, []
         self.esperar_a_gravacao()
 

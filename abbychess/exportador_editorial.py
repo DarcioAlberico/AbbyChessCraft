@@ -23,6 +23,7 @@ from abbychess.relatorio_editorial import analisar
 from abbychess.imagens_da_edicao import completar
 from abbychess import gravacao as gv
 from abbychess.modelo_editorial import abrir
+from abbychess.paragrafos_da_edicao import com_linhas_juntas
 from abbychess.importador_editorial import importar_paginas
 from abbychess.layout_editorial import LayoutEditorial
 from abbychess.modelo_editorial import (LINHAS_CORRIDAS, DocumentoEditorial, ElementoEditorial,
@@ -64,9 +65,12 @@ def _grupos_por_pagina(documento: DocumentoEditorial):
     return grupos, quebras
 
 
-def paginas_da_edicao(caminho: str | Path) -> list[PaginaExtraida]:
-    """As páginas da edição gravada em `caminho`, com os recursos da pasta ao lado."""
+def paginas_da_edicao(caminho: str | Path, manter_quebras: bool = False) -> list[PaginaExtraida]:
+    """As páginas da edição gravada em `caminho`, com os recursos da pasta ao lado. As linhas do
+    impresso se juntam, salvo com `manter_quebras`."""
     documento = abrir(caminho)
+    if not manter_quebras:
+        documento = com_linhas_juntas(documento)
     return paginas_do_documento(documento,
                                 carregar_recursos(Path(caminho).parent / "recursos", documento))
 
@@ -97,11 +101,13 @@ def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item,
     if elemento.tipo in {"paragraph", "heading", "note", "caption", "text_run"}:
         paragrafo = _paragrafo(elemento)
         paragrafo.item_de_lista = item
-        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles)
+        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles, documento.linhas)
         paragrafo.quebras_da_edicao = documento.linhas == LINHAS_CORRIDAS and "\n" in paragrafo.texto
         return paragrafo
     if elemento.tipo == "table":
-        return te.tabela_das_props(props)
+        tabela = te.tabela_das_props(props)
+        tabela.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles, documento.linhas)
+        return tabela
     if elemento.tipo in {"diagram", "image"}:
         png = recursos.get(props.get("resource") or "") or recursos.get(elemento.id)
         if png is None:
@@ -123,7 +129,7 @@ def _paragrafo(elemento: ElementoEditorial) -> Paragrafo:
     texto = str(props.get("text", ""))
     campos = elemento.metadados.get("campos") or {}
     paragrafo = _da_leitura(
-        elemento, Paragrafo, sem=() if texto == campos.get("texto") else _DESLOCAMENTOS_DA_LEITURA,
+        elemento, Paragrafo, sem=() if texto == campos.get("texto") else ce.DESLOCAMENTOS_DA_LEITURA,
         texto=texto, titulo=elemento.tipo == "heading", nivel=int(props.get("nivel", 2)),
         papel=str(props.get("papel", "")), negrito=[tuple(x) for x in props.get("negrito", [])],
         italico=[tuple(x) for x in props.get("italico", [])])
@@ -131,10 +137,6 @@ def _paragrafo(elemento: ElementoEditorial) -> Paragrafo:
     paragrafo.formatos = fe.formatos_das_props(props)
     paragrafo.formato_do_paragrafo = fe.paragrafo_das_props(props)
     return paragrafo
-
-#: O que aponta para os glifos lidos: sai quando o texto do parágrafo mudou no editor.
-_DESLOCAMENTOS_DA_LEITURA = ("inicios", "registros", "pesos", "lacunas", "juncoes", "duvidosos")
-
 
 def _da_leitura(elemento: ElementoEditorial, padrao, sem=(), **do_editor):
     """O bloco como a leitura o deu (`metadados["campos"]`), com o que o editor decide por
@@ -182,12 +184,12 @@ def carregar_recursos(pasta: str | Path, documento: DocumentoEditorial) -> dict[
 
 def exportar_docx(documento: DocumentoEditorial, caminho: str | Path, *, titulo: str,
                   autor: str = "", recursos: Mapping[str, bytes] | None = None) -> Path:
-    paginas = paginas_do_documento(documento, recursos)
+    paginas = paginas_do_documento(com_linhas_juntas(documento), recursos)
     return exportar.exportar_docx(paginas, caminho, titulo=titulo, autor=autor)
 
 def exportar_epub(documento: DocumentoEditorial, caminho: str | Path, *, titulo: str,
                   autor: str = "", recursos: Mapping[str, bytes] | None = None) -> Path:
-    paginas = paginas_do_documento(documento, recursos)
+    paginas = paginas_do_documento(com_linhas_juntas(documento), recursos)
     return exportar.exportar_epub(paginas, caminho, titulo=titulo, autor=autor)
 
 def exportar_html(documento: DocumentoEditorial, *, titulo: str,
@@ -195,7 +197,8 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
                   autor: str = "") -> str:
     if documento_vazio(documento):
         raise ValueError("documento editorial vazio")
-    estilos = es.css_do_documento(documento) + _css_do_corpo(documento.styles.get("Corpo") or {})
+    documento = com_linhas_juntas(documento)
+    estilos = _css_do_corpo(documento.styles.get("Corpo") or {}) + es.css_do_documento(documento)
     partes = [f"<!doctype html><html lang='{html.escape(idioma, quote=True)}'><head><meta charset='utf-8'>",
               "<meta name='viewport' content='width=device-width, initial-scale=1'>",
               f"<title>{html.escape(titulo)}</title><meta name='author' content='{html.escape(autor, quote=True)}'><style>body{{font-family:Georgia}}"
@@ -407,7 +410,8 @@ def exportar_todos(documento: DocumentoEditorial, pasta: str | Path, *, titulo: 
 def _atributos_do_html(elemento: ElementoEditorial) -> str:
     corpo = " data-corpo" if (elemento.tipo, elemento.estilo or "Corpo") == ("paragraph", "Corpo") else ""
     nome = es.nome_do_estilo(elemento)
-    classe = "" if elemento.tipo == "heading" or nome == es.CORPO else f" {es.classe(nome)}"
+    do_formato = nome == es.CORPO or (elemento.tipo == "heading" and es.TITULO.fullmatch(nome))
+    classe = "" if do_formato else f" {es.classe(nome)}"
     return f" class='editorial-style{classe}'{corpo}" + fe.atributo_style(fe.paragrafo_das_props(elemento.propriedades))
 
 def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -> str:

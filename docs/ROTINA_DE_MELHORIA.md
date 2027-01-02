@@ -57,10 +57,13 @@ antes de ver qualquer resultado. O texto dos livros nunca entra no git.
 | 2027-01-02 | "□.", "□6": número e casa sem leitura (Panchenko) | dois glifos colados num box, e a rede não tem classe para o par | 20 pares lidos em 15 páginas de validação, 0 errados |
 | 2027-01-02 | "♗c8l", "♖f7I" (Panchenko) | o ponto do "!" gruda na haste, e a vírgula do negrito parece um "I" | 11 sinais acertados em 43 páginas do Panchenko, nenhum errado; nos 7 livros do gabarito de efeitos a regra não dispara |
 | 2027-01-02 | "foIlows", "BIack", "DoImatov" (Panchenko) | o `I` e o `l` têm o mesmo desenho, e nenhuma regra trocava o `I` por `l` | 18 palavras acertadas em 29 páginas, nenhuma palavra certa estragada |
+| 2027-01-02 | "BIack.s" (Panchenko, p. 86), "centraIizaçã0" | a palavra recebia só a primeira das duas correções | 3 palavras a mais nas leituras guardadas, nenhuma errada |
 
 **Em aberto:** título de capítulo em corpo grande perde o negrito (Suba, p. 39 e 121); "(3)" a "(7)"
 medem 0,92 a 1,04 do normal (Suba, p. 17; conferir o `PISO_DO_ITALICO`); o itálico do cabeçalho e
 do corpo do *Meu Sistema* em preto e branco sai em negrito (falsos 38 → 59 na volta de
 2027-01-01, 18 dos 24 novos em itálico e 3 da legenda em Arial); trecho mais carregado do escâner dentro da página (Suba, p. 31); duas palavras coladas
 ("MiddleAges", "betterplay"); dois defeitos na mesma palavra ("awky□ard"); o "o" inicial sem leitura
-que sai maiúsculo ("Old").
+que sai maiúsculo ("Old"). No Panchenko: o título em versaletes sem espaços ("ROOKANDPAWN"); o "d" do
+fim da palavra lido "4" ou "8" ("followe4"); `("` lido "C" (p. 34); três algarismos num box; "♔c4" com
+o "c" lido "o".

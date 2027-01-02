@@ -139,6 +139,14 @@ def test_o_I_de_verdade_fica(texto):
     assert _corrigida(texto) == texto
 
 
+def test_a_palavra_recebe_o_apostrofo_e_o_l():
+    """"BIack.s" (Panchenko, p. 86): o ponto no alto e o `I` na mesma palavra."""
+    boxes = _linha("BIack.s")
+    boxes[5].y1, boxes[5].y2 = 100, 109
+    lp.corrigir_na_leitura(boxes + _linha(INGLES, y=200))
+    assert "".join(b.char for b in boxes) == "Black's"
+
+
 def test_o_I_no_meio_sem_dicionario_fica():
     assert _corrigida("alfiI", prosa=ESPANHOL) == "alfiI"
 

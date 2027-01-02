@@ -281,15 +281,29 @@ def _pelo_modelo(dados: dict, leitor) -> list:
     return saida
 
 
+def _rede():
+    """A rede de glifos, para ler as figurinas que o encaixe separa."""
+    from abbychess.leitor import LeitorDoLivro
+
+    if not _REDE:
+        _REDE.append(LeitorDoLivro.com_modelos_globais(tempfile.mkdtemp()))
+    return _REDE[0]
+
+
+_REDE: list = []
+
+
 def encaixada(dados: dict, leitor) -> dict:
     """A página guardada com a prosa lida pela linha, pelo mesmo caminho do servidor."""
     from types import SimpleNamespace
 
+    rede = _rede()
+    rede.linha, rede.linhas = leitor, {"ru": leitor}
     from abbychess import efeitos as ef, letra_pela_palavra as lp, servidor_de_leitura as sl
 
     boxes, imagem = list(dados["boxes"]), Image.fromarray(dados["imagem"])
     efeitos = SimpleNamespace(italicos=list(dados["italicos"]), negritos=list(dados["negritos"]))
-    da_linha = sl._ler_o_italico(imagem, boxes, efeitos, SimpleNamespace(linha=leitor), [], "ru")
+    da_linha = sl._ler_o_italico(imagem, boxes, efeitos, rede, [], "ru")
     return {**dados, "boxes": boxes, "encaixe": da_linha, "espacos": sl._espacos(
         ef, lp, imagem, boxes, efeitos.italicos, da_linha.espacos)}
 

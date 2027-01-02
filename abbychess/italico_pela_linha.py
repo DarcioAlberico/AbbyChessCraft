@@ -37,6 +37,7 @@ from core.box_model import BoxEntry
 from core.notacao import parece_lance
 
 from abbychess import editar_boxes as eb
+from abbychess import lances_russos as lr
 from abbychess.efeitos import SEM_ITALICO, e_de_prosa, linhas_de_palavras
 from abbychess.escrita import LATINA, Escrita, palavra_russa, prosa_ou_numero
 from abbychess.leitor import FONTE_LINHA, FONTE_LIVRO, FONTE_MANUAL, FONTE_NATIVA
@@ -100,6 +101,8 @@ class Encaixe:
     duvidosas: int = 0
     sem_encaixe: int = 0
     espacos: List[BoxEntry] = field(default_factory=list)
+    #: As figurinas separadas da letra colada, que a rede ainda tem de ler.
+    figurinas: List[BoxEntry] = field(default_factory=list)
 
     def lidos(self, boxes: Sequence[BoxEntry]) -> set:
         """Os `id` dos boxes que a linha leu: a palavra inteira já serviu de contexto, e a rede
@@ -116,7 +119,9 @@ def encaixar(imagem: Image.Image, boxes: List[BoxEntry], italicos: List[Optional
     (`dicionario`): na página toda em itálico, a rede de glifos não lê palavra que o diga.
     `fora`: os `id` dos boxes que o usuário decidiu; `escrita`: o alfabeto do livro."""
     resultado = Encaixe()
-    if not any(italicos) and not escrita.toda_a_prosa:
+    if escrita.toda_a_prosa:
+        lr.juntar_os_dois_pontos(boxes, [italicos, *paralelas], lambda b: not _decidido(b, fora))
+    elif not any(italicos):
         return resultado
     trocas: Dict[int, tuple] = {}
     trechos = _trechos_que_mudam(boxes, italicos, fora, escrita)
@@ -125,10 +130,51 @@ def encaixar(imagem: Image.Image, boxes: List[BoxEntry], italicos: List[Optional
     for trecho, letras in lidos:
         for grupo in _grupos(boxes, trecho, letras, escrita, italicos):
             _encaixar_o_grupo(imagem, boxes, grupo, conhece, trocas, resultado)
+    if escrita.toda_a_prosa:
+        resultado.figurinas = _consertar_os_lances(imagem, boxes, lidos, trocas, fora)
     _aplicar(boxes, [italicos, *paralelas], trocas, resultado)
     if escrita.toda_a_prosa:
         _minusculas_pela_altura(boxes)
     return resultado
+
+
+def _consertar_os_lances(imagem, boxes, lidos, trocas: dict,
+                          fora: Collection[int]) -> List[BoxEntry]:
+    """O que a linha põe nas palavras que ficaram da rede e deviam ser lance (`lances_russos`).
+    Devolve as figurinas separadas, sem leitura."""
+    figurinas: List[BoxEntry] = []
+    for indices, letras in [(p.indices, letras) for trecho, letras in lidos for p in trecho]:
+        if trocas.keys() & set(indices) or _tem_decidido(boxes, indices, fora):
+            continue
+        for k, novas in lr.consertar([boxes[i] for i in indices], letras).items():
+            i = indices[k]
+            partes = _partes_do_lance(imagem, boxes[i], novas)
+            trocas[i] = ([i], partes, False)
+            figurinas += _sem_leitura(partes)
+    return figurinas
+
+
+def _sem_leitura(boxes: List[BoxEntry]) -> List[BoxEntry]:
+    return [b for b in boxes if not b.char]
+
+
+def _tem_decidido(boxes, indices: List[int], fora: Collection[int]) -> bool:
+    return any(_decidido(boxes[i], fora) for i in indices)
+
+
+def _partes_do_lance(imagem, box: BoxEntry, letras: List[Letra]) -> List[BoxEntry]:
+    """Os boxes do conserto. A figurina colada à letra sai sem leitura, e a letra, da linha."""
+    if letras[0].char != lr.COLADA:
+        return _partes(imagem, [box], letras)
+    a, b = lr.coluna_da_colada(box)
+    tons = np.asarray(imagem.convert("L"))[box.y1:box.y2, a:b]
+    partes = [box]
+    try:
+        eb.dividir(imagem, partes, 0, None, x=a + int(np.argmin((255.0 - tons).sum(axis=0))))
+    except ValueError:
+        return [box]
+    return [replace(partes[0], char="", confidence=0.0),
+            _lida(partes[1], letras[1].char, letras[1].confianca)]
 
 
 #: As letras russas de desenho igual nas duas caixas, sem haste que mude a altura.
@@ -180,11 +226,25 @@ class _Palavra:
 
 def _trechos_que_mudam(boxes, italicos, fora, escrita) -> List[List[_Palavra]]:
     """Os trechos de linha com ao menos uma palavra que pode mudar."""
-    linhas = [[_palavra(boxes, italicos, fora, escrita, p) for p in linha]
-              for linha in linhas_de_palavras(boxes)]
-    return [trecho for palavras in linhas if palavras
-            for trecho in _partir_nas_lacunas(palavras, _largura_mediana(boxes, palavras))
-            if any(p.muda for p in trecho)]
+    trechos = []
+    for linha in linhas_de_palavras(boxes):
+        palavras = [_palavra(boxes, italicos, fora, escrita, p) for p in linha]
+        if palavras:
+            trechos += _partir_nas_lacunas(palavras, _largura_mediana(boxes, palavras))
+    if escrita.toda_a_prosa:                    # a linha só de lances é lida para o conserto
+        return [_sem_as_capturas(boxes, trecho) for trecho in trechos]
+    return [trecho for trecho in trechos if _alguma_muda(trecho)]
+
+
+def _alguma_muda(trecho: List[_Palavra]) -> bool:
+    return any(p.muda for p in trecho)
+
+
+def _sem_as_capturas(boxes, trecho: List[_Palavra]) -> List[_Palavra]:
+    """O trecho com a captura curta ("ed") junto de um lance entre as palavras que não mudam."""
+    curtas = lr.capturas_ao_lado_de_lance(
+        ["".join(boxes[i].char or lr.NAO_LIDO for i in p.indices) for p in trecho])
+    return [replace(p, muda=False) if k in curtas else p for k, p in enumerate(trecho)]
 
 
 def _palavra(boxes, italicos, fora, escrita: Escrita, indices: List[int]) -> _Palavra:
@@ -458,7 +518,8 @@ def _box_na_posicao(casado: _Casado, k: int) -> Optional[BoxEntry]:
 
 
 def _pontos_juntados(boxes: List[BoxEntry], letras: List[Letra]) -> bool:
-    return len(boxes) > 1 and all(x.char == "." for x in [*boxes, *letras])
+    """As reticências e o "!!", que a linha lê com um sinal a menos."""
+    return len(boxes) > 1 and {x.char for x in [*boxes, *letras]} in ({"."}, {"!"})
 
 
 def _com_a_letra_perdida(peca: List[BoxEntry], letras: List[Letra], antes: Optional[BoxEntry],

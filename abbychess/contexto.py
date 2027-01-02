@@ -780,8 +780,9 @@ _TRAVA = threading.Lock()
 
 
 def _chave(pagina) -> tuple:
-    """O que a regra lê: o caractere e a caixa de cada glifo, e as decisões de palavra."""
-    return (tuple((b.gid, b.entry.char, b.entry.x1, b.entry.y1, b.entry.x2, b.entry.y2,
+    """O que a regra lê: o caractere, a fonte (`figurinas_largas`) e a caixa de cada glifo, e as
+    decisões de palavra."""
+    return (tuple((b.gid, b.entry.char, b.entry.source, b.entry.x1, b.entry.y1, b.entry.x2, b.entry.y2,
                    getattr(b.entry, "angulo", 0)) for b in pagina.boxes), pagina.decisoes,
             getattr(pagina, "forma_do_livro", None))
 

@@ -257,6 +257,18 @@ def test_o_par_ensinado_ao_livro_e_o_girado_não_vão(campos):
     assert _julgada(("♔f", 65), ("♔f", 65), ("♔f", 65), **campos) == {}
 
 
+@pytest.mark.parametrize("fontes", [("neural", "livro"), ("livro", "neural")])
+def test_a_propagação_que_só_muda_a_fonte_muda_o_julgamento(fontes):
+    """Ensinar "♔f" muda a fonte dos iguais sem mudar o caractere: o julgamento guardado da
+    página não pode valer para a outra fonte."""
+    boxes = [_box("♔f", (10, 30, 75, 70)), _box("♔", (110, 30, 152, 70))]
+    pagina, vai = tx.pagina_avulsa(boxes), {}
+    for fonte in fontes:
+        boxes[0].source = fonte
+        vai[fonte] = len(contexto.julgar(pagina))
+    assert vai == {"neural": 1, "livro": 0}
+
+
 def test_a_mais_larga_que_as_iguais_vai_mesmo_abaixo_da_largura_de_duas():
     """A regra da página (Mirkovic): 50 px entre "♘" de 36 não chega a 1,27 da altura."""
     assert _julgada(*[("♘", 36)] * 3, ("♘", 50)) == {3: ""}

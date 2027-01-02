@@ -53,11 +53,21 @@ No escaneado de 2005, só as letras, 4 páginas: 0,51 % contra 0,70 % do Tessera
 
 Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
 
-- [ ] **R0. A régua.**
-  - [ ] `ferramentas/medir_russo.py`: prosa, lances, figurinas e espaços, contados à parte, com o volume 1 de 2020 como gabarito. Perfis limpo e `escaneado`.
-  - [ ] Páginas de ajuste e de validação separadas. As 8 páginas já vistas (60, 146, 200, 291, 350, 430, 480, 530) ficam no ajuste.
-  - [ ] Escaneado real: uma folha de linhas dos volumes 2 a 5 para o usuário conferir (Dec-R3).
-  - **Pronto quando:** a linha de base está em `docs/medidas/`, sem texto de livro.
+- [x] **R0. A régua.** (01/01, ramo `russo-regua`; falta a conferência da folha)
+  - [x] `ferramentas/medir_russo.py`: prosa, lances, figurinas e espaços, contados à parte, com o volume 1 de 2020 como gabarito. Perfis limpo e `escaneado`.
+  - [x] Ajuste: 146, 200, 291 e 430. Validação, nunca olhadas: 90, 175, 320 e 455. As outras já vistas (60, 350, 480, 530) não entram na validação.
+  - [ ] Escaneado real: a folha está pronta, com 100 linhas dos volumes 2 a 5. **Falta o usuário conferir** (Dec-R3).
+  - **Pronto quando:** a linha de base está em `docs/medidas/`, sem texto de livro. (Está.)
+  - **Resultado** (validação, 4 páginas, 310 linhas):
+
+    | Perfil | Linhas | Programa | Modelo sozinho | Espaços, modelo | Figurinas, programa |
+    |---|---|---|---|---|---|
+    | Limpo | Prosa | 94,4 % | **0,32 %** | 1,2 % | |
+    | Limpo | Lances | 35,7 % | 4,0 % | 12,3 % | 220 de 220 |
+    | Escaneado | Prosa | 93,7 % | **0,31 %** | 2,3 % | |
+    | Escaneado | Lances | 32,6 % | 3,7 % | 21,6 % | 205 de 220 |
+
+    Nos lances, metade dos erros do modelo é letra gêmea (`с` por `c`), que a R2 resolve pela palavra. As páginas e a conta são outras que as da seção 2: os números das duas não se comparam.
 - [ ] **R1. O idioma e o modelo.**
   - [ ] Russo em `IDIOMAS`, `NOMES` e `COMUNS`, para o projeto novo já sugerir o idioma.
   - [ ] `instalar_modelos.py` baixa o eslavo de um commit preso e confere o SHA-256.

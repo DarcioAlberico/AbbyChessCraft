@@ -56,6 +56,7 @@ antes de ver qualquer resultado. O texto dos livros nunca entra no git.
 | 2027-01-02 | "king.s", "freeze//" (Panchenko) | a rede lê o apóstrofo como ponto; a aspa sai em dois boxes | ajuste e validação: 22 possessivos e 14 aspas acertados em 29 páginas |
 | 2027-01-02 | "□.", "□6": número e casa sem leitura (Panchenko) | dois glifos colados num box, e a rede não tem classe para o par | 20 pares lidos em 15 páginas de validação, 0 errados |
 | 2027-01-02 | "♗c8l", "♖f7I" (Panchenko) | o ponto do "!" gruda na haste, e a vírgula do negrito parece um "I" | 11 sinais acertados em 43 páginas do Panchenko, nenhum errado; nos 7 livros do gabarito de efeitos a regra não dispara |
+| 2027-01-02 | "foIlows", "BIack", "DoImatov" (Panchenko) | o `I` e o `l` têm o mesmo desenho, e nenhuma regra trocava o `I` por `l` | 18 palavras acertadas em 29 páginas, nenhuma palavra certa estragada |
 
 **Em aberto:** título de capítulo em corpo grande perde o negrito (Suba, p. 39 e 121); "(3)" a "(7)"
 medem 0,92 a 1,04 do normal (Suba, p. 17; conferir o `PISO_DO_ITALICO`); o itálico do cabeçalho e

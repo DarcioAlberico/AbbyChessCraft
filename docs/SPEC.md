@@ -727,6 +727,13 @@ pares do gabarito de efeitos, todos certos; as outras ("Wh", "wi") continuam com
 começando abaixo do meio dele, a vírgula ("♖f7I" → "♖f7,"). O "1" não entra (o número do lance
 seguinte colado), nem a casa sozinha ("a1l" é "all"), nem a haste seguida de letra.
 
+**CA-6.20** O `l` lido `I` na palavra em minúsculas vira `l` na leitura (`letra_pela_palavra`):
+depois de uma minúscula ("foIlows", "exceIIent", "DoImatov"), menos quando o `I` começa uma palavra
+que o dicionário conhece, colada à anterior ("inItaly"), quando é o pronome ou o romano colado a uma
+palavra conhecida ("thatI", "butI'd", "PartI"; "fataI" é "fatal", que o dicionário tem), e
+no "McIntyre"; no começo, só se o dicionário conhece a palavra com `l` e não com `I` ("Iimited",
+"BIack"). Precisa do idioma da página, com dicionário.
+
 ## 7. Localizar e substituir
 
 ### 7.1 Localizar (Ctrl+F)

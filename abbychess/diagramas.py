@@ -121,7 +121,7 @@ _VEZ_PELA_COR = (
 _JOGOU_COM_AS_BRANCAS = ("white", "brancas", "blancas", "blancs")
 
 #: Os idiomas em que o lance da legenda é procurado: o livro pode ser de qualquer um.
-_IDIOMAS_DA_LEGENDA = ("pt", "es", "en", "fr", "de")
+_IDIOMAS_DA_LEGENDA = ("pt", "es", "en", "fr", "de", "ru")
 
 
 def ler_legenda(texto: Optional[str]) -> "lado_a_jogar.LadoLido":

@@ -79,6 +79,8 @@ FORA_DO_TEXTO = frozenset({"legenda", "titulo_do_diagrama", "cabecalho", "rodape
 FIM_DO_TEXTO = frozenset({"capitulo", "titulo", "subtitulo"})
 
 _INGLES = "KQRBN"
+#: A única peça de duas letras.
+REI_RUSSO = "Кр"
 _PEOES = "♙♟"
 _BORDA = ",:.\"'“”‘’"
 #: `1.`, `1...`, `1…` e `1..` (as reticências que o OCR leu com um ponto a menos), e o
@@ -252,9 +254,16 @@ def _em_san(nucleo: str, tabela: Dict[str, str]) -> Optional[re.Match]:
     return achado if achado is not None else _descritivo(convertido, tabela)
 
 
+def letras_inglesas(nucleo: str, tabela: Dict[str, str]) -> str:
+    """O token com as letras das peças em inglês, e sem a figurina do peão."""
+    if REI_RUSSO in tabela:
+        nucleo = nucleo.replace(REI_RUSSO, tabela[REI_RUSSO])
+    return "".join(tabela.get(c, c) for c in nucleo if c not in _PEOES)
+
+
 def _convertido(nucleo: str, tabela: Dict[str, str]) -> str:
     """O token com as letras em inglês e o roque em SAN, também o "Castles" da inglesa."""
-    convertido = "".join(tabela.get(c, c) for c in nucleo if c not in _PEOES)
+    convertido = letras_inglesas(nucleo, tabela)
     convertido = _ROQUE_IMPRESSO.sub(lambda m: "O-O-O" if len(m[0]) > 3 else "O-O", convertido)
     if _e_inglesa(tabela):
         convertido = _ROQUE_POR_EXTENSO.sub(lambda m: "O-O-O" if m["lado"] == "Q" else "O-O",

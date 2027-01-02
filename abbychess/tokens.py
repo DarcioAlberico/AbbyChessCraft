@@ -95,8 +95,7 @@ def classe_da_verdade(token: str, letras: str = "pt") -> str:
     if achado.classe != PROSA or not achado.nucleo:
         return achado.classe
     tabela = lc.tabela_das_letras(letras)
-    nucleo = "".join(tabela.get(c, c) for c in
-                     (_FIGURINA_NA_LETRA.get(c, c) for c in achado.nucleo))
+    nucleo = lc.letras_inglesas("".join(_FIGURINA_NA_LETRA.get(c, c) for c in achado.nucleo), tabela)
     achado = _LANCE_LONGO_INTEIRO.match(nucleo)
     return LANCE if achado and (achado["peca"] or _passo_de_peao(achado)) else PROSA
 
@@ -149,7 +148,7 @@ def normalizar(texto: str, modo: str = LITERAL, letras: str = "pt") -> str:
     return _ROQUE_COM_ZERO.sub(lambda m: "O-O-O" if m.group(1) else "O-O", saida)
 
 
-def _letra_da_figurina(c: str, pecas: str) -> str:
+def _letra_da_figurina(c: str, pecas: Sequence[str]) -> str:
     peca = _FIGURINA_NA_LETRA.get(c)
     if peca is None:
         return c

@@ -16,9 +16,9 @@ PONTUACAO_DE_BORDA = ",;:.)(\"'“”‘’[]"
 
 
 def lance(idioma: str):
-    pecas = letras_das_pecas(idioma)
-    return re.compile(rf"^(\d{{1,3}}\.(?:\.\.)?)?([{pecas}])([a-h]?[1-8]?x?[a-h][1-8])"
-                      rf"(=[{pecas}])?([+#]?[!?]{{0,2}}[±∓⩱⩲=∞⯹⇄⇆↑→⟳○⨀⨁]?)$")
+    pecas = "|".join(letras_das_pecas(idioma))
+    return re.compile(rf"^(\d{{1,3}}\.(?:\.\.)?)?({pecas})([a-h]?[1-8]?[x:]?[a-h][1-8])"
+                      rf"(=(?:{pecas}))?([+#]?[!?]{{0,2}}[±∓⩱⩲=∞⯹⇄⇆↑→⟳○⨀⨁]?)$")
 
 
 def figurinas(token: str, idioma: str) -> str:
@@ -35,7 +35,7 @@ def figurinas(token: str, idioma: str) -> str:
     numero, peca, resto, promocao, sinais = casou.groups()
     figura = FIGURINAS_BRANCAS[pecas.index(peca)]
     if promocao:
-        promocao = "=" + FIGURINAS_BRANCAS[pecas.index(promocao[1])]
+        promocao = "=" + FIGURINAS_BRANCAS[pecas.index(promocao[1:])]
     return f"{antes}{numero or ''}{figura}{resto}{promocao or ''}{sinais}{depois}"
 
 

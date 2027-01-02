@@ -371,7 +371,16 @@ def _encerrar(resultados: Iterable, usado: Optional[PoolDoIndice]) -> None:
 # ----------------------------------------------------------------------
 
 def _classe_de_pecas(idioma: str) -> str:
-    return "".join(sorted(FIGURINAS)) + PECAS.get(idioma, PECAS["en"])
+    """O que cabe dentro de `[...]`: as figurinas e as peças de uma letra."""
+    return "".join(sorted(FIGURINAS)) + "".join(
+        p for p in PECAS.get(idioma, PECAS["en"]) if len(p) == 1)
+
+
+def _uma_peca(idioma: str) -> str:
+    """O padrão de uma peça, com a de duas letras (o rei russo) antes."""
+    longas = [p for p in PECAS.get(idioma, PECAS["en"]) if len(p) > 1]
+    classe = f"[{regex.escape(_classe_de_pecas(idioma))}]"
+    return f"(?:{'|'.join([*longas, classe])})" if longas else classe
 
 
 def classes(idioma: str) -> Dict[str, str]:
@@ -379,13 +388,13 @@ def classes(idioma: str) -> Dict[str, str]:
     fora do "ignorar maiúsculas" (`(?-i:...)`: B, o bispo, não é b, a coluna), e o lance e a
     casa não começam nem terminam no meio de uma palavra ("the5", "a43"; a casa depois da
     coluna ou da linha que desambigua vale: Nbd7, Rae1, R1e2, exd5)."""
-    pecas = regex.escape(_classe_de_pecas(idioma))
-    lance = (rf"(?-i:(?<!\w)(?:[{pecas}]?[a-h]?[1-8]?[-x]?[a-h][1-8](?:=[{pecas}])?"
+    peca = _uma_peca(idioma)
+    lance = (rf"(?-i:(?<!\w)(?:{peca}?[a-h]?[1-8]?[-x:]?[a-h][1-8](?:={peca})?"
              r"|O-O(?:-O)?|0-0(?:-0)?)[+#]?(?![\w+#]))")
     casa = r"(?-i:(?<![a-wyz][a-wyz])(?<![i-wyz09])[a-h][1-8](?![0-9]))"
     valoracao = (r"(?-i:(?:\+-|-\+|\+=|=\+|!!|\?\?|!\?|\?!|‼|⁇|⁉|⁈|[±∓⩲⩱∞⯹⇄⇆↑→⟳○⨀⨁□!?]"
                  r"|(?<!\w)=(?!\w)))")
-    return {"L": lance, "P": f"(?-i:[{pecas}])", "C": casa, "V": valoracao}
+    return {"L": lance, "P": f"(?-i:{peca})", "C": casa, "V": valoracao}
 
 
 DESCRICOES = {"L": "lance (Cf3, exd5, O-O, e8=D+)", "P": "peça (figurinas e letras do idioma)",
@@ -477,7 +486,7 @@ class _Expansao:
 
 #: A peça de um lance no texto literal: a letra seguida de uma casa (com a desambiguação
 #: e a captura: "Cf3", "C1e2", "Cbd7", "Cxe5").
-_DEPOIS_DA_PECA = _re.compile(r"[a-h]?[1-8]?x?[a-h][1-8]")
+_DEPOIS_DA_PECA = _re.compile(r"[a-h]?[1-8]?[x:]?[a-h][1-8]")
 
 
 def _figurina_igual_a_letra(texto: str, idioma: str) -> str:
@@ -487,13 +496,17 @@ def _figurina_igual_a_letra(texto: str, idioma: str) -> str:
     do inglês é a torre e o R do livro é o rei)."""
     pecas, ingles = PECAS.get(idioma, PECAS["en"]), PECAS["en"]
     saida: List[str] = []
-    for k, c in enumerate(texto):
-        papel = _papel(texto, k, pecas, ingles)
-        saida.append(regex.escape(c) if papel is None else _formas(papel, pecas, ingles))
+    k = 0
+    while k < len(texto):
+        longa = next((p for p in pecas if len(p) > 1 and texto.startswith(p, k)
+                      and _DEPOIS_DA_PECA.match(texto, k + len(p))), None)
+        papel = pecas.index(longa) if longa else _papel(texto, k, pecas, ingles)
+        saida.append(regex.escape(texto[k]) if papel is None else _formas(papel, pecas, ingles))
+        k += len(longa or texto[k])
     return "".join(saida)
 
 
-def _papel(texto: str, k: int, pecas: str, ingles: str) -> Optional[int]:
+def _papel(texto: str, k: int, pecas: Sequence[str], ingles: str) -> Optional[int]:
     """A peça (o índice em `modelo.PECAS`) que o caractere `k` do texto é: a figurina, ou a
     letra do idioma ou do inglês seguida de casa; None se não é peça."""
     c = texto[k]
@@ -510,14 +523,16 @@ def _papel(texto: str, k: int, pecas: str, ingles: str) -> Optional[int]:
     return None
 
 
-def _formas(papel: int, pecas: str, ingles: str) -> str:
+def _formas(papel: int, pecas: Sequence[str], ingles: str) -> str:
     """A classe das formas da peça: as duas figurinas, a letra do idioma e a do inglês
     (menos quando a do inglês é outra peça no idioma)."""
     formas = {BRANCAS[papel], PRETAS[papel], pecas[papel]}
     letra_inglesa = ingles[papel]
     if letra_inglesa not in pecas or pecas.index(letra_inglesa) == papel:
         formas.add(letra_inglesa)
-    return "(?-i:[" + "".join(regex.escape(f) for f in sorted(formas)) + "])"
+    longas = "".join(f"{f}|" for f in formas if len(f) > 1)
+    return (f"(?-i:{longas}[" + "".join(regex.escape(f) for f in sorted(formas) if len(f) == 1)
+            + "])")
 
 
 # ----------------------------------------------------------------------

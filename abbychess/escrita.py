@@ -120,8 +120,13 @@ _LETRA_E_ALGARISMO = re.compile(r"[^\W\d_]\d|\d[^\W\d_]")
 _CASA_E_PALAVRA = re.compile(r"(?<!\w)[a-h][1-8]-(?=[а-яё]{3})")
 
 
+def sem_a_casa(texto: str) -> str:
+    """O texto sem a casa presa a uma palavra, que não faz dele um lance."""
+    return _CASA_E_PALAVRA.sub("", texto)
+
+
 def prosa_ou_numero(texto: str) -> bool:
-    return not _LETRA_E_ALGARISMO.search(_CASA_E_PALAVRA.sub("", texto))
+    return not _LETRA_E_ALGARISMO.search(texto)
 
 
 def palavra_russa(texto: str, minimo: int = 3) -> bool:

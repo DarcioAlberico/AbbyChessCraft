@@ -4,7 +4,7 @@ Só texto, sem área nem página: `zonas` usa para classificar as áreas automá
 
 import re
 
-from abbychess.modelo import LETRAS_DAS_PECAS
+from abbychess.modelo import UMA_PECA
 
 #: O cabeçalho da partida que acompanha o diagrama (a legenda da SPEC §4.2: "os jogadores, o
 #: lugar e o ano"): os dois jogadores ligados por travessão ("Nikita Afanasiev–Denis
@@ -27,10 +27,10 @@ def sao_jogadores(texto: str) -> bool:
 _LANCE = re.compile(r"\b\d{1,3}\s*\.{1,3}\s*\S")
 #: Um lance pela casa de chegada ("exf4", "Cf3", "f5", "O-O"), também no texto da área,
 #: que vem sem espaços: a linha de lances com o número mal lido ("2lI.exf4") ainda tem as
-#: casas. E o que só lance tem: a peça (a letra de qualquer idioma, `modelo.LETRAS_DAS_PECAS`),
+#: casas. E o que só lance tem: a peça (a letra de qualquer idioma, `modelo.UMA_PECA`),
 #: a captura ou o sinal colado na casa.
-_CASA_DO_LANCE = re.compile(rf"[{LETRAS_DAS_PECAS}]?x?[a-h][1-8]|[O0]-[O0]")
-_SO_DE_LANCE = re.compile(rf"[{LETRAS_DAS_PECAS}][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]"
+_CASA_DO_LANCE = re.compile(rf"{UMA_PECA}?x?[a-h][1-8]|[O0]-[O0]")
+_SO_DE_LANCE = re.compile(rf"{UMA_PECA}[a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]"
                           r"|[a-h][1-8][+#?!]|[O0]-[O0]")
 
 

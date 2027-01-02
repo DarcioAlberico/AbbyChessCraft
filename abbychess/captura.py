@@ -14,13 +14,13 @@ from __future__ import annotations
 import re
 from typing import Callable, Collection, List, Optional, Sequence
 
-from abbychess.modelo import LETRAS_DAS_PECAS
+from abbychess.modelo import UMA_PECA
 
 #: O `X` que só pode ser a captura: antes de uma casa ("♖Xf2", "eXd5", "Xh7" com a peça noutra
 #: palavra) ou depois de uma figurina ("♖X", com a casa noutra palavra).
 _CAPTURA = re.compile(r"X(?=[a-h][1-8])|(?<=[♔♕♖♗♘♙♚♛♜♝♞♟])X")
 #: Uma ou duas letras de peça, dos idiomas dos livros e com o peão ("P", "TR", "Kt").
-_PECAS = rf"(?:Kt|[{LETRAS_DAS_PECAS}P]){{1,2}}"
+_PECAS = rf"(?:Kt|P|{UMA_PECA}){{1,2}}"
 #: A troca de peças e a captura descritiva ("NXN", "PXP", "BXPB", "DXC3T+!", "7.PXPch").
 #: O número romano não é troca de peças: "CXC" é 190.
 _ENTRE_PECAS = re.compile(rf"^(?!\W*[IVXLCDM]+\W*$)\W*(?:\d+\W+)?{_PECAS}X{_PECAS}"

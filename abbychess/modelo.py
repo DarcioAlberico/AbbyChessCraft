@@ -128,16 +128,19 @@ class Box:
 FIGURINAS = frozenset("♔♕♖♗♘♙♚♛♜♝♞♟")
 #: As letras das peças em cada idioma, na ordem rei, dama, torre, bispo, cavalo: as do lance
 #: na prosa do livro (a sessão, a busca, o PGN). Uma definição só (SPEC-qualidade Q-E5).
-PECAS = {"pt": "RDTBC", "en": "KQRBN", "es": "RDTAC", "de": "KDTLS", "fr": "RDTFC"}
+PECAS = {"pt": "RDTBC", "en": "KQRBN", "es": "RDTAC", "de": "KDTLS", "fr": "RDTFC",
+         "ru": ("Кр", "Ф", "Л", "С", "К")}
 
 
-def letras_das_pecas(chave: str) -> str:
-    """As 5 letras, da `chave`: elas mesmas (`Projeto.letras_das_pecas`), ou o idioma."""
+def letras_das_pecas(chave: str) -> Sequence[str]:
+    """As 5 letras (a do rei russo tem duas), da `chave`: elas mesmas (`Projeto.letras_das_pecas`), ou o idioma."""
     return chave if len(chave) == 5 and chave.isupper() else PECAS.get(chave, PECAS["en"])
 
 
 #: As letras das peças de todos os idiomas: as que dizem lance sem saber o idioma do livro.
-LETRAS_DAS_PECAS = "".join(sorted(set("".join(PECAS.values()))))
+LETRAS_DAS_PECAS = "".join(sorted({p for pecas in PECAS.values() for p in pecas if len(p) == 1}))
+#: O padrão de uma delas, com o rei russo.
+UMA_PECA = f"(?:Кр|[{LETRAS_DAS_PECAS}])"
 
 
 @dataclass(frozen=True, slots=True)

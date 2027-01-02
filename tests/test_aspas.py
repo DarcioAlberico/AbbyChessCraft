@@ -7,6 +7,7 @@ from core.box_model import BoxEntry
 
 from abbychess import aspas
 from abbychess import contexto
+from abbychess import procedencia
 from abbychess import texto as tx
 
 #: A linha do Panchenko a 300 dpi: o x tem 23 px e a maiúscula, 31; a base fica em y + 31.
@@ -39,17 +40,20 @@ def _texto(boxes) -> str:
     return "".join(b.char or "□" for b in boxes)
 
 
-@pytest.mark.parametrize("antes, depois", [(["", ""], "//"), ("//", ["", "/"]), ("''", "’’")])
+@pytest.mark.parametrize("antes, depois", [(["", ""], "//"), ("//", ["", "/"]), ("''", "’’"),
+                                           (",.", "|1"), ("lI", "//")])
 def test_os_dois_traços_viram_uma_aspa(antes, depois):
     boxes = _linha(antes, depois)
     assert aspas.juntar(boxes) == 2
     assert _texto(boxes) == '"freeze"Nowhere'
     assert (boxes[0].x1, boxes[0].y1, boxes[0].x2, boxes[0].y2) == (30, 99, 46, 111)
     assert (boxes[0].source, boxes[0].confidence) == ("neural", aspas.CONFIANCA)
+    assert procedencia.amostra_de(boxes[0]) == procedencia.NENHUMA
 
 
 @pytest.mark.parametrize("forma", [
     {"pe": 31, "altura": 12},                       # na base: "..", ",,"
+    {"pe": 25, "altura": 12},                       # abaixo do meio do x
     {"pe": 31, "altura": 31},                       # a barra dupla de "http://"
     {"pe": 11, "altura": 24},                       # alta demais para uma aspa
     {"vao": 8},                                     # dois apóstrofos separados
@@ -65,6 +69,28 @@ def test_os_traços_em_alturas_diferentes_não_são_aspa():
     boxes = _linha("//", "//")
     for k in (1, 9):
         boxes[k].y1, boxes[k].y2 = boxes[k].y1 - 5, boxes[k].y2 - 5
+    assert aspas.juntar(boxes) == 0
+
+
+@pytest.mark.parametrize("ponta", ["y1", "y2"])
+def test_os_traços_de_alturas_diferentes_não_são_aspa(ponta):
+    """Só o alto, ou só o pé, desencontrado."""
+    boxes = _linha("//", "")
+    setattr(boxes[1], ponta, getattr(boxes[1], ponta) - 4)
+    assert aspas.juntar(boxes) == 0
+
+
+def test_a_aspa_cobre_os_dois_traços():
+    boxes = _linha("//", "")
+    boxes[1].y1, boxes[1].y2 = boxes[1].y1 - 1, boxes[1].y2 + 2
+    assert aspas.juntar(boxes) == 1
+    assert (boxes[0].y1, boxes[0].y2) == (98, 113)
+
+
+@pytest.mark.parametrize("k", [0, 1])
+def test_o_traço_lido_por_um_padrão_do_livro_fica(k):
+    boxes = _linha("//", "")
+    boxes[k].source = "livro"
     assert aspas.juntar(boxes) == 0
 
 
@@ -109,7 +135,17 @@ def test_o_ponto_na_base_e_o_abaixo_do_meio_das_letras_são_ponto(pe):
     assert _sugestao(pe=pe) == {}
 
 
-def test_a_leitura_da_página_junta_as_aspas(tmp_path, monkeypatch):
+def test_as_duas_vizinhas_medem_o_ponto():
+    """O pé do ponto fica acima do meio do "s" e abaixo do meio do "k"."""
+    for antes, depois in ("sk", "ks"):
+        boxes = [*_palavra(antes, 30, 100), *_tracos(54, 100, ".", pe=18, largura=6, altura=5),
+                 *_palavra(depois, 64, 100)]
+        assert "'" not in contexto.julgar(tx.pagina_avulsa(boxes)).values()
+
+
+@pytest.mark.parametrize("marcado, texto", [(False, '"freeze"Nowhere'),
+                                            (True, '//freeze"Nowhere')])
+def test_a_leitura_da_página_junta_as_aspas(tmp_path, monkeypatch, marcado, texto):
     from PIL import Image
 
     from abbychess import servidor_de_leitura as sl
@@ -125,8 +161,10 @@ def test_a_leitura_da_página_junta_as_aspas(tmp_path, monkeypatch):
     segmentada.boxes, segmentada.tabuleiros = boxes, []
     monkeypatch.setattr(zonas, "segmentar", lambda *_: segmentada)
     monkeypatch.setattr("abbychess.pagina.ler_boxes", lambda *_, **__: None)
-    lida = sl.ler_pagina(pagina, [], [], leitor_falso.criar(tmp_path, None))
-    assert _texto(lida.boxes) == '"freeze"Nowhere'
+    monkeypatch.setattr("abbychess.editar_boxes.manter_marcados", lambda boxes, *_: boxes)
+    lida = sl.ler_pagina(pagina, [], boxes[:1] if marcado else [],
+                         leitor_falso.criar(tmp_path, None))
+    assert _texto(lida.boxes) == texto
     assert len(lida.negritos) == len(lida.boxes)
 
 

@@ -133,6 +133,18 @@ def test_aumentar_a_amostra_junta_as_paginas_novas_e_guarda_os_pendentes(ctl, pr
     assert ctl.livres_para_a_amostra() == [] and not ctl.aumentar_a_amostra(1)
 
 
+def test_a_amostra_nao_muda_com_o_lote_rodando_nem_so_para_leitura(ctl, projeto):
+    _com_a_amostra_da_primeira_pagina(ctl, projeto)
+    assert ctl.aumentar_a_amostra(1)
+    assert "lote" in ctl.por_que_nao_tirar_da_amostra([0])
+    ctl.executor.tudo()
+    assert ctl.por_que_nao_tirar_da_amostra([0]) == ""
+    assert "ao menos uma" in ctl.por_que_nao_tirar_da_amostra([0, 2])
+    projeto.somente_leitura = True
+    assert "leitura" in ctl.por_que_nao_tirar_da_amostra([0])
+    projeto.somente_leitura = False
+
+
 def test_a_pagina_a_mais_cancelada_nao_entra_na_amostra(ctl, projeto):
     _com_a_amostra_da_primeira_pagina(ctl, projeto)
     assert ctl.aumentar_a_amostra(2)

@@ -46,8 +46,8 @@ que ela não era: "1a" é "la", "10s" é "los", "l" sozinho é "1", "''gl''" é 
 palavra de letras não vira casa pela forma ("el" fica: quem decide é `_artigos_do_espanhol`),
 nem o número vira palavra; e a página com as duas formas iguais (Mirkovic) não decide.
 
-A página decide a figurina larga demais (`_figurinas_largas`): as figurinas de um livro têm
-todas a mesma largura, e a que passa disso engoliu a letra colada nela ("♘f4" lido "♘4" na
+A página decide a figurina larga demais (`figurina_larga.figurinas_largas`): as figurinas de um
+livro têm todas a mesma largura, e a que passa disso engoliu a letra colada nela ("♘f4" lido "♘4" na
 p. 88 do Mirkovic, com confiança alta). Ela não tem sugestão: a revisão a divide.
 
 Cada improvável traz a sugestão quando há uma (`sugestoes`): o painel a põe no campo e o
@@ -59,11 +59,12 @@ from __future__ import annotations
 import re
 import threading
 from types import MappingProxyType
-from typing import Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple
+from typing import Collection, Dict, FrozenSet, Iterator, List, Optional, Sequence, Tuple
 
 from abbychess import captura
 from abbychess import descritiva as dsc
 from abbychess import idioma
+from abbychess.figurina_larga import figurinas_largas
 from abbychess.modelo import LETRAS_DAS_PECAS
 
 #: Um lance em SAN, com as letras das peças de todos os idiomas (`modelo.LETRAS_DAS_PECAS`, e
@@ -315,12 +316,13 @@ def _mediana(valores: Sequence[int]) -> Optional[float]:
 
 def _pela_linha(linhas: Sequence[Sequence[Sequence[int]]], por_gid) -> Tuple[dict, dict]:
     """({gid: sugestão}, {gid: maiúscula pela altura}): os glifos que a linha desmente (a
-    vírgula no alto e o apóstrofo na base, a letra de `CAIXA_PELO_TAMANHO` do tamanho da outra
+    vírgula e o ponto no alto e o apóstrofo na base, a letra de `CAIXA_PELO_TAMANHO` do tamanho da outra
     caixa) e, para as letras de `_CAIXA_NA_ALTURA`, a caixa que a altura delas diz."""
     medidas = _medidas_das_linhas(linhas, por_gid)
     razao = _razao_da_pagina(medidas)
     saida, alturas = {}, {}
     for pares, (maiuscula, x, base) in medidas:
+        _pontos_no_alto(pares, saida)
         completas = _alturas_completas(maiuscula, x, razao)
         if completas is None:
             continue
@@ -341,6 +343,16 @@ def _medidas_das_linhas(linhas: Sequence[Sequence[Sequence[int]]], por_gid) -> l
         pares = [(g, por_gid[g]) for p in linha for g in p if g in por_gid]
         medidas.append((pares, _medidas([e for _g, e in pares])))
     return medidas
+
+
+def linhas_medidas(pagina) -> Iterator[tuple]:
+    """(os `BoxEntry`, a altura do x, a base) de cada linha da página que mede as duas."""
+    from abbychess import texto as tx
+
+    por_gid = {b.gid: b.entry for b in pagina.boxes}
+    for pares, (_m, x, base) in _medidas_das_linhas(tx.linhas_dos_gids(pagina), por_gid):
+        if x and base is not None:
+            yield [e for _g, e in pares], x, base
 
 
 def _razao_da_pagina(medidas: list) -> Optional[float]:
@@ -368,6 +380,15 @@ def _virgulas_e_apostrofos(pares: list, base: float, x: float, saida: dict) -> N
             saida[g] = "'"
         elif e.char in _APOSTROFOS and e.y2 > base - 0.25 * x:
             saida[g] = ","
+
+
+def _pontos_no_alto(pares: list, saida: dict) -> None:
+    """Na `saida`, o apóstrofo do ponto entre duas letras e acima do meio delas ("king.s"). As
+    vizinhas medem, e não a base da linha: numa linha torta, ela põe todo ponto no alto."""
+    for (_a, antes), (g, e), (_d, depois) in zip(pares, pares[1:], pares[2:]):
+        if e.char == "." and antes.char.isalpha() and depois.char.isalpha() and all(
+                e.y2 < (v.y1 + v.y2) / 2 for v in (antes, depois)):
+            saida[g] = "'"
 
 
 def _caixas_pela_altura(pares: list, maiuscula: float, x: float, alturas: dict) -> None:
@@ -749,40 +770,6 @@ def _numero_ao_lado_de_numero(limpa: str, trocada: str, vizinhas: Sequence[str])
             and any(v.strip(_PONTUACAO)[:1].isdigit() for v in vizinhas))
 
 
-#: Quanto a figurina pode passar da largura das outras iguais da página, em frações da altura
-#: dela: as do Mirkovic variam 2 px em 36, e uma letra colada acrescenta pelo menos um "l".
-FOLGA_DA_FIGURINA = 0.2
-#: Quantas figurinas iguais a página precisa ter para a mediana delas medir a largura; com
-#: menos, a medida é a de todas as figurinas da página.
-FIGURINAS_DA_MEDIDA = 3
-
-
-def _figurinas_largas(pagina) -> FrozenSet[int]:
-    """Os gids das figurinas mais largas que as outras da página (`FOLGA_DA_FIGURINA`)."""
-    from core.notacao import FIGURINAS
-
-    figurinas = [b for b in pagina.boxes if b.entry.char and b.entry.char in FIGURINAS]
-    if len(figurinas) < FIGURINAS_DA_MEDIDA:
-        return frozenset()
-    medida = _largura_de_cada_figurina(figurinas)
-    return frozenset(b.gid for b in figurinas
-                     if b.entry.x2 - b.entry.x1
-                     > medida[b.entry.char] + FOLGA_DA_FIGURINA * (b.entry.y2 - b.entry.y1))
-
-
-def _largura_de_cada_figurina(figurinas) -> Dict[str, float]:
-    """{figurina: a largura dela na página}: a mediana das iguais, ou a de todas as figurinas
-    quando as iguais são menos de `FIGURINAS_DA_MEDIDA`."""
-    from statistics import median
-
-    larguras: Dict[str, List[int]] = {}
-    for b in figurinas:
-        larguras.setdefault(b.entry.char, []).append(b.entry.x2 - b.entry.x1)
-    todas = median(w for ws in larguras.values() for w in ws)
-    return {c: median(ws) if len(ws) >= FIGURINAS_DA_MEDIDA else todas
-            for c, ws in larguras.items()}
-
-
 #: As últimas páginas julgadas: chave -> {gid: sugestão}, a mais recente no fim. A fila da
 #: janela pergunta várias vezes por ação (~2–3 ms cada numa página do livro); a chave custa
 #: uma fração disso. Mais de uma: o resumo da página gravada (`improvaveis_da_lista`, com os
@@ -793,8 +780,9 @@ _TRAVA = threading.Lock()
 
 
 def _chave(pagina) -> tuple:
-    """O que a regra lê: o caractere e a caixa de cada glifo, e as decisões de palavra."""
-    return (tuple((b.gid, b.entry.char, b.entry.x1, b.entry.y1, b.entry.x2, b.entry.y2,
+    """O que a regra lê: o caractere, a fonte (`figurinas_largas`) e a caixa de cada glifo, e as
+    decisões de palavra."""
+    return (tuple((b.gid, b.entry.char, b.entry.source, b.entry.x1, b.entry.y1, b.entry.x2, b.entry.y2,
                    getattr(b.entry, "angulo", 0)) for b in pagina.boxes), pagina.decisoes,
             getattr(pagina, "forma_do_livro", None))
 
@@ -841,7 +829,7 @@ def _julgada(pagina) -> Dict[int, str]:
     saida.update(_entre_lances(linhas, char))
     saida.update(_artigos_do_espanhol(linhas, char))
     saida.update(_pela_forma(pagina, linhas, char, saida))
-    saida.update((g, "") for g in _figurinas_largas(pagina) if g not in saida)
+    saida.update((g, "") for g in figurinas_largas(pagina) if g not in saida)
     return saida
 
 

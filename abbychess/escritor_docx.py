@@ -405,7 +405,7 @@ class _EscritaDoDocx:
                 self.figura(bloco)
             elif isinstance(bloco, Tabela):
                 self.tabela(bloco)
-            elif isinstance(bloco, Paragrafo) and bloco.texto.strip():
+            elif isinstance(bloco, Paragrafo) and fe.tem_o_que_escrever(bloco):
                 self.paragrafo(bloco)
 
     def tabela(self, bloco: Tabela) -> None:

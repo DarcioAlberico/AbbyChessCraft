@@ -89,6 +89,8 @@ Estilos iniciais: Corpo, Título 1, Título 2, Nota, Legenda, Cabeçalho, Rodap�
 
 Nas exportações, o estilo usado sai como estilo de parágrafo do Word no DOCX e como classe do CSS no EPUB, no HTML e no PDF, com o corpo em relação ao do "Corpo"; a prévia os mostra. Só com uma edição gravada: o livro sem edição sai como a leitura o deu. No texto corrido, a quebra de linha posta no editor (Shift+Enter) sai em todos os formatos; com as linhas impressas, só os PDFs as mostram, e as outras saídas as juntam, sem o hífen que partia a palavra, salvo com "Manter as quebras de linha". O "Corpo", os títulos e a tabela seguem o desenho de cada formato, com o que o usuário mudou neles por cima.
 
+A linha em branco posta no editor, os espaços seguidos e a tabulação também saem no DOCX, no EPUB, no HTML e nos PDFs; o TXT separa os parágrafos do jeito dele. O parágrafo do OCR cujo texto foi apagado não vira linha em branco.
+
 **Formatar → Estilos do livro…** muda fonte, tamanho, peso, itálico, cor, alinhamento, recuo da primeira linha e espaços de cada estilo, no livro todo e num passo do desfazer, e cria e apaga estilos do usuário (os iniciais e os em uso não se apagam). Recriar o livro do OCR mantém essas mudanças. O sublinhado e as regras de página no estilo ainda não existem.
 
 ## 10. Diagramas e imagens

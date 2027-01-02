@@ -103,6 +103,58 @@ def test_a_virgula_no_alto_fecha_a_aspa_aberta(lida, certa):
     assert "".join(b.char for b in boxes) == certa.replace(" ", "")
 
 
+@pytest.mark.parametrize("lida, certa", [
+    ("king.s own", "king's own"), ("the men don.t", "the men don't"),
+    ("King.The pawn", "King.The pawn"),                       # só o fim de palavra inglês
+])
+def test_o_ponto_no_alto_e_o_apostrofo(lida, certa):
+    boxes = _linha(lida)
+    for b in boxes:
+        if b.char == ".":
+            b.y1, b.y2 = 100, 109
+    lp.corrigir_na_leitura(boxes + _linha(INGLES, y=200))
+    assert "".join(b.char for b in boxes) == certa.replace(" ", "")
+
+
+@pytest.mark.parametrize("lida, certa", [
+    ("it foIlows:", "it follows:"), ("exceIIent", "excellent"), ("BIack's", "Black's"),
+    ("possibIe", "possible"), ("DoImatov,", "Dolmatov,"),
+    ("SaIkov", "Salkov"),             # o nome que o dicionário não tem
+    ("GhrbI", "Ghrbl"), ("fataI", "fatal"), ("TaI", "Tal"), ("IndefinabIe", "Indefinable"),
+    ("Iimited", "limited"), ("(Iost)", "(lost)"),
+])
+def test_o_I_da_palavra_em_minusculas_e_l(lida, certa):
+    assert _corrigida(lida) == certa
+
+
+@pytest.mark.parametrize("texto", [
+    "inItaly", "ifIt",                    # o espaço perdido: outra palavra começa no I
+    "thatI", "whenI,", "asI", "(soI", "handI", "butI'd", "hadI'd", "AndI'll", "PartI",      # e o pronome e o romano colados
+    "McIntyre", "McIlvanney", "MacInroy",
+    "It", "Illustrative", "Ivanov", "Iimitod", "BIanco",                # no começo, só o dicionário
+    "ENDINGS", "WIN", "VII",
+    "po□sibIe",
+])
+def test_o_I_de_verdade_fica(texto):
+    assert _corrigida(texto) == texto
+
+
+def test_a_palavra_recebe_o_apostrofo_e_o_l():
+    """"BIack.s" (Panchenko, p. 86): o ponto no alto e o `I` na mesma palavra."""
+    boxes = _linha("BIack.s")
+    boxes[5].y1, boxes[5].y2 = 100, 109
+    lp.corrigir_na_leitura(boxes + _linha(INGLES, y=200))
+    assert "".join(b.char for b in boxes) == "Black's"
+
+
+def test_o_I_no_meio_sem_dicionario_fica():
+    assert _corrigida("alfiI", prosa=ESPANHOL) == "alfiI"
+
+
+def test_o_I_da_pagina_sem_idioma_fica():
+    assert _corrigida("foIlows", prosa="♘f3 ♘f6") == "foIlows"
+
+
 def test_o_l_sozinho_so_e_i_em_ingles():
     assert _corrigida("l rey", prosa=ESPANHOL) == "l rey"
 

@@ -76,7 +76,7 @@ def html_do_livro(paginas: Sequence[PaginaExtraida], linhas_do_relatorio: Sequen
                 partes.append(_html_da_figura(bloco, msg, idioma, analise))
             elif isinstance(bloco, Tabela):
                 partes.append(epub.xhtml_da_tabela(bloco))
-            elif isinstance(bloco, Paragrafo) and bloco.texto.strip():
+            elif isinstance(bloco, Paragrafo) and fe.tem_o_que_escrever(bloco):
                 partes.append(_html_do_paragrafo(bloco, quebras, realce))
     if len(paginas) > limite:
         partes.append(f'<p class="resto">… e mais {len(paginas) - limite} página(s), que a '

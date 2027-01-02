@@ -106,6 +106,8 @@ letra solta em campo de texto, Ctrl+Alt e ligação nativa encoberta sem exceç�
    de cada página da amostra, antes e agora (cada página é um link para ela), e destaca
    "Reconhecer o livro" quando eles caem até o limiar escolhido no próprio cartão.
    **Mais páginas…**, no cartão, lê mais páginas espalhadas pelo livro e as junta à amostra.
+   O **✕** ao lado de uma página (ou **Tirar da amostra…**, no menu da gaveta) tira da amostra a
+   que não serve para ensinar; ela continua no livro, com a leitura e os padrões.
 2. **Reconhecer página** (F5) segmenta a página, separa os diagramas do texto, lê cada glifo
    e lê cada diagrama em FEN, que entra no texto reconhecido da página.
 3. O **Inspetor**, à direita, mostra o glifo menos confiável, ampliado e na linha em que

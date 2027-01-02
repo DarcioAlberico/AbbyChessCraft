@@ -61,6 +61,12 @@ _I_INICIAL = re.compile(r"^\W*(?!l(?:st|ls|td|bs?)\b)l(?:[bcdfgjkmnpqrstvwxz]|l(
 _L_SOZINHO = re.compile(r"^[\"“'‘]?l$")
 #: O sobrenome em que a maiúscula vem depois de uma minúscula ("McIntyre", "MacIver").
 _MC = re.compile(r"^\W*Ma?c$")
+#: O pronome inglês e o algarismo romano, colados à palavra anterior ("thatI", "butI'd", "PartI").
+_I_SOZINHO = re.compile(r"^I\W*$")
+_I_CONTRAIDO = re.compile(r"^I['’](?:d|ll|m|ve)\W*$")
+#: As palavras que vêm antes desse `I` e que, com um `l`, também estão no dicionário ("asl", "sol",
+#: "howl", "Partl").
+_ANTES_DO_I = frozenset("as so how do have had here until once was is part".split())
 #: O que se conta: antes destas o `l` sozinho é o número ("1 point", "1 move"). O `p` inteiro,
 #: porque o "point" do Yusupov chega também como "pOint" e "pTint".
 _SE_CONTA = re.compile(r"^(?:p|(?:move|minute|hour|game|day|year|tempo|square|file|rank)s?\b)")
@@ -192,13 +198,24 @@ def _o_l_e_seguro(texto: str, lido: Optional[re.Match], conhecida: Optional[bool
                    lingua: str) -> bool:
     """Se o `I` da palavra é `l`; `conhecida`, se o dicionário tem a palavra com o `l`."""
     if lido:
-        return conhecida or not _comeca_outra(texto, lido.start(), lingua)
+        antes, resto = texto[:lido.start()], texto[lido.start():]
+        return not _e_o_pronome(antes, resto, lingua) and (
+            conhecida or not _comeca_outra(antes, resto, lingua))
     return conhecida and _conhece(texto, lingua) is False
 
 
-def _comeca_outra(texto: str, desde: int, lingua: str) -> bool:
-    """Se o `I` dessa posição começa uma palavra: a colada na de antes, ou a do "McIntyre"."""
-    return bool(_MC.match(texto[:desde])) or _conhece(texto[desde:], lingua) is not False
+def _e_o_pronome(antes: str, resto: str, lingua: str) -> bool:
+    """Se o `I` é outra palavra mesmo quando o dicionário tem a palavra com o `l`."""
+    if _I_CONTRAIDO.match(resto):
+        return _conhece(antes, lingua) is not False
+    return bool(_I_SOZINHO.match(resto)) and antes.strip(_PONTUACAO).lower() in _ANTES_DO_I
+
+
+def _comeca_outra(antes: str, resto: str, lingua: str) -> bool:
+    """Se o `I` começa uma palavra: a colada na de antes, ou a do "McIntyre"."""
+    if _I_SOZINHO.match(resto):
+        return _conhece(antes, lingua) is not False
+    return bool(_MC.match(antes)) or _conhece(resto, lingua) is not False
 
 
 def _trocados(palavra: Sequence[int], char: Dict[int, str], desde: int) -> Dict[int, str]:

@@ -118,7 +118,9 @@ def test_o_ponto_no_alto_e_o_apostrofo(lida, certa):
 
 @pytest.mark.parametrize("lida, certa", [
     ("it foIlows:", "it follows:"), ("exceIIent", "excellent"), ("BIack's", "Black's"),
-    ("possibIe", "possible"), ("DoImatov,", "Dolmatov,"),     # o nome que o dicionário não tem
+    ("possibIe", "possible"), ("DoImatov,", "Dolmatov,"),
+    ("SaIkov", "Salkov"),             # o nome que o dicionário não tem
+    ("fataI", "fatal"), ("TaI", "Tal"), ("IndefinabIe", "Indefinable"),
     ("Iimited", "limited"), ("(Iost)", "(lost)"),
 ])
 def test_o_I_da_palavra_em_minusculas_e_l(lida, certa):
@@ -127,7 +129,8 @@ def test_o_I_da_palavra_em_minusculas_e_l(lida, certa):
 
 @pytest.mark.parametrize("texto", [
     "inItaly", "ifIt",                    # o espaço perdido: outra palavra começa no I
-    "McIntyre", "MacIver",
+    "thatI", "whenI,", "asI", "(soI", "butI'd", "hadI'd", "AndI'll", "PartI",      # e o pronome e o romano colados
+    "McIntyre", "McIlvanney", "MacInroy",
     "It", "Illustrative", "Ivanov", "Iimitod", "BIanco",                # no começo, só o dicionário
     "ENDINGS", "WIN", "VII",
     "po□sibIe",
@@ -138,6 +141,10 @@ def test_o_I_de_verdade_fica(texto):
 
 def test_o_I_no_meio_sem_dicionario_fica():
     assert _corrigida("alfiI", prosa=ESPANHOL) == "alfiI"
+
+
+def test_o_I_da_pagina_sem_idioma_fica():
+    assert _corrigida("foIlows", prosa="♘f3 ♘f6") == "foIlows"
 
 
 def test_o_l_sozinho_so_e_i_em_ingles():

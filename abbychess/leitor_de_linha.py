@@ -53,6 +53,8 @@ class Letra:
     confianca: float
     x: float
     outros: Tuple[str, ...] = ()
+    #: O que a linha leu, antes de a palavra ir para um alfabeto só (`escrita`).
+    lida: str = ""
 
 
 def pasta_do_modelo(idioma: str = "") -> Path:

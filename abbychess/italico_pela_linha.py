@@ -408,7 +408,7 @@ def _grupos(boxes, trecho: List[_Palavra], letras: List[Letra], escrita: Escrita
 
 def _num_alfabeto_so(pedaco: List[Letra], escrita: Escrita) -> List[Letra]:
     certa = escrita.acertar("".join(letra.char for letra in pedaco))
-    return [replace(letra, char=c) for letra, c in zip(pedaco, certa)]
+    return [replace(letra, char=c, lida=letra.char) for letra, c in zip(pedaco, certa)]
 
 
 def _juntos(trecho: List[_Palavra], pedacos: List[List[Letra]], largura: float,
@@ -498,9 +498,16 @@ def _encaixar_o_grupo(imagem, boxes, grupo: _Grupo, conhece: Conhece, trocas: di
 def _pode_trocar(casado: _Casado, parte: List[Par], pedacos: List[List[Letra]],
                  escrita: Escrita) -> bool:
     """Todo box tem letra, toda letra tem box, e o que a linha leu é prosa."""
-    return (all(a and b for a, b in parte) and all(_e_de_texto(p, escrita) for p in pedacos)
+    return (all(a and b for a, b in parte) and _sao_de_texto(pedacos, escrita)
             and not _casa_da_rede(casado, parte, pedacos)
             and (escrita.letras_nos_lances or not _figurina_de_verdade(casado, parte, pedacos)))
+
+
+def _sao_de_texto(pedacos: List[List[Letra]], escrita: Escrita) -> bool:
+    """Na página com as letras das peças, também a casa grudada na palavra vizinha ("слонаf4")."""
+    grudada = escrita.letras_nos_lances and len(pedacos) > 1
+    return all(_e_de_texto(p, escrita) or grudada and lc.e_casa("".join(x.char for x in p))
+               for p in pedacos)
 
 
 def _casa_da_rede(casado: _Casado, parte: List[Par], pedacos: List[List[Letra]]) -> bool:
@@ -570,10 +577,12 @@ def _troca_do_par(casado: _Casado, par: Par, duvidosas: set, no_meio: bool) -> t
     vizinhos = [_box_na_posicao(casado, k) for k in (dos_boxes[0] - 1, dos_boxes[-1] + 1)]
     espaco = no_meio and das_letras[0] in casado.comecos
     velhos = [casado.boxes[i] for i in origem]
+    lidas = _de_italico(velhos, lidas)
     if casado.reticencias and _pontos_juntados(velhos, lidas):
         return origem, velhos, espaco
-    peca = _com_a_letra_perdida(velhos, lidas, *vizinhos)
-    return origem, _partes(casado.imagem, peca, lidas), espaco
+    pontos = _pontos_que_a_linha_perdeu(velhos, lidas, vizinhos[0]) if casado.reticencias else 0
+    peca = _com_a_letra_perdida(velhos[pontos:], lidas, *vizinhos)
+    return origem, velhos[:pontos] + _partes(casado.imagem, peca, lidas), espaco
 
 
 def _box_na_posicao(casado: _Casado, k: int) -> Optional[BoxEntry]:
@@ -583,6 +592,23 @@ def _box_na_posicao(casado: _Casado, k: int) -> Optional[BoxEntry]:
 def _pontos_juntados(boxes: List[BoxEntry], letras: List[Letra]) -> bool:
     """As reticências e o "!!", que a linha lê com um sinal a menos."""
     return len(boxes) > 1 and {x.char for x in [*boxes, *letras]} in ({"."}, {"!"})
+
+
+def _de_italico(boxes: List[BoxEntry], letras: List[Letra]) -> List[Letra]:
+    if len(boxes) != 1 or len(letras) != 1:
+        return letras
+    [letra] = letras
+    return [replace(letra, char=lc.pela_rede(letra.lida, letra.char, boxes[0].char))]
+
+
+def _pontos_que_a_linha_perdeu(boxes: List[BoxEntry], letras: List[Letra],
+                               antes: Optional[BoxEntry]) -> int:
+    """Quantos pontos das reticências ("...Кf6") vieram juntos com a letra seguinte, porque a
+    linha leu um a menos: eles ficam."""
+    if antes is None or antes.char != "." or letras[0].char == ".":
+        return 0
+    pontos = len(list(itertools.takewhile(lambda b: b.char == ".", boxes)))
+    return pontos if pontos < len(boxes) else 0
 
 
 def _com_a_letra_perdida(peca: List[BoxEntry], letras: List[Letra], antes: Optional[BoxEntry],

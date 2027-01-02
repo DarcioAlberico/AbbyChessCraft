@@ -7,12 +7,13 @@ import pytest
 
 from abbychess import busca, captura, contexto, diagramas
 from abbychess import figurinas_da_edicao as fe
+from abbychess import italico_pela_linha as il
 from abbychess import lances as lc
 from abbychess import lances_com_letra as ll
 from abbychess import textos_das_areas as ta
 from abbychess import tokens as tk
 from abbychess.modelo import PECAS, letras_das_pecas
-from tests.linha_russa import _ler, _texto
+from tests.linha_russa import _boxes, _ler, _letras, _texto
 
 
 @pytest.mark.parametrize("lida, certa", [
@@ -53,6 +54,24 @@ def test_no_livro_de_figurinas_o_lance_sem_leitura_fica_sem_leitura():
 def test_a_casa_que_a_linha_leu_como_letras_e_da_rede():
     assert _texto(_ler("nemka a6;", "пешка аб;")) == "пешкаa6;"
     assert _texto(_ler("g2-nemka", "g2-пешка")) == "g2-пешка"
+
+
+def test_os_pontos_sem_numero_e_a_casa_grudada():
+    assert ll.acertar("...Кф6") == "...Кf6" and ll.acertar("..Фа5+:") == "..Фa5+:"
+    assert _texto(_ler("□pd8 □c7 c□o□□4, 6", "Kpd8 Φc7 слонаf4, 6")) == "Крd8Фc7c□o□□4,6"
+    assert ll.e_casa("f4,") and ll.e_casa("h8-f8") and not ll.e_casa("f4слон")
+
+
+def test_as_reticencias_antes_do_lance_ficam_inteiras():
+    ponto, letra = _boxes(".")[0], _boxes("□")[0]
+    conta = il._pontos_que_a_linha_perdeu
+    assert conta([ponto, letra], _letras("Л"), ponto) == 1
+    assert conta([ponto, letra], _letras("Л"), letra) == 0          # o ponto é um pedaço da letra
+    assert conta([ponto, ponto], _letras("Л"), ponto) == conta([ponto], _letras("."), ponto) == 0
+
+
+def test_o_de_italico_e_g_ou_d_pela_rede():
+    assert _texto(_ler("cd2 □pg3 □c7", "Сд2 Kpд3 Φc7")) == "Сd2Крg3Фc7"
 
 
 def test_o_lance_do_usuario_fica():

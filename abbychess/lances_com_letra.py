@@ -17,17 +17,20 @@ _PECA = "(?:[КK][рp]|[ФΦЛJLСCКK])"
 _COLUNA, _FILEIRA = "[a-hасеьбдгф]", "[1-8зб]"
 _TOMA = "[:x×хX]"
 _FIM = r"[+#!?.,;:)\]»\"–—-]*"
+#: O que vem antes do lance: a abertura, o número e os pontos ("12.", "...").
+_ANTES = r"[(\[«\"]*(?:\d{0,3}\.{1,3})?"
 _LANCE = re.compile(
-    rf"(?P<antes>[(\[«\"]*(?:\d{{1,3}}\.{{1,3}})?)(?P<peca>{_PECA}?)"
+    rf"(?P<antes>{_ANTES})(?P<peca>{_PECA}?)"
     rf"(?P<casas>(?:{_COLUNA}?{_FILEIRA}?{_TOMA}?|{_COLUNA}{_FILEIRA}[–—-]){_COLUNA}{_FILEIRA})"
     rf"(?P<vira>=?[ФΦЛJLСCКK]|)(?P<fim>{_FIM})")
 _DA_PECA = str.maketrans("KpΦJLC", "КрФЛЛС")
-#: O "д" itálico é um "g", e é "g" que ele quer dizer também na letra reta.
+#: O "д" itálico tem o desenho do "g": só é "d" quando a rede leu "d" (`pela_rede`).
 _DA_CASA = str.maketrans("асеьбдгфхX×", "acebbggfxxx")
 _DA_FILEIRA = str.maketrans("зб", "36")
 _CASA = re.compile(rf"({_COLUNA}?)({_FILEIRA}?)")
 #: A casa, com ou sem a letra da peça, como a rede a lê.
 _CASA_DA_REDE = re.compile(rf"[(\[«\"]*(?:{_PECA}|[□c])?[a-h][1-8]{_FIM}")
+_SO_CASAS = re.compile(rf"[(\[«\"]*[a-h][1-8](?:[–—-][a-h][1-8])?{_FIM}")
 _FIGURINA = re.compile(r"[♔-♟][a-h1-8]?[:x]?[a-h][1-8]")
 
 
@@ -65,5 +68,15 @@ def casa_so_na_rede(da_rede: str, da_linha: str) -> bool:
 
 def da_rede(palavra: str) -> Optional[str]:
     """O lance que ficou com a leitura da rede ("Kpc6", "□pd8", "cc3"), acertado."""
-    certo = re.sub(r"^([(\[«\"]*(?:\d{1,3}\.{1,3})?)□p(?=[a-h])", r"\1Kp", palavra)
-    return acertar(re.sub(r"^([(\[«\"]*(?:\d{1,3}\.{1,3})?)c(?=[a-h][1-8])", r"\1C", certo))
+    certo = re.sub(rf"^({_ANTES})□p(?=[a-h])", r"\1Kp", palavra)
+    return acertar(re.sub(rf"^({_ANTES})c(?=[a-h][1-8])", r"\1C", certo))
+
+
+def e_casa(palavra: str) -> bool:
+    """A casa sozinha, ou o caminho de uma a outra ("f4", "h8-f8;")."""
+    return _SO_CASAS.fullmatch(palavra) is not None
+
+
+def pela_rede(lida: str, certa: str, da_rede: str) -> str:
+    """A letra que a linha leu e a que ela vale no lance: o "д" é "d" se a rede leu "d"."""
+    return "d" if (lida, certa, da_rede) == ("д", "g", "d") else certa

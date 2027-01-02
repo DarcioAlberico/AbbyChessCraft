@@ -709,6 +709,9 @@ base. E o ponto entre duas letras, acima do meio delas, é o apóstrofo: a suges
 revisão, e no possessivo e na contração do inglês a troca já sai na leitura ("king.s" →
 "king's"). Quem mede o ponto são as letras vizinhas, e não a base da linha: numa linha torta do
 Panchenko, a base punha 50 pontos no alto. As duas aspas simples ("''You") também viram uma `"`.
+O traço lido por um padrão do livro fica como está. A sugestão do apóstrofo erra onde o ponto não é
+da palavra: no gabarito de efeitos são 113, e só uma dúzia é apóstrofo (40 vêm de uma foto do Odds
+& Ends, e quase todo o resto dos perfis degradados); por isso ela só troca sozinha no inglês.
 
 ## 7. Localizar e substituir
 

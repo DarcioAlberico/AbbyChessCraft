@@ -690,15 +690,17 @@ A palavra de uma letra só, que o dicionário não traz, vale pelo idioma ("a" e
 páginas, "ofa" → "of a" 13, "astudyby" → "a study by", "apassed" → "a passed", todas certas.
 
 **CA-6.16** A peça colada à casa num box só ("♔f7", a cruz do rei encostada no "f" do negrito) é
-separada na leitura (`figurina_colada.separar`): o box lido como peça ou sem leitura, mais largo
-que 1,27 vez a altura, é cortado onde há menos tinta, e o corte só vale se a rede lê uma peça à
-esquerda (0,7) e uma coluna, uma linha ou o "x" à direita (0,5). A rede só tem quatro classes de
-peça com letra ("♕f", "♗x", "♔e", "♗a") e dava a mais parecida com confiança perto de 1: o
-rei virava dama e "♗b7", "♗x7", sem ir à revisão. Medido em 2027-01-02, com cada recorte
-conferido na imagem: em 29 páginas do *Theory and Practice of Chess Endings* (Panchenko), 165
-separadas, todas certas, e 1 colada que escapou; nas páginas de outros livros (Suba,
-Nimzowitsch, Odds & Ends, catalão, Ulf), 46, também todas certas. A que fica colada vai à revisão
-sem sugestão, mesmo na página em que a maioria está colada (`figurina_colada.figurinas_largas`).
+separada na leitura da página (`figurina_colada.separar`; a releitura de um glifo já gravado não
+separa): o box lido como peça ou sem leitura, mais largo que 1,15 vez a altura, é cortado onde há
+menos tinta, e o corte só vale se a rede lê uma peça à esquerda (0,7) e uma coluna, uma linha ou o
+"x" à direita (0,5). A rede só tem seis classes de peça com outro glifo ("♕f", "♗x", "♔e"...)
+e dava a mais parecida com confiança perto de 1: o rei virava dama e "♗b7", "♗x7", sem ir à
+revisão. O box que um padrão do livro leu fica: é a decisão de quem o ensinou. Medido em
+2027-01-02, com cada recorte conferido na imagem: em 43 páginas do *Theory and Practice of Chess
+Endings* (Panchenko), 251 separadas, todas certas, e 4 coladas que escaparam ("♔c4", o "c"
+cortado que a rede lê "o"); no gabarito de efeitos (Suba, Nimzowitsch, Odds & Ends, catalão,
+Ulf), 42, todas certas. A que fica colada vai à revisão sem sugestão, mesmo na página em que a
+maioria está colada (`figurina_larga.figurinas_largas`).
 
 **CA-6.17** A pontuação do alto da linha pela forma. A aspa dupla que a segmentação deixa em dois
 traços ("freeze//", ou dois glifos sem leitura na que abre) vira um box com `"` (`aspas.juntar`):
@@ -830,6 +832,9 @@ menor que a margem configurada (matriz montada à mão).
 6. **Mais páginas…**, no cartão, lê mais páginas (o usuário diz quantas) e as junta à amostra: as
    ainda não lidas, nos maiores vãos entre as lidas. Os pendentes com que elas chegam medem o
    que o já ensinado não resolve; a cancelada ou que falhou não entra.
+7. **Tirar da amostra**, no ✕ de cada página do cartão ou no menu da gaveta, tira as que o usuário
+   julga não servirem (um índice, uma página em branco): os pendentes delas deixam de contar, e
+   elas não voltam sozinhas. A leitura e os padrões ensinados ficam, e sobra ao menos uma página.
 
 ### 9.2 O que muda no treino
 

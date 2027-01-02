@@ -382,6 +382,24 @@ def paginas_a_mais_na_amostra(janela, livres: int) -> int:
     return quantas if ok else 0
 
 
+def tirar_da_amostra(janela, posicoes: List[int]) -> None:
+    """O ✕ do cartão Saúde e o menu da gaveta: tira da amostra as páginas que não servem para
+    ensinar (§9.1), depois de perguntar."""
+    motivo = janela.livro.por_que_nao_tirar_da_amostra(posicoes)
+    if motivo:
+        janela.statusBar().showMessage(motivo, 8000)
+        return
+    nomes = ", ".join(str(i + 1) for i in sorted(posicoes))
+    if not confirmar(janela, "Tirar da amostra",
+                     f"Tirar da amostra: p. {nomes}?\n\nOs pendentes deixam de contar no cartão "
+                     "Saúde, e não há como pôr de volta na amostra. Nada sai do livro: a leitura "
+                     "e os padrões já ensinados ficam."):
+        return
+    livro.tirar_da_amostra(janela.projeto, posicoes)
+    janela.atualizar_paginas()
+    janela.statusBar().showMessage(f"Fora da amostra: p. {nomes}.", 8000)
+
+
 def intervalo_do_lote(janela, projeto, total: int) -> Optional[Tuple[List[int], bool]]:
     """As páginas do lote e se as já lidas são lidas de novo; `None` se cancelou."""
     indices = _pedir_paginas(janela, "Reconhecer o livro",

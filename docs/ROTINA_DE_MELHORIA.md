@@ -52,7 +52,7 @@ antes de ver qualquer resultado. O texto dos livros nunca entra no git.
 | 2027-01-01 | lances em negrito saíam sem negrito | a figurina, igual nos dois pesos, diluía a mediana da palavra; a palavra de um glifo não era medida | negrito 77,3 → 96,7%, falsos 4 → 3 |
 | 2027-01-01 | "(138)" e o número da página sem itálico | número ficava fora da prosa | itálico 71,1 → 97,8%, 0 falsos |
 | 2027-01-01 | "camot", "rwo", "Toumament", "writh" | o par colado só era aceito com a palavra já lida em outro lugar; o "rn" não tem vão para o corte | 31 palavras em 11 páginas relidas; 131 mudanças em 4 perfis, nenhuma palavra certa estragada |
-| 2027-01-02 | "♔f7" lido "♕f", "♗b7" lido "♗x7" (Panchenko) | a peça encosta na letra, e a rede só tem quatro classes de peça com letra | 78 de 79 coladas separadas em 15 páginas de validação, 0 erradas |
+| 2027-01-02 | "♔f7" lido "♕f", "♗b7" lido "♗x7" (Panchenko) | a peça encosta na letra, e a rede só tem seis classes de peça com outro glifo | 86 de 88 coladas separadas em 14 páginas sorteadas pelo crítico, 0 erradas |
 | 2027-01-02 | "king.s", "freeze//" (Panchenko) | a rede lê o apóstrofo como ponto; a aspa sai em dois boxes | ajuste e validação: 22 possessivos e 14 aspas acertados em 29 páginas |
 | 2027-01-02 | "□.", "□6": número e casa sem leitura (Panchenko) | dois glifos colados num box, e a rede não tem classe para o par | 20 pares lidos em 15 páginas de validação, 0 errados |
 

@@ -257,6 +257,8 @@ def resumo(contas: list) -> dict:
     t = sum(contas, Counter())
     return {"linhas": t["linhas"], "letras": t["letras"],
             "cer": round(t["erros"] / max(1, t["letras"]), 4),
+            "cer_com_espacos": round((t["erros"] + t["espacos"])
+                                     / max(1, t["letras"] + t["impressos"]), 4),
             "gemeas": round(t["gemeas"] / max(1, t["letras"]), 4),
             "espacos": round(t["espacos"] / max(1, t["impressos"]), 4),
             "figurinas": [t["figurinas_certas"], t["figurinas"]],
@@ -279,6 +281,33 @@ def _pelo_modelo(dados: dict, leitor) -> list:
     return saida
 
 
+def _rede():
+    """A rede de glifos, para ler as figurinas que o encaixe separa."""
+    from abbychess.leitor import LeitorDoLivro
+
+    if not _REDE:
+        _REDE.append(LeitorDoLivro.com_modelos_globais(tempfile.mkdtemp()))
+    return _REDE[0]
+
+
+_REDE: list = []
+
+
+def encaixada(dados: dict, leitor) -> dict:
+    """A página guardada com a prosa lida pela linha, pelo mesmo caminho do servidor."""
+    from types import SimpleNamespace
+
+    rede = _rede()
+    rede.linha, rede.linhas = leitor, {"ru": leitor}
+    from abbychess import efeitos as ef, letra_pela_palavra as lp, servidor_de_leitura as sl
+
+    boxes, imagem = list(dados["boxes"]), Image.fromarray(dados["imagem"])
+    efeitos = SimpleNamespace(italicos=list(dados["italicos"]), negritos=list(dados["negritos"]))
+    da_linha = sl._ler_o_italico(imagem, boxes, efeitos, rede, [], "ru")
+    return {**dados, "boxes": boxes, "encaixe": da_linha, "espacos": sl._espacos(
+        ef, lp, imagem, boxes, efeitos.italicos, da_linha.espacos)}
+
+
 def medir(args) -> int:
     leitores = {"programa": texto_das_linhas}
     if args.modelo:
@@ -286,6 +315,7 @@ def medir(args) -> int:
 
         modelo = LeitorDeLinha(args.modelo)
         leitores["modelo"] = lambda dados: _pelo_modelo(dados, modelo)
+        leitores["encaixe"] = lambda dados: texto_das_linhas(encaixada(dados, modelo))
     grupos, segundos = defaultdict(list), []
     for arquivo in sorted(CACHE.glob(f"{args.filtro}.pkl")):
         dados = pickle.loads(arquivo.read_bytes())
@@ -303,7 +333,8 @@ def medir(args) -> int:
              "paginas": len(segundos), "segundos_por_pagina_p50": round(float(np.median(segundos)), 1),
              "grupos": {"/".join(chave): resumo(g) for chave, g in sorted(grupos.items())}}
     for nome, r in saida["grupos"].items():
-        print(f"{nome:36s} {r['linhas']:4d} linhas  cer {r['cer']:6.2%} (gêmeas {r['gemeas']:.2%})"
+        print(f"{nome:36s} {r['linhas']:4d} linhas  cer {r['cer']:6.2%} (gêmeas {r['gemeas']:.2%},"
+              f" com espaços {r['cer_com_espacos']:.2%})"
               f"  espaços {r['espacos']:6.2%}  figurinas {r['figurinas'][0]}/{r['figurinas'][1]}"
               f" (falsas {r['figurinas_falsas']})  perfeitas {r['perfeitas']:.0%}")
     if args.gravar:

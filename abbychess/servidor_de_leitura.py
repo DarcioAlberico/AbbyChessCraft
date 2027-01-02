@@ -138,12 +138,12 @@ class PaginaLida:
 
 
 def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict] = None,
-               vocabulario: frozenset = frozenset(), progresso=None,
+               vocabulario: frozenset = frozenset(), idioma: str = "", progresso=None,
                cancelado: Callable[[], bool] = lambda: False) -> PaginaLida:
     """Segmenta pelas áreas, põe no lugar os glifos que ficam (§4.6), lê e acha os diagramas.
     O negrito é decidido com a régua do livro (`projeto.resumo.regua_do_negrito`), quando dada;
     o glifo sem leitura é completado também pelo `vocabulario` do livro
-    (`projeto.resumo.vocabulario_do_livro`)."""
+    (`projeto.resumo.vocabulario_do_livro`). O `idioma` do livro escolhe o leitor de linha."""
     from abbychess import aspas, capitular, figurina_colada
     from abbychess import diagramas as dg
     from abbychess import pagina as pg
@@ -175,7 +175,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                              classificar=leitor.arbitro, boxes=segmentada.boxes)
     efeitos = ef.medir_efeitos(imagem, segmentada.boxes, regua_do_livro)
     ef.reler_pelo_efeito(imagem, segmentada.boxes, leitor, efeitos.negritos, efeitos.italicos)
-    da_linha = _ler_o_italico(imagem, segmentada.boxes, efeitos, leitor, marcados)
+    da_linha = _ler_o_italico(imagem, segmentada.boxes, efeitos, leitor, marcados, idioma)
     # O glifo sem leitura completado pela palavra ("wr□ng"); o par colado vira dois boxes.
     lp.completar_os_nao_lidos(segmentada.boxes, (efeitos.negritos, efeitos.italicos),
                               _ver(imagem, leitor, pg, lp.PALPITES),
@@ -188,19 +188,25 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                                        da_linha.espacos))
 
 
-def _ler_o_italico(imagem, boxes, efeitos, leitor, marcados):
-    """A prosa itálica lida pela linha e encaixada nos boxes (`italico_pela_linha.encaixar`); sem
-    o leitor de linha, ou se ele falha (a memória que acabou), a página fica com a leitura da
-    rede: o encaixe só muda os boxes no fim."""
-    from abbychess import italico_pela_linha as il
+def _ler_o_italico(imagem, boxes, efeitos, leitor, marcados, idioma: str = ""):
+    """A prosa itálica (no livro russo, toda a prosa e os lances) lida pela linha e encaixada
+    nos boxes (`italico_pela_linha.encaixar`); sem o leitor de linha, ou se ele falha (a
+    memória que acabou), a página fica com a leitura da rede: o encaixe só muda os boxes no
+    fim (antes, no russo, só os dois pontos que a rede partiu)."""
+    from abbychess import escrita, italico_pela_linha as il, lances_russos
     from abbychess.letra_pela_palavra import dicionario_do_texto
 
-    linha = getattr(leitor, "linha", None)
+    linha = (leitor.linha_do_idioma(idioma) if hasattr(leitor, "linha_do_idioma")
+             else getattr(leitor, "linha", None))
     if linha is None:
         return il.Encaixe()
     try:
-        return il.encaixar(imagem, boxes, efeitos.italicos, [efeitos.negritos], linha.ler,
-                           lambda linhas: dicionario_do_texto(linhas, boxes), _ids(marcados))
+        encaixe = il.encaixar(imagem, boxes, efeitos.italicos, [efeitos.negritos], linha.ler,
+                              lambda linhas: dicionario_do_texto(linhas, boxes), _ids(marcados),
+                              escrita.do_idioma(idioma))
+        if encaixe.figurinas:
+            lances_russos.ler_as_figurinas(imagem, boxes, encaixe.figurinas, leitor)
+        return encaixe
     except Exception:
         log.warning("a leitura do itálico pela linha falhou nesta página", exc_info=True)
         return il.Encaixe()
@@ -539,12 +545,13 @@ class _Laco:
     def _operar(self, operacao: str, argumentos):
         leitor = self.leitor
         if operacao == "ler_pagina":
-            # A régua do livro é o quarto argumento (os pedidos de antes dela têm três), e o
-            # vocabulário dele, o quinto.
+            # A régua do livro é o quarto argumento (os pedidos de antes dela têm três), o
+            # vocabulário dele, o quinto, e o idioma, o sexto.
             imagem, zonas, marcados, *livro = argumentos
             return ler_pagina(imagem, zonas, marcados, leitor,
                               regua_do_livro=livro[0] if livro else None,
-                              vocabulario=livro[1] if len(livro) > 1 else frozenset())
+                              vocabulario=livro[1] if len(livro) > 1 else frozenset(),
+                              idioma=livro[2] if len(livro) > 2 else "")
         if operacao == "reler_boxes":
             imagem, boxes, so_pendentes, nao_ler = argumentos
             return reler_boxes(imagem, boxes, leitor, so_pendentes=so_pendentes, nao_ler=nao_ler)

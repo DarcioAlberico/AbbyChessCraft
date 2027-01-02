@@ -58,6 +58,7 @@ from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 import chess
 import chess.pgn
 
+from abbychess import captura_curta as curta
 from abbychess import descritiva as dsc
 
 
@@ -137,6 +138,7 @@ _XEQUE_POR_EXTENSO = re.compile(r"mate|(?:dis|dbl)?\.?ch\.?")
 _XEQUE_SOLTO = re.compile(r"^(?:(?:dis|dbl)\.?(?:ch\.?)?|ch\.?|mate)$")
 #: O roque com qualquer traço e com o zero ou o O ("O–O", "0—0—0").
 _ROQUE_IMPRESSO = re.compile(r"^[O0][-–—][O0](?:[-–—][O0])?")
+_CURTA = curta.padrao(_AVALIACAO)
 #: A captura de peão que só o en passant pode explicar, na casa de destino certa.
 _CAPTURA_DE_PEAO = re.compile(r"^[a-h]x[a-h][36]$")
 #: Δ, ∇, ⌓ e ∟ ficam de fora: eles anunciam outro lance ("Δ Cf3"), que não é a resposta.
@@ -233,6 +235,8 @@ def tabela_das_letras(idioma: str) -> Dict[str, str]:
     tabela = dict(zip(letras_das_pecas(idioma), _INGLES))
     tabela.update(FIGURINAS)
     tabela.update({"✝": "+", "†": "+", "‡": "+"})
+    if idioma in curta.IDIOMAS:
+        tabela[curta.DOIS_PONTOS] = "x"
     return tabela
 
 
@@ -242,7 +246,7 @@ def _em_san(nucleo: str, tabela: Dict[str, str]) -> Optional[re.Match]:
     nas letras inglesas ("P4K"); a inglesa nos livros com as letras inglesas, como o livro a
     imprime ("P-K4"), com o roque por extenso. Só `jogada` joga a descritiva."""
     convertido = _convertido(nucleo, tabela)
-    achado = _LANCE.match(convertido)
+    achado = _LANCE.match(convertido) or curta.casar(_CURTA, convertido, tabela)
     if achado is None and (convertido[:1] in _INGLES or "x" in convertido):
         achado = _LANCE.match(_FILEIRA_1_DO_OCR.sub("1", convertido))
     return achado if achado is not None else _descritivo(convertido, tabela)
@@ -291,7 +295,10 @@ def e_xeque_solto(nucleo: str, tabela: Dict[str, str]) -> bool:
 
 def jogada(board: chess.Board, san: str) -> chess.Move:
     """O movimento do lance de `_em_san` na posição: o SAN pelo python-chess, a descritiva pelo
-    `descritiva`. As exceções são as de `Board.parse_san`."""
+    `descritiva`, a captura só com as colunas ("exd") pelo `captura_curta`. As exceções são
+    as de `Board.parse_san`."""
+    if curta.e_curta(san):
+        return curta.jogada(board, san)
     return dsc.jogada(board, san) if dsc.e_descritivo(san) else board.parse_san(san)
 
 

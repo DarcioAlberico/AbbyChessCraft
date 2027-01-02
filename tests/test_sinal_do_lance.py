@@ -52,6 +52,17 @@ def test_o_resto_fica(texto):
     assert _corrigida(texto) == texto
 
 
+@pytest.mark.parametrize("y1, y2, certa", [
+    (104, 131, "♗c8!"),                   # 0,84 do algarismo ainda é o sinal
+    (112, 138, "♗c8!"),                   # começa acima do meio dele: não é a vírgula
+])
+def test_a_altura_e_o_meio_do_algarismo_decidem(y1, y2, certa):
+    boxes = _glifos("♗c8l")
+    boxes[3].y1, boxes[3].y2 = y1, y2
+    char = {g: b.char for g, b in enumerate(boxes)}
+    assert {**char, **sl.trocas(range(4), char, dict(enumerate(boxes)))}[3] == certa[3]
+
+
 def test_a_haste_curta_no_alto_fica():
     assert _corrigida("♗c8l", curtos=(3,)) == "♗c8l"
 

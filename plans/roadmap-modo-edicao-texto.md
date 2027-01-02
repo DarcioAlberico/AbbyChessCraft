@@ -119,7 +119,7 @@ Feita sobre o SPEC 0.1, o roadmap 0.1 e o código da `main`, sem rodar o program
 
 - [x] Texto, seleção, colar como texto e composição IME.
 - [x] Desfazer e refazer pelos comandos de M1, inclusive os compostos. (Reaberto em 2026-12-16: a marca de 13/12 cobriu só as alterações de texto. Conferido em 2026-12-31: onze comandos compostos são um passo só e voltam ao estado exato, e sequências ao acaso de mudar, desfazer e refazer também, em `tests/test_desfazer_da_edicao.py`. Cada passo guarda só o que mudou.)
-- [x] Os estilos do SPEC (Corpo, Título 1 e 2, Nota, Legenda, Cabeçalho, Rodapé, Tabela), com a formatação direta à parte.
+- [x] Os estilos do SPEC (Corpo, Título 1 e 2, Nota, Legenda, Cabeçalho, Rodapé, Tabela), com a formatação direta à parte. (2027-01-01: a janela "Estilos do livro" muda a aparência de cada um e cria outros; até então a aparência era fixa. O que muda no "Corpo", nos títulos e na tabela também sai nos quatro formatos.)
 - [x] Alinhamento, recuo, espaçamento e quebra de página.
 - [x] Dividir, juntar e mover blocos.
 - [x] A marca de "mudou desde a origem".

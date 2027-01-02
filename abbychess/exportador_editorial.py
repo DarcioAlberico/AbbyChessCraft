@@ -101,11 +101,13 @@ def _bloco(elemento: ElementoEditorial, recursos: Mapping[str, bytes], item,
     if elemento.tipo in {"paragraph", "heading", "note", "caption", "text_run"}:
         paragrafo = _paragrafo(elemento)
         paragrafo.item_de_lista = item
-        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles)
+        paragrafo.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles, documento.linhas)
         paragrafo.quebras_da_edicao = documento.linhas == LINHAS_CORRIDAS and "\n" in paragrafo.texto
         return paragrafo
     if elemento.tipo == "table":
-        return te.tabela_das_props(props)
+        tabela = te.tabela_das_props(props)
+        tabela.estilo_da_edicao = es.estilo_do_elemento(elemento, documento.styles, documento.linhas)
+        return tabela
     if elemento.tipo in {"diagram", "image"}:
         png = recursos.get(props.get("resource") or "") or recursos.get(elemento.id)
         if png is None:
@@ -196,7 +198,7 @@ def exportar_html(documento: DocumentoEditorial, *, titulo: str,
     if documento_vazio(documento):
         raise ValueError("documento editorial vazio")
     documento = com_linhas_juntas(documento)
-    estilos = es.css_do_documento(documento) + _css_do_corpo(documento.styles.get("Corpo") or {})
+    estilos = _css_do_corpo(documento.styles.get("Corpo") or {}) + es.css_do_documento(documento)
     partes = [f"<!doctype html><html lang='{html.escape(idioma, quote=True)}'><head><meta charset='utf-8'>",
               "<meta name='viewport' content='width=device-width, initial-scale=1'>",
               f"<title>{html.escape(titulo)}</title><meta name='author' content='{html.escape(autor, quote=True)}'><style>body{{font-family:Georgia}}"
@@ -408,7 +410,8 @@ def exportar_todos(documento: DocumentoEditorial, pasta: str | Path, *, titulo: 
 def _atributos_do_html(elemento: ElementoEditorial) -> str:
     corpo = " data-corpo" if (elemento.tipo, elemento.estilo or "Corpo") == ("paragraph", "Corpo") else ""
     nome = es.nome_do_estilo(elemento)
-    classe = "" if elemento.tipo == "heading" or nome == es.CORPO else f" {es.classe(nome)}"
+    do_formato = nome == es.CORPO or (elemento.tipo == "heading" and es.TITULO.fullmatch(nome))
+    classe = "" if do_formato else f" {es.classe(nome)}"
     return f" class='editorial-style{classe}'{corpo}" + fe.atributo_style(fe.paragrafo_das_props(elemento.propriedades))
 
 def _html_elemento(elemento: ElementoEditorial, recursos: Mapping[str, bytes]) -> str:

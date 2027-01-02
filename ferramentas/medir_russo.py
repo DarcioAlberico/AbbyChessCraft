@@ -33,7 +33,7 @@ import sys
 import tempfile
 import time
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -179,7 +179,7 @@ def ler(args) -> int:
                 "espacos": lida.espacos, "italicos": lida.italicos, "negritos": lida.negritos,
                 "imagem": np.asarray(trama.sem_trama(imagem.convert("L"))), "inversa": inversa,
                 "escala": inteira.width / doc[numero - 1].rect.width,
-                "linhas": linhas_da_camada(doc[numero - 1])}))
+                "linhas": [astuple(x) for x in linhas_da_camada(doc[numero - 1])]}))
             print(arquivo.name, len(lida.boxes), "boxes", f"{segundos:.0f} s", flush=True)
     return 0
 
@@ -284,11 +284,12 @@ def medir(args) -> int:
     if args.modelo:
         from abbychess.leitor_de_linha import LeitorDeLinha
 
-        linha = LeitorDeLinha(args.modelo)
-        leitores["modelo"] = lambda dados: _pelo_modelo(dados, linha)
+        modelo = LeitorDeLinha(args.modelo)
+        leitores["modelo"] = lambda dados: _pelo_modelo(dados, modelo)
     grupos, segundos = defaultdict(list), []
     for arquivo in sorted(CACHE.glob(f"{args.filtro}.pkl")):
         dados = pickle.loads(arquivo.read_bytes())
+        dados["linhas"] = [Linha(*x) for x in dados["linhas"]]
         segundos.append(dados["segundos"])
         for quem, ler_linhas in leitores.items():
             for linha, lido in zip(dados["linhas"], ler_linhas(dados)):
@@ -356,7 +357,7 @@ def folha(args) -> int:
     por_livro = args.linhas // len(args.pdf)
     for caminho in args.pdf:
         fonte, dele = pg.FonteDePaginas(caminho), []
-        for indice in sorted(sorteio.sample(range(20, len(fonte) - 20), args.paginas)):
+        for indice in sorted(sorteio.sample(range(20, fonte.total - 20), args.paginas)):
             tons = np.asarray(fonte.pagina(indice).convert("L"))
             dele += [(indice, tons, caixa) for caixa in linhas_do_escaneado(tons)]
         for indice, tons, (x1, y1, x2, y2) in sorteio.sample(dele, min(por_livro, len(dele))):

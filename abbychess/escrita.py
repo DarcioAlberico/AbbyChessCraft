@@ -54,8 +54,9 @@ def sem_gemeas_trocadas(palavra: str) -> str:
 def _num_alfabeto(trecho: str) -> str:
     if any(c.isdigit() for c in trecho):
         return trecho.translate(_PARA_LATINO)
-    russas = sum(e_russa(c) and c not in _CIRILICAS for c in trecho)
-    latinas = sum(c.isascii() and c.isalpha() and c not in _LATINAS for c in trecho)
+    sem_gemea = [c for c in trecho if c.isalpha() and c not in _CIRILICAS + _LATINAS]
+    russas = sum(map(e_russa, sem_gemea))
+    latinas = sum(map(str.isascii, sem_gemea))
     if latinas > russas:
         return trecho.translate(_PARA_LATINO)
     return trecho.translate(_PARA_CIRILICO).translate(_PERDIDAS if russas else {})

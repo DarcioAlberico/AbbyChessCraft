@@ -83,7 +83,7 @@ def test_depois_da_peça_vem_a_coluna_a_linha_ou_a_captura(depois):
     """"♔f7", "♖1a3" e "♗xh7"."""
     cinza, caixa = _pagina(PECA, LETRA)
     _n, partes = _separada("♗x", cinza, caixa, _rede({"♗": 1.0}, {depois: 1.0}))
-    assert "".join(p.char for p in partes) == "♗" + depois
+    assert [p.char for p in partes] == ["♗", depois]
 
 
 def test_as_partes_registram_que_não_vieram_do_livro():
@@ -133,9 +133,10 @@ def test_cada_divisão_em_três_tem_a_peça_dela():
 
     def ver(partes):
         chamadas.append(partes)
-        return [{"♔": 1.0 - 0.01 * len(chamadas)}, {"b": 0.95}, {"6": 0.95}]
+        peca = {"♔": 1.0} if len(chamadas) == 1 else {"♕": 0.8}
+        return [peca, {"b": 0.95}, {"6": 0.95}]
     _n, partes = _separada("♕f", cinza, caixa, ver)
-    assert len(chamadas) > 1 and partes[0].confidence >= 0.95
+    assert len(chamadas) > 1 and (partes[0].char, partes[0].confidence) == ("♔", 1.0)
 
 
 @pytest.mark.parametrize("largura, separa", [(3, False), (10, True)])

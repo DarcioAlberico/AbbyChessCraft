@@ -1,5 +1,6 @@
-"""Ferramentas ▸ Conferir mates e avaliações: o comando, a lista em Resultados, e a escolha do Stockfish,
-que o programa não traz. O caminho dele fica no aplicativo (`QSettings`), e não no livro."""
+"""Ferramentas ▸ Conferir mates e avaliações, e Procurar lances suspeitos: os comandos, a lista em
+Resultados, e a escolha do Stockfish, que o programa não traz. O caminho dele fica no aplicativo
+(`QSettings`), e não no livro."""
 
 from __future__ import annotations
 
@@ -14,6 +15,9 @@ from abbychess.controlador import AVISO_LONGO_MS
 CHAVE_DO_MOTOR = "stockfish"
 DICA = ("O Stockfish confere o \"mate em 3\" dos diagramas e os sinais como ± e +–, e lista em\n"
         "Resultados o que ele desmente. Nada é trocado.")
+DICA_DOS_SUSPEITOS = ("O Stockfish procura o lance que se joga mas perde muito, sem que a resposta do livro\n"
+                      "aproveite: costuma ser uma letra mal lida. Lista em Resultados, com o lance provável.\n"
+                      "Nada é trocado. Num livro grande leva uns dez minutos, em segundo plano.")
 
 
 def procurar_o_motor(parent, atual: str = "") -> str:
@@ -39,19 +43,19 @@ class ConferenciaNaJanela(ConferenciaComMotor):
         mx.escolher(motor_escolhido(janela.config))
         self.eventos.ligar("livro_conferido", self._mostrar)
 
-    def conferir(self) -> None:
+    def percorrer(self, conferencia) -> None:
         """Sem o motor, pergunta por ele antes; desistir não faz nada."""
         if self.pagina.projeto is not None and not mx.caminho():
             caminho = procurar_o_motor(self._janela)
             if not caminho:
                 return
             lembrar_o_motor(self._janela.config, caminho)
-        super().conferir()
+        super().percorrer(conferencia)
 
     def _mostrar(self, discordancias) -> None:
         j = self._janela
         if not discordancias:
-            j.statusBar().showMessage("O Stockfish não desmentiu nenhum mate nem avaliação do livro.",
+            j.statusBar().showMessage(f"O Stockfish não desmentiu nenhum {self.procura} do livro.",
                                       AVISO_LONGO_MS)
             return
         cabecalho = f"O Stockfish discorda em {len(discordancias)} lugar(es). Enter vai até ele."

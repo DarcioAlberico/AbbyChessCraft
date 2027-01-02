@@ -50,7 +50,7 @@ Avaliar = Callable[[str, Sequence[str]], Dict[str, int]]
 #: Custos mais perto que isto são um empate; o motor só o desfaz com esta folga (centésimos de peão).
 EMPATE, FOLGA_DO_MOTOR = 0.05, 100
 #: O sinal de lance ruim, sem o `!?`.
-_RUIM = re.compile(r"(?<!!)\?|[⁇⁈]")
+RUIM = re.compile(r"(?<!!)\?|[⁇⁈]")
 
 
 @dataclass(frozen=True)
@@ -77,6 +77,10 @@ class Sugestao:
     seguintes: int
     #: O lido nem forma de lance tem (`12.Exg6`).
     quebrado: bool = False
+    #: O lido se joga, mas o Stockfish não acredita nele (`lances_suspeitos`).
+    suspeito: bool = False
+    #: No suspeito, o lance lido em letras inglesas: uma por gid de `gids_do_lance`.
+    lance_lido: str = ""
 
 
 @dataclass(frozen=True)
@@ -303,7 +307,7 @@ class Impressao:
         return "".join(self.pecas.get(c, c) for c in san)
 
 
-def _na_palavra(passo: pl.Passo, impresso: str) -> str:
+def palavra_com(passo: pl.Passo, impresso: str) -> str:
     """A palavra com o lance trocado; o número, o xeque, o sinal e a pontuação ficam."""
     token = passo.token
     resto = (token.nucleo[len(passo.quebrado):] if passo.quebrado else token.xeque + token.sinal)
@@ -314,7 +318,7 @@ def _desempatar(caso: Caso, ordem: list, avaliar: Avaliar) -> Tuple[list, str]:
     """A ordem com o lance que o motor prefere entre os empatados no começo, e ele; vazio se o motor
     não os separa, ou se o livro critica o lance."""
     empatados = [san for custo, san, _ in ordem if custo <= ordem[0][0] + EMPATE]
-    if len(empatados) < 2 or _RUIM.search(caso.passo.token.texto):
+    if len(empatados) < 2 or RUIM.search(caso.passo.token.texto):
         return ordem, ""
     valores = avaliar(caso.fen, empatados)
     melhor, segundo = sorted(valores.values(), reverse=True)[:2]
@@ -335,7 +339,7 @@ def sugerir(caso: Caso, impressao: Impressao, alternativas: Optional[Alternativa
         ordem, preferido = _desempatar(caso, ordem, avaliar)
     # O lance que só perdeu o ponto do número não tem o que escolher.
     teto = ordem[0][0] + (FOLGA_DA_OPCAO if ordem[0][1] != caso.lido else 0)
-    opcoes = tuple(Opcao(san, _na_palavra(caso.passo, impressao.do_lance(san)), continuam,
+    opcoes = tuple(Opcao(san, palavra_com(caso.passo, impressao.do_lance(san)), continuam,
                          san == preferido)
                    for custo, san, continuam in ordem[:OPCOES] if custo <= teto)
     return Sugestao(caso.passo.pagina, caso.passo.gids, caso.gids_do_lance, caso.passo.token.texto,

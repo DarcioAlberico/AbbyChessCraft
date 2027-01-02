@@ -1,0 +1,31 @@
+{
+ "livro": "aagaard",
+ "motor": "Stockfish 19",
+ "resto": 12,
+ "modulo": 20,
+ "paginas": 31,
+ "lances": 1373,
+ "candidatos": 544,
+ "ms_do_livro": 13816,
+ "trocas": 197,
+ "acusadas": 66,
+ "certa_em_primeiro": 63,
+ "certa_entre_as_opcoes": 66,
+ "data": "2027-01-02",
+ "commit": "c110e686",
+ "arvore_suja": true,
+ "arquivos_sujos": [
+  "M abbychess/app/acoes.py",
+  "M abbychess/app/conferencia_na_janela.py",
+  "M abbychess/atalhos.yaml",
+  "M abbychess/conferencia_com_motor.py",
+  "M abbychess/fila_de_lances.py",
+  "M abbychess/motor_de_xadrez.py",
+  "M abbychess/sugestao_de_lances.py",
+  "M abbychess/sugestoes_na_pagina.py",
+  "M docs/ATALHOS.md",
+  "M tests/motor_falso.py",
+  "?? abbychess/lances_suspeitos.py",
+  "?? ferramentas/medir_suspeitos.py"
+ ]
+}

@@ -369,7 +369,9 @@ def xhtml_da_tabela(tabela: Tabela) -> str:
         return ""
     cabecalho = f"<thead>{filas.pop(0)}</thead>" if te.tem_cabecalho(tabela) else ""
     corpo = f'<tbody>{"".join(filas)}</tbody>' if filas else ""
-    return f'<table class="tabela">{cabecalho}{corpo}</table>'
+    estilo = es.estilo_de(tabela)
+    classe = f"tabela {es.classe(estilo.nome)}" if estilo else "tabela"
+    return f'<table class="{classe}">{cabecalho}{corpo}</table>'
 
 
 def _celula(tabela: Tabela, i: int, j: int, texto: str) -> str:
@@ -378,7 +380,9 @@ def _celula(tabela: Tabela, i: int, j: int, texto: str) -> str:
         return "<td>" + "<br/>".join(_e(aspas_curvas(linha)) for linha in texto.split("\n")) + "</td>"
     corpo = xhtml_do_texto(formatada, "", quebras=True)
     if i == 0 and te.tem_cabecalho(tabela):
-        lado = formatada.formato_do_paragrafo.get("alinhamento", "left")
+        estilo = es.estilo_de(tabela)
+        do_estilo = estilo.paragrafo.get("alinhamento", "left") if estilo else "left"
+        lado = formatada.formato_do_paragrafo.get("alinhamento", do_estilo)
         return (f'<th scope="col" style="border:1px solid;padding:0.1em 0.5em;text-align:{lado}">'
                 f"{corpo}</th>")
     return f"<td{fe.atributo_style(formatada.formato_do_paragrafo)}>{corpo}</td>"
@@ -508,7 +512,7 @@ class _EscritaDosCapitulos:
         nivel = fe.nivel_do_titulo(bloco.nivel)
         alvo = f"t{self.numero_do_titulo}"
         estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
-        self.atual.partes.append(f'<h{nivel} id="{alvo}"{estilo}>{corpo}</h{nivel}>')
+        self.atual.partes.append(f'<h{nivel} id="{alvo}"{es.atributo_class(bloco)}{estilo}>{corpo}</h{nivel}>')
         self.atual.titulos.append((nivel, alvo, aspas_curvas(bloco.texto.strip())))
         if id(bloco) in self.numeros.capitulos:
             self.atual.numerados.append((self.numeros.capitulos[id(bloco)], alvo))

@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import difflib
 import re
-from copy import deepcopy
-from dataclasses import dataclass
+from copy import copy, deepcopy
+from dataclasses import dataclass, replace
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from core.pagina import PaginaExtraida, Paragrafo
 
+from abbychess.campos_editoriais import DESLOCAMENTOS_DA_LEITURA, valores_de
 from abbychess.modelo_editorial import (LINHAS_CORRIDAS, DocumentoEditorial, ElementoEditorial,
                                         novo_documento)
 from abbychess.paragrafos import e_hifen_de_quebra
@@ -212,9 +213,47 @@ def _emendar(a: ElementoEditorial, b: ElementoEditorial) -> None:
 
 # ---------------------------------------------------------------- as quebras
 
+def com_linhas_juntas(documento: DocumentoEditorial) -> DocumentoEditorial:
+    """O documento para a saída que não mostra as linhas do impresso: cada parágrafo numa linha
+    só, sem o hífen que partia a palavra, como a leitura em texto corrido o daria. O recebido
+    não muda; o texto corrido volta ele mesmo, porque as quebras dele são do usuário."""
+    if documento.linhas == LINHAS_CORRIDAS:
+        return documento
+    saida = copy(documento)
+    saida.elements = [_numa_linha_so(e) if e.tipo in _DE_TEXTO and "\n" in e.texto else e
+                      for e in documento.elements]
+    for k, (antes, depois) in enumerate(zip(documento.elements, saida.elements)):
+        if k and depois is not antes and saida.elements[k - 1].tipo == "section":
+            saida.elements[k - 1] = deepcopy(saida.elements[k - 1])
+            _titulo_da_secao(saida.elements[k - 1], antes.texto, depois.texto)
+    return saida
+
+
+def _numa_linha_so(e: ElementoEditorial) -> ElementoEditorial:
+    """A cópia do elemento sem as quebras. O texto que o usuário não mudou continua a valer como
+    o da leitura, com os trechos duvidosos dela no lugar novo."""
+    novo = replace(e, propriedades=dict(e.propriedades), metadados=dict(e.metadados))
+    texto, onde, _quebras = _sem_quebras(e.texto)
+    novo.propriedades["text"] = texto
+    _por_os_trechos(novo.propriedades, onde)
+    campos = e.metadados.get("campos") or {}
+    if campos.get("texto") == e.texto:
+        duvidosos = {"duvidosos": valores_de(campos).get("duvidosos") or []}
+        _por_os_trechos(duvidosos, onde, ("duvidosos",))
+        novo.metadados["campos"] = {**{k: v for k, v in campos.items() if k not in DESLOCAMENTOS_DA_LEITURA},
+                                    "texto": texto, **duvidosos}
+    return novo
+
+
 def _tirar_as_quebras(e: ElementoEditorial) -> int:
     """Cada quebra vira espaço, e o hífen de quebra sai com ela; os trechos acompanham."""
-    texto = e.texto
+    e.propriedades["text"], onde, quebras = _sem_quebras(e.texto)
+    _por_os_trechos(e.propriedades, onde)
+    return quebras
+
+
+def _sem_quebras(texto: str) -> Tuple[str, Callable[[int], int], int]:
+    """(o texto numa linha só, onde cada posição de antes fica nele, quantas quebras saíram)."""
     novo: List[str] = []
     #: Onde cada posição do texto de antes fica no novo.
     destino = []
@@ -231,14 +270,12 @@ def _tirar_as_quebras(e: ElementoEditorial) -> int:
         elif novo and novo[-1] != " " and texto[k + 1:k + 2] not in ("", " ", "\n"):
             novo.append(" ")
     destino.append(len(novo))
-    e.propriedades["text"] = "".join(novo)
-    _por_os_trechos(e.propriedades, lambda p: min(destino[min(p, len(texto))], len(novo)))
-    return quebras
+    return "".join(novo), lambda p: min(destino[min(p, len(texto))], len(novo)), quebras
 
 
-def _por_os_trechos(props: dict, onde: Callable[[int], int]) -> None:
+def _por_os_trechos(props: dict, onde: Callable[[int], int], chaves: Sequence[str] = _TRECHOS) -> None:
     """Os trechos de formatação nas posições novas; os que ficaram vazios saem."""
-    for chave in _TRECHOS:
+    for chave in chaves:
         if not props.get(chave):
             continue
         novos = [[onde(int(t[0])), onde(int(t[1])), *t[2:]] for t in props[chave]]

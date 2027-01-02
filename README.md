@@ -105,6 +105,7 @@ letra solta em campo de texto, Ctrl+Alt e ligação nativa encoberta sem exceç�
    cartão **Saúde do livro**, na gaveta e no estado vazio do Documento, mostra os pendentes
    de cada página da amostra, antes e agora (cada página é um link para ela), e destaca
    "Reconhecer o livro" quando eles caem até o limiar escolhido no próprio cartão.
+   **Mais páginas…**, no cartão, lê mais páginas espalhadas pelo livro e as junta à amostra.
 2. **Reconhecer página** (F5) segmenta a página, separa os diagramas do texto, lê cada glifo
    e lê cada diagrama em FEN, que entra no texto reconhecido da página.
 3. O **Inspetor**, à direita, mostra o glifo menos confiável, ampliado e na linha em que

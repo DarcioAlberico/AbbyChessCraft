@@ -650,15 +650,25 @@ o vocabulário, as mesmas 40 páginas completam mais 13 ("□ur" → "Your" 4, "
 4, "wr□ng" → "wrong", "□ainst" → "against"); erram só "rong" e "theron", na linha já
 embaralhada do fim de capítulo.
 O par colado lido como uma letra só tem a mesma regra: na palavra que o dicionário não conhece, o
-glifo com 1,3 vez ou mais a largura mediana da mesma letra na página é tentado como duas, pelo
+glifo com 1,25 vez ou mais a largura mediana da mesma letra na página é tentado como duas, pelo
 corte da tinta (o "gr" de "Diagram" num box de 36 px lido "g"). Nas 264 páginas gravadas do
 vol. 7, 8 palavras ("Diagam" → "Diagram" 5, "strengh" → "strength", "motfs" → "motifs",
-"quichy" → "quickly"), nenhuma errada.
+"quichy" → "quickly"), nenhuma errada, medido ainda com 1,3 vez.
 A letra trocada também: na palavra desconhecida sem glifo largo, cada glifo lido pela máquina
 com menos de 0,9 de confiança é tentado pelas alternativas da rede, e vale a melhor palavra
 entre todos, com a mesma regra. Relendo 51 páginas do vol. 7: "dways" → "always",
 "diagonds" → "diagonals", "WThite" → "White", nenhuma errada; a letra que a rede lê com
 quase certeza não muda ("variafions", o "fi" a 0,92).
+O par que a rede lê como outro par ("rwo" por "two", "ttree" por "three") é cortado do mesmo
+jeito, e as duas metades lidas com probabilidade de 0,7 ou mais valem sem a palavra ter sido
+lida em outro lugar. O "rn" e o "rm" colados não têm vão: o "m" a partir de 1,05 da largura
+mediana é cortado na largura do "r" da página ("Toumament", "unifom"). O "w" que saiu "wr" volta
+a ser um box quando o "r" é uma lasca (menos de 0,65 do "r" da página) e a palavra só existe sem
+ele ("writh"). A pontuação em volta não conta ("wiming.)"); a palavra com hífen na ponta fica.
+Medido em 2027-01-01: 31 palavras consertadas em 11 páginas relidas do Suba, e 35 em 10.159
+palavras de 33 páginas escaneadas de outros seis livros; conferidas na imagem, nenhuma palavra
+certa foi estragada. **Limites:** o "o" inicial sem leitura pode sair maiúsculo ("old" → "Old"),
+e o nome com um "m" largo que o dicionário só conhece com "rn" muda ("Lemer" → "Lerner").
 
 **CA-6.15** O espaço perdido entre duas palavras na linha justificada apertada ("rookand":
 lacuna 10, as outras até 4, largura 17, e o limiar do core é a metade da largura) ganha a marca
@@ -675,6 +685,9 @@ pedaços estão no dicionário. Depois do "f", a lacuna ganha 0,25 larguras, o g
 dele passa da tinta ("ofcourse", lacuna 6 com largura 17). Relendo 51 páginas, mais 9
 palavras ("which makes", "of course", "already studied various", "are very easy to"),
 todas certas.
+A palavra de uma letra só, que o dicionário não traz, vale pelo idioma ("a" e "I" no inglês;
+"a", "y", "o", "e", "u" no espanhol; "a", "e", "o", "à" no português): relendo 15
+páginas, "ofa" → "of a" 13, "astudyby" → "a study by", "apassed" → "a passed", todas certas.
 
 ## 7. Localizar e substituir
 
@@ -788,6 +801,9 @@ menor que a margem configurada (matriz montada à mão).
 5. O cartão **Saúde do livro** (estado vazio do Documento; e a gaveta, quando aberta) mostra pendentes
    por página da amostra, antes e agora, e os padrões ensinados; "Reconhecer o livro" fica
    em destaque quando a amostra cai abaixo do limiar escolhido.
+6. **Mais páginas…**, no cartão, lê mais páginas (o usuário diz quantas) e as junta à amostra: as
+   ainda não lidas, nos maiores vãos entre as lidas. Os pendentes com que elas chegam medem o
+   que o já ensinado não resolve; a cancelada ou que falhou não entra.
 
 ### 9.2 O que muda no treino
 
@@ -805,7 +821,18 @@ menor que a margem configurada (matriz montada à mão).
   a palavra de prosa conta a tinta de todos os boxes com altura de letra, lidos ou não, e
   compara a projeção no ângulo do itálico com a de pé; a que não se decide sozinha (de uma
   letra, ou curta e de letras diagonais, como "way") leva o das vizinhas, se as duas concordam.
-  O lance, o número e a figurina seguem contando só as letras lidas.
+  O lance e a figurina seguem contando só as letras lidas.
+  **Na ordem de leitura** (2027-01-01, `ferramentas/gabarito_de_efeitos.py`): o peso da palavra
+  vem das letras, dos algarismos e dos sinais do lance; a figurina, que tem o mesmo desenho nos
+  dois pesos, o ponto, o hífen e o glifo lido pela rede com menos de 0,6 de confiança não contam.
+  A sequência de palavras da página escolhe o negrito com custo a cada troca de peso: a palavra
+  no meio do caminho e a de um glifo só seguem as vizinhas, e a linha só de glifos soltos (as
+  coordenadas do diagrama) fica de fora. A prosa redonda da página acerta o normal dela em até
+  7%, e a itálica se compara com o normal do itálico. O número ("(138)", o da página) se decide
+  em itálico pela tinta dos algarismos, sem o 7, e dos parênteses. **Limites:** o itálico do
+  cabeçalho e do corpo que é mais grosso que o das vizinhas ainda sai em negrito (*Meu Sistema*,
+  35 dos 59 falsos na página em preto e branco), e a legenda noutra família de letra também; a
+  página toda num negrito leve (até 1,18 do normal do livro) sai redonda.
 - **A prosa em itálico, lida pela linha** (2026-12-31, `leitor_de_linha.py` e
   `italico_pela_linha.py`): a rede de glifos não conhece a letra inclinada. Na leitura da página
   (F5, lote e CLI), a tira de cada linha com prosa itálica passa pelo PP-OCRv6 small (ONNX, na
@@ -896,7 +923,11 @@ na imagem, dá o mesmo FEN e a orientação confirmada. As áreas seguem o corte
   guarda os modelos (a base global sozinha ocupa ~700 MB) e atende **toda** leitura global:
   F5, releituras de glifo (dividir, juntar, ajustar, quadro), lote, e a leitura e releitura
   de diagramas e de legendas pelo core. Prioridade `BELOW_NORMAL`
-  e uma thread do torch, aqui e no `ocr` da linha de comando: a rede lê um glifo por vez.
+  (normal enquanto atende um pedido interativo) e uma thread do torch, aqui e no `ocr` da linha de comando: a rede lê um glifo por vez.
+- **O vigia** (`vigia_da_leitura`): com um pedido em curso e 30 s sem sinal, o filho vai à
+  prioridade normal até o fim da página; com 60 s, o parado, ou que gastou 60 s de processador
+  calado, é morto. O que só anda devagar, com a máquina lotada
+  por outros programas, continua, até 600 s.
 - **Se o servidor morrer**, a interface detecta, reinicia uma vez, reenvia os pedidos
   pendentes e registra em Avisos; na segunda falha, oferece reabrir o projeto.
 - **A interface não importa torch**: tem só os padrões do livro, para a propagação e o aviso

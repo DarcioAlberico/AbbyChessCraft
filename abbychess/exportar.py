@@ -333,7 +333,7 @@ def _paginas_da_edicao(projeto: ProjetoDeLivro, alvo, opcoes: Opcoes,
     caminho = Path(projeto.pasta) / ARQUIVO_EDITORIAL
     if not caminho.is_file():
         return {}
-    paginas = [p for p in ee.paginas_da_edicao(caminho) if p.numero in set(alvo)]
+    paginas = [p for p in ee.paginas_da_edicao(caminho, opcoes.manter_quebras) if p.numero in set(alvo)]
     if not opcoes.manter_margens:
         _sem_margens(paginas)
     estados = {i: r.get("estado") for i, r in projeto.resumo.do_livro().items()}

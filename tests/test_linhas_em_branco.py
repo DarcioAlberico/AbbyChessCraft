@@ -88,11 +88,97 @@ def test_enter_no_meio_deixa_o_id_na_primeira_metade(area, qtbot):
     assert [(e.texto, e.id == antes) for e in area.documento.elements[:2]] == [("um ", True), ("dois", False)]
 
 
-def test_o_bloco_que_o_qt_poe_junto_da_tabela_nao_vira_linha(qtbot):
-    janela = JanelaEdicaoTexto(_documento(ElementoEditorial("table", propriedades={"rows": [["a"]]})))
-    qtbot.addWidget(janela)
-    janela.workspace.sincronizar_pagina()
-    assert [e.tipo for e in janela.workspace.documento.elements] == ["table"]
+# ---------------------------------------------------------------- junto de tabelas e diagramas
+
+def _tabela():
+    return ElementoEditorial("table", propriedades={"rows": [["a"]]})
+
+
+def _diagrama():
+    return ElementoEditorial("diagram", propriedades={"fen": "8/8/8/8/8/8/8/K1k5 w - - 0 1"})
+
+
+@pytest.fixture
+def abrir(qtbot):
+    abertas = []
+
+    def abre(*elementos):
+        janela = JanelaEdicaoTexto(_documento(*elementos))
+        qtbot.addWidget(janela)
+        abertas.append(janela)
+        return janela.workspace
+    yield abre
+    for janela in abertas:
+        janela.workspace.sujo = False
+
+
+def _resumo(area):
+    nomes = {"table": "T", "diagram": "D"}
+    return [nomes.get(e.tipo, e.texto) for e in area.documento.elements]
+
+
+def _digitar_em(area, qtbot, bloco, enters, texto=""):
+    b = area.editor.document().findBlockByNumber(bloco)
+    _por_o_cursor(area, b.position() + b.length() - 1)
+    for _ in range(enters):
+        qtbot.keyClick(area.editor, Qt.Key.Key_Return)
+    qtbot.keyClicks(area.editor, texto)
+
+
+@pytest.mark.parametrize("feitos", [[], [_tabela], [_tabela, _tabela], [lambda: _p("x"), _tabela],
+                                    [_tabela, lambda: _p("x")]])
+def test_o_bloco_que_o_qt_exige_nao_vira_linha(abrir, feitos):
+    area = abrir(*(f() for f in feitos))
+    antes = _resumo(area)
+    area.sincronizar_pagina()
+    area.recarregar()
+    area.sincronizar_pagina()
+    assert _resumo(area) == antes
+
+
+@pytest.mark.parametrize("elementos, bloco, esperado", [
+    ([_tabela], 0, ["", "z", "T"]),
+    ([_tabela], 2, ["T", "", "z"]),
+    ([_tabela, _tabela], 2, ["T", "", "z", "T"]),
+    ([_diagrama], 0, ["D", "z"]),
+])
+def test_o_paragrafo_junto_do_objeto_e_do_corpo_e_guarda_as_linhas(abrir, qtbot, elementos, bloco, esperado):
+    area = abrir(*(f() for f in elementos))
+    _digitar_em(area, qtbot, bloco, 1, "z")
+    assert _resumo(area) == esperado
+    novo = next(e for e in area.documento.elements if e.texto == "z")
+    assert novo.estilo in (None, "", "Corpo") and not {"alinhamento", "recuo_primeira"} & set(novo.propriedades)
+    area.ir_para_pagina(0)
+    area.recarregar()
+    area.sincronizar_pagina()
+    assert _resumo(area) == esperado
+
+
+def test_a_linha_em_branco_entre_dois_diagramas(abrir, qtbot):
+    area = abrir(_diagrama(), _diagrama())
+    _digitar_em(area, qtbot, 0, 2)
+    assert _resumo(area) == ["D", "", "", "D"]
+    _por_o_cursor(area, area.editor.document().lastBlock().position())
+    qtbot.keyClick(area.editor, Qt.Key.Key_Return)                       # antes do segundo
+    assert _resumo(area) == ["D", "", "", "", "D"]
+
+
+def test_apagar_o_diagrama_tira_o_elemento_e_nao_deixa_linha(abrir, qtbot):
+    area = abrir(_p("x"), _diagrama(), _p("y"))
+    _por_o_cursor(area, 3)
+    qtbot.keyClick(area.editor, Qt.Key.Key_Backspace)
+    assert _resumo(area) == ["x", "y"]
+
+
+@pytest.mark.parametrize("antes, depois", [([], []), (["x"], []), (["x"], ["y"])])
+def test_apagar_a_tabela_nao_deixa_linhas(abrir, antes, depois):
+    area = abrir(*map(_p, antes), _tabela(), *map(_p, depois))
+    _por_o_cursor(area, area.editor.document().find("a").position())
+    assert area.tabelas.apagar()
+    area.sincronizar_pagina()
+    assert _resumo(area) == antes + depois
+    area.desfazer()
+    assert _resumo(area) == [*antes, "T", *depois]
 
 
 # ---------------------------------------------------------------- as saídas

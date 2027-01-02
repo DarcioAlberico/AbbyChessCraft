@@ -1,7 +1,8 @@
 """As sugestões de lance da página aberta, para a fila Lances (plano dos lances, etapa 3). Sem Qt.
 
 A conta (`sugestao_de_lances`) roda numa thread, só com a fila Lances aberta (`conta_da_pagina`).
-Com o Stockfish escolhido (etapa 6), ele desfaz os empates.
+Com o Stockfish escolhido, ele desfaz os empates (etapa 6), e uma segunda conta, mais demorada, procura
+os lances que se jogam mas que ele estranha (`lances_suspeitos`, etapa 7).
 """
 
 from __future__ import annotations
@@ -14,12 +15,14 @@ from typing import Callable, Dict, List, Sequence, Tuple
 import chess
 
 from abbychess import evidencia as ev
+from abbychess import lances_suspeitos as ls
 from abbychess import motor_de_xadrez as mx
 from abbychess import pagina as pg
 from abbychess import passos_de_lances as pl
 from abbychess import servidor_de_leitura as sl
 from abbychess import sugestao_de_lances as sg
 from abbychess.conta_da_pagina import ContaDaPagina, passos_com_as_vizinhas
+from abbychess.rede_no_livro import rede_da_pagina
 
 log = logging.getLogger(__name__)
 
@@ -94,3 +97,25 @@ class SugestoesNaPagina(ContaDaPagina):
                        lambda: sl.alternativas_dos_recortes(recortes, p.leitor),
                        lambda vistas: pronto({g: sg.em_letras_inglesas(v, letras)
                                               for g, v in zip(donos, vistas)}))
+
+
+class SuspeitosNaPagina(ContaDaPagina):
+    """Os lances da página que se jogam e que o motor estranha. Separada das outras sugestões, que não
+    esperam por ela: leva alguns segundos na primeira vez, e quase nada depois de uma edição."""
+
+    EVENTO = "sugestoes_de_lance_mudaram"
+    NOME = "a procura dos lances suspeitos"
+
+    def __init__(self, pagina):
+        super().__init__(pagina)
+        self._avaliador = ls.Avaliador()
+
+    def antes(self, _pagina, pronto: Callable[[object], None]) -> None:
+        pronto(rede_da_pagina(self._p))
+
+    def calcular(self, projeto, indice, pagina, letras, rede):
+        if not mx.caminho():
+            return ()
+        passos = passos_com_as_vizinhas(projeto, indice, pagina, letras)
+        with mx.Motor(mx.caminho()) as motor:
+            return tuple(ls.da_pagina(pagina, passos, letras, partial(self._avaliador.valor, motor), rede))

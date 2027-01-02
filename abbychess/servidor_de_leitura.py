@@ -230,7 +230,10 @@ def _espacos(ef, lp, imagem, boxes, italicos, da_linha) -> list:
 
 def _ver(imagem, leitor, pg, k: int) -> Callable[[list], list]:
     """O que a rede vê nos boxes dados (`LeitorDoLivro.alternativas`); `pg` é o
-    `abbychess.pagina`, importado por quem chama."""
+    `abbychess.pagina`, importado por quem chama. A página é convertida uma vez, e não a cada
+    box: os pares colados perguntam mais de mil vezes numa página russa."""
+    imagem = pg.cinza(imagem)
+
     def ver(partes: list) -> list:
         return [leitor.alternativas(recorte, k)
                 for recorte, _altura in pg.recortes_para_ler(imagem, partes, range(len(partes)))]

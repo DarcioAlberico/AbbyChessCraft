@@ -105,9 +105,21 @@ Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
     | Escaneado | 4,5 % | **1,9 %** | 215 de 220 | 174 | **213** | 231 |
 
     "Antes" é a R2, com a gramática dela. A prosa não piorou (0,40 % e 0,66 %). Nas 8 páginas de ajuste, com a escrita latina, o encaixe dá o mesmo que antes. Sobram no escaneado o cavalo colado que a rede lê como bispo, o `27` lido `21` e as aspas `«»`. Continua sendo um livro só, em dois perfis.
-- [ ] **R4. O tempo.**
-  - [ ] Medir em que passo vão os 57 s. Se for nos glifos não lidos, ler a linha antes e pular a releitura do que ela resolve.
+- [x] **R4. O tempo.** Ramo `russo-tempo`, 02/01/2027. **O portão passa no limpo e perde por pouco no escaneado.**
+  - [x] Medir em que passo vão os 57 s. Não era preciso ler a linha antes: o tempo ia em contas repetidas, e a leitura sai idêntica sem elas.
+    - A base global era ordenada inteira para cada glifo e o glifo adiado passava duas vezes pela rede (`base_em_lote.py`).
+    - O encaixe da linha refazia as mesmas contas, e a página inteira era convertida para cinza a cada corte (`italico_pela_linha.py`).
+    - Os pares colados, que vieram da main, repetiam essa conversão mais de mil vezes por página russa: 2,6 s (`servidor_de_leitura._ver`).
+    - Três linhas são lidas ao mesmo tempo.
   - **Portão:** a página russa no máximo 1,5 vez a página latina equivalente, medida sozinha na máquina.
+  - **Resultado** (`medir_tempo_da_pagina.py`, quatro páginas de cada, a melhor de quatro voltas, segundos por mil glifos):
+
+    | Perfil | Russa | Latina | Razão |
+    |---|---|---|---|
+    | Limpo | 2,70 | 2,57 | **1,05** |
+    | Escaneado | 2,92 | 1,90 | **1,54** |
+
+    A página russa foi de cerca de 20 s, no começo da R4, para 5 a 7 s. O que ela ainda paga a mais no escaneado é a leitura pela linha (cerca de 1,1 s, perto do piso do modelo) e mais glifos adiados para a base.
 - [x] **R5. A verificação de texto.** Ramo `russo-dicionario`, 02/01/2027.
   - [x] Um dicionário russo no formato do português (hunspell). Licença conferida: do tipo BSD, de Alexander I. Lebedev, como o LibreOffice o publica. `instalar_modelos.py --russo` o baixa (3,5 MB, commit e SHA-256 presos) para `%LOCALAPPDATA%\AbbyChessCraft\lexicos\ru`, sem mudar nada nele. Sem o dicionário, o programa avisa.
   - [x] A palavra desconhecida ou lida com pouca confiança vai para a revisão, como no itálico.

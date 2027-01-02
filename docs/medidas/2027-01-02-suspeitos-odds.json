@@ -1,0 +1,32 @@
+{
+ "livro": "odds",
+ "motor": "Stockfish 19",
+ "resto": 8,
+ "modulo": 10,
+ "paginas": 8,
+ "lances": 1252,
+ "candidatos": 456,
+ "ms_do_livro": 14984,
+ "trocas": 171,
+ "acusadas": 59,
+ "certa_em_primeiro": 56,
+ "certa_entre_as_opcoes": 59,
+ "alarmes": 1,
+ "data": "2027-01-02",
+ "commit": "c110e686",
+ "arvore_suja": true,
+ "arquivos_sujos": [
+  "M abbychess/app/acoes.py",
+  "M abbychess/app/conferencia_na_janela.py",
+  "M abbychess/atalhos.yaml",
+  "M abbychess/conferencia_com_motor.py",
+  "M abbychess/fila_de_lances.py",
+  "M abbychess/motor_de_xadrez.py",
+  "M abbychess/sugestao_de_lances.py",
+  "M abbychess/sugestoes_na_pagina.py",
+  "M docs/ATALHOS.md",
+  "M tests/motor_falso.py",
+  "?? abbychess/lances_suspeitos.py",
+  "?? ferramentas/medir_suspeitos.py"
+ ]
+}

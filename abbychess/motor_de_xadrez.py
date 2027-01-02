@@ -80,8 +80,8 @@ class Motor:
     def nome(self) -> str:
         return self._aberto().id.get("name", "")
 
-    def avaliar(self, board: chess.Board) -> Avaliacao:
-        placar = self._perguntar(board, NOS_DA_AVALIACAO).white()
+    def avaliar(self, board: chess.Board, nos: int = NOS_DA_AVALIACAO) -> Avaliacao:
+        placar = self._perguntar(board, nos).white()
         mate = placar.mate()
         return Avaliacao(placar.score(mate_score=MATE), None if mate is None else abs(mate))
 

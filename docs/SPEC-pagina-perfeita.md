@@ -488,6 +488,8 @@ A prosa da linha não muda de estado.
 
 **A sugestão do lance (etapa 3 do plano dos lances, 23/12/2026).** A linha com um lance que não se joga, ou que a leitura estragou (`4.Exg5`), mostra abaixo do campo até três lances legais, ordenados pela letra, pelo que a rede vê no glifo e pela continuação da linha. O clique ou Ctrl+Shift+S põe a opção no campo, e a tecla roda as opções; só o Enter grava. A conta roda em segundo plano, com duas páginas antes e uma depois, e não mexe no que já se digitou (`abbychess/sugestoes_na_pagina.py`). A linha em que o lance numerado está sozinho e estragado também entra na fila.
 
+**O lance suspeito (etapa 7 do plano dos lances, 02/01/2027).** Com o Stockfish escolhido, a fila Lances também estranha o lance que se joga: ele perde 1,5 peão ou mais, a resposta do livro não aproveita, um vizinho a uma letra não perde, o livro não o critica com `?`, e a rede admite a outra letra na imagem. As opções entram no campo como as outras, e só o Enter grava. Ferramentas ▸ Procurar lances suspeitos faz o mesmo no livro inteiro e lista em Resultados (`abbychess/lances_suspeitos.py`).
+
 **Estados vazios.** Nunca dizem "nada a revisar" enquanto houver lance por conferir: **sem marca não quer dizer conferido.**
 
 | Situação | Texto |

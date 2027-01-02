@@ -157,6 +157,8 @@ acoes:
      sem_atalho: [padrao, finereader], desde_passo: PP7}
   - {id: conferir_com_motor, descricao: "Conferir com o Stockfish os mates e as avaliações do livro", escopo: [global],
      sem_atalho: [padrao, finereader], desde_passo: PP7}
+  - {id: lances_suspeitos, descricao: "Procurar com o Stockfish os lances que não parecem os do livro", escopo: [global],
+     sem_atalho: [padrao, finereader], desde_passo: PP7}
   - {id: pagina_verificada, descricao: Marcar a página verificada e abrir a próxima, escopo: [global], padrao: Ctrl+T, desde_passo: A2}
   - {id: voltar_antes_do_lote, descricao: Voltar a página ao estado antes do lote, escopo: [global],
      sem_atalho: [padrao, finereader], desde_passo: E}

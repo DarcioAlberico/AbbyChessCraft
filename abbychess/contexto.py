@@ -46,8 +46,8 @@ que ela não era: "1a" é "la", "10s" é "los", "l" sozinho é "1", "''gl''" é 
 palavra de letras não vira casa pela forma ("el" fica: quem decide é `_artigos_do_espanhol`),
 nem o número vira palavra; e a página com as duas formas iguais (Mirkovic) não decide.
 
-A página decide a figurina larga demais (`figurina_colada.figurinas_largas`): as figurinas de um livro têm
-todas a mesma largura, e a que passa disso engoliu a letra colada nela ("♘f4" lido "♘4" na
+A página decide a figurina larga demais (`figurina_larga.figurinas_largas`): as figurinas de um
+livro têm todas a mesma largura, e a que passa disso engoliu a letra colada nela ("♘f4" lido "♘4" na
 p. 88 do Mirkovic, com confiança alta). Ela não tem sugestão: a revisão a divide.
 
 Cada improvável traz a sugestão quando há uma (`sugestoes`): o painel a põe no campo e o
@@ -64,7 +64,7 @@ from typing import Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple
 from abbychess import captura
 from abbychess import descritiva as dsc
 from abbychess import idioma
-from abbychess.figurina_colada import figurinas_largas
+from abbychess.figurina_larga import figurinas_largas
 from abbychess.modelo import LETRAS_DAS_PECAS
 
 #: Um lance em SAN, com as letras das peças de todos os idiomas (`modelo.LETRAS_DAS_PECAS`, e

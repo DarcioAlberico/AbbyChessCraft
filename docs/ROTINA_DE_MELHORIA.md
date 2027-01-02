@@ -52,7 +52,7 @@ antes de ver qualquer resultado. O texto dos livros nunca entra no git.
 | 2027-01-01 | lances em negrito saíam sem negrito | a figurina, igual nos dois pesos, diluía a mediana da palavra; a palavra de um glifo não era medida | negrito 77,3 → 96,7%, falsos 4 → 3 |
 | 2027-01-01 | "(138)" e o número da página sem itálico | número ficava fora da prosa | itálico 71,1 → 97,8%, 0 falsos |
 | 2027-01-01 | "camot", "rwo", "Toumament", "writh" | o par colado só era aceito com a palavra já lida em outro lugar; o "rn" não tem vão para o corte | 31 palavras em 11 páginas relidas; 131 mudanças em 4 perfis, nenhuma palavra certa estragada |
-| 2027-01-02 | "♔f7" lido "♕f", "♗b7" lido "♗x7" (Panchenko) | a peça encosta na letra, e a rede só tem quatro classes de peça com letra | 78 de 79 coladas separadas em 15 páginas de validação, 0 erradas |
+| 2027-01-02 | "♔f7" lido "♕f", "♗b7" lido "♗x7" (Panchenko) | a peça encosta na letra, e a rede só tem seis classes de peça com outro glifo | 86 de 88 coladas separadas em 14 páginas sorteadas pelo crítico, 0 erradas |
 
 **Em aberto:** título de capítulo em corpo grande perde o negrito (Suba, p. 39 e 121); "(3)" a "(7)"
 medem 0,92 a 1,04 do normal (Suba, p. 17; conferir o `PISO_DO_ITALICO`); o itálico do cabeçalho e

@@ -31,7 +31,7 @@ import statistics
 from functools import lru_cache
 from typing import Callable, Collection, Dict, Iterator, List, Optional, Sequence
 
-from abbychess import contexto, idioma, layout, lexicos
+from abbychess import contexto, idioma, layout, lexicos, sinal_do_lance
 from abbychess import palavras_lidas as pl
 from abbychess import texto as tx
 
@@ -63,7 +63,8 @@ def corrigir_na_leitura(boxes: Sequence, fora: Collection[int] = ()) -> int:
     """Troca no lugar os glifos recém-lidos que a palavra desmente com segurança, menos os de
     `fora` (`id` dos confirmados), os manuais e os nativos. Devolve quantos trocou."""
     pagina = tx.pagina_avulsa(list(boxes))
-    char = tx.chars_dos_gids(pagina, pagina.boxes, [b.entry for b in pagina.boxes])
+    entry = {b.gid: b.entry for b in pagina.boxes}
+    char = tx.chars_dos_gids(pagina, pagina.boxes, list(entry.values()))
     sugestoes = contexto.sugestoes(pagina)
     linhas = tx.linhas_dos_gids(pagina)
     lingua = idioma.provavel((" ".join(_texto(p, char) for p in linha) for linha in linhas),
@@ -72,6 +73,7 @@ def corrigir_na_leitura(boxes: Sequence, fora: Collection[int] = ()) -> int:
     for linha in linhas:
         for palavra in linha:
             trocas.update(_na_palavra(palavra, char, sugestoes, lingua))
+            trocas.update(sinal_do_lance.trocas(palavra, char, entry))
         trocas.update(_aspa_que_fecha(linha, char, sugestoes))
     trocas.update(_o_i_das_linhas(linhas, {**char, **trocas}, sugestoes, lingua))
     return _aplicar(pagina, trocas, fora)

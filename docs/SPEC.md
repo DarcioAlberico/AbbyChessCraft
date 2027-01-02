@@ -715,6 +715,11 @@ captura curta ("ef"). Com 0,5, a prosa itálica do Nimzowitsch e do Odds & Ends 
 havia uma letra ("a" lido "f7"), até 0,87. As sílabas ("Wh", "wi") continuam com o
 dicionário (CA-6.14). Em 15 páginas de validação do Panchenko, 20 pares, todos certos.
 
+**CA-6.19** Depois da casa de um lance com figurina ou com número, a haste lida "l", "I", "|" ou
+"!" é o sinal (`sinal_do_lance.trocas`): da altura do algarismo, o `!` ("♗c8l" → "♗c8!"), e
+começando abaixo do meio dele, a vírgula ("♖f7I" → "♖f7,"). O "1" não entra (o número do lance
+seguinte colado), nem a casa sozinha ("a1l" é "all"), nem a haste seguida de letra.
+
 ## 7. Localizar e substituir
 
 ### 7.1 Localizar (Ctrl+F)

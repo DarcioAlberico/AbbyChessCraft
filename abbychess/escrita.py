@@ -28,6 +28,8 @@ class Escrita:
     acertar: Callable[[str], str] = str
     #: As larguras das letras que não são as do itálico latino, em larguras medianas da linha.
     larguras: Dict[str, float] = field(default_factory=dict)
+    #: A página imprime as letras das peças, e não as figurinas (`lances_com_letra`).
+    letras_nos_lances: bool = False
 
 
 _CIRILICAS, _LATINAS = "аеокрсухзАВЕКМНОРСТХ", "aeokpcyxzABEKMHOPCTX"
@@ -114,8 +116,12 @@ def e_russa(char: str) -> bool:
 _LETRA_E_ALGARISMO = re.compile(r"[^\W\d_]\d|\d[^\W\d_]")
 
 
+#: A casa presa a uma palavra ("g2-пешка", "b8-ладья").
+_CASA_E_PALAVRA = re.compile(r"(?<!\w)[a-h][1-8]-(?=[а-яё]{3})")
+
+
 def prosa_ou_numero(texto: str) -> bool:
-    return not _LETRA_E_ALGARISMO.search(texto)
+    return not _LETRA_E_ALGARISMO.search(_CASA_E_PALAVRA.sub("", texto))
 
 
 def palavra_russa(texto: str, minimo: int = 3) -> bool:

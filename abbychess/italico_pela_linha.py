@@ -38,6 +38,7 @@ from core.box_model import BoxEntry
 from core.notacao import parece_lance
 
 from abbychess import editar_boxes as eb
+from abbychess import lances_com_letra as lc
 from abbychess import lances_russos as lr
 from abbychess.efeitos import SEM_ITALICO, e_de_prosa, linhas_de_palavras
 from abbychess.escrita import LATINA, Escrita, palavra_russa, prosa_ou_numero
@@ -129,6 +130,8 @@ def encaixar(imagem: Image.Image, boxes: List[BoxEntry], italicos: List[Optional
     trechos = _trechos_que_mudam(boxes, italicos, fora, escrita)
     lidos = _ler_os_trechos(cinza(imagem), boxes, trechos, ler, escrita)
     conhece = _do_dicionario(dicionario, lidos, escrita)
+    if escrita.toda_a_prosa and _de_letras(boxes, lidos):
+        escrita, lidos = _com_as_letras(boxes, escrita, lidos, fora)
     for trecho, letras in lidos:
         for grupo in _grupos(boxes, trecho, letras, escrita, italicos):
             _encaixar_o_grupo(imagem, boxes, grupo, conhece, trocas, resultado)
@@ -137,7 +140,40 @@ def encaixar(imagem: Image.Image, boxes: List[BoxEntry], italicos: List[Optional
     _aplicar(boxes, [italicos, *paralelas], trocas, resultado)
     if escrita.toda_a_prosa:
         _minusculas_pela_altura(boxes)
+    if escrita.letras_nos_lances:
+        _acertar_os_da_rede(boxes, fora)
     return resultado
+
+
+def _de_letras(boxes, lidos) -> bool:
+    return lc.e_de_letras(
+        [_texto_da_rede(boxes, p.indices) for trecho, _l in lidos for p in trecho],
+        [p for _t, letras in lidos for p in "".join(x.char for x in letras).split()])
+
+
+def _com_as_letras(boxes, escrita: Escrita, lidos, fora) -> Tuple[Escrita, list]:
+    """A escrita que aceita o lance com letra, e os trechos em que também mudam as palavras em
+    que a rede viu uma figurina: nesta página, ela é falsa."""
+    def acertar(palavra: str) -> str:
+        return lc.acertar(palavra) or escrita.acertar(palavra)
+
+    return (replace(escrita, acertar=acertar, letras_nos_lances=True),
+            [([replace(p, muda=p.muda or not _tem_decidido(boxes, p.indices, fora))
+               for p in trecho], letras) for trecho, letras in lidos])
+
+
+def _texto_da_rede(boxes, indices: Sequence[int]) -> str:
+    return "".join(boxes[i].char or lr.NAO_LIDO for i in indices)
+
+
+def _acertar_os_da_rede(boxes: List[BoxEntry], fora: Collection[int]) -> None:
+    """O lance que a linha não trocou fica com as letras da peça no alfabeto delas."""
+    for indices in (p for linha in linhas_de_palavras(boxes) for p in linha):
+        certo = lc.da_rede(_texto_da_rede(boxes, indices))
+        if certo and len(certo) == len(indices) and not _tem_decidido(boxes, indices, fora):
+            for i, char in zip(indices, certo):
+                if boxes[i].char != char:
+                    boxes[i] = replace(boxes[i], char=char)
 
 
 def _do_dicionario(dicionario: Dicionario, lidos, escrita: Escrita) -> Conhece:
@@ -461,7 +497,15 @@ def _pode_trocar(casado: _Casado, parte: List[Par], pedacos: List[List[Letra]],
                  escrita: Escrita) -> bool:
     """Todo box tem letra, toda letra tem box, e o que a linha leu é prosa."""
     return (all(a and b for a, b in parte) and all(_e_de_texto(p, escrita) for p in pedacos)
-            and not _figurina_de_verdade(casado, parte, pedacos))
+            and not _casa_da_rede(casado, parte, pedacos)
+            and (escrita.letras_nos_lances or not _figurina_de_verdade(casado, parte, pedacos)))
+
+
+def _casa_da_rede(casado: _Casado, parte: List[Par], pedacos: List[List[Letra]]) -> bool:
+    return lc.casa_so_na_rede(
+        _texto_da_rede(casado.boxes, [casado.indices[k] for dos_boxes, _l in parte
+                                      for k in dos_boxes]),
+        "".join(x.char for p in pedacos for x in p))
 
 
 def _figurina_de_verdade(casado: _Casado, parte: List[Par], pedacos: List[List[Letra]]) -> bool:
@@ -642,6 +686,8 @@ def _e_de_texto(pedaco: List[Letra], escrita: Escrita) -> bool:
     """O pedaço lido é prosa: sem cara de lance, só com caracteres do livro e sem algarismo (na
     escrita que a linha lê toda, sem letra junto dele)."""
     texto = "".join(letra.char for letra in pedaco)
+    if escrita.letras_nos_lances and lc.acertar(texto) == texto:
+        return True
     com_numero = prosa_ou_numero(texto) if escrita.toda_a_prosa else not any(
         c.isdigit() for c in texto)
     return (all(map(escrita.do_livro, texto)) and com_numero

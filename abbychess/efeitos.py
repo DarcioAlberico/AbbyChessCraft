@@ -166,32 +166,54 @@ def decidir_negritos(boxes: Sequence[BoxEntry], palavras: Sequence[List[int]],
     régua do livro (`regua_do_negrito.referencia_e_normal`), a referência e o normal vêm do
     livro com a página; sem ela, ou com o livro ainda curto, da página só. As palavras em
     itálico se medem contra o peso normal do itálico da página (`_normal_do_italico`)."""
+    medidas_das_palavras, normal = _medidas_das_palavras(
+        boxes, palavras, medidas, regua_da_pagina, regua_do_livro, italicos)
+    normal *= _tinta_da_pagina([m.peso / normal for m in medidas_das_palavras
+                                if m.prosa_redonda and m.glifos >= 3])
+    do_italico = _normal_do_italico([m.peso for m in medidas_das_palavras if m.prosa_italica],
+                                    normal)
+    votos = [_voto_do_negrito(m.peso, do_italico if m.inclinada else normal, m.glifos,
+                              m.prosa_italica) for m in medidas_das_palavras]
+    return _por_palavra(len(boxes), palavras, _negritos_em_sequencia(votos))
+
+
+@dataclass(frozen=True)
+class _DaPalavra:
+    """O que a decisão do negrito precisa saber de uma palavra."""
+
+    peso: Optional[float]                   # a espessura contra a referência do peso redondo
+    glifos: int                             # quantos glifos dizem o peso
+    inclinada: bool
+    da_prosa: bool
+
+    @property
+    def prosa_redonda(self) -> bool:
+        return bool(self.peso) and self.da_prosa and not self.inclinada
+
+    @property
+    def prosa_italica(self) -> bool:
+        return bool(self.peso) and self.da_prosa and self.inclinada
+
+
+def _medidas_das_palavras(boxes, palavras, medidas, regua_da_pagina, regua_do_livro, italicos
+                          ) -> Tuple[List[_DaPalavra], float]:
+    """A medida de cada palavra contra a referência do caractere, e o peso normal: os do livro
+    com a página, ou, sem eles, os da página só."""
     from abbychess import regua_do_negrito as rn
     from core import negrito
 
-    do_livro = rn.referencia_e_normal(regua_da_pagina, regua_do_livro)
-    if do_livro is not None:
-        referencia, normal = do_livro
-    else:
-        referencia, normal = negrito.referencia(_amostras_do_traco(boxes, medidas)), None
-    medidos = [_medidos(boxes, medidas, indices) for indices in palavras]
-    pesos = [negrito.relativo(glifos, referencia) for glifos in medidos]
+    referencia, normal = (rn.referencia_e_normal(regua_da_pagina, regua_do_livro)
+                          or (negrito.referencia(_amostras_do_traco(boxes, medidas)), None))
+    saida = []
+    for indices in palavras:
+        medidos = _medidos(boxes, medidas, indices)
+        primeiro = next(iter(indices), len(italicos))
+        inclinada = primeiro < len(italicos) and italicos[primeiro] is True
+        saida.append(_DaPalavra(negrito.relativo(medidos, referencia), len(medidos), inclinada,
+                                e_de_prosa(boxes, indices)))
     if normal is None:
-        normal = negrito.escala([peso for peso, glifos in zip(pesos, medidos)
-                                 if peso is not None and len(glifos) >= 2])
-    inclinadas = [bool(indices) and indices[0] < len(italicos) and italicos[indices[0]] is True
-                  for indices in palavras]
-    prosa = [e_de_prosa(boxes, indices) for indices in palavras]
-    normal *= _tinta_da_pagina([peso / normal for peso, da_prosa, inclinada, glifos
-                                in zip(pesos, prosa, inclinadas, medidos)
-                                if peso and da_prosa and not inclinada and len(glifos) >= 3])
-    do_italico = _normal_do_italico([peso for peso, da_prosa, inclinada
-                                     in zip(pesos, prosa, inclinadas)
-                                     if peso and da_prosa and inclinada], normal)
-    votos = [_voto_do_negrito(peso, do_italico if inclinada else normal, len(glifos),
-                              inclinada and da_prosa)
-             for peso, inclinada, da_prosa, glifos in zip(pesos, inclinadas, prosa, medidos)]
-    return _por_palavra(len(boxes), palavras, _negritos_em_sequencia(votos))
+        normal = negrito.escala([m.peso for m in saida if m.peso is not None and m.glifos >= 2])
+    return saida, normal
 
 
 #: Quantas palavras de prosa a página precisa ter para dizer a tinta dela, e o quanto ela pode
@@ -426,12 +448,17 @@ def _italicos(pagina: np.ndarray, boxes: Sequence[BoxEntry], palavras: Sequence[
     normal = _inclinacao_das_retas(medidas)
     decididas = [_inclinada(m, normal) for m in medidas]
     angulo = _angulo_do_italico(medidas, decididas, normal)
-    evidencias = {k: (len(letras[k]), None if _de_diagonais(letras[k])
-                      else _evidencia(pontos[k], normal, angulo))
-                  for k, da_prosa in enumerate(prosa) if da_prosa and letras[k]}
-    sozinhas = {k: _sozinha(*evidencia) for k, evidencia in evidencias.items()}
+    sozinhas = {k: _prosa_sozinha(letras[k], pontos[k], normal, angulo)
+                for k, da_prosa in enumerate(prosa) if da_prosa and letras[k]}
     sozinhas.update(_numeros_sozinhos(pagina, boxes, palavras, normal, angulo))
     return _por_palavra(len(boxes), palavras, _com_a_sequencia(decididas, sozinhas))
+
+
+def _prosa_sozinha(letras: List[BoxEntry], pontos: Optional[np.ndarray], normal: float,
+                   angulo: float) -> Optional[bool]:
+    """O itálico da palavra de prosa pela tinta dela; None na que não se decide sozinha."""
+    return _sozinha(len(letras), None if _de_diagonais(letras)
+                    else _evidencia(pontos, normal, angulo))
 
 
 #: O número ("(138)" na margem da variante, o da página no cabeçalho) se decide pela mesma
@@ -454,12 +481,20 @@ def _numeros_sozinhos(pagina: np.ndarray, boxes: Sequence[BoxEntry],
 
 def _numero_italico(pagina: np.ndarray, glifos: Sequence[BoxEntry], normal: float,
                     angulo: float) -> Optional[bool]:
-    medem = [b for b in glifos if (b.char.isdigit() and b.char != "7" or b.char in SINAIS_DO_NUMERO)
-             and not b.angulo and not getattr(b, "negativo", False)]
+    medem = [b for b in glifos if _mede_o_numero(b)]
     evidencia = _evidencia(_pontos_da_palavra(pagina, medem), normal, angulo)
     if evidencia is None or abs(evidencia) < EVIDENCIA_DO_NUMERO:
         return None
-    return evidencia > 0 if len(medem) >= 2 or evidencia < 0 else None
+    if evidencia < 0:
+        return False
+    return True if len(medem) >= 2 else None
+
+
+def _mede_o_numero(box: BoxEntry) -> bool:
+    """O algarismo (menos o 7) ou o parêntese, de pé e em positivo."""
+    if box.angulo or getattr(box, "negativo", False):
+        return False
+    return box.char.isdigit() and box.char != "7" or box.char in SINAIS_DO_NUMERO
 
 
 #: As letras de traços inclinados também no redondo.

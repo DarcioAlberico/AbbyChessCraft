@@ -186,10 +186,11 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
 
 
 def _ler_o_italico(imagem, boxes, efeitos, leitor, marcados, idioma: str = ""):
-    """A prosa itálica (no livro russo, toda a prosa) lida pela linha e encaixada nos boxes (`italico_pela_linha.encaixar`); sem
-    o leitor de linha, ou se ele falha (a memória que acabou), a página fica com a leitura da
-    rede: o encaixe só muda os boxes no fim."""
-    from abbychess import escrita, italico_pela_linha as il
+    """A prosa itálica (no livro russo, toda a prosa e os lances) lida pela linha e encaixada
+    nos boxes (`italico_pela_linha.encaixar`); sem o leitor de linha, ou se ele falha (a
+    memória que acabou), a página fica com a leitura da rede: o encaixe só muda os boxes no
+    fim (antes, no russo, só os dois pontos que a rede partiu)."""
+    from abbychess import escrita, italico_pela_linha as il, lances_russos
     from abbychess.letra_pela_palavra import dicionario_do_texto
 
     linha = (leitor.linha_do_idioma(idioma) if hasattr(leitor, "linha_do_idioma")
@@ -197,9 +198,12 @@ def _ler_o_italico(imagem, boxes, efeitos, leitor, marcados, idioma: str = ""):
     if linha is None:
         return il.Encaixe()
     try:
-        return il.encaixar(imagem, boxes, efeitos.italicos, [efeitos.negritos], linha.ler,
-                           lambda linhas: dicionario_do_texto(linhas, boxes), _ids(marcados),
-                           escrita.do_idioma(idioma))
+        encaixe = il.encaixar(imagem, boxes, efeitos.italicos, [efeitos.negritos], linha.ler,
+                              lambda linhas: dicionario_do_texto(linhas, boxes), _ids(marcados),
+                              escrita.do_idioma(idioma))
+        if encaixe.figurinas:
+            lances_russos.ler_as_figurinas(imagem, boxes, encaixe.figurinas, leitor)
+        return encaixe
     except Exception:
         log.warning("a leitura do itálico pela linha falhou nesta página", exc_info=True)
         return il.Encaixe()

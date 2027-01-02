@@ -30,7 +30,7 @@ class Escrita:
     larguras: Dict[str, float] = field(default_factory=dict)
 
 
-_CIRILICAS, _LATINAS = "аеокрсухАВЕКМНОРСТХ", "aeokpcyxABEKMHOPCTX"
+_CIRILICAS, _LATINAS = "аеокрсухзАВЕКМНОРСТХ", "aeokpcyxzABEKMHOPCTX"
 _PARA_CIRILICO = str.maketrans(_LATINAS, _CIRILICAS)
 _PARA_LATINO = str.maketrans(_CIRILICAS, _LATINAS)
 
@@ -43,15 +43,30 @@ _TRECHO = re.compile(r"\w+")
 _COLUNA = re.compile(r'"([a-hасеь])"')
 
 
+#: O roque, com a letra no lugar do zero, e o número do lance antes dele.
+_ROQUE = re.compile(r"[(\[]*(?:\d+\.+)?[oOоО0](?:-[oOоО0]){1,2}[+#!?.,;:)\]]*")
+#: A captura só com as colunas depois do número do lance ("74.ba").
+_CURTA = re.compile(r"(?<=\d\.)[a-hасеьбдгф]{2}(?![^\W_])")
+_NA_CAPTURA = str.maketrans("ьбдгф", "bbdgf")
+#: O "б", o "з" e o "о" lidos como algarismo no começo da palavra ("6о-").
+_LETRA_COMO_ALGARISMO = re.compile(r"[630][а-яёaeokpcyxz]+")
+_ALGARISMO_E_LETRA = str.maketrans("630" + _LATINAS, "бзо" + _CIRILICAS)
+
+
 def sem_gemeas_trocadas(palavra: str) -> str:
     """A palavra russa só com letras russas, e a latina só com latinas: decide a letra que não
     tem gêmea. Com algarismo no mesmo trecho é casa ou lance ("с5"), e as colunas são latinas,
     como a letra sozinha entre aspas. A que só tem gêmeas ("а", "со", "Она") é russa: o livro é."""
+    if _ROQUE.fullmatch(palavra):
+        return re.sub("[oOоО]", "0", palavra)
+    palavra = _CURTA.sub(lambda m: m[0].translate(_PARA_LATINO).translate(_NA_CAPTURA), palavra)
     palavra = _TRECHO.sub(lambda m: _num_alfabeto(m[0]), palavra)
     return _COLUNA.sub(lambda m: m[0].translate(_PARA_LATINO).replace("ь", "b"), palavra)
 
 
 def _num_alfabeto(trecho: str) -> str:
+    if _LETRA_COMO_ALGARISMO.fullmatch(trecho):
+        return trecho.translate(_ALGARISMO_E_LETRA)
     if any(c.isdigit() for c in trecho):
         return trecho.translate(_PARA_LATINO)
     sem_gemea = [c for c in trecho if c.isalpha() and c not in _CIRILICAS + _LATINAS]
@@ -60,6 +75,11 @@ def _num_alfabeto(trecho: str) -> str:
     if latinas > russas:
         return trecho.translate(_PARA_LATINO)
     return trecho.translate(_PARA_CIRILICO).translate(_PERDIDAS if russas else {})
+
+
+def para_latino(texto: str) -> str:
+    """As letras com gêmea no desenho latino; as outras como vieram."""
+    return texto.translate(_PARA_LATINO)
 
 
 def e_russa(char: str) -> bool:

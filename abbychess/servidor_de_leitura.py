@@ -144,7 +144,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     O negrito é decidido com a régua do livro (`projeto.resumo.regua_do_negrito`), quando dada;
     o glifo sem leitura é completado também pelo `vocabulario` do livro
     (`projeto.resumo.vocabulario_do_livro`). O `idioma` do livro escolhe o leitor de linha."""
-    from abbychess import capitular, figurina_colada
+    from abbychess import aspas, capitular, figurina_colada
     from abbychess import diagramas as dg
     from abbychess import pagina as pg
     from abbychess import editar_boxes as eb
@@ -168,6 +168,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
         raise Cancelado
     figurina_colada.separar(pg.cinza(imagem), segmentada.boxes,
                             _ver(imagem, leitor, pg, 1), _ids(marcados))
+    aspas.juntar(segmentada.boxes, _ids(marcados))
     segmentada.boxes = trama.resolver_os_nao_lidos(
         imagem, capitular.sem_as_figuras(segmentada.boxes), leitor.sugerir, marcados)
     lidos = dg.ler_diagramas(original, segmentada.tabuleiros, escala=segmentada.escala,

@@ -59,7 +59,7 @@ from __future__ import annotations
 import re
 import threading
 from types import MappingProxyType
-from typing import Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple
+from typing import Collection, Dict, FrozenSet, Iterator, List, Optional, Sequence, Tuple
 
 from abbychess import captura
 from abbychess import descritiva as dsc
@@ -316,12 +316,13 @@ def _mediana(valores: Sequence[int]) -> Optional[float]:
 
 def _pela_linha(linhas: Sequence[Sequence[Sequence[int]]], por_gid) -> Tuple[dict, dict]:
     """({gid: sugestão}, {gid: maiúscula pela altura}): os glifos que a linha desmente (a
-    vírgula no alto e o apóstrofo na base, a letra de `CAIXA_PELO_TAMANHO` do tamanho da outra
+    vírgula e o ponto no alto e o apóstrofo na base, a letra de `CAIXA_PELO_TAMANHO` do tamanho da outra
     caixa) e, para as letras de `_CAIXA_NA_ALTURA`, a caixa que a altura delas diz."""
     medidas = _medidas_das_linhas(linhas, por_gid)
     razao = _razao_da_pagina(medidas)
     saida, alturas = {}, {}
     for pares, (maiuscula, x, base) in medidas:
+        _pontos_no_alto(pares, saida)
         completas = _alturas_completas(maiuscula, x, razao)
         if completas is None:
             continue
@@ -342,6 +343,16 @@ def _medidas_das_linhas(linhas: Sequence[Sequence[Sequence[int]]], por_gid) -> l
         pares = [(g, por_gid[g]) for p in linha for g in p if g in por_gid]
         medidas.append((pares, _medidas([e for _g, e in pares])))
     return medidas
+
+
+def linhas_medidas(pagina) -> Iterator[tuple]:
+    """(os `BoxEntry`, a altura do x, a base) de cada linha da página que mede as duas."""
+    from abbychess import texto as tx
+
+    por_gid = {b.gid: b.entry for b in pagina.boxes}
+    for pares, (_m, x, base) in _medidas_das_linhas(tx.linhas_dos_gids(pagina), por_gid):
+        if x and base is not None:
+            yield [e for _g, e in pares], x, base
 
 
 def _razao_da_pagina(medidas: list) -> Optional[float]:
@@ -369,6 +380,15 @@ def _virgulas_e_apostrofos(pares: list, base: float, x: float, saida: dict) -> N
             saida[g] = "'"
         elif e.char in _APOSTROFOS and e.y2 > base - 0.25 * x:
             saida[g] = ","
+
+
+def _pontos_no_alto(pares: list, saida: dict) -> None:
+    """Na `saida`, o apóstrofo do ponto entre duas letras e acima do meio delas ("king.s"). As
+    vizinhas medem, e não a base da linha: numa linha torta, ela põe todo ponto no alto."""
+    for (_a, antes), (g, e), (_d, depois) in zip(pares, pares[1:], pares[2:]):
+        if e.char == "." and antes.char.isalpha() and depois.char.isalpha() and all(
+                e.y2 < (v.y1 + v.y2) / 2 for v in (antes, depois)):
+            saida[g] = "'"
 
 
 def _caixas_pela_altura(pares: list, maiuscula: float, x: float, alturas: dict) -> None:

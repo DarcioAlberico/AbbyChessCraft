@@ -200,8 +200,9 @@ class LeitorDoLivro:
     def _ler_global(self, recorte, altura_de_referencia, base) -> Leitura:
         if self.ocr is None:
             return Leitura("", FONTE_AGUARDANDO if self.aguardar else FONTE_NENHUMA, 0.0)
+        rede = None if getattr(base, "depois_da_rede", False) else self.rede
         leitura = self.ocr.fallback_chain_detalhado(
-            recorte, predictor=self.rede, learner=base, reader=self._leitor_easyocr,
+            recorte, predictor=rede, learner=base, reader=self._leitor_easyocr,
             neural_threshold=self.limiares.rede, learner_threshold=self.limiares.base,
             altura_de_referencia=altura_de_referencia)
         return Leitura(leitura.char, leitura.fonte, float(leitura.confianca))

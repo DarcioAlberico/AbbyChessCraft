@@ -98,5 +98,27 @@ def test_as_distancias_sao_as_do_core(leitor):
         assert pronta.predict_e_margem(recorte)[0] == leitor.base.predict_e_margem(recorte)[0]
 
 
+@pytest.mark.parametrize("n", [1, 3, 5, 50])
+def test_as_candidatas_sao_as_do_core_com_os_empates(leitor, monkeypatch, n):
+    for k in range(40):                             # várias amostras por letra, fora de ordem
+        leitor.base.learn(_glifo(100 + k), "kcahfz"[k % 6])
+    recorte = _glifo(7)
+    pronta = bl.BaseDoLote(leitor.base, [recorte])
+    for passo in (1.0, 2e6, 1e12):                  # o último empata todas
+        d2 = np.floor(leitor.base._quadrados_ate(recorte) / passo) * passo
+        monkeypatch.setattr(leitor.base, "_quadrados_ate", lambda _r, d2=d2: d2)
+        monkeypatch.setattr(pronta, "_quadrados_ate", lambda _r, d2=d2: d2)
+        assert pronta.candidatas(recorte, n) == leitor.base.candidatas(recorte, n)
+        monkeypatch.undo()
+
+
+def test_o_adiado_nao_passa_de_novo_pela_rede(leitor, monkeypatch):
+    vistos, predict = [], leitor.rede.predict
+    monkeypatch.setattr(leitor.rede, "predict", lambda r: vistos.append(1) or predict(r))
+    imagem, boxes = _pagina([_glifo(k) for k in range(7)])
+    pg.ler_boxes(imagem, boxes, leitor)
+    assert len(vistos) == 7 and all(b.char for b in boxes)
+
+
 def test_sem_a_matriz_da_base_a_leitura_e_um_por_um():
     assert bl.primeira_passada(None) is None and bl.primeira_passada(object()) is None

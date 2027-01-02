@@ -36,8 +36,9 @@ ARQUIVO_DO_ALFABETO = "inference.yml"
 ALTURA = 48
 LARGURA_MINIMA = 320
 LARGURA_MAXIMA = 3200
-#: As threads da rede: a leitura já divide a máquina com a interface.
-THREADS = 4
+#: As threads da rede em cada linha, e quantas linhas quem tem várias lê ao mesmo tempo: a
+#: leitura já divide a máquina com a interface. Medido: 2 × 2 é mais rápido que 4 × 1, e igual.
+THREADS, LINHAS_JUNTAS = 2, 2
 #: Quantos caracteres além do lido se guardam em cada passo.
 OUTROS = 4
 

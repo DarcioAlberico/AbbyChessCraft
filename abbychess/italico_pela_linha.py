@@ -26,9 +26,10 @@ import math
 import re
 import unicodedata
 from bisect import bisect_left, bisect_right
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from statistics import median
-from typing import Callable, Collection, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Collection, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image
@@ -41,7 +42,7 @@ from abbychess import lances_russos as lr
 from abbychess.efeitos import SEM_ITALICO, e_de_prosa, linhas_de_palavras
 from abbychess.escrita import LATINA, Escrita, palavra_russa, prosa_ou_numero
 from abbychess.leitor import FONTE_LINHA, FONTE_LIVRO, FONTE_MANUAL, FONTE_NATIVA
-from abbychess.leitor_de_linha import Letra
+from abbychess.leitor_de_linha import LINHAS_JUNTAS, Letra
 from abbychess.pagina import cinza
 
 #: A margem da tira, em larguras medianas dos boxes da linha.
@@ -302,7 +303,9 @@ def _ate_o_alcance(da_linha: List[BoxEntry], y1: int, y2: int,
 def _ler_os_trechos(pagina: np.ndarray, boxes, trechos: List[List[_Palavra]], ler,
                     escrita: Escrita) -> List[Tuple[List[_Palavra], List[Letra]]]:
     alcance = _alcance(boxes, trechos) if escrita.toda_a_prosa else None
-    return [(trecho, _ler_o_trecho(pagina, boxes, trecho, ler, alcance)) for trecho in trechos]
+    with ThreadPoolExecutor(LINHAS_JUNTAS) as juntas:
+        return list(zip(trechos, juntas.map(
+            lambda trecho: _ler_o_trecho(pagina, boxes, trecho, ler, alcance), trechos)))
 
 
 def _ler_o_trecho(pagina: np.ndarray, boxes, trecho: List[_Palavra], ler,
@@ -672,29 +675,61 @@ def _casar(boxes: List[BoxEntry], letras: List[Letra], linha: _Medidas) -> List[
     """Os pares de boxes e caracteres de menor custo, na ordem. O que sobrou vem com o
     outro lado vazio."""
     n, m = len(boxes), len(letras)
+    dos_boxes = _pecas(boxes, _peca_dos_boxes, (1, 2, 3), linha)
+    das_letras = _pecas(letras, _peca_das_letras, (1, 2, 3, 4, 5), linha)
     melhor = {(0, 0): (0.0, None, None)}
-    for i, j in itertools.product(range(n + 1), range(m + 1)):
-        if (i, j) not in melhor:
-            continue
-        ate_aqui = melhor[i, j][0]
-        for a, b in _PASSOS:
-            if i + a > n or j + b > m:
-                continue
-            novo = (ate_aqui + _custo(boxes[i:i + a], letras[j:j + b], linha)
-                    + _custo_do_espaco(range(i, i + a), range(j, j + b), linha))
-            if novo < melhor.get((i + a, j + b), (math.inf,))[0]:
-                melhor[i + a, j + b] = (novo, (i, j), (a, b))
+    for onde in itertools.product(range(n + 1), range(m + 1)):
+        ate_aqui = melhor.get(onde, _LONGE)[0]
+        for ate, custo in _passos(onde, dos_boxes, das_letras, linha.largura):
+            if ate[0] <= n and ate[1] <= m and ate_aqui + custo < melhor.get(ate, _LONGE)[0]:
+                melhor[ate] = (ate_aqui + custo, onde, (ate[0] - onde[0], ate[1] - onde[1]))
     return _caminho(melhor, n, m)
 
 
-def _custo_do_espaco(dos_boxes: range, das_letras: range, linha: _Medidas) -> float:
-    """O espaço que só um dos lados tem antes do par, e o que o par engoliria."""
-    if not dos_boxes or not das_letras:
-        return 0.0
-    discorda = (dos_boxes[0] in linha.palavras) != (das_letras[0] in linha.pedacos)
-    dentro = (sum(k in linha.palavras for k in dos_boxes[1:])
-              + sum(k in linha.pedacos for k in das_letras[1:]))
-    return CUSTO_DO_ESPACO * (discorda + dentro)
+_LONGE = (math.inf,)
+
+
+def _passos(onde: Tuple[int, int], dos_boxes: dict, das_letras: dict, largura: float):
+    """`(aonde o passo chega, custo)` de cada passo que sai dali, na ordem dos `_PASSOS`."""
+    i, j = onde
+    for a, b in _PASSOS:
+        peca, letra = dos_boxes.get((i, a)), das_letras.get((j, b))
+        if peca and letra:
+            yield (i + a, j + b), _custo(peca, letra, largura)
+        elif not (a and b):
+            yield (i + a, j + b), CUSTO_DA_SOBRA
+
+
+class _Peca(NamedTuple):
+    """Os boxes seguidos, ou os caracteres, que um passo casa: o centro e a largura (a deles, ou
+    a esperada), quantos são, o caractere do que é um só, se há espaço antes e quantos dentro."""
+
+    centro: float
+    largura: float
+    quantos: int
+    char: str
+    espaco_antes: bool
+    espacos_dentro: int
+
+
+def _pecas(itens: list, peca: Callable, tamanhos: Sequence[int], linha: _Medidas) -> Dict[tuple, _Peca]:
+    """`{(começo, quantos): peça}`: cada uma entra em muitos pares, e a conta dela é uma só."""
+    return {(k, n): peca(itens[k:k + n], range(k, k + n), linha)
+            for n in tamanhos for k in range(len(itens) - n + 1)}
+
+
+def _peca_dos_boxes(boxes: List[BoxEntry], onde: range, linha: _Medidas) -> _Peca:
+    x1, x2 = min(b.x1 for b in boxes), max(b.x2 for b in boxes)
+    centro = _centro(boxes[0], linha.meio, linha.inclinacao) if len(boxes) == 1 else (x1 + x2) / 2
+    return _Peca(centro, max(1, x2 - x1), len(boxes), boxes[0].char, onde[0] in linha.palavras,
+                 sum(k in linha.palavras for k in onde[1:]))
+
+
+def _peca_das_letras(letras: List[Letra], onde: range, linha: _Medidas) -> _Peca:
+    esperada = sum(_largura_da_letra(letra.char, linha.larguras) for letra in letras) * linha.largura
+    return _Peca(sum(letra.x for letra in letras) / len(letras), esperada, len(letras),
+                 letras[0].char, onde[0] in linha.pedacos,
+                 sum(k in linha.pedacos for k in onde[1:]))
 
 
 #: Quantos boxes e quantos caracteres cada passo casa.
@@ -710,19 +745,18 @@ def _caminho(melhor: dict, n: int, m: int) -> List[Par]:
     return pares[::-1]
 
 
-def _custo(boxes: List[BoxEntry], letras: List[Letra], linha: _Medidas) -> float:
+def _custo(boxes: _Peca, letras: _Peca, largura: float) -> float:
     """O custo de casar estes boxes com estes caracteres, em larguras medianas: a distância
-    entre os centros, a largura que não é a das letras, e o corte ou a junção."""
-    if not boxes or not letras:
-        return CUSTO_DA_SOBRA
-    x1, x2 = min(b.x1 for b in boxes), max(b.x2 for b in boxes)
-    centro = _centro(boxes[0], linha.meio, linha.inclinacao) if len(boxes) == 1 else (x1 + x2) / 2
-    distancia = abs(centro - sum(letra.x for letra in letras) / len(letras)) / linha.largura
-    esperada = sum(_largura_da_letra(letra.char, linha.larguras) for letra in letras) * linha.largura
-    return (distancia + PESO_DA_LARGURA * abs(math.log(max(1, x2 - x1) / esperada))
-            + CUSTO_DO_CORTE * (len(letras) - 1) + CUSTO_DA_JUNCAO * (len(boxes) - 1)
-            - DESCONTO_DO_IGUAL * (len(boxes) == len(letras) == 1
-                                   and _mesmo(boxes[0].char, letras[0].char)))
+    entre os centros, a largura que não é a das letras, o corte ou a junção, e o espaço que só
+    um dos lados tem antes do par ou que o par engoliria."""
+    um_para_um = boxes.quantos == letras.quantos == 1
+    espacos = ((boxes.espaco_antes != letras.espaco_antes)
+               + boxes.espacos_dentro + letras.espacos_dentro)
+    return (abs(boxes.centro - letras.centro) / largura
+            + PESO_DA_LARGURA * abs(math.log(boxes.largura / letras.largura))
+            + CUSTO_DO_CORTE * (letras.quantos - 1) + CUSTO_DA_JUNCAO * (boxes.quantos - 1)
+            - DESCONTO_DO_IGUAL * (um_para_um and _mesmo(boxes.char, letras.char))
+            + CUSTO_DO_ESPACO * espacos)
 
 
 def _largura_da_letra(char: str, proprias: Dict[str, float]) -> float:
@@ -776,16 +810,21 @@ def _lida(box: BoxEntry, char: str, confianca: float) -> BoxEntry:
 def _cortar(imagem, inteiro: BoxEntry, letras: List[Letra]) -> Optional[List[BoxEntry]]:
     """O box cortado entre cada duas letras, na coluna de menos tinta perto do meio delas;
     `None` se um corte cai fora dele ou deixa um lado sem tinta."""
-    tons = np.asarray(imagem.convert("L"))[inteiro.y1:inteiro.y2, inteiro.x1:inteiro.x2]
-    tinta = (255.0 - tons).sum(axis=0)
-    partes = [inteiro]
+    x, y = inteiro.x1, inteiro.y1           # no recorte: a página inteira é cara de converter
+    recorte = imagem.crop((x, y, inteiro.x2, inteiro.y2)).convert("L")
+    tinta = (255.0 - np.asarray(recorte)).sum(axis=0)
+    partes = [_deslocado(inteiro, -x, -y)]
     try:
         for a, b in zip(letras, letras[1:]):
-            corte = _coluna_do_corte(tinta, (a.x + b.x) / 2 - inteiro.x1, (b.x - a.x) / 4)
-            eb.dividir(imagem, partes, len(partes) - 1, None, x=inteiro.x1 + corte)
+            corte = _coluna_do_corte(tinta, (a.x + b.x) / 2 - x, (b.x - a.x) / 4)
+            eb.dividir(recorte, partes, len(partes) - 1, None, x=corte)
     except ValueError:
         return None
-    return partes
+    return [_deslocado(parte, x, y) for parte in partes]
+
+
+def _deslocado(box: BoxEntry, x: int, y: int) -> BoxEntry:
+    return replace(box, x1=box.x1 + x, y1=box.y1 + y, x2=box.x2 + x, y2=box.y2 + y)
 
 
 def _coluna_do_corte(tinta: np.ndarray, meio: float, folga: float) -> int:

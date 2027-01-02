@@ -18,6 +18,7 @@ from typing import Hashable, List, Sequence, Tuple
 from core.box_model import BoxEntry
 
 from abbychess.blocos_de_texto import largura_da_primeira_palavra
+from abbychess.escrita import e_russa
 
 Caixa = Tuple[int, int, int, int]
 
@@ -251,8 +252,11 @@ def marcar(linhas: Sequence, boxes: Sequence[BoxEntry], tabuleiros: Sequence[Cai
 
 def e_hifen_de_quebra(antes: str, depois: str) -> bool:
     """O hífen no fim de `antes` só parte a palavra: há duas letras ou mais antes dele e uma
-    minúscula em `depois`. Uma letra só é a coluna do peão ("the f-/pawn"): o hífen fica."""
-    return antes.endswith("-") and antes[-3:-1].isalpha() and len(antes) > 2 and depois[:1].islower()
+    minúscula em `depois`. Uma letra só é a coluna do peão ("the f-/pawn"): o hífen fica. Nos
+    livros russos o hífen do fim da linha é lido como travessão ("чер—/ные"), e o travessão
+    deles tem sempre um espaço antes."""
+    hifen = antes.endswith("-") or antes.endswith(("–", "—")) and e_russa(antes[-2:-1])
+    return hifen and antes[-3:-1].isalpha() and len(antes) > 2 and depois[:1].islower()
 
 
 def _parte_em_negrito(linha) -> float:

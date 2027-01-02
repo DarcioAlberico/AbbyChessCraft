@@ -112,8 +112,8 @@ def _parece(letras: str, modelos: Sequence[str], limiar: float) -> bool:
 
 
 def _so_letras(texto: str) -> str:
-    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z]", "", sem_acento.lower())
+    """As letras sem acento, latinas ou russas: o cabeçalho é comparado por elas."""
+    return re.sub(r"[^a-zа-я]", "", unicodedata.normalize("NFKD", texto).lower())
 
 
 def _margem_da_pagina(boxes: Sequence[BoxEntry], altura: int,

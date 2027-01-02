@@ -121,6 +121,14 @@ MENSAGENS: Dict[str, Dict[str, str]] = {
            "assumido": "trait non imprimé (supposé)", "nao_revisado": "non vérifié",
            "resumo": "Texte reconnu d'un livre d'échecs imprimé. Les diagrammes lus portent "
                      "la position en FEN comme texte alternatif."},
+    "ru": {"sumario": "Содержание", "paginas": "Страницы", "marcos": "Ориентиры",
+           "capa": "Обложка", "inicio": "Начало текста", "pagina": "Страница",
+           "diagrama": "Диаграмма",
+           "nao_lido": "Диаграмма не распознана; изображение печатной страницы",
+           "brancas": "ход белых", "pretas": "ход черных",
+           "assumido": "очередь хода не указана (предположение)", "nao_revisado": "не проверено",
+           "resumo": "Распознанный текст печатной шахматной книги. Распознанные диаграммы "
+                     "содержат позицию в FEN как альтернативный текст."},
 }
 
 CSS = """\
@@ -263,6 +271,8 @@ PROCEDENCIAS = {
            "lances": "laut Zugnummer", "": "angenommen: nicht gedruckt"},
     "fr": {"legenda": "selon la légende", "usuario": "indiqué à la vérification",
            "lances": "selon la numérotation", "": "supposé : non imprimé"},
+    "ru": {"legenda": "по подписи", "usuario": "указано при проверке",
+           "lances": "по номеру хода", "": "предположение: не указано"},
 }
 
 

@@ -31,6 +31,7 @@ import itertools
 import re
 import statistics
 from functools import lru_cache
+from types import SimpleNamespace
 from typing import Callable, Collection, Dict, Iterator, List, Optional, Sequence
 
 from abbychess import contexto, idioma, layout, lexicos, sinal_do_lance
@@ -269,6 +270,25 @@ def dicionario_do_texto(linhas: Sequence[str], boxes: Sequence = ()
         pagina = tx.pagina_avulsa(list(boxes))
         lingua = _palavras_e_lingua(pagina, {b.gid: b.entry.char for b in pagina.boxes})[1]
     return lambda palavra: _conhece(palavra, lingua) if lingua else None
+
+
+def com_as_metades(conhece: Callable[[str], Optional[bool]], linhas: Sequence[str]
+                   ) -> Callable[[str], Optional[bool]]:
+    """O `conhece` que aceita também as metades da palavra partida no fim de uma das `linhas` e
+    a composta ("матч-реванш") de partes conhecidas."""
+    palavras = [linha.split() for linha in linhas]
+    lex = SimpleNamespace(vazio=False, conhece=lambda palavra: conhece(palavra) is True)
+    metades = {metade.strip(_PONTUACAO) for k in lexicos.metades_no_fim_da_linha(palavras, lex)
+               for metade in (palavras[k][-1], palavras[k + 1][0])}
+
+    def com_elas(palavra: str) -> Optional[bool]:
+        nucleo = palavra.strip(_PONTUACAO)
+        if nucleo in metades:
+            return True
+        resposta = conhece(palavra)
+        return (all(conhece(p) for p in re.split("[-–]", nucleo)) if resposta is False
+                else resposta)
+    return com_elas
 
 
 def _conhece(palavra: str, lingua: Optional[str]) -> Optional[bool]:

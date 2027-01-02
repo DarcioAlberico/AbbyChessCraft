@@ -23,6 +23,7 @@ REFERENCIAS = {
     "es": re.compile(r"\b(?:p[áa]gina|p[áa]g\.|p\.)\s*(\d{1,4})\b", re.IGNORECASE),
     "de": re.compile(r"\b(?:Seite|S\.)\s*(\d{1,4})\b"),
     "fr": re.compile(r"\b(?:page|p\.)\s*(\d{1,4})\b", re.IGNORECASE),
+    "ru": re.compile(r"\b(?:страниц[аеуы]|стр\.|с\.)\s*(\d{1,4})\b", re.IGNORECASE),
 }
 
 
@@ -47,20 +48,22 @@ def _citacao(texto: str, inicio: int) -> bool:
     antes = texto[:inicio].rstrip()
     if not antes.endswith(","):
         return False
-    return antes.count("(") > antes.count(")") or bool(re.search(r"[A-ZÀ-Ý][\w.'-]*,$", antes))
+    return antes.count("(") > antes.count(")") or bool(re.search(r"[A-ZÀ-ÝА-ЯЁ][\w.'-]*,$", antes))
 
 
 #: "Diagrama 6", "Diagram 6", "Diagramm 6", "diagramme 6", "diag. 6": a referência a um
 #: diagrama numerado, em qualquer idioma (grupo 1). No começo de um parágrafo vizinho do
 #: diagrama, é a legenda que o numera (`LEGENDA`).
 #: "Diagrama 6.1" e "Diagrama 6,2" são outra numeração (por capítulo): não são o 6.
-DIAGRAMA = re.compile(r"\b(?:diagram(?:a|me|m)?|diag\.)\s*(\d{1,4})\b(?![.,]\d)", re.IGNORECASE)
-LEGENDA = re.compile(r"\s*(?:diagram(?:a|me|m)?|diag\.)\s*(\d{1,4})\b(?![.,]\d)", re.IGNORECASE)
+_DIAGRAMA_N = (r"(?:diagram(?:a|me|m)?|diag\.|диаграмм(?:[аеуы]|ой)|диагр\.)\s*(?:№\s*)?"
+               r"(\d{1,4})\b(?![.,]\d)")
+DIAGRAMA = re.compile(rf"\b{_DIAGRAMA_N}", re.IGNORECASE)
+LEGENDA = re.compile(rf"\s*{_DIAGRAMA_N}", re.IGNORECASE)
 #: "Capítulo 3", "Chapter III", "Kapitel 3", "chapitre 3": a referência a um capítulo
 #: (grupo 1, arábico ou romano). No começo de um título de capítulo, é o número dele. O
 #: romano só em maiúsculas ("in chapter i" não é o capítulo 1). O "I" pronome depois de
 #: "chapter" ("the chapter I wrote") continua ambíguo: só vira link se houver capítulo I.
-CAPITULO = re.compile(r"\b(?i:cap[íi]tulo|chapter|kapitel|chapitre)\s+(\d{1,3}|[IVXLC]{1,7})\b")
+CAPITULO = re.compile(r"\b(?i:cap[íi]tulo|chapter|kapitel|chapitre|глав(?:[аеуы]|ой))\s+(\d{1,3}|[IVXLC]{1,7})\b")
 _ROMANOS = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 
 

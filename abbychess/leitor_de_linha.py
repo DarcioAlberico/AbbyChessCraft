@@ -36,8 +36,10 @@ ARQUIVO_DO_ALFABETO = "inference.yml"
 ALTURA = 48
 LARGURA_MINIMA = 320
 LARGURA_MAXIMA = 3200
-#: As threads da rede: a leitura já divide a máquina com a interface.
-THREADS = 4
+#: As threads da rede em cada linha, e quantas linhas quem tem várias lê ao mesmo tempo: a
+#: leitura já divide a máquina com a interface. Medido nas 76 linhas de
+#: uma página, com a mesma saída: 1,7 s com 4 × 1, 1,5 com 2 × 2 e 1,3 com 2 × 3.
+THREADS, LINHAS_JUNTAS = 2, 3
 #: Quantos caracteres além do lido se guardam em cada passo.
 OUTROS = 4
 
@@ -51,6 +53,8 @@ class Letra:
     confianca: float
     x: float
     outros: Tuple[str, ...] = ()
+    #: O que a linha leu, antes de a palavra ir para um alfabeto só (`escrita`).
+    lida: str = ""
 
 
 def pasta_do_modelo(idioma: str = "") -> Path:

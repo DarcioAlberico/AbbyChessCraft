@@ -95,14 +95,16 @@ RAZAO_DA_NOTA = 0.82
 LARGURA_DA_COLUNA_DO_TITULO = 0.6
 
 _INICIO_DA_LEGENDA = re.compile(
-    r"^\s*(?:(?:diagrama|diagram|teste|test|exerc[ií]cio|exercise)\b|diag\.\s*\d)",
+    r"^\s*(?:(?:diagrama|diagram|teste|test|exerc[ií]cio|exercise)\b|diag\.\s*\d"
+    r"|(?:диаграмма|упражнение|задача|тест|диагр\.)\s*№?\s*\d)",
     re.IGNORECASE)
 _SO_O_NUMERO = re.compile(r"^\s*\d+\.?\s*$")
 #: O rótulo que numera o diagrama, sozinho na zona: "Diagrama 36", "Exercício 1", "Teste 2.",
 #: "Diag. 5", "Diagram No. 7" ou só o número. Com mais texto ("Diagrama 6. Jogam as brancas.")
 #: a zona continua legenda.
 _ROTULO_DO_DIAGRAMA = re.compile(
-    r"\s*(?:(?:diagram(?:a|me|m)?|diag\.|teste?|exerc[ií]cio|exercise)\s*(?:n[º°o]\.?\s*)?)?"
+    r"\s*(?:(?:diagram(?:a|me|m)?|diag\.|teste?|exerc[ií]cio|exercise|диаграмма|диагр\."
+    r"|упражнение|задача|тест)\s*(?:(?:n[º°o]\.?|№)\s*)?)?"
     r"\d{1,4}[a-z]?\s*[.:)]?\s*", re.IGNORECASE)
 #: O rótulo com a palavra mal lida pelo OCR ("Dia9rama 5.", "iagrama 3."): a palavra e o número.
 _PALAVRA_E_NUMERO = re.compile(r"(\S.{2,11}?)\s*\d{1,4}[a-z]?\s*[.:)]?\s*")
@@ -110,10 +112,10 @@ _TEXTO_DA_LEGENDA = re.compile(r"\b(?:jogam?|joga|to\s+play|white\s+to|black\s+t
                                re.IGNORECASE)
 
 
-#: O ano, também colado à palavra pelo OCR ("Moscow2019").
 #: O vão, em alturas, entre os jogadores e o lugar e o ano do cabeçalho da partida: no Aagaard
 #: é de 1,7 (p. 448), mais que o da continuação da legenda embaixo dela (1,5).
 VAO_DO_CABECALHO_DA_PARTIDA = 2.0
+#: O ano, também colado à palavra pelo OCR ("Moscow2019").
 _ANO = re.compile(r"(?<!\d)(?:1[89]|20)\d\d(?!\d)")
 #: A legenda é curta (§5.1): um parágrafo de prosa abaixo do diagrama não é legenda.
 TAMANHO_DA_LEGENDA = 80
@@ -753,12 +755,10 @@ def _parece_legenda(texto: str) -> bool:
     """§5.1: linha curta perto do diagrama que diz "Diagrama N", "Teste N" ou só o número,
     ou de quem é a vez ("jogam as brancas", "White to play"). A prosa ("Black moves the
     knight…") e os lances ("1.e4 e5 2.Nf3") ficam no texto, que valida os lances."""
-    from abbychess.diagramas import _VEZ_PELO_VERBO
-
-    if len(texto) > TAMANHO_DA_LEGENDA:
-        return False
-    return bool(_INICIO_DA_LEGENDA.search(texto) or _SO_O_NUMERO.fullmatch(texto)
-                or _TEXTO_DA_LEGENDA.search(texto) or _VEZ_PELO_VERBO.match(texto)
+    from abbychess.diagramas import comeca_com_a_vez
+    return len(texto) <= TAMANHO_DA_LEGENDA and bool(
+                _INICIO_DA_LEGENDA.search(texto) or _SO_O_NUMERO.fullmatch(texto)
+                or _TEXTO_DA_LEGENDA.search(texto) or comeca_com_a_vez(texto)
                 # A tolerância do OCR só na palavra longa: "teste" com 2 erros casava
                 # "These squares" e "Tea time" (o "Teste N" impresso já casa acima).
                 or _comeca_como(texto, ("diagrama", "diagram")))

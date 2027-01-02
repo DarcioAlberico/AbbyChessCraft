@@ -1,0 +1,112 @@
+{
+ "data": "2027-01-02",
+ "git": {
+  "commit": "ea5c0aff",
+  "arvore_suja": false,
+  "arquivos_sujos": []
+ },
+ "perfil": "limpo",
+ "paginas": [
+  {
+   "idioma": "ru",
+   "pagina": 146,
+   "glifos": 1804,
+   "segundos": 4.9,
+   "voltas": [
+    4.9,
+    5.1,
+    4.9,
+    5.1
+   ]
+  },
+  {
+   "idioma": "en",
+   "pagina": 119,
+   "glifos": 2242,
+   "segundos": 5.2,
+   "voltas": [
+    5.2,
+    5.6,
+    5.2,
+    5.3
+   ]
+  },
+  {
+   "idioma": "ru",
+   "pagina": 200,
+   "glifos": 1467,
+   "segundos": 3.7,
+   "voltas": [
+    3.9,
+    3.7,
+    3.8,
+    3.9
+   ]
+  },
+  {
+   "idioma": "en",
+   "pagina": 224,
+   "glifos": 1897,
+   "segundos": 5.2,
+   "voltas": [
+    5.2,
+    5.2,
+    5.4,
+    5.3
+   ]
+  },
+  {
+   "idioma": "ru",
+   "pagina": 291,
+   "glifos": 1823,
+   "segundos": 5.1,
+   "voltas": [
+    5.3,
+    5.1,
+    5.2,
+    5.2
+   ]
+  },
+  {
+   "idioma": "en",
+   "pagina": 196,
+   "glifos": 1745,
+   "segundos": 4.8,
+   "voltas": [
+    4.9,
+    4.8,
+    4.8,
+    4.8
+   ]
+  },
+  {
+   "idioma": "ru",
+   "pagina": 430,
+   "glifos": 1732,
+   "segundos": 4.7,
+   "voltas": [
+    4.8,
+    4.8,
+    4.8,
+    4.7
+   ]
+  },
+  {
+   "idioma": "en",
+   "pagina": 161,
+   "glifos": 1771,
+   "segundos": 4.5,
+   "voltas": [
+    4.5,
+    4.6,
+    4.7,
+    4.5
+   ]
+  }
+ ],
+ "segundos_por_mil_glifos": [
+  2.7,
+  2.57
+ ],
+ "razao": 1.05
+}

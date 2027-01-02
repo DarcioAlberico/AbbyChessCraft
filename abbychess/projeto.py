@@ -86,6 +86,7 @@ from abbychess.cache_do_projeto import PAGINAS_EM_MEMORIA  # noqa: F401
 from abbychess.dados_do_projeto import (TIPOS_DO_PROJETO, TIPOS_DOS_LIMIARES, Limiares,
                                         Projeto, _conferir_tipos, _conferir_valores,
                                         _separar)
+from abbychess.escrita import transliterar
 from abbychess.fonte_do_livro import FonteDoLivro, caminho_gravado, sha_da_fonte
 from abbychess import sequencia as sq
 from abbychess.migracoes import Migracoes
@@ -127,8 +128,9 @@ class ProjetoInvalido(ValueError):
 
 
 def nome_de_pasta(nome: str) -> str:
-    """O nome do livro como nome de pasta só com ASCII, letras, dígitos e hífen."""
-    sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
+    """O nome do livro como nome de pasta só com ASCII, letras, dígitos e hífen. O nome em russo
+    é transliterado: sem isso, "Каспаров 1" e "Ботвинник 1" davam a mesma pasta, "1"."""
+    sem_acento = unicodedata.normalize("NFKD", transliterar(nome)).encode("ascii", "ignore").decode()
     limpo = re.sub(r"[^A-Za-z0-9]+", "-", sem_acento).strip("-").lower()
     return limpo[:60] or "livro"
 

@@ -40,7 +40,7 @@ TABULEIROS_DA_COLUNA = 2
 COBERTURA_DA_PILHA = 0.5
 #: O título do comentário de um diagrama ("Diagram 1-10"), tolerando o OCR no meio da palavra
 #: ("Di ram 23–4", "Dia am l-5", "Diagram 19-1o"; Yusupov completo).
-TITULO_DO_DIAGRAMA = re.compile(r"^\s*Di[a-zà-ú ]{0,9}\s*[\dlIoO—–-][\dlIoO—–\- ]*[\s.]*$",
+TITULO_DO_DIAGRAMA = re.compile(r"^\s*(?:Di[a-zà-ú ]{0,9}|Диа[а-я ]{0,8})\s*[\dlIoO—–-][\dlIoO—–\- ]*[\s.]*$",
                                 re.IGNORECASE)
 FIM_DE_FRASE = re.compile(r"[.:!?]\s*$")
 ChaveDeLeitura = Tuple[int, int]

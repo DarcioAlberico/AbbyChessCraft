@@ -40,7 +40,8 @@ diferente, informa o caminho para fazer backup antes de instalar. Ele também ba
 Face, o leitor de linha que lê as palavras em itálico (PP-OCRv6 small, Apache 2.0, 21 MB), para
 `%LOCALAPPDATA%\AbbyChessCraft\modelos`; `--sem-o-leitor-de-linha` pula esse passo, e o programa
 funciona sem ele, com o itálico pior. Para um livro em russo, `instalar_modelos.py --russo`
-baixa também o leitor de linha do cirílico (PP-OCRv5 eslavo, Apache 2.0, 8 MB). A base global de exemplos
+baixa também o leitor de linha do cirílico (PP-OCRv5 eslavo, Apache 2.0, 8 MB) e o dicionário
+russo do LibreOffice (Alexander I. Lebedev, licença do tipo BSD, 3,5 MB). A base global de exemplos
 `training_data/` do PyBoxEditor e os projetos de livro são dados separados. Para usar uma base
 existente, restaure-a a partir do seu backup ou aponte para seu checkout editável do core:
 

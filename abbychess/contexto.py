@@ -65,13 +65,13 @@ from abbychess import captura
 from abbychess import descritiva as dsc
 from abbychess import idioma
 from abbychess.figurina_larga import figurinas_largas
-from abbychess.modelo import LETRAS_DAS_PECAS
+from abbychess.modelo import UMA_PECA
 
-#: Um lance em SAN, com as letras das peças de todos os idiomas (`modelo.LETRAS_DAS_PECAS`, e
+#: Um lance em SAN, com as letras das peças de todos os idiomas (`modelo.UMA_PECA`, e
 #: o P do peão; a figurina vira a letra antes, `core.notacao.FIGURINAS`), o número do lance
 #: antes e a pontuação depois: a casa ("Cxh2", "a8=D", "exd6e.p."), a troca entre peças
 #: ("NxN", "DxD+", "LxS") ou o roque. Basta reconhecer a palavra, não validar o lance.
-_PECA, _PROMOCAO = f"[{LETRAS_DAS_PECAS}P]", f"[{LETRAS_DAS_PECAS}]"
+_PECA, _PROMOCAO = f"(?:P|{UMA_PECA})", UMA_PECA
 _LANCE = re.compile(rf"^[(\[]?(\d+\.+)?({_PECA}?[a-h]?[1-8]?[x:]?[a-h][1-8](=?{_PROMOCAO})?"
                     rf"(e\.p\.)?|{_PECA}[x:]{_PECA}|[O0][-–—][O0]([-–—][O0])?)"
                     r"[+#‡†]*[!?]*[)\],.;:]*$")

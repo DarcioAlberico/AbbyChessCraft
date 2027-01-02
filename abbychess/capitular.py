@@ -42,11 +42,12 @@ MAIS_FINA, MAIS_LARGA = 0.2, 1.6
 #: Quanto da tinta de um box é da capitular para ele ser um pedaço dela.
 PEDACO_DELA = 0.6
 #: As letras que são também uma palavra ("A game", "O livro", "E", "Y", "I").
-PALAVRAS_DE_UMA_LETRA = frozenset("AEIOYÀÉÓ")
+PALAVRAS_DE_UMA_LETRA = frozenset("AEIOYÀÉÓ" "АВИКОСУЯ")
 #: O branco que separa a palavra dela da seguinte, em alturas de letra alta.
 ESPACO = 1.0
 #: Os idiomas do léxico que decide entre "As" e "A s": a montagem não sabe o do livro.
 IDIOMAS = ("en", "pt")
+IDIOMAS_DO_CIRILICO = ("ru",)
 
 
 @dataclass(frozen=True)
@@ -230,11 +231,11 @@ def _e_palavra_sozinha(letra: str, resto: str) -> bool:
     if len(resto) < 2:
         return False
     juizos = [(lexico.conhece((letra + resto).lower()), lexico.conhece(resto.lower()))
-              for lexico in _lexicos()]
+              for lexico in _lexicos(IDIOMAS if letra < "Ѐ" else IDIOMAS_DO_CIRILICO)]
     return (True, False) not in juizos and (False, True) in juizos
 
 
-@lru_cache(maxsize=1)
-def _lexicos() -> tuple:
-    """Os léxicos dos `IDIOMAS`, carregados na primeira capitular que pode ser palavra."""
-    return tuple(carregar_lexico(idioma) for idioma in IDIOMAS)
+@lru_cache(maxsize=2)
+def _lexicos(idiomas: tuple) -> tuple:
+    """Os léxicos dos `idiomas`, carregados na primeira capitular que pode ser palavra."""
+    return tuple(carregar_lexico(idioma) for idioma in idiomas)

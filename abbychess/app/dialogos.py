@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog
 from abbychess import avisos as av
 from abbychess import idioma as idm
 from abbychess import leitor_de_linha
+from abbychess import lexicos
 from abbychess import livro
 from abbychess import nativo
 from abbychess.leitor import base_global
@@ -357,7 +358,7 @@ def avisos_dos_modelos(janela, estado: dict, padroes: int) -> None:
 
 
 def avisar_do_idioma(janela) -> None:
-    """O modelo próprio do idioma do livro que não está instalado vai a Avisos."""
+    """O modelo próprio e o dicionário do idioma do livro que não estão instalados vão a Avisos."""
     idioma = janela.projeto.dados.idioma if janela.projeto is not None else ""
     if idioma in leitor_de_linha.MODELOS:
         falta = leitor_de_linha.falta(leitor_de_linha.pasta_do_modelo(idioma))
@@ -366,6 +367,11 @@ def avisar_do_idioma(janela) -> None:
                 av.AVISO, "Modelos", f"O livro está em {idm.NOMES[idioma]}, e o leitor desse "
                 f"idioma não abre: falta {falta}. "
                 "ferramentas/instalar_modelos.py --russo o instala.")
+    if lexicos.falta_o_dicionario(idioma):
+        janela.registrar_aviso(
+            av.AVISO, "Modelos", f"O livro está em {idm.NOMES[idioma]}, e falta o dicionário desse "
+            "idioma: a verificação de texto não mostra as palavras desconhecidas. "
+            "ferramentas/instalar_modelos.py --russo o instala.")
 
 
 def _faltas_dos_pesos(estado: dict) -> List[str]:

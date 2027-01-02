@@ -105,20 +105,59 @@ Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
     | Escaneado | 4,5 % | **1,9 %** | 215 de 220 | 174 | **213** | 231 |
 
     "Antes" é a R2, com a gramática dela. A prosa não piorou (0,40 % e 0,66 %). Nas 8 páginas de ajuste, com a escrita latina, o encaixe dá o mesmo que antes. Sobram no escaneado o cavalo colado que a rede lê como bispo, o `27` lido `21` e as aspas `«»`. Continua sendo um livro só, em dois perfis.
-- [ ] **R4. O tempo.**
-  - [ ] Medir em que passo vão os 57 s. Se for nos glifos não lidos, ler a linha antes e pular a releitura do que ela resolve.
+- [x] **R4. O tempo.** Ramo `russo-tempo`, 02/01/2027. **O portão passa no limpo e perde por pouco no escaneado.**
+  - [x] Medir em que passo vão os 57 s. Não era preciso ler a linha antes: o tempo ia em contas repetidas, e a leitura sai idêntica sem elas.
+    - A base global era ordenada inteira para cada glifo e o glifo adiado passava duas vezes pela rede (`base_em_lote.py`).
+    - O encaixe da linha refazia as mesmas contas, e a página inteira era convertida para cinza a cada corte (`italico_pela_linha.py`).
+    - Os pares colados, que vieram da main, repetiam essa conversão mais de mil vezes por página russa: 2,6 s (`servidor_de_leitura._ver`).
+    - Três linhas são lidas ao mesmo tempo.
   - **Portão:** a página russa no máximo 1,5 vez a página latina equivalente, medida sozinha na máquina.
-- [ ] **R5. A verificação de texto.**
-  - [ ] Um dicionário russo no formato do português (hunspell). Conferir a licença antes de baixar (Dec-R2).
-  - [ ] A palavra desconhecida ou lida com pouca confiança vai para a revisão, como no itálico.
-  - [ ] Grafia sem `ё` aceita como certa: o livro imprime `е`.
-- [ ] **R6. A saída.**
-  - [ ] Cirílico no EPUB, no DOCX, no HTML e no PDF, com o idioma `ru` nos metadados e sem letra trocada por quadrado.
-  - [ ] Busca, hifenização no fim da linha, parágrafos e títulos conferidos em russo.
-  - [ ] Um capítulo inteiro lido e exportado, para o usuário conferir.
-- [ ] **R7. Letras das peças em russo (opcional).**
-  - [ ] Кр, Ф, Л, С, К em `PECAS`, com o rei de duas letras. Mexe na chave de 5 letras usada em busca, lances e exportação.
-  - **Só se** houver um livro russo sem figurinas para ler.
+  - **Resultado** (`medir_tempo_da_pagina.py`, quatro páginas de cada, a melhor de quatro voltas, segundos por mil glifos):
+
+    | Perfil | Russa | Latina | Razão |
+    |---|---|---|---|
+    | Limpo | 2,70 | 2,57 | **1,05** |
+    | Escaneado | 2,92 | 1,90 | **1,54** |
+
+    A página russa foi de cerca de 20 s, no começo da R4, para 5 a 7 s. O que ela ainda paga a mais no escaneado é a leitura pela linha (cerca de 1,1 s, perto do piso do modelo) e mais glifos adiados para a base.
+- [x] **R5. A verificação de texto.** Ramo `russo-dicionario`, 02/01/2027.
+  - [x] Um dicionário russo no formato do português (hunspell). Licença conferida: do tipo BSD, de Alexander I. Lebedev, como o LibreOffice o publica. `instalar_modelos.py --russo` o baixa (3,5 MB, commit e SHA-256 presos) para `%LOCALAPPDATA%\AbbyChessCraft\lexicos\ru`, sem mudar nada nele. Sem o dicionário, o programa avisa.
+  - [x] A palavra desconhecida ou lida com pouca confiança vai para a revisão, como no itálico.
+  - [x] Grafia sem `ё` aceita como certa: o livro imprime `е`.
+  - [x] Sobrenomes de enxadristas e termos do jogo que o dicionário não tem, com as flexões (`abbychess/vocabulario_russo.py`).
+  - [x] O que fazia alarme falso não era o dicionário: as metades da palavra partida no fim da linha, o espaço que o core não via e as capturas curtas ("ed"). As duas primeiras correções valem para todos os idiomas.
+  - **Resultado** (`medir_verificacao_russa.py`, palavras de prosa; validação medida uma vez):
+
+    | Páginas | Perfil | Palavras certas | Estranhadas pelo dicionário | Na revisão, pelos dois motivos | Erradas | Marcadas |
+    |---|---|---|---|---|---|---|
+    | Ajuste | Limpo | 738 | 18 (2,4 %) | 117 (16 %) | 0 | – |
+    | Ajuste | Escaneado | 739 | 18 (2,4 %) | 110 (15 %) | 1 | 1 |
+    | Validação | Limpo | 904 | 31 (3,4 %) | 134 (15 %) | 3 | 3 |
+    | Validação | Escaneado | 908 | 31 (3,4 %) | 127 (14 %) | 2 | 1 |
+
+    Há erros de menos para dizer quanto a revisão pega. Trocando de propósito uma letra por outra parecida, o dicionário estranha 96 % das palavras de cinco letras ou mais (376 de 391) e 75 % das de três e quatro (113 de 150). A leitura é a mesma da R3. Os 15 % na revisão vêm quase todos do limiar de 0,9, que vale também para as letras da linha: é a régua do itálico.
+- [x] **R6. A saída.** Ramo `russo-saida`, 02/01/2027. Falta o usuário conferir o capítulo.
+  - [x] Cirílico no EPUB, no DOCX, no HTML e no PDF, com o idioma `ru` nos metadados e sem letra trocada por quadrado. As edições saíam todas como `pt-BR`, qualquer que fosse o livro: agora levam o idioma dele.
+  - [x] Busca (`е` acha `ё`), parágrafos, legendas, cabeçalhos corridos, notas e títulos conferidos em russo (`tests/test_saida_russa.py`).
+  - [x] O hífen do fim da linha, que a leitura dá como travessão ("чер—/ные"): das 56 palavras partidas assim no capítulo, sobrou uma.
+  - [x] Os pedaços de palavra do fim da linha em que a rede via figurina ("фи-") ou algarismo ("по3и-").
+  - [x] O PDF pesquisável de livro etiquetado: o Kasparov tem 145 mil objetos, e a gravação passava de 15 minutos. Agora leva segundos, e as páginas soltas não carregam mais as etiquetas do livro todo.
+  - [x] Um capítulo inteiro lido e exportado (o 1 do volume 1, 90 páginas, fora do git).
+  - **Resultado:** nas 39 páginas de texto do capítulo que não são de validação, comparadas com a camada do PDF, 8.286 de 8.550 palavras iguais. Boa parte das outras são os cabeçalhos, tirados de propósito, e pedaços de lances. Sobram 18 lugares com espaço perdido ("самыхлучших") e poucas palavras curtas. Na régua da R0 nenhum grupo piorou, e o limpo melhorou um pouco (`docs/medidas/2027-01-02-leitura-do-russo-r6.json`).
+- [x] **R7. Letras das peças em russo.** Ramo `russo-letras`, 02/01/2027.
+  - [x] Кр, Ф, Л, С, К em `PECAS`, com o rei de duas letras: nos lances e na partida, na busca ("Крe2" não acha "Кe2"), nas figurinas digitadas na edição, nas legendas, nos títulos e na verificação de texto.
+  - [x] A leitura (`lances_com_letra.py`). A rede de glifos não conhece essas letras ("Kpd8", "□c7"); o lance vem da linha, com a peça em cirílico e a casa em latino. A página diz se é de letras ou de figurinas: no livro de figurinas o lance sem leitura continua sem leitura.
+  - **Resultado** (erro por caractere nas linhas com lances; três livros digitais com letras, "Шахматные памятники" 14, 17 e 20, sem o fundo de pergaminho):
+
+    | Páginas | Perfil | Antes | Depois |
+    |---|---|---|---|
+    | Validação (5) | Limpo | 16,1 % | **1,1 %** |
+    | Validação (5) | Escaneado | 17,0 % | **3,9 %** |
+    | Só as 3 em letra reta | Limpo | – | 0,2 % |
+    | Só as 3 em letra reta | Escaneado | – | 0,7 % |
+
+    A validação foi medida três vezes, sempre em números: a primeira mostrou que o itálico ia mal, e o conserto saiu de duas páginas de ajuste novas. De ponta a ponta, o programa leu 116 dos 117 lances de uma página. Nas 8 páginas do Kasparov nada mudou além de poucos caracteres.
+  - **Fica de fora:** o lance longo ("Фc3–c7+") é lido certo, mas o validador não o joga em idioma nenhum (CA-X1.7). O fundo desenhado, como o pergaminho desses livros, vira borrões no texto. Falta a prova num livro escaneado de verdade com letras.
 
 Ordem: R0, R1, R2, R3, depois R4 e R5 em qualquer ordem, e R6. Com R0 a R3 o livro já se lê; o resto é conforto e saída.
 
@@ -127,9 +166,9 @@ Ordem: R0, R1, R2, R3, depois R4 e R5 em qualquer ordem, e R6. Com R0 a R3 o liv
 | # | Quando | Pergunta | Recomendo |
 |---|---|---|---|
 | **Dec-R1** | Antes da R1 | O modelo eslavo (7,9 MB) entra para todos, ou só para quem abre um livro russo? | Só quando o livro é russo |
-| **Dec-R2** | Antes da R5 | Posso baixar um dicionário russo, depois de conferir a licença e dizer o tamanho? | Sim |
+| **Dec-R2** | Antes da R5 | Posso baixar um dicionário russo, depois de conferir a licença e dizer o tamanho? | Sim. **Respondida em 02/01/2027: sim** |
 | **Dec-R3** | Na R0 | Você confere cerca de 100 linhas dos volumes escaneados? | Sim, se você lê cirílico; senão, a prova fica no volume 1, que tem as duas edições para cruzar |
-| **Dec-R4** | Antes da R7 | Há livro russo com letras em vez de figurinas? | Deixar fora até aparecer um |
+| **Dec-R4** | Antes da R7 | Há livro russo com letras em vez de figurinas? | Deixar fora até aparecer um. **Respondida em 02/01/2027: fazer** |
 
 ## 5. Riscos
 

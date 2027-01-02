@@ -9,6 +9,7 @@ import tempfile
 from abbychess import exportador_editorial as editorial
 from abbychess import exportar as ocr
 from abbychess import modelo_editorial
+from abbychess.pedido import idioma_do_arquivo, idioma_do_livro
 
 FORMATOS = {"ocr": {"txt", "docx", "epub", "pdf", "pgn"},
             "editorial": {"html", "docx", "epub", "pdf"}}
@@ -62,13 +63,15 @@ def _exportar_editorial(projeto, raiz, temporario, formato):
     documento, pasta_recursos = _documento_editorial(raiz)
     recursos = editorial.carregar_recursos(pasta_recursos, documento)
     titulo = projeto.dados.nome
+    idioma = idioma_do_arquivo(idioma_do_livro(projeto))
     if formato == "html":
-        editorial.gravar_html(documento, temporario, titulo=titulo, recursos=recursos)
+        editorial.gravar_html(documento, temporario, titulo=titulo, recursos=recursos, idioma=idioma)
         relatorio = {"avisos": editorial.analisar(documento).linhas()}
         problemas = editorial.validar_exportacao(temporario, formato)
     else:
         _, avisos, problemas = editorial.exportar_com_relatorio(
-            documento, temporario, formato=formato, titulo=titulo, recursos=recursos)
+            documento, temporario, formato=formato, titulo=titulo, recursos=recursos,
+            idioma=idioma)
         relatorio = {"avisos": avisos}
     return "Documento editorial exportado", relatorio, problemas
 

@@ -151,17 +151,18 @@ class Impressao:
         dialogo.resize(1000, 900)
         dialogo.exec()
 
-    def gravar_pdf(self, caminho: str, livro: bool = True, titulo: str = "") -> None:
+    def gravar_pdf(self, caminho: str, livro: bool = True, titulo: str = "",
+                   idioma: str = "") -> None:
         """O PDF pelo motor da impressão (Dec-ED9), com os marcadores dos títulos. O Qt não diz quando não consegue gravar:
         o PDF é conferido antes de trocar com o de antes, e a falha levanta."""
         def conferir(temporario):
             problemas = validar_exportacao(temporario, "pdf")
             if problemas:
                 raise OSError("o PDF não foi gravado: " + "; ".join(problemas))
-        gv.gravar_por(caminho, lambda temporario: self._escrever_pdf(temporario, livro, titulo),
+        gv.gravar_por(caminho, lambda temporario: self._escrever_pdf(temporario, livro, titulo, idioma),
                       conferir)
 
-    def _escrever_pdf(self, caminho, livro: bool, titulo: str) -> None:
+    def _escrever_pdf(self, caminho, livro: bool, titulo: str, idioma: str) -> None:
         impressora = self._impressora(pdf=True)
         impressora.setOutputFileName(str(caminho))
         impressora.setDocName(titulo)
@@ -170,9 +171,12 @@ class Impressao:
             return                                      # a conferência diz que não gravou
         titulos = se.titulos(self.area.documento)
         lugares = folhas.lugares({t.id for t in titulos})
-        if lugares:
+        if lugares or idioma:
             with fitz.open(caminho) as pdf:
-                se.marcar_pdf(pdf, titulos, lugares)
+                if lugares:
+                    se.marcar_pdf(pdf, titulos, lugares)
+                if idioma:
+                    pdf.set_language(idioma)
                 pdf.saveIncr()
 
 

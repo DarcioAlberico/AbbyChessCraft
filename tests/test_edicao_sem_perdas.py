@@ -102,7 +102,8 @@ def _livro(pasta, texto="texto"):
     documento = novo_documento(pasta.name)
     documento.inserir(_paragrafo(f"{texto} de {pasta.name}"))
     salvar(documento, destino)
-    return SimpleNamespace(pasta=pasta), destino
+    return SimpleNamespace(pasta=pasta, origem=SimpleNamespace(e_pdf=False),
+                           dados=SimpleNamespace(idioma="pt")), destino
 
 
 @pytest.fixture

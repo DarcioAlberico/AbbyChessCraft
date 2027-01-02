@@ -29,6 +29,7 @@ import io
 import json
 import pickle
 import random
+import re
 import sys
 import tempfile
 import time
@@ -52,7 +53,9 @@ FONTE_DAS_FIGURINAS = {"K": "♔", "I": "♕", "G": "♖", "E": "♗", "C": "♘
 SINAL = "¤"
 FIGURINAS = "♔♕♖♗♘♙"
 _BRANCAS = str.maketrans("♚♛♜♝♞♟", FIGURINAS)
-_IGUAIS = str.maketrans({"\xad": "-", "–": "-", "—": "-", "…": "...", "“": '"', "”": '"',
+#: O lance com a letra da peça ("Крe8", "Фc3–c7+"), do livro sem figurinas (R7).
+LANCE_COM_LETRA = re.compile(r"(?<!\w)(?:Кр|[ФЛСК])[a-h]?[1-8]?[:x×]?[a-h][1-8]")
+_IGUAIS = str.maketrans({"×": "x", "\xad": "-", "–": "-", "—": "-", "…": "...", "“": '"', "”": '"',
                          "„": '"', "’": "'", "‘": "'"})
 #: As letras cirílicas com o desenho de uma latina.
 _GEMEAS = str.maketrans("аеорсухАВЕКМНОРСТУХ", "aeopcyxABEKMHOPCTYX")
@@ -123,7 +126,8 @@ def linhas_da_camada(page) -> list:
                 continue
             texto = "".join(_do_trecho(s) for s in pedaco["spans"])
             if texto.strip():
-                lances = any(s["font"].startswith("Chess") for s in pedaco["spans"])
+                lances = (any(s["font"].startswith("Chess") for s in pedaco["spans"])
+                          or LANCE_COM_LETRA.search(texto) is not None)
                 _juntar(linhas, (pedaco["bbox"][0] + pedaco["bbox"][2]) / 2 > meio,
                         pedaco["bbox"], texto, lances)
     return [Linha(" ".join(t for _x, t in sorted(g["partes"])), tuple(g["caixa"]), g["lances"])

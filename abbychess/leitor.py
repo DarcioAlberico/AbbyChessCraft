@@ -186,21 +186,23 @@ class LeitorDoLivro:
         return Leitura("", FONTE_NENHUMA, 0.0)
 
     def ler(self, recorte: np.ndarray, *, altura_de_referencia: Optional[float] = None,
-            efeito=None
+            efeito=None, base=None
             ) -> Leitura:
-        """A leitura do recorte de um glifo, em pé e escuro sobre claro."""
+        """A leitura do recorte de um glifo, em pé e escuro sobre claro. `base`: a que responde
+        no lugar da global (`base_em_lote`)."""
         if recorte is None or recorte.size == 0:
             return Leitura("", FONTE_NENHUMA, 0.0)
         pelo_livro = self.ler_pelo_livro(recorte, altura_de_referencia, efeito)
         if pelo_livro.char:
             return pelo_livro
-        return self._ler_global(recorte, altura_de_referencia)
+        return self._ler_global(recorte, altura_de_referencia, base or self.base)
 
-    def _ler_global(self, recorte, altura_de_referencia) -> Leitura:
+    def _ler_global(self, recorte, altura_de_referencia, base) -> Leitura:
         if self.ocr is None:
             return Leitura("", FONTE_AGUARDANDO if self.aguardar else FONTE_NENHUMA, 0.0)
+        rede = None if getattr(base, "depois_da_rede", False) else self.rede
         leitura = self.ocr.fallback_chain_detalhado(
-            recorte, predictor=self.rede, learner=self.base, reader=self._leitor_easyocr,
+            recorte, predictor=rede, learner=base, reader=self._leitor_easyocr,
             neural_threshold=self.limiares.rede, learner_threshold=self.limiares.base,
             altura_de_referencia=altura_de_referencia)
         return Leitura(leitura.char, leitura.fonte, float(leitura.confianca))

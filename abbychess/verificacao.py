@@ -37,8 +37,10 @@ import numpy as np
 
 from core.box_model import BoxEntry
 
-from abbychess.lexicos import caminho_do_lexico_do_idioma, carregar_lexico  # noqa: F401
+from abbychess.lexicos import (  # noqa: F401
+    caminho_do_lexico_do_idioma, carregar_lexico, metades_no_fim_da_linha)
 from abbychess.leitor import FONTE_MANUAL
+from abbychess import texto as tx
 
 Caixa = Tuple[int, int, int, int]
 
@@ -89,22 +91,52 @@ def desconhecidas(boxes: Sequence[BoxEntry], lex, ignoradas: Iterable[str] = (),
     ele a palavra teria uma letra a menos que a correção a digitar. Tirar esse
     box da página antes de perguntar ao léxico seria pior: o vão que ele deixa
     parte a palavra em duas.
+
+    As palavras são as do texto do programa, que às vezes vê um espaço que o core não viu. As
+    metades da partida no fim da linha não entram, se juntas o léxico as conhece.
     """
     from core import lexico
 
-    fora = {p.lower() for p in ignoradas}
-    if not any(b.char for b in boxes):
+    suspeitas = lexico.suspeitas_da_pagina(list(boxes), lex) if _tem_leitura(boxes) else []
+    if not suspeitas:
         return []
-    quebras = set(quebras)
-    saida = []
-    for s in _partidas(lexico.suspeitas_da_pagina(list(boxes), lex), boxes, lex, quebras):
-        if s.palavra.lower() in fora or not s.indices:
-            continue
-        if s.motivo == "fora-do-dicionario" and conhecida_pelas_partes(lex, s.palavra):
-            continue
-        saida.append(Desconhecida(s.palavra, _com_os_vazios(boxes, s.indices), s.motivo))
-    return saida
+    linhas, fora = _linhas_do_texto(boxes, quebras), {p.lower() for p in ignoradas}
+    comecos = set(quebras).union(p[0] for linha in linhas for p in linha)
+    metades = _metades(linhas, boxes, lex)
+    partidas = _partidas(suspeitas, boxes, lex, comecos)
+    return [Desconhecida(s.palavra, _com_os_vazios(boxes, s.indices), s.motivo) for s in partidas
+            if s.palavra.lower() not in fora and not _aceita(lex, s, metades)]
 
+
+def _tem_leitura(boxes: Sequence[BoxEntry]) -> bool:
+    return any(b.char for b in boxes)
+
+
+def _aceita(lex, suspeita, metades: set) -> bool:
+    """Se a suspeita do core não tem box, é metade de uma palavra conhecida, um lance na notação
+    russa ou uma palavra conhecida pelas partes."""
+    return (metades.issuperset(suspeita.indices) or lex.idioma == "ru" and bool(_LANCE_RUSSO.fullmatch(suspeita.palavra))
+            or suspeita.motivo == "fora-do-dicionario"
+            and conhecida_pelas_partes(lex, suspeita.palavra))
+
+
+def _linhas_do_texto(boxes: Sequence[BoxEntry], quebras: Iterable[int]) -> List[List[List[int]]]:
+    """As palavras de cada linha do texto do programa, em índices."""
+    pagina = tx.pagina_avulsa(list(boxes))
+    onde = {b.gid: i for i, b in enumerate(pagina.boxes)}
+    pagina.espacos = frozenset(pagina.boxes[i].gid for i in quebras)
+    return [[[onde[g] for g in p] for p in linha if p] for linha in tx.linhas_dos_gids(pagina)]
+
+
+def _metades(linhas: List[List[List[int]]], boxes: Sequence[BoxEntry], lex) -> set:
+    """Os índices dos boxes das palavras partidas no fim da linha que juntas são conhecidas."""
+    textos = [["".join(boxes[i].char for i in p) for p in linha] for linha in linhas]
+    return {i for k in metades_no_fim_da_linha(textos, lex)
+            for i in linhas[k][-1] + linhas[k + 1][0]}
+
+
+#: O que sobra de um lance na notação dos livros russos ("ed", "♘:d5", "Kf"): é da fila Lances.
+_LANCE_RUSSO = re.compile(r"[KQRBN]?[:x(]*[a-h]?[:x(]*[a-h]")
 
 #: A palavra de prosa: letras, com apóstrofo ou hífen no meio.
 _PROSA = re.compile(r"^[^\W\d_]+(?:['’-][^\W\d_]+)*$")
@@ -114,7 +146,7 @@ def conhecida_pelas_partes(lex, palavra: str) -> bool:
     """Se o léxico conhece a palavra pelas partes: sem o possessivo ("pawn's", "Greco's") e
     cada lado do hífen ("h-pawn", "a-file"; a letra solta é a da coluna). O léxico do core
     as marcava: 4 das 32 palavras da p. 19 do Mirkovic."""
-    limpa = palavra.replace("’", "'")
+    limpa = palavra.replace("’", "'").replace("–", "-")       # o hífen lido travessão
     if not lex.sinaliza or not _PROSA.match(limpa):
         return False
     raiz = re.sub(r"'s?$", "", limpa)

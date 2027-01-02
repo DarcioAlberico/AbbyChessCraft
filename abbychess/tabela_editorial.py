@@ -30,17 +30,23 @@ def props_da_celula(props: Mapping[str, Any], linha: int, coluna: int, texto: st
     return {**(formato if isinstance(formato, dict) else {}), "text": texto}
 
 
-def tabela_das_props(props: Mapping[str, Any]) -> Tabela:
-    """A tabela para os escritores, com as células formatadas e as do cabeçalho como parágrafos."""
+def tabela_das_props(props: Mapping[str, Any], da_edicao: bool = True) -> Tabela:
+    """A tabela para os escritores, com as células formatadas, as do cabeçalho e, ``da_edicao``,
+    as que têm espaços a mais como parágrafos."""
     tabela = Tabela([list(map(str, linha)) for linha in props.get("rows") or []])
     tabela.cabecalho = bool(props.get("cabecalho"))
     tabela.celulas = {}
     for i, linha in enumerate(tabela.linhas):
         for j, texto in enumerate(linha):
             celula = props_da_celula(props, i, j, texto)
-            if len(celula) > 1 or (tabela.cabecalho and i == 0):
+            if len(celula) > 1 or (tabela.cabecalho and i == 0) or _com_espacos(texto, da_edicao):
                 tabela.celulas[i, j] = _paragrafo(celula)
+                tabela.celulas[i, j].espacos_da_edicao = da_edicao
     return tabela
+
+
+def _com_espacos(texto: str, da_edicao: bool) -> bool:
+    return da_edicao and fe.tem_espacos_a_mais(texto)
 
 
 def _paragrafo(celula: Mapping[str, Any]) -> Paragrafo:

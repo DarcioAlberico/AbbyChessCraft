@@ -105,6 +105,45 @@ def quebras_da_edicao(bloco) -> bool:
     return getattr(bloco, "quebras_da_edicao", False)
 
 
+def linha_em_branco(bloco) -> bool:
+    """O parágrafo vazio que o usuário pôs no editor: as saídas o escrevem."""
+    return getattr(bloco, "linha_em_branco", False)
+
+
+def e_linha_em_branco(elemento) -> bool:
+    """O parágrafo vazio criado no editor. O que veio do OCR e ficou vazio é texto apagado, e o
+    título e o item de lista vazios não têm o que mostrar: esses não saem."""
+    return (elemento.tipo in TIPOS_COM_TEXTO and elemento.tipo != "heading" and not elemento.origem
+            and not elemento.propriedades.get("lista") and not elemento.texto.strip())
+
+
+def tem_o_que_escrever(bloco) -> bool:
+    """O parágrafo que vai ao arquivo: o que tem texto e a linha em branco do editor."""
+    return bool(bloco.texto.strip()) or linha_em_branco(bloco)
+
+
+#: O espaço que não quebra, e o que o HTML mostra no lugar de uma tabulação.
+ESPACO_FIXO, TABULACAO = chr(0xA0), "&#8195;&#8195;"
+_ESPACOS_A_MAIS = re.compile(r"^ +| +(?= )", re.M)
+
+
+def tem_espacos_a_mais(texto: str) -> bool:
+    return "\t" in texto or _ESPACOS_A_MAIS.search(texto) is not None
+
+
+def com_os_espacos(texto: str, bloco) -> str:
+    """O texto para o HTML, que junta os espaços seguidos e tira os do começo da linha: esses
+    viram espaços que não quebram. O comprimento fica, e com ele os trechos de formatação. Só no
+    bloco da edição; o da leitura não muda."""
+    if not getattr(bloco, "espacos_da_edicao", False):
+        return texto
+    return _ESPACOS_A_MAIS.sub(lambda m: ESPACO_FIXO * len(m[0]), texto)
+
+
+def com_a_tabulacao(pedaco: str, bloco) -> str:
+    return pedaco.replace("\t", TABULACAO) if getattr(bloco, "espacos_da_edicao", False) else pedaco
+
+
 def atributos_em(formatos: Sequence[Trecho], posicao: int) -> Formato:
     saida: Formato = {}
     for inicio, fim, atributos in formatos:

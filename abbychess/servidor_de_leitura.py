@@ -10,7 +10,8 @@ as releituras de glifo, a leitura e releitura dos diagramas, e o lote.
 thread de trabalho do filho, e um pedido interativo (um F5, uma releitura) é atendido assim
 que chega: a página do lote para antes do glifo seguinte até ele terminar (`_Laco`), mesmo
 no meio da segmentação dela; um cancelamento do lote para a página no glifo seguinte.
-Prioridade `BELOW_NORMAL` e uma thread do torch (`uma_thread_na_rede`).
+Prioridade `BELOW_NORMAL`, normal enquanto atende um interativo (há alguém esperando), e uma
+thread do torch (`uma_thread_na_rede`).
 
 **Os padrões.** O filho tem os padrões do livro lidos do disco ao começar. Depois, a
 interface manda os **deltas** (as amostras criadas e as apagadas), que valem a partir do
@@ -31,8 +32,9 @@ pedidos pendentes são reenviados; na segunda queda, os pedidos falham e `ao_avi
 
 **O vigia** (CA-C3, CA-C4). O filho diz `("comecou", id)` ao começar um pedido e `("vivo", id)`
 a cada `SINAL_A_CADA` glifos. Com um pedido em curso e nada do filho por `PRAZO_SEM_SINAL`
-segundos, ele está travado: é morto, e vale a regra da queda. O pedido em curso numa queda leva
-a culpa; com a segunda, ele falha e não volta ao filho, e o resto segue (a página que derruba o
+segundos, o `vigia_da_leitura` olha o processador que ele gastou: o travado é morto, e vale a
+regra da queda; o que só está sem a vez, com a máquina lotada, continua (e já foi posto na
+prioridade normal, até o fim da página). O pedido em curso numa queda leva a culpa; com a segunda, ele falha e não volta ao filho, e o resto segue (a página que derruba o
 filho não prende mais o lote). `reinicios` zera a cada resposta: só duas quedas seguidas, sem
 nada concluído nem culpado, fazem o servidor desistir.
 """
@@ -54,6 +56,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
 from abbychess import carga
+from abbychess.vigia_da_leitura import Vigia
 
 log = logging.getLogger(__name__)
 #: Soltar a vez de um pedido é uma vez só, mesmo concluído por duas threads.
@@ -68,7 +71,8 @@ CANCELADO = "cancelado"
 TEMPO_DO_PEDIDO = 600.0
 #: O filho diz que está vivo a cada tantos glifos lidos num pedido (CA-C3).
 SINAL_A_CADA = 50
-#: Com um pedido em curso, quantos segundos sem nada do filho o fazem ser dado por travado.
+#: Com um pedido em curso, quantos segundos sem nada do filho o fazem ser dado por travado, se
+#: ele também não anda (`vigia_da_leitura`); o que anda devagar tem até o `TEMPO_DO_PEDIDO`.
 #: Um glifo leva ~0,1 s com os modelos de verdade: 50 deles, ~5 s; a segmentação da página
 #: cheia, ~0,5 s. Com a volta do vigia, o travado é morto em até 70 s (CA-C3).
 PRAZO_SEM_SINAL = 60.0
@@ -140,7 +144,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     O negrito é decidido com a régua do livro (`projeto.resumo.regua_do_negrito`), quando dada;
     o glifo sem leitura é completado também pelo `vocabulario` do livro
     (`projeto.resumo.vocabulario_do_livro`). O `idioma` do livro escolhe o leitor de linha."""
-    from abbychess import capitular
+    from abbychess import aspas, capitular
     from abbychess import diagramas as dg
     from abbychess import pagina as pg
     from abbychess import editar_boxes as eb
@@ -162,6 +166,9 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
     pg.ler_boxes(imagem, segmentada.boxes, leitor, progresso=progresso, cancelado=cancelado)
     if cancelado():
         raise Cancelado
+    _separar_os_colados(pg.cinza(imagem), segmentada.boxes, _ver(imagem, leitor, pg, 1),
+                        _ids(marcados))
+    aspas.juntar(segmentada.boxes, _ids(marcados))
     segmentada.boxes = trama.resolver_os_nao_lidos(
         imagem, capitular.sem_as_figuras(segmentada.boxes), leitor.sugerir, marcados)
     lidos = dg.ler_diagramas(original, segmentada.tabuleiros, escala=segmentada.escala,
@@ -179,6 +186,12 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
                       efeitos.italicos, efeitos.regua,
                       espacos=_espacos(ef, lp, imagem, segmentada.boxes, efeitos.italicos,
                                        da_linha.espacos))
+
+
+def _separar_os_colados(cinza, boxes, ver, fora) -> None:
+    from abbychess import figurina_colada, par_sem_leitura
+    for colados in (figurina_colada, par_sem_leitura):
+        colados.separar(cinza, boxes, ver, fora)
 
 
 def _ler_o_italico(imagem, boxes, efeitos, leitor, marcados, idioma: str = ""):
@@ -317,13 +330,23 @@ def _fabrica(caminho: str):
 # ----------------------------------------------------------------------
 
 def _baixar_a_prioridade() -> None:
+    _mudar_a_prioridade(normal=False)
+    uma_thread_na_rede()
+
+
+def _mudar_a_prioridade(normal: bool) -> None:
+    """Normal com um interativo em curso, baixa no resto. Com a CPU a 100 %, a página que leva
+    6 s na normal não terminava em 25 s na baixa."""
     try:
         import psutil
 
-        psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 10)
-    except Exception:  # sem psutil ou sem permissão: roda na prioridade normal
-        log.debug("a prioridade do servidor não baixou", exc_info=True)
-    uma_thread_na_rede()
+        if os.name == "nt":
+            valor = psutil.NORMAL_PRIORITY_CLASS if normal else psutil.BELOW_NORMAL_PRIORITY_CLASS
+        else:
+            valor = 0 if normal else 10
+        psutil.Process().nice(valor)
+    except Exception:  # sem psutil ou sem permissão: fica como está
+        log.debug("a prioridade do servidor não mudou", exc_info=True)
 
 
 def uma_thread_na_rede() -> None:
@@ -479,9 +502,11 @@ class _Laco:
     def _atender_interativo(self, mensagem) -> None:
         self.interativo = mensagem[1]
         self._livre.clear()
+        _mudar_a_prioridade(normal=True)
         try:
             self._atender(mensagem)
         finally:
+            _mudar_a_prioridade(normal=False)
             self._livre.set()
             self.interativo = None
 
@@ -494,6 +519,8 @@ class _Laco:
             finally:
                 self.no_lote = None
                 self.cancelados.discard(mensagem[1])   # um cancelar que chegou no fim
+                if self.interativo is None:        # o vigia pode tê-la subido no meio
+                    _mudar_a_prioridade(normal=False)
                 self._acordar.set()                # o laço começa a página seguinte
 
         self._trabalhador = threading.Thread(target=rodar, name="pagina-do-lote", daemon=True)
@@ -614,7 +641,7 @@ class ServidorDeLeitura:
         self.pasta, self.limiares = pasta_de_padroes, limiares
         #: Com um pedido em curso, os segundos sem nada do filho que o dão por travado.
         self.prazo_sem_sinal = prazo_sem_sinal
-        self._ultimo_sinal = time.monotonic()
+        self._vigia = Vigia(prazo_sem_sinal, TEMPO_DO_PEDIDO)
         self.fabrica = fabrica or os.environ.get("ABBY_FABRICA_DE_LEITOR") or FABRICA_PADRAO
         #: `ao_avisar(titulo, texto, desistiu)`, na thread ouvinte, com o `desistiu` da hora
         #: do aviso (duas quedas seguidas não chegam as duas como a segunda).
@@ -655,7 +682,7 @@ class ServidorDeLeitura:
             target=_principal, name="abbychess-servidor-de-leitura", daemon=True,
             args=(self._entrada, self._saida, self.fabrica, self.pasta, self.limiares))
         self.processo.start()
-        self._ultimo_sinal = time.monotonic()
+        self._vigia.sinal()
 
     @property
     def pid(self) -> Optional[int]:
@@ -749,15 +776,15 @@ class ServidorDeLeitura:
             if not self._fechando:
                 self._caiu("a fila do processo fechou")
         else:
-            self._ultimo_sinal = time.monotonic()
+            self._vigia.sinal()
             return mensagem
         return None
 
     def _travado(self) -> bool:
-        """Há um pedido em curso e o filho não diz nada há `prazo_sem_sinal` s (CA-C3)."""
+        """Há um pedido em curso, e o filho calado não está só sem a vez (CA-C3)."""
         with self._trava:
             em_curso = any(p.em_curso for p in self._pendentes.values())
-        return em_curso and time.monotonic() - self._ultimo_sinal > self.prazo_sem_sinal
+        return em_curso and self._vigia.travado(self.processo.pid)
 
     def _matar_o_travado(self) -> None:
         log.error("o servidor de leitura não deu sinal em %.0f s com um pedido em curso",

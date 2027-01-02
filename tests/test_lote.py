@@ -99,6 +99,64 @@ def test_amostra_cancelada_fica_pendente_para_a_proxima_abertura(ctl, projeto):
     assert projeto.dados.extras["amostra_guiada_pendente"] is True
 
 
+def _com_a_amostra_da_primeira_pagina(ctl, projeto):
+    projeto.dados.extras.update(amostra_guiada_pendente=True, intervalo_do_corpo=[0, 2],
+                                candidatos_da_amostra_guiada=[0])
+    projeto.salvar()
+    assert ctl.iniciar_amostra_guiada()
+    ctl.executor.tudo()
+    projeto.dados.extras[lv.CHAVE_DOS_CANDIDATOS_DA_AMOSTRA] = [0, 1, 2]
+
+
+def test_aumentar_a_amostra_junta_as_paginas_novas_e_guarda_os_pendentes(ctl, projeto):
+    _com_a_amostra_da_primeira_pagina(ctl, projeto)
+    antes = lv.saude(projeto)
+    aumentou, terminou, mensagens = [], [], []
+    ctl.eventos.ligar("amostra_aumentou", aumentou.append)
+    ctl.eventos.ligar("amostra_terminou", terminou.append)
+    ctl.eventos.ligar("mensagem", lambda texto, *_: mensagens.append(texto))
+
+    assert ctl.livres_para_a_amostra() == [1, 2]
+    assert ctl.aumentar_a_amostra(1)
+    assert not ctl.aumentar_a_amostra(1)                  # o lote delas ainda roda
+    ctl.executor.tudo()
+    assert aumentou == [(2,)] and terminou == []          # a mais longe; sem trocar de página
+    saude = lv.saude(projeto)
+    assert saude.paginas == (0, 2)
+    assert "entraram as páginas 3, com" in mensagens[-1]
+    assert saude.por_pagina[0] == antes.por_pagina[0]
+    assert saude.por_pagina[1][1] == saude.por_pagina[1][2] > 0
+
+    assert ctl.aumentar_a_amostra(5)
+    ctl.executor.tudo()
+    assert lv.saude(projeto).paginas == (0, 1, 2)
+    assert ctl.livres_para_a_amostra() == [] and not ctl.aumentar_a_amostra(1)
+
+
+def test_a_amostra_nao_muda_com_o_lote_rodando_nem_so_para_leitura(ctl, projeto):
+    _com_a_amostra_da_primeira_pagina(ctl, projeto)
+    assert ctl.aumentar_a_amostra(1)
+    assert "lote" in ctl.por_que_nao_tirar_da_amostra([0])
+    ctl.executor.tudo()
+    assert ctl.por_que_nao_tirar_da_amostra([0]) == ""
+    assert "ao menos uma" in ctl.por_que_nao_tirar_da_amostra([0, 2])
+    projeto.somente_leitura = True
+    assert "leitura" in ctl.por_que_nao_tirar_da_amostra([0])
+    projeto.somente_leitura = False
+
+
+def test_a_pagina_a_mais_cancelada_nao_entra_na_amostra(ctl, projeto):
+    _com_a_amostra_da_primeira_pagina(ctl, projeto)
+    assert ctl.aumentar_a_amostra(2)
+    ctl.cancelar()
+    ctl.executor.tudo()
+    assert lv.saude(projeto).paginas == (0,)
+    assert not projeto.dados.extras["amostra_guiada_pendente"]
+    ctl.reconhecer([1], refazer=False)                    # o lote seguinte é um lote comum
+    ctl.executor.tudo()
+    assert lv.saude(projeto).paginas == (0,)
+
+
 def test_amostra_guiada_usa_apenas_as_paginas_que_ficaram_para_ocr(ctl, projeto):
     projeto.dados.extras.update(
         amostra_guiada_pendente=True,

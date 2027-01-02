@@ -76,7 +76,7 @@ def html_do_livro(paginas: Sequence[PaginaExtraida], linhas_do_relatorio: Sequen
                 partes.append(_html_da_figura(bloco, msg, idioma, analise))
             elif isinstance(bloco, Tabela):
                 partes.append(epub.xhtml_da_tabela(bloco))
-            elif isinstance(bloco, Paragrafo) and bloco.texto.strip():
+            elif isinstance(bloco, Paragrafo) and fe.tem_o_que_escrever(bloco):
                 partes.append(_html_do_paragrafo(bloco, quebras, realce))
     if len(paginas) > limite:
         partes.append(f'<p class="resto">… e mais {len(paginas) - limite} página(s), que a '
@@ -108,7 +108,7 @@ def _html_do_paragrafo(bloco: Paragrafo, quebras: bool, realce: bool) -> str:
     estilo = fe.atributo_style(getattr(bloco, "formato_do_paragrafo", {}))
     if bloco.titulo:
         nivel = fe.nivel_do_titulo(bloco.nivel)
-        return f"<h{nivel + 1}{estilo}>{corpo}</h{nivel + 1}>"
+        return f"<h{nivel + 1}{es.atributo_class(bloco)}{estilo}>{corpo}</h{nivel + 1}>"
     return f"<p{es.atributo_class(bloco)}{estilo}>{corpo}</p>"
 
 

@@ -494,10 +494,7 @@ def inserir_quebra_de_pagina(documento: DocumentoEditorial, indice: int | None =
 
 def novo_documento(project_id: str, source_revision: Mapping[int, str] | None = None,
                    linhas: str = LINHAS_IMPRESSAS) -> DocumentoEditorial:
-    estilos = estilos_iniciais()
-    if linhas == LINHAS_CORRIDAS:
-        estilos["Corpo"].update(_CORPO_CORRIDO)
-    return DocumentoEditorial(project_id, dict(source_revision or {}), estilos,
+    return DocumentoEditorial(project_id, dict(source_revision or {}), estilos_de_fabrica(linhas),
                               modified_at=_agora(), linhas=linhas)
 
 #: O "Corpo" do texto corrido: justificado e com o recuo de primeira linha do DOCX exportado
@@ -527,6 +524,14 @@ def estilos_iniciais() -> dict[str, dict[str, Any]]:
                        "align": alinhamento, "spacing": 1.0, "space_before": antes,
                        "space_after": depois, "color": cor}
     return saida
+
+
+def estilos_de_fabrica(linhas: str) -> dict[str, dict[str, Any]]:
+    """Os estilos de um documento novo, com as linhas corridas ou as do impresso."""
+    estilos = estilos_iniciais()
+    if linhas == LINHAS_CORRIDAS:
+        estilos["Corpo"].update(_CORPO_CORRIDO)
+    return estilos
 
 
 def normalizar_estilos(documento: DocumentoEditorial) -> bool:

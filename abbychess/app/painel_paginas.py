@@ -13,8 +13,8 @@ from typing import Dict, List, Optional
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGroupBox, QHeaderView, QLabel,
-                               QMenu, QProgressBar, QPushButton, QSizePolicy, QSpinBox,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QMenu, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
+                               QSpinBox, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from abbychess import modelo as md
 from abbychess.livro import SaudeDoLivro
@@ -47,6 +47,13 @@ OPERACOES_DA_GAVETA = (
     ("Endireitar…", "endireitar_paginas"))
 
 
+#: As páginas da amostra à vista no cartão Saúde; com mais, a lista delas rola, e a das
+#: páginas do livro não some na tela baixa.
+LINHAS_DA_AMOSTRA = 6
+
+#: O começo do link que tira a página da amostra (o resto é a posição dela).
+TIRAR = "tirar:"
+
 #: O item do filtro da gaveta: a página tratada como imagem (L-9), que não é um estado.
 FILTRO_DE_IMAGEM = "imagem"
 
@@ -58,6 +65,10 @@ class PainelDePaginas(QWidget):
     reconhecer = Signal(list)
     #: O livro inteiro, a partir do cartão Saúde do livro.
     reconhecer_livro = Signal()
+    #: Mais páginas na amostra do cartão Saúde (a janela pergunta quantas).
+    aumentar_amostra = Signal()
+    #: As páginas (posições) a tirar da amostra: o ✕ do cartão ou o menu de contexto.
+    tirar_da_amostra = Signal(list)
     #: O limiar do cartão Saúde escolhido (pendentes na amostra).
     limiar_mudou = Signal(int)
     #: As operações de página nas selecionadas (§12.4): mover (pergunta o lugar) e apagar.
@@ -73,6 +84,8 @@ class PainelDePaginas(QWidget):
         super().__init__(parent)
         #: As operações de página valem agora (a janela liga e desliga, como as do menu).
         self.paginas_mudam = True
+        #: As posições das páginas da amostra que o cartão Saúde mostra.
+        self._da_amostra: tuple = ()
         self.filtro = QComboBox()
         self.filtro.setAccessibleName("Filtrar as páginas pelo estado")
         self.filtro.addItem("Todas as páginas", None)
@@ -118,11 +131,26 @@ class PainelDePaginas(QWidget):
         # largura (o cartão aparece justo na primeira sessão de um livro novo).
         self.amostra_da_saude = QLabel()
         self.amostra_da_saude.setWordWrap(True)
-        # As páginas da amostra, cada uma um link para ela, com os pendentes antes → agora.
+        # As páginas da amostra, cada uma um link para ela, com os pendentes antes → agora e
+        # o ✕ que a tira da amostra.
         self.pendentes_da_saude = QLabel()
         self.pendentes_da_saude.setWordWrap(True)
         self.pendentes_da_saude.setTextFormat(Qt.TextFormat.RichText)
-        self.pendentes_da_saude.linkActivated.connect(lambda alvo: self.abrir.emit(int(alvo)))
+        self.pendentes_da_saude.linkActivated.connect(self._link_da_amostra)
+        self.pendentes_da_saude.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.rolagem_da_amostra = QScrollArea()
+        self.rolagem_da_amostra.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.rolagem_da_amostra.setWidgetResizable(True)
+        self.rolagem_da_amostra.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.rolagem_da_amostra.setWidget(self.pendentes_da_saude)
+        self.total_da_saude = QLabel()
+        self.total_da_saude.setWordWrap(True)
+        self.botao_aumentar_amostra = QPushButton("Mais páginas…")
+        self.botao_aumentar_amostra.setAccessibleName("Aumentar a amostra")
+        self.botao_aumentar_amostra.setToolTip(
+            "Lê mais páginas, espalhadas pelo livro, e as junta à amostra. Se elas já chegam "
+            "com poucos pendentes, a amostra basta.")
+        self.botao_aumentar_amostra.clicked.connect(self.aumentar_amostra)
         self.padroes_da_saude = QLabel()
         self.padroes_da_saude.setWordWrap(True)
         self.rotulo_do_limiar = QLabel("Destacar \"Reconhecer o livro\" com até estes pendentes:")
@@ -136,7 +164,8 @@ class PainelDePaginas(QWidget):
         self.limiar_da_saude.valueChanged.connect(self._limiar_escolhido)
         self.botao_reconhecer_livro = QPushButton("Reconhecer o livro")
         self.botao_reconhecer_livro.clicked.connect(self.reconhecer_livro)
-        for widget in (self.amostra_da_saude, self.pendentes_da_saude, self.padroes_da_saude,
+        for widget in (self.amostra_da_saude, self.rolagem_da_amostra, self.total_da_saude,
+                       self.botao_aumentar_amostra, self.padroes_da_saude,
                        self.rotulo_do_limiar, self.limiar_da_saude, self.botao_reconhecer_livro):
             caixa_da_saude.addWidget(widget)
         self.saude.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -167,6 +196,7 @@ class PainelDePaginas(QWidget):
 
     def mostrar_saude(self, saude: SaudeDoLivro) -> None:
         """Mostra o progresso da amostra e destaca quando já vale reconhecer o livro."""
+        self._da_amostra = tuple(saude.paginas)
         if not saude.paginas:
             self.saude.hide()
             return
@@ -175,9 +205,15 @@ class PainelDePaginas(QWidget):
                                       "pendentes antes → agora:")
         link = estilo.hex_de("link")
         linhas = [f'<a href="{posicao}" style="color:{link}">p. {posicao + 1}</a>: '
-                  f"{antes} → {agora}" for posicao, antes, agora in saude.por_pagina]
-        linhas.append(f"<b>Total: {saude.pendentes_antes} → {saude.pendentes_agora}</b>")
+                  f"{antes} → {agora}&nbsp;&nbsp;"
+                  f'<a href="{TIRAR}{posicao}" title="Tirar a p. {posicao + 1} da amostra" '
+                  f'style="color:{link}; text-decoration:none">✕</a>'
+                  for posicao, antes, agora in saude.por_pagina]
         self.pendentes_da_saude.setText("<br>".join(linhas))
+        self.rolagem_da_amostra.setFixedHeight(
+            self.pendentes_da_saude.fontMetrics().lineSpacing() * min(n, LINHAS_DA_AMOSTRA) + 6)
+        self.total_da_saude.setText(
+            f"<b>Total: {saude.pendentes_antes} → {saude.pendentes_agora}</b>")
         n_padroes = saude.padroes
         self.padroes_da_saude.setText(
             f"{n_padroes} amostra{'s' if n_padroes != 1 else ''} ensinada"
@@ -195,6 +231,13 @@ class PainelDePaginas(QWidget):
         self.botao_reconhecer_livro.style().unpolish(self.botao_reconhecer_livro)
         self.botao_reconhecer_livro.style().polish(self.botao_reconhecer_livro)
         self.saude.show()
+
+    def _link_da_amostra(self, alvo: str) -> None:
+        """O número abre a página; o ✕ ao lado dela a tira da amostra."""
+        if alvo.startswith(TIRAR):
+            self.tirar_da_amostra.emit([int(alvo[len(TIRAR):])])
+        else:
+            self.abrir.emit(int(alvo))
 
     def _limiar_escolhido(self, valor: int) -> None:
         self.limiar_mudou.emit(int(valor))
@@ -278,6 +321,10 @@ class PainelDePaginas(QWidget):
         exportar = menu.addAction(f"Exportar as selecionadas ({len(selecionadas)})…")
         exportar.setEnabled(bool(selecionadas))
         exportar.triggered.connect(lambda: self.exportar.emit(self.selecionadas()))
+        da_amostra = [i for i in selecionadas if i in self._da_amostra]
+        tirar = menu.addAction(f"Tirar da amostra ({len(da_amostra)})…")
+        tirar.setEnabled(bool(da_amostra))
+        tirar.triggered.connect(lambda: self.tirar_da_amostra.emit(da_amostra))
         modelo = menu.addAction(f"Aplicar o modelo de áreas às selecionadas ({len(selecionadas)})")
         modelo.setEnabled(bool(selecionadas) and self.paginas_mudam)
         modelo.triggered.connect(lambda: self.aplicar_modelo.emit(self.selecionadas()))

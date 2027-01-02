@@ -665,7 +665,7 @@ lida em outro lugar. O "rn" e o "rm" colados não têm vão: o "m" a partir de 1
 mediana é cortado na largura do "r" da página ("Toumament", "unifom"). O "w" que saiu "wr" volta
 a ser um box quando o "r" é uma lasca (menos de 0,65 do "r" da página) e a palavra só existe sem
 ele ("writh"). A pontuação em volta não conta ("wiming.)"); a palavra com hífen na ponta fica.
-Medido em 2027-01-01 no Suba (11 páginas relidas: 31 palavras) e em 47 páginas de outros seis
+Medido em 2027-01-01 no Suba (11 páginas relidas: 31 palavras) e em 33 páginas de outros seis
 livros. **Limite:** o "o" inicial sem leitura pode sair maiúsculo ("old" → "Old").
 
 **CA-6.15** O espaço perdido entre duas palavras na linha justificada apertada ("rookand":

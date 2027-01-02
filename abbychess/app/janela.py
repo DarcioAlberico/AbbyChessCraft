@@ -467,6 +467,7 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
             mudou = padroes.definir_ortografia_antiga(dialogo.ortografia_antiga()) or mudou
             if mudou:       # o léxico do idioma novo e o pedido novo do Gemma, no próximo F7
                 self.verificador.esquecer_projeto()
+                dialogos.avisar_do_idioma(self)
             ligou = padroes.definir_gemma_depois_do_lote(dialogo.gemma_depois_do_lote())
             self.pagina.padroes_do_livro.aplicar_limiares(dialogo.limiares())
             # A opção mudou, ou o pedido mudou com ela ligada (o `esquecer_projeto` esvaziou a

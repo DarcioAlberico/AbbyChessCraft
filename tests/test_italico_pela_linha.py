@@ -389,7 +389,7 @@ def test_a_falta_do_modelo_vai_a_avisos():
 def test_as_palavras_da_medida_sao_as_do_texto():
     """O fim de uma linha não se cola ao começo da outra (o "8...exd5?A" do Aagaard)."""
     boxes = _linha(["a", "b"]) + _linha(["c", "d"], y=160)
-    assert ef._palavras_com_os_nao_lidos(boxes) == [[0, 1], [2, 3]]
+    assert ef.linhas_de_palavras(boxes) == [[[0, 1]], [[2, 3]]]
 
 
 def test_a_palavra_de_diagonais_segue_as_vizinhas():

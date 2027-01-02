@@ -18,7 +18,7 @@ from PIL import Image
 
 from core import preprocess, proporcao, vertical
 from core.box_model import BoxEntry
-from core.notacao import palavras_da_pagina, parece_lance
+from core.notacao import parece_lance
 
 from abbychess import procedencia
 from abbychess.layout import OrdemDeLeitura, largura_mediana
@@ -105,12 +105,14 @@ def medir_efeitos(imagem: Image.Image, boxes: Sequence[BoxEntry],
         return Efeitos([], [], {})
     # A página em tons de cinza uma vez: convertê-la a cada glifo dobrava o tempo do lote.
     pagina = cinza(imagem)
-    palavras = [[simbolo.indice for simbolo in palavra.simbolos]
-                for linha in palavras_da_pagina(list(boxes)) for palavra in linha]
+    linhas = linhas_de_palavras(boxes)
+    palavras = [palavra for linha in linhas for palavra in linha]
     medidas = espessuras_da_pagina(pagina, boxes)
     regua = rn.regua_da_pagina([box.char for box in boxes], medidas)
-    return Efeitos(decidir_negritos(boxes, palavras, medidas, regua, regua_do_livro),
-                   _italicos(pagina, boxes, _palavras_com_os_nao_lidos(boxes)), regua)
+    italicos = _italicos(pagina, boxes, palavras)
+    return Efeitos(decidir_negritos(boxes, palavras_do_negrito(linhas), medidas, regua,
+                                    regua_do_livro, italicos),
+                   italicos, regua)
 
 
 def efeitos_da_pagina(imagem: Image.Image, boxes: Sequence[BoxEntry],
@@ -127,13 +129,43 @@ def espessuras_da_pagina(pagina: np.ndarray, boxes: Sequence[BoxEntry]
     return [espessura_do_traco(recorte(pagina, box)) for box in boxes]
 
 
+#: **O que não diz o peso.** A figurina é o mesmo desenho no lance em negrito e no da variante
+#: (mediana de 0,97 e 1,00 do redondo no *The Hedgehog*, do Suba: 49% de erro, uma moeda), e o
+#: ponto, o hífen e a vírgula têm pixels de menos. Na mediana da palavra eles puxavam o lance em
+#: negrito para o redondo ("♘f6" ficava de fora no meio da linha principal). Ficam as letras, os
+#: algarismos e estes sinais, e a palavra que só tem os outros leva o peso das vizinhas.
+SINAIS_COM_PESO = frozenset("!?+#()")
+
+#: O negrito se decide na ordem de leitura: cada palavra vota pelo peso dela contra o normal,
+#: de `MEIO_DO_NEGRITO` para cima em negrito, e trocar de peso de uma palavra para a outra tem
+#: custo. A palavra sozinha entre duas do outro peso precisa passar do `LIMIAR` do core, como
+#: antes; a do meio de uma linha em negrito, só do meio do caminho. Assim o "7" e o "0-0" da
+#: linha principal, que sozinhos não bastam, saem com ela.
+MEIO_DO_NEGRITO = 1.11
+#: O voto do glifo sozinho para o negrito, no máximo: ele acompanha a linha, não a muda.
+VOTO_DO_GLIFO_SOZINHO = 0.25
+#: O voto mais forte, em custos de troca: a palavra muito grossa não arrasta as vizinhas.
+TETO_DO_VOTO = 6.0
+
+
+def palavras_do_negrito(linhas: Sequence[List[List[int]]]) -> List[List[int]]:
+    """As palavras, em ordem, das linhas que têm alguma palavra de dois glifos ou mais. **As
+    coordenadas do diagrama** ("a b c d", uma letra por palavra, numa fonte mais grossa que a do
+    texto) ficam de fora: na sequência, elas se apoiavam umas nas outras e saíam em negrito."""
+    return [palavra for linha in linhas if any(len(palavra) >= 2 for palavra in linha)
+            for palavra in linha]
+
+
 def decidir_negritos(boxes: Sequence[BoxEntry], palavras: Sequence[List[int]],
                      medidas: Sequence[Optional[float]], regua_da_pagina: dict,
-                     regua_do_livro: Optional[dict] = None) -> List[Optional[bool]]:
-    """O negrito de cada glifo, decidido por palavra com a régua pública do core: a espessura
-    de cada glifo contra a do mesmo caractere no peso redondo, e o peso da palavra contra o
-    peso normal. Com a régua do livro (`regua_do_negrito.referencia_e_normal`), as duas vêm do
-    livro com a página; sem ela, ou com o livro ainda curto, da página só."""
+                     regua_do_livro: Optional[dict] = None,
+                     italicos: Sequence[Optional[bool]] = ()) -> List[Optional[bool]]:
+    """O negrito de cada glifo, decidido por palavra, com as palavras na ordem de leitura: a
+    espessura de cada glifo contra a do mesmo caractere no peso redondo (a régua pública do
+    core), o peso da palavra contra o normal, e as vizinhas (`_negritos_em_sequencia`). Com a
+    régua do livro (`regua_do_negrito.referencia_e_normal`), a referência e o normal vêm do
+    livro com a página; sem ela, ou com o livro ainda curto, da página só. As palavras em
+    itálico se medem contra o peso normal do itálico da página (`_normal_do_italico`)."""
     from abbychess import regua_do_negrito as rn
     from core import negrito
 
@@ -143,9 +175,93 @@ def decidir_negritos(boxes: Sequence[BoxEntry], palavras: Sequence[List[int]],
     else:
         referencia, normal = negrito.referencia(_amostras_do_traco(boxes, medidas)), None
     medidos = [_medidos(boxes, medidas, indices) for indices in palavras]
-    pesos = [negrito.relativo(glifos, referencia) if len(glifos) >= 2 else None
-             for glifos in medidos]
-    return _por_palavra(len(boxes), palavras, _negritos_dos_pesos(pesos, normal))
+    pesos = [negrito.relativo(glifos, referencia) for glifos in medidos]
+    if normal is None:
+        normal = negrito.escala([peso for peso, glifos in zip(pesos, medidos)
+                                 if peso is not None and len(glifos) >= 2])
+    inclinadas = [bool(indices) and indices[0] < len(italicos) and italicos[indices[0]] is True
+                  for indices in palavras]
+    prosa = [e_de_prosa(boxes, indices) for indices in palavras]
+    normal *= _tinta_da_pagina([peso / normal for peso, da_prosa, inclinada, glifos
+                                in zip(pesos, prosa, inclinadas, medidos)
+                                if peso and da_prosa and not inclinada and len(glifos) >= 3])
+    do_italico = _normal_do_italico([peso for peso, da_prosa, inclinada
+                                     in zip(pesos, prosa, inclinadas)
+                                     if peso and da_prosa and inclinada], normal)
+    votos = [_voto_do_negrito(peso, do_italico if inclinada else normal, len(glifos),
+                              inclinada and da_prosa)
+             for peso, inclinada, da_prosa, glifos in zip(pesos, inclinadas, prosa, medidos)]
+    return _por_palavra(len(boxes), palavras, _negritos_em_sequencia(votos))
+
+
+#: Quantas palavras de prosa a página precisa ter para dizer a tinta dela, e o quanto ela pode
+#: mudar o normal do livro. Nas páginas rotuladas do *The Hedgehog* a tinta vai de 7% mais fina a
+#: 3% mais grossa; muito mais que isso já pode ser uma página toda em negrito (a de um negrito
+#: leve, até 1,18 do normal, sai redonda).
+MINIMO_DE_PROSA = 20
+TINTA_DA_PAGINA = (0.94, 1.07)
+
+
+def _tinta_da_pagina(pesos: Sequence[float]) -> float:
+    """O quanto a prosa redonda da página é mais grossa (ou mais fina) que a do livro; 1 com
+    prosa de menos."""
+    if len(pesos) < MINIMO_DE_PROSA:
+        return 1.0
+    return min(TINTA_DA_PAGINA[1], max(TINTA_DA_PAGINA[0], median(pesos)))
+
+
+#: Quantas palavras de prosa em itálico a página precisa ter para dizer o peso normal dele.
+MINIMO_DE_ITALICAS = 2
+#: O mais fino que o normal do itálico pode ser, em normais do redondo: duas ou três palavras de
+#: um cabeçalho fino não fazem negrito de uma itálica do corpo.
+PISO_DO_ITALICO = 0.9
+
+
+def _normal_do_italico(da_prosa: Sequence[float], normal: float) -> float:
+    """O peso normal das palavras em itálico: a mediana das de prosa da página, que costuma ser
+    mais fina que o redondo (0,85 a 0,95 dele no *The Hedgehog*, e o "(138)" em negrito itálico
+    media como reto). Nunca acima do normal do redondo, para o título todo em negrito itálico
+    não virar a régua dele mesmo, nem abaixo de `PISO_DO_ITALICO`; e o do redondo com itálicas
+    de menos."""
+    if len(da_prosa) < MINIMO_DE_ITALICAS:
+        return normal
+    return min(normal, max(PISO_DO_ITALICO * normal, median(da_prosa)))
+
+
+def _voto_do_negrito(peso: Optional[float], normal: float, glifos: int,
+                     prosa_italica: bool = False) -> Optional[float]:
+    """O quanto a palavra pende para o negrito (negativo: para o redondo), em custos de troca;
+    None na palavra que não diz nada. A prosa em itálico pende a metade: a letra inclinada se
+    compara com as de pé, e a medida dela varia o dobro."""
+    from core import negrito
+
+    if peso is None or normal <= 0:
+        return None
+    voto = 2.0 * (peso / normal - MEIO_DO_NEGRITO) / (negrito.LIMIAR - MEIO_DO_NEGRITO)
+    voto = min(TETO_DO_VOTO, max(-TETO_DO_VOTO, voto))
+    if prosa_italica and voto > 0:
+        voto /= 2
+    return voto if glifos >= 2 else min(voto / 2, VOTO_DO_GLIFO_SOZINHO)
+
+
+def _negritos_em_sequencia(votos: Sequence[Optional[float]]) -> List[Optional[bool]]:
+    """O negrito das palavras na ordem de leitura: a sequência que soma mais votos, com custo 1
+    a cada troca de peso (o caminho de Viterbi de dois estados). Tudo None sem voto nenhum."""
+    if all(voto is None for voto in votos):
+        return [None] * len(votos)
+    redondo, grosso = 0.0, 0.0
+    veio_do_outro = []                           # por palavra: (o redondo, o negrito)
+    for voto in votos:
+        troca = (grosso - 1.0 > redondo, redondo - 1.0 >= grosso)
+        redondo, grosso = max(redondo, grosso - 1.0), max(grosso, redondo - 1.0) + (voto or 0.0)
+        veio_do_outro.append(troca)
+    estado = grosso > redondo
+    saida: List[Optional[bool]] = []
+    for troca in reversed(veio_do_outro):
+        saida.append(estado)
+        if troca[estado]:
+            estado = not estado
+    return saida[::-1]
 
 
 def _amostras_do_traco(boxes: Sequence[BoxEntry], medidas: Sequence[Optional[float]]) -> dict:
@@ -159,19 +275,25 @@ def _amostras_do_traco(boxes: Sequence[BoxEntry], medidas: Sequence[Optional[flo
 
 def _medidos(boxes: Sequence[BoxEntry], medidas: Sequence[Optional[float]], indices
              ) -> List[Tuple[str, float]]:
-    """`(caractere, espessura)` dos glifos da palavra que têm caractere e medida."""
+    """`(caractere, espessura)` dos glifos da palavra que dizem o peso dela e têm medida."""
     return [(boxes[i].char, medidas[i]) for i in indices
-            if boxes[i].char and medidas[i] is not None and not isnan(medidas[i])]
+            if _diz_o_peso(boxes[i]) and medidas[i] is not None and not isnan(medidas[i])]
 
 
-def _negritos_dos_pesos(pesos: Sequence[Optional[float]], normal) -> List[Optional[bool]]:
-    """O negrito de cada palavra pelo peso dela contra o normal (o da página, sem o do livro);
-    None na palavra sem peso."""
-    from core import negrito
+#: A confiança da leitura abaixo da qual o glifo não diz o peso: a espessura se compara com a do
+#: mesmo caractere, e com o caractere errado a comparação não vale (o itálico que a rede lê "7d").
+#: Só para a leitura da rede e da base global: a dos padrões do livro é outra escala (0,25 a 0,5
+#: na leitura certa), e a da linha e a do usuário são seguras.
+CONFIANCA_DO_PESO = 0.6
+FONTES_COM_CONFIANCA = frozenset(("neural", "learner"))
 
-    if normal is None:
-        normal = negrito.escala([peso for peso in pesos if peso is not None])
-    return [None if peso is None else negrito.e_negrito(peso, normal) for peso in pesos]
+
+def _diz_o_peso(box: BoxEntry) -> bool:
+    # O box de duas letras coladas ("c3") só se compara com os outros iguais a ele, que são
+    # poucos e às vezes todos em negrito.
+    if len(box.char) != 1 or not (box.char.isalnum() or box.char in SINAIS_COM_PESO):
+        return False
+    return box.source not in FONTES_COM_CONFIANCA or box.confidence >= CONFIANCA_DO_PESO
 
 
 def _por_palavra(n: int, palavras: Sequence[List[int]], decididos: Sequence[Optional[bool]]
@@ -282,12 +404,7 @@ def linhas_de_palavras(boxes: Sequence[BoxEntry]) -> List[List[List[int]]]:
             for linha in tx.linhas_dos_gids(pagina)]
 
 
-def _palavras_com_os_nao_lidos(boxes: Sequence[BoxEntry]) -> List[List[int]]:
-    """As palavras da página (`linhas_de_palavras`), sem as linhas."""
-    return [palavra for linha in linhas_de_palavras(boxes) for palavra in linha]
-
-
-#: O caractere do glifo sem leitura em `_palavras_com_os_nao_lidos`.
+#: O caractere do glifo sem leitura em `linhas_de_palavras`.
 NAO_LIDO = "□"
 
 
@@ -312,7 +429,37 @@ def _italicos(pagina: np.ndarray, boxes: Sequence[BoxEntry], palavras: Sequence[
     evidencias = {k: (len(letras[k]), None if _de_diagonais(letras[k])
                       else _evidencia(pontos[k], normal, angulo))
                   for k, da_prosa in enumerate(prosa) if da_prosa and letras[k]}
-    return _por_palavra(len(boxes), palavras, _com_a_prosa(decididas, evidencias))
+    sozinhas = {k: _sozinha(*evidencia) for k, evidencia in evidencias.items()}
+    sozinhas.update(_numeros_sozinhos(pagina, boxes, palavras, normal, angulo))
+    return _por_palavra(len(boxes), palavras, _com_a_sequencia(decididas, sozinhas))
+
+
+#: O número ("(138)" na margem da variante, o da página no cabeçalho) se decide pela mesma
+#: evidência da prosa, com os algarismos e os parênteses, sem o "7": a haste dele pende também
+#: no redondo. No *The Hedgehog* (1.470 números rotulados), a evidência dos redondos vai até
+#: -0,008 e a dos itálicos do ajuste começa em 0,024. Com um algarismo só, vale o das vizinhas.
+EVIDENCIA_DO_NUMERO = 0.02
+SINAIS_DO_NUMERO = frozenset("()[]")
+
+
+def _numeros_sozinhos(pagina: np.ndarray, boxes: Sequence[BoxEntry],
+                      palavras: Sequence[List[int]], normal: float, angulo: float
+                      ) -> Dict[int, Optional[bool]]:
+    """`{palavra: itálico}` das palavras que são número; None na que não se decide sozinha."""
+    return {k: _numero_italico(pagina, [boxes[i] for i in indices], normal, angulo)
+            for k, indices in enumerate(palavras)
+            if _so_algarismos("".join(boxes[i].char or NAO_LIDO for i in indices))
+            and not any(boxes[i].char in SEM_ITALICO for i in indices)}
+
+
+def _numero_italico(pagina: np.ndarray, glifos: Sequence[BoxEntry], normal: float,
+                    angulo: float) -> Optional[bool]:
+    medem = [b for b in glifos if (b.char.isdigit() and b.char != "7" or b.char in SINAIS_DO_NUMERO)
+             and not b.angulo and not getattr(b, "negativo", False)]
+    evidencia = _evidencia(_pontos_da_palavra(pagina, medem), normal, angulo)
+    if evidencia is None or abs(evidencia) < EVIDENCIA_DO_NUMERO:
+        return None
+    return evidencia > 0 if len(medem) >= 2 or evidencia < 0 else None
 
 
 #: As letras de traços inclinados também no redondo.
@@ -325,12 +472,13 @@ def _de_diagonais(letras: Sequence[BoxEntry]) -> bool:
     return len(letras) <= 3 and 2 * sum(b.char in DIAGONAIS for b in letras) > len(letras)
 
 
-def _com_a_prosa(decididas: Sequence[Optional[bool]],
-                 evidencias: Dict[int, Tuple[int, Optional[float]]]) -> List[Optional[bool]]:
-    """As decisões das palavras, com as de prosa pela `{palavra: (letras, evidência)}` delas."""
-    sozinhas = [_sozinha(n, evidencia) for n, evidencia in evidencias.values()]
-    da_prosa = dict(zip(evidencias, _com_as_vizinhas(sozinhas)))
-    return [da_prosa.get(k, decidida) for k, decidida in enumerate(decididas)]
+def _com_a_sequencia(decididas: Sequence[Optional[bool]],
+                     sozinhas: Dict[int, Optional[bool]]) -> List[Optional[bool]]:
+    """As decisões das palavras, com as de prosa e as dos números (`sozinhas`, por palavra)
+    completadas pelas vizinhas."""
+    ordem = sorted(sozinhas)
+    completas = dict(zip(ordem, _com_as_vizinhas([sozinhas[k] for k in ordem])))
+    return [completas.get(k, decidida) for k, decidida in enumerate(decididas)]
 
 
 def _medida(pontos: Optional[np.ndarray], letras: int) -> Optional[Tuple[float, float]]:

@@ -123,7 +123,7 @@ Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
     | Validação | Limpo | 904 | 31 (3,4 %) | 134 (15 %) | 3 | 3 |
     | Validação | Escaneado | 908 | 31 (3,4 %) | 127 (14 %) | 2 | 1 |
 
-    Há erros de menos para dizer quanto a revisão pega. Trocando de propósito uma letra por outra parecida, o dicionário estranha 96 % das palavras de cinco letras ou mais (376 de 391) e 75 % das de três e quatro (113 de 150). A leitura é a mesma da R3. Os 15 % na revisão vêm quase todos do limiar de 0,9, que vale também para as letras da linha: é a régua do itálico, e o usuário a muda nas opções.
+    Há erros de menos para dizer quanto a revisão pega. Trocando de propósito uma letra por outra parecida, o dicionário estranha 96 % das palavras de cinco letras ou mais (376 de 391) e 75 % das de três e quatro (113 de 150). A leitura é a mesma da R3. Os 15 % na revisão vêm quase todos do limiar de 0,9, que vale também para as letras da linha: é a régua do itálico.
 - [ ] **R6. A saída.**
   - [ ] Cirílico no EPUB, no DOCX, no HTML e no PDF, com o idioma `ru` nos metadados e sem letra trocada por quadrado.
   - [ ] Busca, hifenização no fim da linha, parágrafos e títulos conferidos em russo.

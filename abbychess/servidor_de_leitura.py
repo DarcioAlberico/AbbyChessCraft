@@ -168,7 +168,7 @@ def ler_pagina(imagem, zonas, marcados, leitor, *, regua_do_livro: Optional[dict
         raise Cancelado
     for colados in (figurina_colada, par_sem_leitura):
         colados.separar(pg.cinza(imagem), segmentada.boxes,
-                        _ver(imagem, leitor, pg, figurina_colada.PALPITES), _ids(marcados))
+                        _ver(imagem, leitor, pg, 1), _ids(marcados))
     aspas.juntar(segmentada.boxes, _ids(marcados))
     segmentada.boxes = trama.resolver_os_nao_lidos(
         imagem, capitular.sem_as_figuras(segmentada.boxes), leitor.sugerir, marcados)

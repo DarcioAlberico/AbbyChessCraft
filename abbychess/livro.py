@@ -80,6 +80,25 @@ def saude(projeto: ProjetoDeLivro, padroes: int = 0) -> SaudeDoLivro:
     return SaudeDoLivro(paginas, antes, agora, int(padroes), limiar, por_pagina)
 
 
+def tirar_da_amostra(projeto: ProjetoDeLivro, posicoes: Iterable[int]) -> List[int]:
+    """Tira da amostra do cartão Saúde as páginas que o usuário julga não servirem (§9.1), e
+    devolve as que saíram. A leitura delas e os padrões ensinados ficam; fora das candidatas,
+    elas não voltam à amostra sozinhas. Quem chama garante que sobra alguma página."""
+    fora = set(posicoes) & set(saude(projeto).paginas)
+    if not fora:
+        return []
+    extras = projeto.dados.extras
+    gravadas = set(projeto.ordem.paginas_para_gravar(sorted(fora)))
+    for chave in (CHAVE_DA_AMOSTRA, CHAVE_DOS_CANDIDATOS_DA_AMOSTRA):
+        if extras.get(chave) is not None:
+            extras[chave] = [g for g in extras[chave] if g not in gravadas]
+    extras[CHAVE_DOS_PENDENTES_INICIAIS] = {
+        g: n for g, n in (extras.get(CHAVE_DOS_PENDENTES_INICIAIS) or {}).items()
+        if int(g) not in gravadas}
+    projeto.salvar()
+    return sorted(fora)
+
+
 def escolher_limiar_da_saude(projeto: ProjetoDeLivro, limiar: int) -> None:
     """O limiar do cartão Saúde, escolhido pelo usuário (§9.1): com até `limiar` pendentes
     na amostra, "Reconhecer o livro" fica em destaque."""

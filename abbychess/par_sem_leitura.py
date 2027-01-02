@@ -13,6 +13,7 @@ from typing import Collection
 
 import numpy as np
 
+from abbychess import procedencia
 from abbychess.figurina_colada import Ver, cortes
 
 #: A largura do par, em alturas do box: dois algarismos do negrito do Panchenko medem 1,35.
@@ -56,6 +57,7 @@ def _as_metades(cinza: np.ndarray, entry, ver: Ver) -> list:
         if menor >= certeza and _e_notacao(*(c for c, _p in vistas)):
             for metade, (char, p) in zip(metades, vistas):
                 metade.char, metade.confidence, metade.source = char, float(p), "neural"
+                procedencia.registrar(metade, procedencia.NENHUMA)
             melhor, certeza = list(metades), menor
     return melhor
 

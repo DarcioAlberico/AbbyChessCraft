@@ -1,0 +1,132 @@
+# Plano do russo: ler livros de xadrez em russo
+
+Escrito em 2027-01-01. Meta: um livro russo com figurinas sair tão certo quanto um em português. O livro de referência é a série *Meus grandes predecessores*, do Kasparov, em russo.
+
+## 1. A ideia
+
+A rede de glifos continua dona dos boxes, das figurinas, das casas e dos números. A **prosa inteira** passa a ser lida pela linha, com o modelo `eslav_PP-OCRv5_mobile_rec`, e encaixada nos boxes. É o mesmo caminho do itálico (`plano-italico.md`, I2 e I3), com outro modelo e valendo para toda a prosa.
+
+O modelo é o ONNX oficial da PaddlePaddle: 7,9 MB, Apache 2.0 declarada no cartão, em CPU. O `leitor_de_linha.LeitorDeLinha` já o abre e lê sem mudança.
+
+## 2. Onde estamos (medido em 2027-01-01)
+
+**O modelo sozinho**, em 492 linhas de 8 páginas do volume 1 de 2020 (PDF digital, com o texto exato), desenhadas a 300 dpi. Erro por caractere:
+
+| Linhas | Eslavo | Tesseract `rus` | Tesseract `rus+eng` |
+|---|---|---|---|
+| Prosa | **0,72 %** | 1,02 % | 1,37 % |
+| Com lances, sem contar as figurinas | **5,6 %** | 15,6 % | 9,0 % |
+
+No escaneado de 2005, só as letras, 4 páginas: 0,51 % contra 0,70 % do Tesseract.
+
+**O programa com o modelo encaixado**, num protótipo fora do código, em 2 páginas (146 e 291), pela imagem do DjVu e sem contar os espaços:
+
+| Página | Linhas | Programa hoje | Com a linha encaixada |
+|---|---|---|---|
+| 146 | Prosa | 97,2 % | **2,4 %**; 1,5 % sem a trava da prosa |
+| 146 | Com lances | 29,9 % | **9,8 %** |
+| 291 | Prosa | 90,0 % | **6,1 %**; 3,8 % sem a trava da prosa |
+| 291 | Com lances | 28,8 % | **3,5 %** |
+
+- **Figurinas:** a rede atual já lê 85 de 87, e nenhuma falsa na prosa.
+- **Segmentação:** só 36 de 119 linhas de prosa têm o número certo de boxes, e mesmo assim o encaixe acerta quase tudo: ele corta e junta.
+
+**O que impede hoje, já localizado:**
+
+1. `italico_pela_linha._do_livro` recusa todo caractere acima de U+0250, ou seja, o cirílico inteiro. Sem isso, nada encaixa.
+2. O encaixe só olha a palavra marcada como itálica.
+3. `efeitos.e_de_prosa` decide pelo que a rede leu. Em russo ela lê latim parecido ou algarismo ("Нью-Йорк" vira `Hb□-□opK`), e a palavra fica de fora.
+4. Os dois-pontos da captura (`♕:b8`) são lidos como dois pontos seguidos (`..`).
+5. `parece_lance` não conhece `♘:e5`, nem a captura curta de peão (`ed`, `gf`, `hg+`), comuns nesses livros. `contexto` e `texto` já aceitam os dois-pontos.
+6. Não há russo em `idioma.IDIOMAS`, `COMUNS` e `modelo.PECAS`, nem dicionário. `PECAS` guarda 5 letras, e o rei russo tem duas (Кр).
+7. A página leva cerca de 57 s, com duas em paralelo, contra 10 a 27 s num livro latino. A suspeita, ainda não medida, são os passos que insistem no glifo não lido.
+
+**A camada de texto dos PDFs não serve de atalho.** Nos três testados (volume 1 de 2020 e de 2005, volume 5 de 2021), `nativo.oferta` recusou as 6 páginas amostradas. No de 2020, o motivo é a fonte de xadrez sem mapa (`ChessENormal`).
+
+**Limites desta medida:**
+
+- O encaixe foi visto em 2 páginas de um livro só, limpo e digital. O escaneado de 2005 não passou pelo encaixe.
+- A medida do encaixe não conta os espaços, que são o erro mais comum do modelo.
+- Todos os livros são da mesma série, com figurinas. Livro com letras de peça (Кр, Ф, Л, С, К) não foi testado.
+
+## 3. Etapas
+
+Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
+
+- [x] **R0. A régua.** (01/01, ramo `russo-regua`; falta a conferência da folha)
+  - [x] `ferramentas/medir_russo.py`: prosa, lances, figurinas e espaços, contados à parte, com o volume 1 de 2020 como gabarito. Perfis limpo e `escaneado`.
+  - [x] Ajuste: 146, 200, 291 e 430. Validação, nunca olhadas: 90, 175, 320 e 455. As outras já vistas (60, 350, 480, 530) não entram na validação.
+  - [ ] Escaneado real: a folha está pronta, com 100 linhas dos volumes 2 a 5. **Falta o usuário conferir** (Dec-R3).
+  - **Pronto quando:** a linha de base está em `docs/medidas/`, sem texto de livro. (Está.)
+  - **Resultado** (validação, 4 páginas, 310 linhas):
+
+    | Perfil | Linhas | Programa | Modelo sozinho | Espaços, modelo | Figurinas, programa |
+    |---|---|---|---|---|---|
+    | Limpo | Prosa | 94,4 % | **0,32 %** | 1,2 % | |
+    | Limpo | Lances | 35,7 % | 4,0 % | 12,3 % | 220 de 220 |
+    | Escaneado | Prosa | 93,7 % | **0,31 %** | 2,3 % | |
+    | Escaneado | Lances | 32,6 % | 3,7 % | 21,6 % | 205 de 220 |
+
+    Nos lances, metade dos erros do modelo é letra gêmea (`с` por `c`), que a R2 resolve pela palavra. As páginas e a conta são outras que as da seção 2: os números das duas não se comparam.
+- [ ] **R1. O idioma e o modelo.**
+  - [ ] Russo em `IDIOMAS`, `NOMES` e `COMUNS`, para o projeto novo já sugerir o idioma.
+  - [ ] `instalar_modelos.py` baixa o eslavo de um commit preso e confere o SHA-256.
+  - [ ] `leitor_de_linha.carregar` escolhe o modelo pelo idioma do projeto, e o pedido ao servidor de leitura leva esse idioma. Sem o modelo, Avisos diz o que falta.
+  - **Portão:** nenhum livro em outro idioma muda, byte a byte.
+- [ ] **R2. A prosa inteira pela linha.**
+  - [ ] Aceitar o cirílico no encaixe, só no livro russo.
+  - [ ] Encaixar toda a prosa. Quem diz o que é prosa é a linha, e não a rede.
+  - [ ] Nunca mexer em figurina, lance, box revisado, manual ou nativo.
+  - [ ] Letras gêmeas: na palavra russa, o `a`, `c`, `e`, `o`, `p`, `x` latinos viram cirílicos; na casa e no lance, o contrário (`с5` → `c5`, `ь2` → `b2`).
+  - [ ] Larguras das letras cirílicas no casamento (`ш`, `щ`, `ж`, `ю`, `ы`), medidas nas páginas de ajuste.
+  - **Portão, na validação:** prosa ≤ 1,5 % por caractere no limpo e ≤ 2 % no `escaneado`, com os espaços; nenhuma figurina perdida em relação à rede.
+  - **Ponto de parada:** se não passar, o plano volta ao usuário.
+- [ ] **R3. Os lances desses livros.**
+  - [ ] Juntar os dois pontos empilhados em `:`.
+  - [ ] `♘:e5`, `ed`, `gf`, `hg+` e `#` reconhecidos como lance no livro russo. A captura curta só vale junto de lance: fora dele é palavra.
+  - [ ] Medir quantos lances são legais na sequência da partida (`lances.py`), antes e depois. Os PGN da pasta servem de conferência.
+  - **Portão:** ≤ 3 % de erro por caractere nas linhas com lances, na validação.
+- [ ] **R4. O tempo.**
+  - [ ] Medir em que passo vão os 57 s. Se for nos glifos não lidos, ler a linha antes e pular a releitura do que ela resolve.
+  - **Portão:** a página russa no máximo 1,5 vez a página latina equivalente, medida sozinha na máquina.
+- [ ] **R5. A verificação de texto.**
+  - [ ] Um dicionário russo no formato do português (hunspell). Conferir a licença antes de baixar (Dec-R2).
+  - [ ] A palavra desconhecida ou lida com pouca confiança vai para a revisão, como no itálico.
+  - [ ] Grafia sem `ё` aceita como certa: o livro imprime `е`.
+- [ ] **R6. A saída.**
+  - [ ] Cirílico no EPUB, no DOCX, no HTML e no PDF, com o idioma `ru` nos metadados e sem letra trocada por quadrado.
+  - [ ] Busca, hifenização no fim da linha, parágrafos e títulos conferidos em russo.
+  - [ ] Um capítulo inteiro lido e exportado, para o usuário conferir.
+- [ ] **R7. Letras das peças em russo (opcional).**
+  - [ ] Кр, Ф, Л, С, К em `PECAS`, com o rei de duas letras. Mexe na chave de 5 letras usada em busca, lances e exportação.
+  - **Só se** houver um livro russo sem figurinas para ler.
+
+Ordem: R0, R1, R2, R3, depois R4 e R5 em qualquer ordem, e R6. Com R0 a R3 o livro já se lê; o resto é conforto e saída.
+
+## 4. Decisões do usuário
+
+| # | Quando | Pergunta | Recomendo |
+|---|---|---|---|
+| **Dec-R1** | Antes da R1 | O modelo eslavo (7,9 MB) entra para todos, ou só para quem abre um livro russo? | Só quando o livro é russo |
+| **Dec-R2** | Antes da R5 | Posso baixar um dicionário russo, depois de conferir a licença e dizer o tamanho? | Sim |
+| **Dec-R3** | Na R0 | Você confere cerca de 100 linhas dos volumes escaneados? | Sim, se você lê cirílico; senão, a prova fica no volume 1, que tem as duas edições para cruzar |
+| **Dec-R4** | Antes da R7 | Há livro russo com letras em vez de figurinas? | Deixar fora até aparecer um |
+
+## 5. Riscos
+
+- **O modelo erra com cara de certo**, sem □. Até a R5 pôr o dicionário, esses erros não aparecem na fila de revisão.
+- **Espaços perdidos** (`зубцами»(Бронштейн)`). O espaço deve sair dos boxes sempre que houver vão, e não só da linha.
+- **Letras gêmeas** não se veem na tela, mas quebram a busca e o lance. Precisam de teste próprio na R2.
+- **Os padrões ensinados do livro** nunca foram usados com cirílico. A R2 precisa de um teste de ensinar e reler uma letra russa.
+
+## 6. O que não fazer
+
+- Treinar a rede de glifos em cirílico: o modelo pronto já lê a prosa.
+- Usar o Tesseract no lugar do eslavo: perdeu na prosa e nos lances.
+- Ler DjVu direto: cada DjVu da pasta tem um PDF do mesmo volume e edição.
+- Aproveitar a camada de texto dos PDFs escaneados: os lances vêm estragados nela.
+
+## 7. Fontes
+
+- https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx (SHA-256 do `inference.onnx`: `b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd`)
+- `plans/plano-italico.md` (o leitor de linha e o encaixe)

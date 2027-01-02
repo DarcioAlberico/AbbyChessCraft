@@ -139,6 +139,39 @@ def test_o_cartao_aumenta_a_amostra_e_a_lista_longa_rola(app, janela, monkeypatc
     assert altura(2) < altura(6) == altura(30)
 
 
+def test_o_cartao_e_o_menu_tiram_a_pagina_da_amostra(app, janela, respostas):
+    janela.projeto.dados.extras.update({lv.CHAVE_DA_AMOSTRA: [0, 1, 2],
+                                        lv.CHAVE_DOS_PENDENTES_INICIAIS: {"0": 5, "2": 693}})
+    janela.doca_paginas.show()
+    janela.show()
+    app.processEvents()
+    janela.atualizar_paginas()
+    paginas = janela.paginas
+    clicar = paginas.pendentes_da_saude.linkActivated.emit
+    assert 'href="tirar:2"' in paginas.pendentes_da_saude.text()
+    respostas["pergunta"] = NAO
+    clicar("tirar:2")
+    assert lv.saude(janela.projeto).paginas == (0, 1, 2)
+    respostas["pergunta"] = SIM
+    clicar("tirar:2")
+    assert lv.saude(janela.projeto).paginas == (0, 1)
+    assert "tirar:2" not in paginas.pendentes_da_saude.text()     # o cartão já mudou
+    assert "Total: 5 →" in paginas.total_da_saude.text()
+
+    def do_menu(linha):
+        paginas.lista.setCurrentItem(paginas.lista.topLevelItem(linha))
+        return next(a for a in paginas.menu_de_contexto().actions()
+                    if a.text().startswith("Tirar da amostra"))
+    assert not do_menu(2).isEnabled()
+    do_menu(1).trigger()
+    assert lv.saude(janela.projeto).paginas == (0,)
+    perguntas = respostas["perguntas"]
+    clicar("tirar:0")                                             # a última fica
+    assert lv.saude(janela.projeto).paginas == (0,)
+    assert respostas["perguntas"] == perguntas
+    assert "ao menos uma página" in janela.statusBar().currentMessage()
+
+
 def test_o_limiar_da_saude_e_escolhido_na_gaveta(janela):
     """O limiar do cartão vem do usuário (§9.1) e fica no projeto."""
     janela.paginas.limiar_da_saude.setValue(7)

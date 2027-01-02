@@ -7,6 +7,7 @@ import pytest
 from core.box_model import BoxEntry
 
 from abbychess import par_sem_leitura as ps
+from abbychess import procedencia
 
 BLOCO, ALTURA, PONTE = 20, 32, 3
 
@@ -53,6 +54,7 @@ def test_as_metades_ficam_lado_a_lado_com_a_confiança_da_rede():
     a, b = boxes
     assert (a.x1, b.x2, a.source, a.confidence, b.confidence) == (30, caixa[2], "neural", 0.99, 0.92)
     assert a.x2 <= b.x1
+    assert [procedencia.amostra_de(m) for m in (a, b)] == [procedencia.NENHUMA] * 2
 
 
 @pytest.mark.parametrize("a, b", [

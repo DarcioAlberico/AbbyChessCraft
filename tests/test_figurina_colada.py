@@ -1,5 +1,5 @@
-"""A peça colada à casa num box só ("♔f7" lido "♕f"), separada pela forma
-(`figurina_colada`, CA-6.16), e a que fica colada, na revisão."""
+"""A peça colada à casa num box só ("♔f7" lido "♕f"), separada pela forma (`figurina_colada`,
+CA-6.16), e a que fica colada, na revisão (`figurina_larga`)."""
 from __future__ import annotations
 
 import numpy as np
@@ -8,6 +8,7 @@ from core.box_model import BoxEntry
 
 from abbychess import contexto
 from abbychess import figurina_colada as fc
+from abbychess import procedencia
 from abbychess import texto as tx
 
 ALTURA = 40
@@ -77,6 +78,77 @@ def test_o_c_dividido_com_o_C_ainda_vale():
     assert "".join(p.char for p in partes) == "♔c"
 
 
+@pytest.mark.parametrize("depois", ["a", "h", "1", "8", "x"])
+def test_depois_da_peça_vem_a_coluna_a_linha_ou_a_captura(depois):
+    """"♔f7", "♖1a3" e "♗xh7"."""
+    cinza, caixa = _pagina(PECA, LETRA)
+    _n, partes = _separada("♗x", cinza, caixa, _rede({"♗": 1.0}, {depois: 1.0}))
+    assert [p.char for p in partes] == ["♗", depois]
+
+
+def test_as_partes_registram_que_não_vieram_do_livro():
+    cinza, caixa = _pagina(PECA, LETRA)
+    _n, partes = _separada("♕f", cinza, caixa, _rede({"♔": 1.0}, {"f": 1.0}))
+    assert [procedencia.amostra_de(p) for p in partes] == [procedencia.NENHUMA] * 2
+
+
+def _com_um_vao_na_peça(larguras=(PECA, LETRA)) -> tuple:
+    """A página com um vão sem tinta de 4 colunas dentro da peça, mais claro que a ponte: os
+    primeiros cortes tentados são os errados."""
+    cinza, caixa = _pagina(*larguras)
+    cinza[:, 30 + 35:30 + 39] = 255
+    return cinza, caixa
+
+
+def test_vale_o_corte_mais_certo_e_não_o_primeiro():
+    """O corte no vão também dá peça e casa, com menos certeza na casa."""
+    cinza, caixa = _com_um_vao_na_peça()
+    larguras = []
+
+    def ver(partes):
+        larguras.append(partes[0].x2 - partes[0].x1)
+        certo = larguras[-1] >= PECA
+        return [{"♔": 1.0}, {"f": 0.99}] if certo else [{"♕": 1.0}, {"h": 0.6}]
+    _n, partes = _separada("♕f", cinza, caixa, ver)
+    assert larguras[0] < PECA <= max(larguras), "o teste precisa dos dois cortes"
+    assert "".join(p.char for p in partes) == "♔f"
+
+
+def test_o_corte_certo_lido_antes_não_é_trocado_pelo_pior():
+    cinza, caixa = _pagina(PECA, LETRA)
+    chamadas = []
+
+    def ver(partes):
+        chamadas.append(partes)
+        return [{"♔": 1.0}, {"f": 0.99}] if len(chamadas) == 1 else [{"♕": 1.0}, {"h": 0.6}]
+    _n, partes = _separada("♕f", cinza, caixa, ver)
+    assert len(chamadas) > 1
+    assert "".join(p.char for p in partes) == "♔f"
+
+
+def test_cada_divisão_em_três_tem_a_peça_dela():
+    """A mesma peça vale para vários cortes da casa: a leitura de um não muda a do outro."""
+    cinza, caixa = _pagina(PECA, LETRA, ALGARISMO)
+    chamadas = []
+
+    def ver(partes):
+        chamadas.append(partes)
+        peca = {"♔": 1.0} if len(chamadas) == 1 else {"♕": 0.8}
+        return [peca, {"b": 0.95}, {"6": 0.95}]
+    _n, partes = _separada("♕f", cinza, caixa, ver)
+    assert len(chamadas) > 1 and (partes[0].char, partes[0].confidence) == ("♔", 1.0)
+
+
+@pytest.mark.parametrize("largura, separa", [(3, False), (10, True)])
+def test_a_largura_que_pede_o_corte(largura, separa):
+    """A "♕" do Suba tem 1,26 e é lida à parte; abaixo de 1,15 nem se pergunta à rede."""
+    cinza, caixa = _pagina(40, largura - 3) if largura > 3 else _pagina(43)
+    boxes = [_box("♕", caixa)]
+    chamou = []
+    fc.separar(cinza, boxes, lambda ps: chamou.append(1) or [{}] * len(ps))
+    assert bool(chamou) is separa
+
+
 @pytest.mark.parametrize("peca, resto", [
     ({"W": 0.99}, {"f": 0.99}),                      # a esquerda não é peça
     ({"♔": 0.6}, {"f": 0.99}),                       # é, sem certeza
@@ -101,6 +173,7 @@ def test_na_casa_de_dois_glifos_a_ordem_é_letra_e_algarismo():
     ("W", (PECA, LETRA), {}),                        # a letra larga
     ("♕f", (PECA, LETRA), {"angulo": 90}),
     ("♕f", (PECA, LETRA), {"negativo": True}),
+    ("♔f", (PECA, LETRA), {"source": "livro"}),      # o padrão que o usuário ensinou
 ])
 def test_o_que_não_é_peça_colada_nem_é_cortado(lido, larguras, campos):
     cinza, caixa = _pagina(*larguras)
@@ -135,7 +208,9 @@ def test_a_leitura_da_página_separa_a_peça(tmp_path, monkeypatch):
 
     monkeypatch.setenv("ABBY_FALSO_MS_POR_GLIFO", "0")
     cinza, caixa = _pagina(PECA, LETRA)
-    marcado = _box("♕f", (200, 30, 265, 70))
+    outra, caixa2 = _pagina(PECA, LETRA, x=200)
+    cinza = np.minimum(cinza, outra)
+    marcado = _box("♕f", caixa2)
     segmentada = zonas.segmentar(Image.fromarray(cinza), [], None)
     segmentada.boxes, segmentada.tabuleiros = [_box("", caixa), marcado], []
     monkeypatch.setattr(zonas, "segmentar", lambda *_: segmentada)
@@ -152,11 +227,11 @@ def test_a_leitura_da_página_separa_a_peça(tmp_path, monkeypatch):
 # A que fica colada vai à revisão
 # ----------------------------------------------------------------------
 
-def _julgada(*glifos) -> dict:
+def _julgada(*glifos, **campos) -> dict:
     """{índice: sugestão} dos improváveis de uma linha de `(char, largura)`."""
     boxes, x = [], 10
     for char, largura in glifos:
-        boxes.append(_box(char, (x, 30, x + largura, 70)))
+        boxes.append(_box(char, (x, 30, x + largura, 70), **campos))
         x += largura + 30
     pagina = tx.pagina_avulsa(boxes)
     indice = {b.gid: i for i, b in enumerate(pagina.boxes)}
@@ -174,3 +249,23 @@ def test_o_par_da_rede_com_peça_vai_à_revisão():
 
 def test_a_peça_em_pé_de_largura_comum_não_vai():
     assert _julgada(("♔", 42), ("♗", 44), ("♘", 40)) == {}
+
+
+@pytest.mark.parametrize("campos", [{"source": "livro"}, {"angulo": 90}])
+def test_o_par_ensinado_ao_livro_e_o_girado_não_vão(campos):
+    """"♔f" ensinado num box só é decisão do usuário, e vale nas repetições."""
+    assert _julgada(("♔f", 65), ("♔f", 65), ("♔f", 65), **campos) == {}
+
+
+def test_a_mais_larga_que_as_iguais_vai_mesmo_abaixo_da_largura_de_duas():
+    """A regra da página (Mirkovic): 50 px entre "♘" de 36 não chega a 1,27 da altura."""
+    assert _julgada(*[("♘", 36)] * 3, ("♘", 50)) == {3: ""}
+    assert _julgada(*[("♘", 36)] * 3, ("♘", 42)) == {}
+
+
+def test_com_poucas_figurinas_a_página_não_mede():
+    assert _julgada(("♘", 36), ("♘", 50)) == {}
+
+
+def test_o_par_ensinado_não_entra_na_medida_das_iguais():
+    assert _julgada(("♘", 36), ("♘", 36), ("♘", 36), ("♔f", 65), source="livro") == {}

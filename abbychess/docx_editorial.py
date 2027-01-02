@@ -106,30 +106,53 @@ class Estilos:
 
     def __init__(self, doc):
         self.doc = doc
-        self.criados: dict = {}                     # nome no editor -> estilo do Word
+        self.criados: dict = {}                     # (nome no editor, base) -> estilo do Word
 
     def do_word(self, estilo: Estilo | None):
         """O estilo do Word para o parágrafo; ``None``, o normal do documento."""
         if estilo is None:
             return None
-        if estilo.nome not in self.criados:
-            self.criados[estilo.nome] = self._criar(estilo)
-        return self.criados[estilo.nome]
+        return self._sobre(estilo, "Normal")
 
-    def _criar(self, estilo: Estilo):
+    def do_titulo(self, estilo: Estilo | None, nivel: int):
+        """O título do Word, com o que o usuário mudou nele; o estilo que ele criou sai por cima
+        do título, que continua na navegação e no sumário do Word."""
+        nome = f"Heading {nivel}"
+        if estilo is None:
+            return nome
+        if not estilo.por_cima:
+            return self._sobre(estilo, nome)
+        if (nome, nome) not in self.criados:
+            self.criados[nome, nome] = self._desenhar(self.doc.styles[nome], estilo)
+        return nome
+
+    def _sobre(self, estilo: Estilo, base: str):
+        if (estilo.nome, base) not in self.criados:
+            self.criados[estilo.nome, base] = self._criar(estilo, base)
+        return self.criados[estilo.nome, base]
+
+    def _criar(self, estilo: Estilo, base: str):
         estilos = self.doc.styles
         nome, n = estilo.nome, 1
         while nome in estilos:                      # um estilo do próprio Word com esse nome
             n += 1
             nome = f"{estilo.nome} {n}"
         novo = estilos.add_style(nome, WD_STYLE_TYPE.PARAGRAPH)
-        normal = estilos["Normal"]
-        novo.base_style, novo.quick_style = normal, True
-        novo.font.size = Pt(round(normal.font.size.pt * estilo.proporcao * 2) / 2)
-        _letra(novo.font, estilo.letra)
-        _tracos(novo.font, estilo.letra)
-        formato_do_paragrafo(novo, estilo.paragrafo)
-        return novo
+        novo.base_style, novo.quick_style = estilos[base], True
+        return self._desenhar(novo, estilo)
+
+    def _desenhar(self, do_word, estilo: Estilo):
+        if estilo.proporcao is not None:
+            corpo = self.doc.styles["Normal"].font.size.pt
+            do_word.font.size = Pt(round(corpo * estilo.proporcao * 2) / 2)
+        _letra(do_word.font, estilo.letra)
+        _tracos(do_word.font, estilo.letra)
+        if "fonte" in estilo.letra:                 # a do tema, nos títulos do Word, ganharia dela
+            fontes = do_word.element.rPr.rFonts
+            for atributo in [a for a in fontes.attrib if a.endswith("Theme")]:
+                del fontes.attrib[atributo]
+        formato_do_paragrafo(do_word, estilo.paragrafo)
+        return do_word
 
 
 #: Os níveis de uma lista no Word.

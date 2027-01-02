@@ -191,6 +191,7 @@ class EspacoDeTrabalho:
         self.paginas.reconhecer.connect(lambda indices: self.livro.reconhecer(indices, False))
         self.paginas.reconhecer_livro.connect(self.reconhecer_livro)
         self.paginas.limiar_mudou.connect(self._limiar_da_saude)
+        self.paginas.aumentar_amostra.connect(self.aumentar_a_amostra)
         self.paginas.mover.connect(self.mover_paginas)
         self.paginas.apagar.connect(self.apagar_paginas)
         self.paginas.operacao.connect(self.operacao_da_gaveta)

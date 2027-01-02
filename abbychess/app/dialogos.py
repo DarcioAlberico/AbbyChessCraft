@@ -373,6 +373,15 @@ def _faltas_dos_pesos(estado: dict) -> List[str]:
     return faltas
 
 
+def paginas_a_mais_na_amostra(janela, livres: int) -> int:
+    """Quantas páginas a mais na amostra, de 1 a `livres`; 0 se cancelou."""
+    quantas, ok = QInputDialog.getInt(
+        janela, "Aumentar a amostra",
+        f"Quantas páginas a mais ler e ensinar (até {livres} ainda não lidas)?",
+        min(3, livres), 1, livres)
+    return quantas if ok else 0
+
+
 def intervalo_do_lote(janela, projeto, total: int) -> Optional[Tuple[List[int], bool]]:
     """As páginas do lote e se as já lidas são lidas de novo; `None` se cancelou."""
     indices = _pedir_paginas(janela, "Reconhecer o livro",

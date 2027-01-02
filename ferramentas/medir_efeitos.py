@@ -22,7 +22,7 @@ antes, e a do livro que ainda não mediu o bastante); `acumulado`: as páginas l
 ordem do conjunto, como o lote lê um livro novo; `todas`: todas as outras, como uma releitura
 depois do lote.
 
-**A conta é por palavra** (`core.notacao.palavras_da_pagina`), como a régua decide. Itálico:
+**A conta é por palavra** (`efeitos.linhas_de_palavras`), como a régua decide. Itálico:
 as palavras de 3 letras ou mais com o rótulo igual em todas as letras. Negrito: as de 2 glifos
 ou mais com o rótulo igual em todos (os lances em negrito contam). Com `--folhas`, uma imagem
 por perfil com os falsos e os perdidos, para ver a olho.
@@ -210,7 +210,6 @@ def _medir_pagina(fonte, doc, indice: int, perfil: Perfil) -> _Medida:
     from abbychess import pagina as pg
     from abbychess import efeitos as ef
     from abbychess import regua_do_negrito as rn
-    from core.notacao import palavras_da_pagina
 
     renderizada = fonte.pagina(indice)
     imagem, inversa = degradar(renderizada, perfil, semente=indice)
@@ -228,8 +227,7 @@ def _medir_pagina(fonte, doc, indice: int, perfil: Perfil) -> _Medida:
     efeitos = ef.medir_efeitos(imagem, boxes)
     cinza = pg.cinza(imagem)
     espessuras = ef.espessuras_da_pagina(cinza, boxes)
-    palavras = [[s.indice for s in palavra.simbolos]
-                for linha in palavras_da_pagina(boxes) for palavra in linha]
+    palavras = [palavra for linha in ef.linhas_de_palavras(boxes) for palavra in linha]
     recortes = {}
     for k, todos in enumerate(palavras):
         x1, y1 = min(boxes[i].x1 for i in todos), min(boxes[i].y1 for i in todos)
@@ -270,7 +268,8 @@ def medir(pdf: Path, indices: list, perfil: Perfil, livros=LIVROS) -> dict:
                 livro = rn.juntar(x.regua for x in medidas[:k])
             else:
                 livro = rn.juntar(x.regua for j, x in enumerate(medidas) if j != k)
-            negritos = ef.decidir_negritos(m.boxes, m.palavras, m.espessuras, m.regua, livro)
+            negritos = ef.decidir_negritos(m.boxes, m.palavras, m.espessuras, m.regua, livro,
+                                           m.italicos)
             for p, todos in enumerate(m.palavras):
                 if any(m.rotulos[i] is None for i in todos):
                     continue

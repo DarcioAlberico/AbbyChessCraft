@@ -86,8 +86,8 @@ def corrigir_na_leitura(boxes: Sequence, fora: Collection[int] = ()) -> int:
     trocas: Dict[int, str] = {}
     for linha in linhas:
         for palavra in linha:
-            trocas.update(_na_palavra(palavra, char, sugestoes, lingua)
-                          or _o_i_que_e_l(palavra, char, lingua))
+            da_palavra = _na_palavra(palavra, char, sugestoes, lingua)
+            trocas.update({**_o_i_que_e_l(palavra, {**char, **da_palavra}, lingua), **da_palavra})
             trocas.update(sinal_do_lance.trocas(palavra, char, entry))
         trocas.update(_aspa_que_fecha(linha, char, sugestoes))
     trocas.update(_o_i_das_linhas(linhas, {**char, **trocas}, sugestoes, lingua))

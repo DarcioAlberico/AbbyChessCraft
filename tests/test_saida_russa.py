@@ -4,19 +4,23 @@ cirílico (R6 do `plans/plano-russo.md`)."""
 from __future__ import annotations
 
 import zipfile
+from types import SimpleNamespace
 
 import fitz
 import pytest
 from core.box_model import BoxEntry
 
-from abbychess import busca, capitular, diagramas, epub, layout, links_de_analise, margens
+from abbychess import (busca, capitular, diagramas, epub, escrita, layout, links_de_analise, margens,
+                       paragrafos)
 from abbychess import exportador_editorial as ee
+from abbychess import italico_pela_linha as il
 from abbychess import links_internos as li
 from abbychess import pdf_pesquisavel as pp
 from abbychess import textos_das_areas as ta
 from abbychess import zonas as zn
 from abbychess.modelo_editorial import ElementoEditorial, LayoutEditorial, novo_documento
 from abbychess.projeto import nome_de_pasta
+from tests import linha_russa as lr
 
 FRASE = "Чёрные не успевают защитить пешку — ход белых №7."
 
@@ -134,3 +138,54 @@ def test_a_capitular_russa_e_julgada_pelo_lexico_russo(monkeypatch):
         assert not capitular._e_palavra_sozinha("В", "ильгельм")
     finally:
         capitular._lexicos.cache_clear()
+
+
+def test_a_palavra_russa_partida_no_travessao_se_junta():
+    junta = paragrafos.e_hifen_de_quebra
+    assert junta("чер-", "ные") and junta("чер—", "ные") and junta("чер–", "ные")
+    assert not junta("шах —", "ничья") and not junta("чер—", "Ные") and not junta("word—", "another")
+
+
+@pytest.mark.parametrize("lida, certa", [
+    ("по3и-", "пози-"), ("гpo3-", "гроз-"), ("Po3a-", "Роза-"), ("Bo3-", "Воз-"), ("30й", "зой"),
+    ("всë", "всё"), ("Кс3", "Kc3"), ("с3", "c3"), ("сb6", "cb6"), ("Кbс6", "Kbc6"), ("1863", "1863"),
+    ("C60", "C60"), ("360", "360")])
+def test_o_ze_lido_como_tres_num_pedaco_de_palavra(lida, certa):
+    assert escrita.sem_gemeas_trocadas(lida) == certa
+
+
+@pytest.mark.parametrize("linha, rede, troca", [
+    ("фи-", "♔□-", True), ("фи", "♔□", True), ("Кр", "♔□", False), ("фи", "□♔", False)])
+def test_o_fe_lido_como_figurina_num_pedaco_de_duas_letras(linha, rede, troca):
+    boxes = lr._boxes(rede)
+    casado = il._Casado(None, boxes, list(range(len(boxes))), lr._letras(linha), set(), True)
+    parte = [([k], [k]) for k in range(len(boxes))]
+    assert il._figurina_de_verdade(casado, parte, [lr._letras(linha)]) is not troca
+
+
+def test_o_pdf_de_poucas_paginas_nao_leva_as_etiquetas_do_livro_todo(tmp_path):
+    origem = tmp_path / "etiquetado.pdf"
+    with fitz.open() as pdf:
+        for _ in range(3):
+            pdf.new_page()
+        arvore = pdf.get_new_xref()
+        pdf.update_object(arvore, "<</Type/StructTreeRoot>>")
+        pdf.xref_set_key(pdf.pdf_catalog(), "StructTreeRoot", f"{arvore} 0 R")
+        pdf.save(origem)
+    projeto = SimpleNamespace(fonte=origem)
+    for paginas, ficam in (([1], False), ([0, 1, 2], True)):
+        doc, _rotulos = pp._pdf_do_original(projeto, paginas)
+        with doc:
+            tipo, _valor = doc.xref_get_key(doc.pdf_catalog(), "StructTreeRoot")
+            assert (tipo == "xref") is ficam and len(doc) == len(paginas)
+
+
+def test_o_pdf_de_muitos_objetos_e_gravado_sem_os_comparar(tmp_path, monkeypatch):
+    usadas = []
+    doc = SimpleNamespace(metadata={}, xref_length=lambda: 5, set_metadata=lambda _m: None,
+                          save=lambda nome, garbage, **_k: (usadas.append(garbage),
+                                                            open(nome, "wb").close()))
+    pp._gravar_pdf(doc, tmp_path / "a.pdf")
+    monkeypatch.setattr(pp, "OBJETOS_PARA_COMPARAR", 4)
+    pp._gravar_pdf(doc, tmp_path / "b.pdf")
+    assert usadas == [3, 2]

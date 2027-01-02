@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Callable, Dict
+from typing import Callable, Dict, Tuple
 
 
 def _do_latino(char: str) -> bool:
@@ -31,7 +31,7 @@ class Escrita:
 
 
 _CIRILICAS, _LATINAS = "аеокрсухзАВЕКМНОРСТХ", "aeokpcyxzABEKMHOPCTX"
-_PARA_CIRILICO = str.maketrans(_LATINAS, _CIRILICAS)
+_PARA_CIRILICO = str.maketrans(_LATINAS + "ëË", _CIRILICAS + "ёЁ")
 _PARA_LATINO = str.maketrans(_CIRILICAS, _LATINAS)
 
 
@@ -62,6 +62,10 @@ _NA_CAPTURA = str.maketrans("ьбдгф", "bbdgf")
 #: O "б", o "з" e o "о" lidos como algarismo no começo da palavra ("6о-").
 _LETRA_COMO_ALGARISMO = re.compile(r"[630][а-яёaeokpcyxz]+")
 _ALGARISMO_E_LETRA = str.maketrans("630" + _LATINAS, "бзо" + _CIRILICAS)
+#: O mesmo no meio ou no fim do pedaço de palavra que a linha partiu ("гро3-", "30й" de
+#: "угрозой"), com duas letras ou mais, e que não é lance nem casa ("Кс3", "сb6").
+_PEDACO_COM_ALGARISMO = re.compile(r"30й|(?=(?:\w*[^\W\d_]){2})[а-яёА-ЯЁaeokpcyxzABEKMHOPCTX630]+")
+_TEM_CASA = re.compile(r"[a-h][1-8]")
 
 
 def sem_gemeas_trocadas(palavra: str) -> str:
@@ -76,16 +80,25 @@ def sem_gemeas_trocadas(palavra: str) -> str:
 
 
 def _num_alfabeto(trecho: str) -> str:
-    if _LETRA_COMO_ALGARISMO.fullmatch(trecho):
+    if _LETRA_COMO_ALGARISMO.fullmatch(trecho) or _e_pedaco_de_palavra(trecho):
         return trecho.translate(_ALGARISMO_E_LETRA)
     if any(c.isdigit() for c in trecho):
         return trecho.translate(_PARA_LATINO)
-    sem_gemea = [c for c in trecho if c.isalpha() and c not in _CIRILICAS + _LATINAS]
-    russas = sum(map(e_russa, sem_gemea))
-    latinas = sum(map(str.isascii, sem_gemea))
+    russas, latinas = _votos(trecho)
     if latinas > russas:
         return trecho.translate(_PARA_LATINO)
     return trecho.translate(_PARA_CIRILICO).translate(_PERDIDAS if russas else {})
+
+
+def _votos(trecho: str) -> Tuple[int, int]:
+    """Quantas letras só russas e quantas só latinas: as que não têm gêmea."""
+    sem_gemea = [c for c in trecho if c.isalpha() and c not in _CIRILICAS + _LATINAS]
+    return sum(map(e_russa, sem_gemea)), sum(map(str.isascii, sem_gemea))
+
+
+def _e_pedaco_de_palavra(trecho: str) -> bool:
+    return (any(c in "630" for c in trecho) and bool(_PEDACO_COM_ALGARISMO.fullmatch(trecho))
+            and not _TEM_CASA.search(para_latino(trecho)))
 
 
 def para_latino(texto: str) -> str:
@@ -105,9 +118,9 @@ def prosa_ou_numero(texto: str) -> bool:
     return not _LETRA_E_ALGARISMO.search(texto)
 
 
-def palavra_russa(texto: str) -> bool:
+def palavra_russa(texto: str, minimo: int = 3) -> bool:
     """O que a linha leu é palavra com certeza, mesmo onde a rede viu uma figurina (o "ф")."""
-    return sum(map(e_russa, texto)) >= 3 and not any(c.isdigit() for c in texto)
+    return sum(map(e_russa, texto)) >= minimo and not any(c.isdigit() for c in texto)
 
 
 #: Medidas em 5.100 letras retas de quatro páginas de ajuste; as que faltam têm a largura comum.

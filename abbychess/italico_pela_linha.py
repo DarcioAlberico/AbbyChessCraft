@@ -465,10 +465,17 @@ def _pode_trocar(casado: _Casado, parte: List[Par], pedacos: List[List[Letra]],
 
 
 def _figurina_de_verdade(casado: _Casado, parte: List[Par], pedacos: List[List[Letra]]) -> bool:
-    """A rede viu uma figurina, e a linha não leu ali uma palavra."""
-    return (any(c in SEM_ITALICO for dos_boxes, _l in parte for k in dos_boxes
-                for c in casado.boxes[casado.indices[k]].char)
-            and not all(palavra_russa("".join(x.char for x in p)) for p in pedacos))
+    """A rede viu uma figurina, e a linha não leu ali uma palavra. Bastam duas letras ("фи-", do
+    fim da linha) quando o que a linha leu no lugar da figurina é só o "ф"."""
+    no_lugar = ["".join(casado.letras[k].char for k in das_letras) for dos_boxes, das_letras in parte
+                if _tem_figurina(casado, dos_boxes)]
+    minimo = 2 if set(no_lugar) <= {"ф"} else 3
+    return bool(no_lugar) and not all(
+        palavra_russa("".join(x.char for x in p), minimo) for p in pedacos)
+
+
+def _tem_figurina(casado: _Casado, dos_boxes: Sequence[int]) -> bool:
+    return any(c in SEM_ITALICO for k in dos_boxes for c in casado.boxes[casado.indices[k]].char)
 
 
 def _casar_o_grupo(imagem, boxes, grupo: _Grupo, conhece: Conhece

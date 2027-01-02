@@ -329,7 +329,13 @@ def _pdf_do_original(projeto: ProjetoDeLivro, paginas_do_pdf: List[int]):
     doc = fitz.open(projeto.fonte)
     # O `select` apaga os rótulos de página do original: o que ele tinha é lido antes.
     tinha_rotulos = na_ordem and bool(doc.get_page_labels())
+    todas = len(paginas_do_pdf) >= doc.page_count
     doc.select(paginas_do_pdf)                  # o `select` aceita qualquer ordem
+    if not todas:
+        # As etiquetas de acessibilidade apontam para as páginas que saíram, e as levariam
+        # todas: quatro páginas do Kasparov davam um arquivo de 30 MB.
+        for chave in ("StructTreeRoot", "MarkInfo"):
+            doc.xref_set_key(doc.pdf_catalog(), chave, "null")
     if not na_ordem:
         doc.set_toc([])                         # o sumário do original, fora de ordem
     return doc, tinha_rotulos
@@ -473,6 +479,11 @@ def _regras_dos_rotulos(alvo: Sequence[int], posicao: dict, numeros: dict) -> Li
     return regras
 
 
+#: Até quantos objetos o PDF é gravado comparando-os entre si, para juntar os repetidos. O tempo
+#: cresce com o quadrado: com 145 mil (o Kasparov, etiquetado), passava de 15 minutos.
+OBJETOS_PARA_COMPARAR = 20_000
+
+
 def _gravar_pdf(doc, caminho: Path) -> None:
     """Grava ao lado e troca no fim. Com `SOURCE_DATE_EPOCH`, os mesmos bytes (CA-12.6): as
     datas do arquivo são a dela, e o identificador do original fica (o PyMuPDF sorteia a
@@ -482,10 +493,12 @@ def _gravar_pdf(doc, caminho: Path) -> None:
         quando = datetime.fromtimestamp(int(epoca), timezone.utc).strftime("D:%Y%m%d%H%M%S+00'00'")
         doc.set_metadata({**(doc.metadata or {}), "creationDate": quando, "modDate": quando})
 
+    limpeza = 3 if doc.xref_length() <= OBJETOS_PARA_COMPARAR else 2
+
     def escrever(temporario: Path) -> None:
         if epoca.isdigit():
-            doc.save(str(temporario), garbage=3, deflate=True, no_new_id=True)
+            doc.save(str(temporario), garbage=limpeza, deflate=True, no_new_id=True)
         else:
-            doc.save(str(temporario), garbage=3, deflate=True)
+            doc.save(str(temporario), garbage=limpeza, deflate=True)
 
     gv.gravar_por(caminho, escrever)

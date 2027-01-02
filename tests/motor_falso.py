@@ -53,7 +53,7 @@ class MotorFalso:
         self._contar()
         return "Falso"
 
-    def avaliar(self, _board) -> mx.Avaliacao:
+    def avaliar(self, _board, _nos=0) -> mx.Avaliacao:
         self._contar()
         return mx.Avaliacao(self.centesimos)
 

@@ -27,3 +27,6 @@ gargalo é saber em que posição cada lance foi jogado, e nisso o motor não aj
   propõe 8 peças que os lances não viam, as 8 certas; na prova fabricada, 139 consertos certos e 0 errado. Os
   sinais só acusam lance estragado antes deles, e o desempate ganha 1 caso em 108. Registro:
   `docs/revisoes/lances-etapa-6.md`.
+- [x] **7. Lance suspeito (opcional).** O lance que se joga e que o Stockfish estranha, com a imagem de acordo.
+  **Medido:** acusa 34 % das trocas fabricadas, sem contar a imagem; com ela, nenhum alarme em 49.373 lances, e
+  nenhum erro real achado ainda. Registro: `docs/revisoes/lances-etapa-7.md`.

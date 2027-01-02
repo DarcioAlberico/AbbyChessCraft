@@ -439,5 +439,6 @@ def atualizar(janela) -> None:
         q.setEnabled(motivo is None)
         q.setToolTip(dica)
     j.paginas.paginas_mudam = estado.paginas_mudam
+    j.paginas.botao_aumentar_amostra.setEnabled(j.acao_lote.isEnabled())
     j.acao_desfazer.setText(estado.texto_do_desfazer)
     j.acao_refazer.setText(estado.texto_do_refazer)

@@ -118,6 +118,9 @@ class LeitorDoLivro:
         #: modelos globais; sem ele, o que falta para tê-lo.
         self.linha = None
         self.falta_da_linha = ""
+        #: Os leitores de linha dos idiomas com modelo próprio, abertos no primeiro uso; `None`
+        #: no leitor sem os modelos globais, que não lê pela linha.
+        self.linhas: Optional[dict] = None
 
     @classmethod
     def com_modelos_globais(cls, pasta_de_padroes: str | Path, *,
@@ -138,9 +141,20 @@ class LeitorDoLivro:
         rede = servico._predictor if servico.load_predictor() else None
         leitor = cls(pasta_de_padroes, limiares=limiares, ocr=OCRService(),
                      rede=rede, base=servico._get_learner(), easyocr=easyocr)
-        leitor.linha = leitor_de_linha.carregar()
+        leitor.linha, leitor.linhas = leitor_de_linha.carregar(), {}
         leitor.falta_da_linha = "" if leitor.linha else leitor_de_linha.falta() or "abrir o modelo"
         return leitor
+
+    def linha_do_idioma(self, idioma: str):
+        """O leitor de linha que lê o `idioma` do livro. Sem o modelo próprio do russo, `None`, e
+        não o de sempre: ele leria o cirílico como letras latinas."""
+        if idioma not in leitor_de_linha.MODELOS:
+            return self.linha
+        if self.linhas is None:
+            return None
+        if idioma not in self.linhas:
+            self.linhas[idioma] = leitor_de_linha.carregar(leitor_de_linha.pasta_do_modelo(idioma))
+        return self.linhas[idioma]
 
     def para_propagar(self) -> "LeitorDoLivro":
         """Um leitor só com os padrões do livro de agora (`PadroesDoLivro.instantaneo`), para

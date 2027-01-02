@@ -108,10 +108,22 @@ Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
 - [ ] **R4. O tempo.**
   - [ ] Medir em que passo vão os 57 s. Se for nos glifos não lidos, ler a linha antes e pular a releitura do que ela resolve.
   - **Portão:** a página russa no máximo 1,5 vez a página latina equivalente, medida sozinha na máquina.
-- [ ] **R5. A verificação de texto.**
-  - [ ] Um dicionário russo no formato do português (hunspell). Conferir a licença antes de baixar (Dec-R2).
-  - [ ] A palavra desconhecida ou lida com pouca confiança vai para a revisão, como no itálico.
-  - [ ] Grafia sem `ё` aceita como certa: o livro imprime `е`.
+- [x] **R5. A verificação de texto.** Ramo `russo-dicionario`, 02/01/2027.
+  - [x] Um dicionário russo no formato do português (hunspell). Licença conferida: do tipo BSD, de Alexander I. Lebedev, como o LibreOffice o publica. `instalar_modelos.py --russo` o baixa (3,5 MB, commit e SHA-256 presos) para `%LOCALAPPDATA%\AbbyChessCraft\lexicos\ru`, sem mudar nada nele. Sem o dicionário, o programa avisa.
+  - [x] A palavra desconhecida ou lida com pouca confiança vai para a revisão, como no itálico.
+  - [x] Grafia sem `ё` aceita como certa: o livro imprime `е`.
+  - [x] Sobrenomes de enxadristas e termos do jogo que o dicionário não tem, com as flexões (`abbychess/vocabulario_russo.py`).
+  - [x] O que fazia alarme falso não era o dicionário: as metades da palavra partida no fim da linha, o espaço que o core não via e as capturas curtas ("ed"). As duas primeiras correções valem para todos os idiomas.
+  - **Resultado** (`medir_verificacao_russa.py`, palavras de prosa; validação medida uma vez):
+
+    | Páginas | Perfil | Palavras certas | Estranhadas pelo dicionário | Na revisão, pelos dois motivos | Erradas | Marcadas |
+    |---|---|---|---|---|---|---|
+    | Ajuste | Limpo | 738 | 18 (2,4 %) | 117 (16 %) | 0 | – |
+    | Ajuste | Escaneado | 739 | 18 (2,4 %) | 110 (15 %) | 1 | 1 |
+    | Validação | Limpo | 904 | 31 (3,4 %) | 134 (15 %) | 3 | 3 |
+    | Validação | Escaneado | 908 | 31 (3,4 %) | 127 (14 %) | 2 | 1 |
+
+    Há erros de menos para dizer quanto a revisão pega. Trocando de propósito uma letra por outra parecida, o dicionário estranha 96 % das palavras de cinco letras ou mais (376 de 391) e 75 % das de três e quatro (113 de 150). A leitura é a mesma da R3. Os 15 % na revisão vêm quase todos do limiar de 0,9, que vale também para as letras da linha: é a régua do itálico, e o usuário a muda nas opções.
 - [ ] **R6. A saída.**
   - [ ] Cirílico no EPUB, no DOCX, no HTML e no PDF, com o idioma `ru` nos metadados e sem letra trocada por quadrado.
   - [ ] Busca, hifenização no fim da linha, parágrafos e títulos conferidos em russo.
@@ -127,7 +139,7 @@ Ordem: R0, R1, R2, R3, depois R4 e R5 em qualquer ordem, e R6. Com R0 a R3 o liv
 | # | Quando | Pergunta | Recomendo |
 |---|---|---|---|
 | **Dec-R1** | Antes da R1 | O modelo eslavo (7,9 MB) entra para todos, ou só para quem abre um livro russo? | Só quando o livro é russo |
-| **Dec-R2** | Antes da R5 | Posso baixar um dicionário russo, depois de conferir a licença e dizer o tamanho? | Sim |
+| **Dec-R2** | Antes da R5 | Posso baixar um dicionário russo, depois de conferir a licença e dizer o tamanho? | Sim. **Respondida em 02/01/2027: sim** |
 | **Dec-R3** | Na R0 | Você confere cerca de 100 linhas dos volumes escaneados? | Sim, se você lê cirílico; senão, a prova fica no volume 1, que tem as duas edições para cruzar |
 | **Dec-R4** | Antes da R7 | Há livro russo com letras em vez de figurinas? | Deixar fora até aparecer um |
 

@@ -811,7 +811,18 @@ menor que a margem configurada (matriz montada à mão).
   a palavra de prosa conta a tinta de todos os boxes com altura de letra, lidos ou não, e
   compara a projeção no ângulo do itálico com a de pé; a que não se decide sozinha (de uma
   letra, ou curta e de letras diagonais, como "way") leva o das vizinhas, se as duas concordam.
-  O lance, o número e a figurina seguem contando só as letras lidas.
+  O lance e a figurina seguem contando só as letras lidas.
+  **Na ordem de leitura** (2027-01-01, `ferramentas/gabarito_de_efeitos.py`): o peso da palavra
+  vem das letras, dos algarismos e dos sinais do lance; a figurina, que tem o mesmo desenho nos
+  dois pesos, o ponto, o hífen e o glifo lido pela rede com menos de 0,6 de confiança não contam.
+  A sequência de palavras da página escolhe o negrito com custo a cada troca de peso: a palavra
+  no meio do caminho e a de um glifo só seguem as vizinhas, e a linha só de glifos soltos (as
+  coordenadas do diagrama) fica de fora. A prosa redonda da página acerta o normal dela em até
+  7%, e a itálica se compara com o normal do itálico. O número ("(138)", o da página) se decide
+  em itálico pela tinta dos algarismos, sem o 7, e dos parênteses. **Limites:** o itálico do
+  cabeçalho e do corpo que é mais grosso que o das vizinhas ainda sai em negrito (*Meu Sistema*,
+  35 dos 59 falsos na página em preto e branco), e a legenda noutra família de letra também; a
+  página toda num negrito leve (até 1,18 do normal do livro) sai redonda.
 - **A prosa em itálico, lida pela linha** (2026-12-31, `leitor_de_linha.py` e
   `italico_pela_linha.py`): a rede de glifos não conhece a letra inclinada. Na leitura da página
   (F5, lote e CLI), a tira de cada linha com prosa itálica passa pelo PP-OCRv6 small (ONNX, na

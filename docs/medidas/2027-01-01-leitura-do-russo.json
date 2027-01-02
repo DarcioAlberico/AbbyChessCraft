@@ -1,0 +1,220 @@
+{
+ "data": "2027-01-01",
+ "git": {
+  "commit": "668cd8aa",
+  "arvore_suja": false,
+  "arquivos_sujos": []
+ },
+ "paginas": 16,
+ "segundos_por_pagina_p50": 39.3,
+ "grupos": {
+  "ajuste/escaneado/modelo/lances": {
+   "linhas": 113,
+   "letras": 2522,
+   "cer": 0.0428,
+   "gemeas": 0.0238,
+   "espacos": 0.2243,
+   "figurinas": [
+    0,
+    301
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.0088
+  },
+  "ajuste/escaneado/modelo/prosa": {
+   "linhas": 173,
+   "letras": 4013,
+   "cer": 0.005,
+   "gemeas": 0.0012,
+   "espacos": 0.0234,
+   "figurinas": [
+    0,
+    0
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.8671
+  },
+  "ajuste/escaneado/programa/lances": {
+   "linhas": 113,
+   "letras": 2522,
+   "cer": 0.3692,
+   "gemeas": 0.0849,
+   "espacos": 0.167,
+   "figurinas": [
+    280,
+    301
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.1504
+  },
+  "ajuste/escaneado/programa/prosa": {
+   "linhas": 173,
+   "letras": 4013,
+   "cer": 0.9317,
+   "gemeas": 0.1797,
+   "espacos": 0.6237,
+   "figurinas": [
+    0,
+    0
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.0058
+  },
+  "ajuste/limpo/modelo/lances": {
+   "linhas": 113,
+   "letras": 2522,
+   "cer": 0.0456,
+   "gemeas": 0.0238,
+   "espacos": 0.1213,
+   "figurinas": [
+    0,
+    301
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.0
+  },
+  "ajuste/limpo/modelo/prosa": {
+   "linhas": 173,
+   "letras": 4013,
+   "cer": 0.0037,
+   "gemeas": 0.001,
+   "espacos": 0.0117,
+   "figurinas": [
+    0,
+    0
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.896
+  },
+  "ajuste/limpo/programa/lances": {
+   "linhas": 113,
+   "letras": 2522,
+   "cer": 0.3763,
+   "gemeas": 0.094,
+   "espacos": 0.1373,
+   "figurinas": [
+    301,
+    301
+   ],
+   "figurinas_falsas": 2,
+   "perfeitas": 0.1416
+  },
+  "ajuste/limpo/programa/prosa": {
+   "linhas": 173,
+   "letras": 4013,
+   "cer": 0.9275,
+   "gemeas": 0.2367,
+   "espacos": 0.5418,
+   "figurinas": [
+    0,
+    0
+   ],
+   "figurinas_falsas": 12,
+   "perfeitas": 0.0173
+  },
+  "validacao/escaneado/modelo/lances": {
+   "linhas": 89,
+   "letras": 1929,
+   "cer": 0.0373,
+   "gemeas": 0.0213,
+   "espacos": 0.2164,
+   "figurinas": [
+    0,
+    220
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.0
+  },
+  "validacao/escaneado/modelo/prosa": {
+   "linhas": 221,
+   "letras": 5237,
+   "cer": 0.0031,
+   "gemeas": 0.0017,
+   "espacos": 0.023,
+   "figurinas": [
+    0,
+    0
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.8778
+  },
+  "validacao/escaneado/programa/lances": {
+   "linhas": 89,
+   "letras": 1929,
+   "cer": 0.3256,
+   "gemeas": 0.0762,
+   "espacos": 0.1199,
+   "figurinas": [
+    205,
+    220
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.1685
+  },
+  "validacao/escaneado/programa/prosa": {
+   "linhas": 221,
+   "letras": 5237,
+   "cer": 0.9366,
+   "gemeas": 0.1929,
+   "espacos": 0.5928,
+   "figurinas": [
+    0,
+    0
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.0045
+  },
+  "validacao/limpo/modelo/lances": {
+   "linhas": 89,
+   "letras": 1929,
+   "cer": 0.0404,
+   "gemeas": 0.0202,
+   "espacos": 0.1228,
+   "figurinas": [
+    0,
+    220
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.0
+  },
+  "validacao/limpo/modelo/prosa": {
+   "linhas": 221,
+   "letras": 5237,
+   "cer": 0.0032,
+   "gemeas": 0.0017,
+   "espacos": 0.0115,
+   "figurinas": [
+    0,
+    0
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.914
+  },
+  "validacao/limpo/programa/lances": {
+   "linhas": 89,
+   "letras": 1929,
+   "cer": 0.3567,
+   "gemeas": 0.0892,
+   "espacos": 0.1287,
+   "figurinas": [
+    220,
+    220
+   ],
+   "figurinas_falsas": 0,
+   "perfeitas": 0.1685
+  },
+  "validacao/limpo/programa/prosa": {
+   "linhas": 221,
+   "letras": 5237,
+   "cer": 0.9435,
+   "gemeas": 0.2345,
+   "espacos": 0.5173,
+   "figurinas": [
+    0,
+    0
+   ],
+   "figurinas_falsas": 8,
+   "perfeitas": 0.009
+  }
+ }
+}

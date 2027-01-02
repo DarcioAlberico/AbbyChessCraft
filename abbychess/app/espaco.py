@@ -20,6 +20,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+from functools import partial
 from pathlib import Path
 from typing import Optional
 
@@ -39,7 +40,8 @@ from abbychess.modelo import LIDAS
 from abbychess.app import visor as vs
 from abbychess.app.confirmacao import BarraDeConfirmacao
 from abbychess.app.faixa_de_gravacao import FaixaDeGravacao
-from abbychess.app import acessibilidade, estilo, icones, registro_de_eventos, teclado, vazios
+from abbychess.app import (acessibilidade, dialogos, estilo, icones, registro_de_eventos, teclado,
+                           vazios)
 from abbychess.app.editor_de_area import EditorDeArea
 from abbychess.app.inspetor import PainelDoInspetor
 from abbychess.app.linha import FaixaDaLinha
@@ -192,6 +194,7 @@ class EspacoDeTrabalho:
         self.paginas.reconhecer_livro.connect(self.reconhecer_livro)
         self.paginas.limiar_mudou.connect(self._limiar_da_saude)
         self.paginas.aumentar_amostra.connect(self.aumentar_a_amostra)
+        self.paginas.tirar_da_amostra.connect(partial(dialogos.tirar_da_amostra, self))
         self.paginas.mover.connect(self.mover_paginas)
         self.paginas.apagar.connect(self.apagar_paginas)
         self.paginas.operacao.connect(self.operacao_da_gaveta)

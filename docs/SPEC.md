@@ -815,6 +815,9 @@ menor que a margem configurada (matriz montada à mão).
 6. **Mais páginas…**, no cartão, lê mais páginas (o usuário diz quantas) e as junta à amostra: as
    ainda não lidas, nos maiores vãos entre as lidas. Os pendentes com que elas chegam medem o
    que o já ensinado não resolve; a cancelada ou que falhou não entra.
+7. **Tirar da amostra**, no ✕ de cada página do cartão ou no menu da gaveta, tira as que o usuário
+   julga não servirem (um índice, uma página em branco): os pendentes delas deixam de contar, e
+   elas não voltam sozinhas. A leitura e os padrões ensinados ficam, e sobra ao menos uma página.
 
 ### 9.2 O que muda no treino
 

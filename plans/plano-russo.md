@@ -91,11 +91,20 @@ Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
     | Escaneado | Lances | 29,5 % | 4,5 % | (R3) | 205 e 205 de 220 |
 
     O número sem letra junto também é lido pela linha. O que sobra na prosa são aspas `«»` que o modelo não lê e espaços a mais em volta da vírgula decimal. É um livro só, em dois perfis: os escaneados de verdade dependem da folha (Dec-R3).
-- [ ] **R3. Os lances desses livros.**
-  - [ ] Juntar os dois pontos empilhados em `:`.
-  - [ ] `♘:e5`, `ed`, `gf`, `hg+` e `#` reconhecidos como lance no livro russo. A captura curta só vale junto de lance: fora dele é palavra.
-  - [ ] Medir quantos lances são legais na sequência da partida (`lances.py`), antes e depois. Os PGN da pasta servem de conferência.
-  - **Portão:** ≤ 3 % de erro por caractere nas linhas com lances, na validação.
+- [x] **R3. Os lances desses livros.** (02/01, ramo `russo-lances`)
+  - [x] Juntar os dois pontos empilhados em `:` (também o `=` em pé, que é como a rede os lê às vezes).
+  - [x] O lance que a rede não leu inteiro é completado pela linha, só se com isso passa a ser um lance (`lances_russos.py`): a casa sem leitura, o zero lido `o`, a vírgula lida `1` e a figurina colada à coluna. A figurina nunca vem da linha.
+  - [x] `♘:e5`, `ed`, `gf`, `hg+` e `#` reconhecidos como lance no livro russo (`captura_curta.py`); o tabuleiro diz a casa. Na leitura, a captura curta só vale junto de lance: fora dele é palavra.
+  - [x] Os lances legais na sequência da partida, com o PGN do volume (`medir_lances_russos.py`).
+  - **Portão:** ≤ 3 % de erro por caractere nas linhas com lances, na validação. **Passou.**
+  - **Resultado** (validação, 4 páginas, 89 linhas com lances, medida uma vez com as regras fechadas):
+
+    | Perfil | Erro na R2, com espaços | Erro na R3, com espaços | Figurinas | Lances legais antes | Depois | No gabarito |
+    |---|---|---|---|---|---|---|
+    | Limpo | 6,4 % | **0,7 %** | 220 de 220 | 145 | **231** | 231 |
+    | Escaneado | 4,5 % | **1,9 %** | 215 de 220 | 174 | **213** | 231 |
+
+    "Antes" é a R2, com a gramática dela. A prosa não piorou (0,40 % e 0,66 %). Nas 8 páginas de ajuste, com a escrita latina, o encaixe dá o mesmo que antes. Sobram no escaneado o cavalo colado que a rede lê como bispo, o `27` lido `21` e as aspas `«»`. Continua sendo um livro só, em dois perfis.
 - [ ] **R4. O tempo.**
   - [ ] Medir em que passo vão os 57 s. Se for nos glifos não lidos, ler a linha antes e pular a releitura do que ela resolve.
   - **Portão:** a página russa no máximo 1,5 vez a página latina equivalente, medida sozinha na máquina.

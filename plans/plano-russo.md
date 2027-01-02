@@ -136,10 +136,14 @@ Cada etapa num ramo e num PR próprios. Uma medida pesada por vez.
     | Validação | Escaneado | 908 | 31 (3,4 %) | 127 (14 %) | 2 | 1 |
 
     Há erros de menos para dizer quanto a revisão pega. Trocando de propósito uma letra por outra parecida, o dicionário estranha 96 % das palavras de cinco letras ou mais (376 de 391) e 75 % das de três e quatro (113 de 150). A leitura é a mesma da R3. Os 15 % na revisão vêm quase todos do limiar de 0,9, que vale também para as letras da linha: é a régua do itálico.
-- [ ] **R6. A saída.**
-  - [ ] Cirílico no EPUB, no DOCX, no HTML e no PDF, com o idioma `ru` nos metadados e sem letra trocada por quadrado.
-  - [ ] Busca, hifenização no fim da linha, parágrafos e títulos conferidos em russo.
-  - [ ] Um capítulo inteiro lido e exportado, para o usuário conferir.
+- [x] **R6. A saída.** Ramo `russo-saida`, 02/01/2027. Falta o usuário conferir o capítulo.
+  - [x] Cirílico no EPUB, no DOCX, no HTML e no PDF, com o idioma `ru` nos metadados e sem letra trocada por quadrado. As edições saíam todas como `pt-BR`, qualquer que fosse o livro: agora levam o idioma dele.
+  - [x] Busca (`е` acha `ё`), parágrafos, legendas, cabeçalhos corridos, notas e títulos conferidos em russo (`tests/test_saida_russa.py`).
+  - [x] O hífen do fim da linha, que a leitura dá como travessão ("чер—/ные"): das 56 palavras partidas assim no capítulo, sobrou uma.
+  - [x] Os pedaços de palavra do fim da linha em que a rede via figurina ("фи-") ou algarismo ("по3и-").
+  - [x] O PDF pesquisável de livro etiquetado: o Kasparov tem 145 mil objetos, e a gravação passava de 15 minutos. Agora leva segundos, e as páginas soltas não carregam mais as etiquetas do livro todo.
+  - [x] Um capítulo inteiro lido e exportado (o 1 do volume 1, 90 páginas, fora do git).
+  - **Resultado:** nas 39 páginas de texto do capítulo que não são de validação, comparadas com a camada do PDF, 8.286 de 8.550 palavras iguais. Boa parte das outras são os cabeçalhos, tirados de propósito, e pedaços de lances. Sobram 18 lugares com espaço perdido ("самыхлучших") e poucas palavras curtas. Na régua da R0 nenhum grupo piorou, e o limpo melhorou um pouco (`docs/medidas/2027-01-02-leitura-do-russo-r6.json`).
 - [ ] **R7. Letras das peças em russo (opcional).**
   - [ ] Кр, Ф, Л, С, К em `PECAS`, com o rei de duas letras. Mexe na chave de 5 letras usada em busca, lances e exportação.
   - **Só se** houver um livro russo sem figurinas para ler.

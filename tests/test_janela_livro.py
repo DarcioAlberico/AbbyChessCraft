@@ -105,7 +105,8 @@ def test_cartao_de_saude_mostra_a_evolucao_e_oferece_o_lote(janela):
     assert janela.paginas.saude.isHidden() is False
     assert janela.paginas.amostra_da_saude.text() == "Amostra (3 páginas), pendentes antes → agora:"
     texto = janela.paginas.pendentes_da_saude.text()
-    assert ">p. 2</a>: 20 → 2" in texto and "Total: 40 → 3" in texto   # por página (§9.1)
+    assert ">p. 2</a>: 20 → 2" in texto                                # por página (§9.1)
+    assert "Total: 40 → 3" in janela.paginas.total_da_saude.text()
     janela.paginas.pendentes_da_saude.linkActivated.emit("1")          # o link abre a página
     assert abertas == [1]
     assert janela.paginas.padroes_da_saude.text() == "12 amostras ensinadas"
@@ -114,6 +115,61 @@ def test_cartao_de_saude_mostra_a_evolucao_e_oferece_o_lote(janela):
     assert janela.paginas.botao_reconhecer_livro.property("pronto") is True
     janela.paginas.botao_reconhecer_livro.click()
     assert chamadas == [True]
+
+
+def test_o_cartao_aumenta_a_amostra_e_a_lista_longa_rola(app, janela, monkeypatch):
+    extras = janela.projeto.dados.extras
+    extras.update({lv.CHAVE_DA_AMOSTRA: [0], lv.CHAVE_DOS_CANDIDATOS_DA_AMOSTRA: [0, 1, 2]})
+    pedidos = []
+
+    def quantas(_janela, _titulo, _rotulo, valor, minimo, maximo):
+        pedidos.append((valor, minimo, maximo))
+        return 1, True
+    monkeypatch.setattr(QInputDialog, "getInt", quantas)
+    assert janela.paginas.botao_aumentar_amostra.isEnabled()
+    janela.paginas.botao_aumentar_amostra.click()
+    _esperar(app, janela)
+    assert pedidos == [(2, 1, 2)]
+    assert lv.saude(janela.projeto).paginas == (0, 2)
+
+    def altura(n):
+        janela.paginas.mostrar_saude(lv.SaudeDoLivro(tuple(range(n)), n, 0, 0, 3,
+                                                     tuple((i, 1, 0) for i in range(n))))
+        return janela.paginas.rolagem_da_amostra.height()
+    assert altura(2) < altura(6) == altura(30)
+
+
+def test_o_cartao_e_o_menu_tiram_a_pagina_da_amostra(app, janela, respostas):
+    janela.projeto.dados.extras.update({lv.CHAVE_DA_AMOSTRA: [0, 1, 2],
+                                        lv.CHAVE_DOS_PENDENTES_INICIAIS: {"0": 5, "2": 693}})
+    janela.doca_paginas.show()
+    janela.show()
+    app.processEvents()
+    janela.atualizar_paginas()
+    paginas = janela.paginas
+    clicar = paginas.pendentes_da_saude.linkActivated.emit
+    assert 'href="tirar:2"' in paginas.pendentes_da_saude.text()
+    respostas["pergunta"] = NAO
+    clicar("tirar:2")
+    assert lv.saude(janela.projeto).paginas == (0, 1, 2)
+    respostas["pergunta"] = SIM
+    clicar("tirar:2")
+    assert lv.saude(janela.projeto).paginas == (0, 1)
+    assert "tirar:2" not in paginas.pendentes_da_saude.text()     # o cartão já mudou
+    assert "Total: 5 →" in paginas.total_da_saude.text()
+
+    def do_menu(linha):
+        paginas.lista.setCurrentItem(paginas.lista.topLevelItem(linha))
+        return next(a for a in paginas.menu_de_contexto().actions()
+                    if a.text().startswith("Tirar da amostra"))
+    assert not do_menu(2).isEnabled()
+    do_menu(1).trigger()
+    assert lv.saude(janela.projeto).paginas == (0,)
+    perguntas = respostas["perguntas"]
+    clicar("tirar:0")                                             # a última fica
+    assert lv.saude(janela.projeto).paginas == (0,)
+    assert respostas["perguntas"] == perguntas
+    assert "ao menos uma página" in janela.statusBar().currentMessage()
 
 
 def test_o_limiar_da_saude_e_escolhido_na_gaveta(janela):

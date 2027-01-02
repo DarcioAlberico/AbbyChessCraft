@@ -86,3 +86,14 @@ def test_o_gancho_do_f_completa_a_lacuna():
 def test_a_lacuna_do_gancho_entre_outras_letras_não_parte():
     boxes = _pagina("the", "ro^okand", "game")
     assert lp.espacos_pela_palavra(boxes) == []
+
+
+def test_a_palavra_de_uma_letra_do_idioma():
+    """"of^a" é "of a": o dicionário não traz o "a", o idioma traz."""
+    boxes = _pagina("the", "of^a", "game")
+    assert _palavra_partida(boxes, lp.espacos_pela_palavra(boxes)) == ["heof|a"]
+
+
+def test_a_letra_solta_que_não_é_palavra_não_parte():
+    boxes = _pagina("the", "of^x", "game")
+    assert lp.espacos_pela_palavra(boxes) == []

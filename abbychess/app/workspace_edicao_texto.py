@@ -39,6 +39,7 @@ from abbychess.app.folhas_editorial import CM_POR_POLEGADA, VistaEmFolhas
 from abbychess.app.objetos_editorial import Objetos
 from abbychess.app.widgets_editorial import (FUNDO_DA_MESA, BarraDeBusca, EditorRico,
                                              PainelDaPagina)
+from abbychess.estilos_editoriais import com_os_do_usuario
 from abbychess.layout_editorial import LayoutEditorial
 from abbychess.modelo_editorial import (DocumentoEditorial, ElementoEditorial, HistoricoEditorial,
                                         formatar, mudou_desde_origem, normalizar_estilos)
@@ -527,6 +528,7 @@ class WorkspaceEdicaoTexto(QWidget):
         if contexto:
             pagina, posicao = contexto
             self._indice = max(0, min(pagina, self.documento.paginas - 1))
+        barras.preencher_estilos(self)
         self._carregar(posicao=posicao)
         self.pagina_mudou.emit(self._indice)
         self.marcar_alterado(mensagem)
@@ -622,6 +624,17 @@ class WorkspaceEdicaoTexto(QWidget):
     def escala(self) -> float:
         """O zoom do texto: os pontos do modelo vezes ``escala`` no editor."""
         return self._escala
+
+    def configurar_estilos(self, estilos) -> bool:
+        """Os estilos do livro trocados pelos dados, num passo do desfazer."""
+        if estilos == self.documento.styles:
+            return False
+
+        def mudar():
+            self.documento.styles = {nome: dict(definicao) for nome, definicao in estilos.items()}
+            barras.preencher_estilos(self)
+        self.mudar_modelo("Estilos do livro alterados (Ctrl+Z desfaz)", mudar)
+        return True
 
     def configurar_folha(self, **campos) -> bool:
         """As margens, a orientação, o cabeçalho, o rodapé e o número, num passo do desfazer."""
@@ -840,10 +853,13 @@ class WorkspaceEdicaoTexto(QWidget):
             self._carregar()
 
     def substituir_documento(self, documento: DocumentoEditorial):
-        """O livro todo trocado (recriar do OCR); o desfazer volta ao de antes."""
+        """O livro todo trocado (recriar do OCR), com os estilos que o usuário mudou ou criou; o
+        desfazer volta ao de antes."""
+        estilos = com_os_do_usuario(self.documento, documento)
+
         def mudar():
             self.documento.source_revision = documento.source_revision
-            self.documento.styles = documento.styles
+            self.documento.styles = estilos
             self.documento.paginas_de_origem = documento.paginas_de_origem
             self.documento.linhas = documento.linhas
             self.documento.elements = documento.elements

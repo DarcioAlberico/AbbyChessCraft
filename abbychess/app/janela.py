@@ -231,6 +231,7 @@ class JanelaPrincipal(DesenhoDaJanela, EspacoDeTrabalho, DiagramasNaJanela, Lote
                              ("projeto_aberto", self._projeto_aberto),
                              ("modelos_prontos", self._modelos_prontos),
                              ("amostra_terminou", self._amostra_terminou),
+                             ("amostra_aumentou", self._pagina_do_lote),     # o cartão Saúde
                              ("servidor_caiu", self._servidor_caiu),
                              ("lote_progresso", self._lote_progrediu),
                              ("lote_terminou", self._lote_terminou),

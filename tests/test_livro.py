@@ -47,6 +47,28 @@ def test_amostra_escolhe_inicio_meio_e_fim_do_corpo():
     assert livro.paginas_da_amostra([5, 5, 6]) == [5, 6]
 
 
+def test_as_paginas_a_mais_da_amostra_preenchem_os_maiores_vaos():
+    ocupadas = [16, 78, 140]
+    assert livro.mais_paginas_da_amostra(range(156), ocupadas, 2) == [47, 109]
+    assert livro.mais_paginas_da_amostra([1, 2, 3], [2], 9) == [1, 3]      # não há mais
+    assert livro.mais_paginas_da_amostra([4, 5], [], 1) == [4]
+    assert livro.mais_paginas_da_amostra(range(9), [0], 0) == []
+
+
+def test_tirar_da_amostra_esquece_a_pagina_e_os_pendentes_dela(tmp_path):
+    projeto = ProjetoDeLivro.criar(tmp_path, "Livro", pdf_sintetico(tmp_path))
+    extras = projeto.dados.extras
+    extras.update({livro.CHAVE_DA_AMOSTRA: [0, 2], livro.CHAVE_DOS_CANDIDATOS_DA_AMOSTRA: [0, 1, 2],
+                   livro.CHAVE_DOS_PENDENTES_INICIAIS: {"0": 50, "2": 693}})
+    assert livro.saude(projeto).limiar == 74
+    assert livro.tirar_da_amostra(projeto, [1]) == []             # não é da amostra
+    assert livro.tirar_da_amostra(projeto, [2]) == [2]
+    saude = livro.saude(ProjetoDeLivro.abrir(projeto.pasta))      # gravado
+    assert saude.por_pagina == ((0, 50, 0),) and saude.limiar == 5
+    assert extras[livro.CHAVE_DOS_CANDIDATOS_DA_AMOSTRA] == [0, 1]
+    assert extras[livro.CHAVE_DOS_PENDENTES_INICIAIS] == {"0": 50}
+
+
 def test_negrito_e_medido_por_palavra_com_a_referencia_da_pagina(monkeypatch):
     boxes = [BoxEntry("a", x, 0, x + 8, 20) for x in (0, 10, 40, 50)]
     pesos = {0: 1.0, 10: 1.0, 40: 2.0, 50: 2.0}

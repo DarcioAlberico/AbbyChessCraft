@@ -225,25 +225,38 @@ def manter_marcados(segmentados: List[BoxEntry], marcados: List[BoxEntry],
     segmentado pode ser uma colagem de vários glifos, e o usuário ter marcado só alguns:
     no título da p. 10 do *A Matter of Endgame Technique* (Aagaard), o "ryt" de
     "everything" sai da segmentação como "ry" e "t", com o "y" e o "t" marcados à mão. O
-    centro do "ry" cai no "y", o box saía inteiro e o "r" sumia da releitura.
+    centro do "ry" cai no "y", o box saía inteiro e o "r" sumia da releitura. Sai também o box
+    em que o marcado é a menor parte da colagem (`_marcado_na_colagem`), se algo dele sobra.
     """
-    def coberto(b: BoxEntry) -> bool:
-        area = max((b.x2 - b.x1) * (b.y2 - b.y1), 1)
-        for m in marcados:
-            largura = min(b.x2, m.x2) - max(b.x1, m.x1)
-            altura = min(b.y2, m.y2) - max(b.y1, m.y1)
-            if _centro_dentro(b, m) or (largura > 0 and altura > 0
-                                        and largura * altura > 0.5 * area):
-                return True
-        return False
-
-    ficam = [b for b in segmentados if not coberto(b)]
+    ficam = [b for b in segmentados if not _coberto(b, marcados)]
     if imagem is not None:
         tinta = np.asarray(cinza(imagem)) < LIMIAR_DE_TINTA
+        ficam = _cortar_as_colagens(ficam, segmentados, marcados, tinta)
         for b in segmentados:
-            if coberto(b):
+            if _coberto(b, marcados):
                 ficam.extend(_sobras(b, marcados, tinta))
     return BoxService.sort_boxes_reading_order(ficam + list(marcados))
+
+
+def _coberto(b: BoxEntry, marcados: List[BoxEntry]) -> bool:
+    """O centro do box `b` cai num marcado, ou mais da metade da área dele está dentro de um."""
+    area = max((b.x2 - b.x1) * (b.y2 - b.y1), 1)
+    for m in marcados:
+        largura = min(b.x2, m.x2) - max(b.x1, m.x1)
+        altura = min(b.y2, m.y2) - max(b.y1, m.y1)
+        if _centro_dentro(b, m) or (largura > 0 and altura > 0
+                                    and largura * altura > 0.5 * area):
+            return True
+    return False
+
+
+def _cortar_as_colagens(ficam: List[BoxEntry], segmentados: List[BoxEntry],
+                        marcados: List[BoxEntry], tinta: np.ndarray) -> List[BoxEntry]:
+    """Os boxes que ficam, com a sobra no lugar do que tem um marcado na colagem."""
+    orfaos = [m for m in marcados if not any(_centro_dentro(b, m) for b in segmentados)]
+    return [parte for b in ficam
+            for parte in (_marcado_na_colagem(b, orfaos, tinta)
+                          and _sobras(b, marcados, tinta) or [b])]
 
 
 #: O pixel mais escuro que isto é tinta, para recortar a sobra (`_sobras`).
@@ -252,6 +265,32 @@ LIMIAR_DE_TINTA = 128
 #: altura dela: a lasca de um glifo que o quadro marcado deixou de fora por um ou dois
 #: pixels não é.
 SOBRA_LARGURA_MINIMA, SOBRA_LARGURA_RELATIVA = 4, 0.2
+
+
+#: O marcado está dentro do box se ao menos esta fração da área dele estiver.
+DENTRO_DA_COLAGEM = 0.9
+#: A tinta do box nas colunas do marcado, fora dele, até esta fração da tinta dele: mais que
+#: isso, os dois não estão lado a lado, e o recorte por colunas perderia tinta.
+TINTA_FORA_DO_MARCADO = 0.25
+
+
+def _marcado_na_colagem(b: BoxEntry, orfaos: List[BoxEntry], tinta: np.ndarray) -> bool:
+    """A tinta de algum marcado faz parte do box `b`, ao lado do resto dele: o marcado está
+    dentro do box, e a segmentação não fez outro box para ele (`orfaos`).
+
+    Na p. 17 do *The Hedgehog* (Suba), o "v" marcado de "vulnerable" ia até meio pixel antes do
+    centro do "vu": não o cobria, e a releitura punha o "vu" inteiro por cima do "v" e no lugar
+    do "u". O ponto que cabe sob o braço do "P" tem o box dele, e o "P" fica inteiro."""
+    for m in orfaos:
+        x1, x2, y1, y2 = max(b.x1, m.x1), min(b.x2, m.x2), max(b.y1, m.y1), min(b.y2, m.y2)
+        if (x2 <= x1 or y2 <= y1 or x1 < 0 or y1 < 0
+                or (x2 - x1) * (y2 - y1) < DENTRO_DA_COLAGEM * (m.x2 - m.x1) * (m.y2 - m.y1)):
+            continue
+        dele = int(tinta[y1:y2, x1:x2].sum())
+        nas_colunas = int(tinta[max(b.y1, 0):b.y2, x1:x2].sum())
+        if dele and nas_colunas - dele <= TINTA_FORA_DO_MARCADO * dele:
+            return True
+    return False
 
 
 def _sobras(b: BoxEntry, marcados: List[BoxEntry], tinta: np.ndarray) -> List[BoxEntry]:

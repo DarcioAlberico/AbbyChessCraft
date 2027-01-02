@@ -21,7 +21,7 @@ from abbychess import lances_russos as lr
 from abbychess.leitor import FONTE_MANUAL
 from abbychess.leitor_de_linha import Letra
 from abbychess.tokens import LANCE, classificar_token
-from tests.test_prosa_russa import LARGURA, _boxes, _ler, _letras, _texto
+from tests.linha_russa import LARGURA, _boxes, _ler, _letras, _texto
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
 import medir_lances_russos as ml  # noqa: E402

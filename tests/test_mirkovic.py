@@ -253,4 +253,6 @@ def test_a_figurina_larga_demais_vai_para_a_revisao_sem_sugestao():
     assert larga not in contexto.sugestoes(pagina)
     # As que variam um ou dois pixels passam, e com poucas figurinas não há medida.
     assert not contexto.improvaveis(tx.pagina_avulsa(_figurinas([34, 36, 38, 37, 35, 36])))
-    assert not contexto.improvaveis(tx.pagina_avulsa(_figurinas([36, 52])))
+    assert not contexto.improvaveis(tx.pagina_avulsa(_figurinas([28, 44])))
+    # Mas a de 52 px em 36 de altura não é peça sozinha em livro nenhum (CA-6.16).
+    assert len(contexto.improvaveis(tx.pagina_avulsa(_figurinas([36, 52])))) == 1

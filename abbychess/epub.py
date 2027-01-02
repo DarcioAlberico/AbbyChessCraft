@@ -213,12 +213,11 @@ def xhtml_do_texto(paragrafo: Paragrafo, simbolos: str,
     que o editor pôs no texto corrido (`fe.quebras_da_edicao`). `realce`
     põe os trechos duvidosos do parágrafo (`exportar.ParagrafoExportado`) em `<mark>`: é a
     prévia do realce do DOCX."""
-    texto = paragrafo.texto
-    if not texto:
-        return ""
+    if not paragrafo.texto.strip():
+        return "&#160;" if fe.linha_em_branco(paragrafo) else html.escape(sem_proibidos(paragrafo.texto))
     # Tirar caracteres mudaria os trechos de estilo: os proibidos viram espaço. As aspas
     # retas do OCR viram as curvas do impresso (PD-07), também uma por uma.
-    texto = aspas_curvas(sem_proibidos(texto))
+    texto = fe.com_os_espacos(aspas_curvas(sem_proibidos(paragrafo.texto)), paragrafo)
     duvidosos = getattr(paragrafo, "duvidosos", ()) if realce else ()
     saida = []
     for cru, (negrito, italico, simbolo, link, duvidoso, sublinhado), atributos in fe.com_formatos(
@@ -227,6 +226,7 @@ def xhtml_do_texto(paragrafo: Paragrafo, simbolos: str,
         pedaco = html.escape(cru, quote=False)
         if quebras or fe.quebras_da_edicao(paragrafo):
             pedaco = pedaco.replace("\n", "<br/>")
+        pedaco = fe.com_a_tabulacao(pedaco, paragrafo)
         pedaco = fe.com_css(_com_estilo(pedaco, negrito, italico, simbolo, duvidoso, sublinhado),
                             atributos)
         if link >= 0:
@@ -439,7 +439,7 @@ class _EscritaDosCapitulos:
             self.figura(bloco)
         elif isinstance(bloco, Tabela):
             self.tabela(bloco)
-        elif isinstance(bloco, Paragrafo) and bloco.texto.strip():
+        elif isinstance(bloco, Paragrafo) and fe.tem_o_que_escrever(bloco):
             self.paragrafo(bloco)
         return pendente
 

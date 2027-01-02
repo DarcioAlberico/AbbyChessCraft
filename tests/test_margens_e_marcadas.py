@@ -165,6 +165,42 @@ def test_manter_marcados_guarda_a_sobra_que_nenhum_marcado_cobre():
     assert saida[1:] == marcados
 
 
+def _duas_letras_coladas(marcado):
+    """O "vu" da p. 17 do *The Hedgehog* (Suba): um box para as duas letras, e uma marcada."""
+    imagem = Image.new("L", (100, 80), 255)
+    imagem.paste(0, (10, 20, 29, 40))
+    imagem.paste(0, (31, 20, 51, 41))
+    return imagem, BoxEntry("", 10, 20, 51, 41), BoxEntry("v", *marcado, 1.0, FONTE_MANUAL)
+
+
+@pytest.mark.parametrize("marcado,sobra", [((10, 20, 30, 40), (31, 20, 51, 41)),
+                                           ((31, 20, 51, 41), (10, 20, 29, 40))])
+def test_a_metade_marcada_que_nao_chega_ao_centro_tambem_corta_a_colagem(marcado, sobra):
+    """A outra metade do "vu" saía com as duas letras, por cima do "v" marcado."""
+    imagem, colagem, marcado = _duas_letras_coladas(marcado)
+    saida = eb.manter_marcados([colagem], [marcado], imagem)
+    assert sorted((b.x1, b.y1, b.x2, b.y2) for b in saida if b is not marcado) == [sobra]
+    assert marcado in saida
+
+
+def _p_com_ponto():
+    """Um "P" com o ponto sob o braço dele, dentro do retângulo do "P"."""
+    imagem = Image.new("L", (100, 80), 255)
+    imagem.paste(0, (10, 10, 20, 60))
+    imagem.paste(0, (20, 10, 50, 35))
+    imagem.paste(0, (38, 54, 44, 60))
+    return imagem, BoxEntry("", 10, 10, 50, 60), BoxEntry(".", 38, 54, 44, 60, 1.0, FONTE_MANUAL)
+
+
+@pytest.mark.parametrize("ponto_segmentado", [True, False])
+def test_o_ponto_marcado_sob_o_braco_nao_corta_a_letra(ponto_segmentado):
+    """Com o box dele, o ponto não é da letra; sem ele, o corte por colunas perderia tinta."""
+    imagem, letra, ponto = _p_com_ponto()
+    segmentados = [letra] + [BoxEntry("", 38, 54, 44, 60)] * ponto_segmentado
+    saida = eb.manter_marcados(segmentados, [ponto], imagem)
+    assert [b for b in saida if b != ponto] == [letra] and ponto in saida
+
+
 def test_manter_marcados_sem_imagem_tira_o_box_inteiro():
     imagem, segmentados, marcados = _tres_letras_coladas()
     assert eb.manter_marcados(segmentados, marcados) == marcados
